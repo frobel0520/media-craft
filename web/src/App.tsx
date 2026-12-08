@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
+import { FaviconWorkbench } from './components/FaviconWorkbench';
+import { GifWorkbench } from './components/GifWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { formatBytes, formatSavings } from './lib/format';
+import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import type {
+  CropRatio,
+  FaviconBundle,
   ImageTask,
   OutputFormat,
   ProcessMode,
   ProcessOptions,
+  RotationDeg,
   SvgCleanReport,
   WorkerRequest,
   WorkerResponse,
 } from './types';
+
+const GIF_WORKER_TIMEOUT_MS = 30_000;
 
 const MAX_WIDTH_PRESETS = [
   { label: '維持原尺寸', value: 0 },
@@ -23,18 +32,13 @@ const MAX_WIDTH_PRESETS = [
 
 type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio';
 
-type ActiveModuleId = 'image' | 'video' | 'svg';
-
-const CORE_MODULES: Array<{ id: ActiveModuleId; label: string; title: string }> = [
+const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
   { id: 'video', label: '影片轉檔', title: '影片轉檔' },
   { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
-];
-
-const UPCOMING_MODULES: Array<{ id: Exclude<ModuleId, ActiveModuleId>; label: string; note: string }> = [
-  { id: 'favicon', label: 'Favicon / PWA 圖示', note: '規劃中' },
-  { id: 'gif', label: 'GIF / 動圖最佳化', note: '規劃中' },
-  { id: 'audio', label: '音訊剪輯與轉檔', note: '規劃中' },
+  { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
+  { id: 'gif', label: 'GIF / 動圖最佳化', title: 'GIF 最佳化' },
+  { id: 'audio', label: '音訊剪輯與轉檔', title: '音訊剪輯' },
 ];
 
 function ModuleIcon({ id }: { id: ModuleId }) {
@@ -118,7 +122,7 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export function App() {
-  const [activeModule, setActiveModule] = useState<ActiveModuleId>('image');
+  const [activeModule, setActiveModule] = useState<ModuleId>('image');
   const [theme, setTheme] = useState<ThemePreference>(getInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -128,15 +132,28 @@ export function App() {
   const [dragActive, setDragActive] = useState(false);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [zipping, setZipping] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const [options, setOptions] = useState<ProcessOptions>({
     mode: 'compress',
     outputFormat: 'image/webp',
     quality: 82,
     maxWidth: 0,
+    rotate: 0,
+    flipH: false,
+    flipV: false,
+    cropRatio: 'original',
+    fileNameTemplate: '{name}-craft',
   });
 
   const workerRef = useRef<Worker | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const batchCancelRef = useRef(false);
+  const nextImageRequest = useRef(0);
+  const pendingImageTasks = useRef(new Map<string, {
+    requestId: string;
+    done: Promise<void>;
+    finish: () => void;
+  }>());
   const wavPendingRef = useRef<
     Map<string, { resolve: (buf: ArrayBuffer) => void; reject: (err: Error) => void }>
   >(new Map());
@@ -146,6 +163,14 @@ export function App() {
   const zipPendingRef = useRef<
     Map<string, { resolve: (buf: ArrayBuffer) => void; reject: (err: Error) => void }>
   >(new Map());
+  const faviconPendingRef = useRef(new Map<string, {
+    resolve: (bundle: FaviconBundle) => void;
+    reject: (error: Error) => void;
+  }>());
+  const gifPendingRef = useRef(new Map<string, {
+    resolve: (buffer: ArrayBuffer) => void;
+    reject: (error: Error) => void;
+  }>());
   const tasksRef = useRef<ImageTask[]>([]);
   tasksRef.current = tasks;
 
@@ -182,6 +207,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileNavOpen]);
 
+  const failImageTask = useCallback((id: string, error: string, onlyIdle = false) => {
+    setTasks((prev) => prev.map((task) =>
+      task.id === id && (!onlyIdle || task.status === 'idle')
+        ? { ...task, status: 'error', error }
+        : task,
+    ));
+  }, []);
+
   useEffect(() => {
     const worker = new Worker(new URL('./workers/media.worker.ts', import.meta.url), {
       type: 'module',
@@ -189,26 +222,53 @@ export function App() {
     workerRef.current = worker;
 
     const wasmUrl = new URL(`${import.meta.env.BASE_URL}wasm/media_wasm.wasm`, window.location.href).href;
+    const pending = pendingImageTasks.current;
+    const pendingGifs = gifPendingRef.current;
+    const failPendingGifs = (message: string) => {
+      for (const operation of pendingGifs.values()) operation.reject(new Error(message));
+    };
+    let initialized = false;
+
+    const failPendingImages = (error: string) => {
+      if (!initialized) setWasmError(error);
+      for (const [id, operation] of pending) {
+        failImageTask(id, error);
+        operation.finish();
+      }
+    };
+    worker.addEventListener('error', () => {
+      failPendingImages('圖片處理 Worker 發生錯誤，請重試');
+      failPendingGifs('GIF 處理 Worker 發生錯誤，請重試');
+    });
+    worker.addEventListener('messageerror', () => {
+      failPendingImages('無法讀取圖片處理結果，請重試');
+      failPendingGifs('無法讀取 GIF 處理結果，請重試');
+    });
 
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const msg = event.data;
       if (msg.type === 'ready') {
+        initialized = true;
         setWasmReady(true);
         setWasmError(null);
         return;
       }
       if (msg.type === 'inspected') {
+        const id = msg.id.slice('inspect:'.length);
         setTasks((prev) =>
-          prev.map((item) => (item.id === msg.id ? { ...item, beforeReport: msg.report } : item)),
+          prev.map((item) => (item.id === id ? { ...item, beforeReport: msg.report } : item)),
         );
         return;
       }
       if (msg.type === 'processed') {
+        const id = msg.id.split(':', 1)[0];
+        const operation = pending.get(id);
+        if (operation?.requestId !== msg.id) return;
         const blob = new Blob([msg.buffer], { type: msg.mimeType });
         const url = URL.createObjectURL(blob);
         setTasks((prev) =>
           prev.map((item) => {
-            if (item.id !== msg.id) return item;
+            if (item.id !== id) return item;
             if (item.output?.url) URL.revokeObjectURL(item.output.url);
             return {
               ...item,
@@ -228,6 +288,7 @@ export function App() {
             };
           }),
         );
+        operation.finish();
         return;
       }
       if (msg.type === 'svg-cleaned') {
@@ -263,6 +324,16 @@ export function App() {
         }
         return;
       }
+      if (msg.type === 'favicon-generated') {
+        const pending = faviconPendingRef.current.get(msg.id);
+        faviconPendingRef.current.delete(msg.id);
+        pending?.resolve(msg.bundle);
+        return;
+      }
+      if (msg.type === 'gif-optimized') {
+        pendingGifs.get(msg.id)?.resolve(msg.buffer);
+        return;
+      }
       if (msg.type === 'error') {
         if (msg.id === 'init') {
           setWasmError(msg.message);
@@ -270,6 +341,17 @@ export function App() {
         }
         if (msg.id === 'zip-batch') {
           setZipping(false);
+          return;
+        }
+        const faviconPending = faviconPendingRef.current.get(msg.id);
+        if (faviconPending) {
+          faviconPendingRef.current.delete(msg.id);
+          faviconPending.reject(new Error(msg.message));
+          return;
+        }
+        const gifPending = pendingGifs.get(msg.id);
+        if (gifPending) {
+          gifPending.reject(new Error(msg.message));
           return;
         }
         const svgPending = svgPendingRef.current.get(msg.id);
@@ -290,11 +372,16 @@ export function App() {
           wavPending.reject(new Error(msg.message));
           return;
         }
-        setTasks((prev) =>
-          prev.map((item) =>
-            item.id === msg.id ? { ...item, status: 'error', error: msg.message } : item,
-          ),
-        );
+        if (msg.id.startsWith('inspect:')) {
+          failImageTask(msg.id.slice('inspect:'.length), msg.message, true);
+          return;
+        }
+        const id = msg.id.split(':', 1)[0];
+        const operation = pending.get(id);
+        if (operation?.requestId === msg.id) {
+          failImageTask(id, msg.message);
+          operation.finish();
+        }
       }
     };
 
@@ -304,12 +391,14 @@ export function App() {
     return () => {
       worker.terminate();
       workerRef.current = null;
+      for (const operation of pending.values()) operation.finish();
+      failPendingGifs('GIF 處理已停止，請重試');
       for (const task of tasksRef.current) {
         URL.revokeObjectURL(task.previewUrl);
         if (task.output?.url) URL.revokeObjectURL(task.output.url);
       }
     };
-  }, []);
+  }, [failImageTask]);
 
   const encodeWavViaWorker = useCallback(
     (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number): Promise<ArrayBuffer> => {
@@ -324,6 +413,51 @@ export function App() {
     },
     [],
   );
+
+  const generateFavicon = useCallback((buffer: ArrayBuffer): Promise<FaviconBundle> => {
+    const worker = workerRef.current;
+    if (!worker) return Promise.reject(new Error('圖示工具尚未就緒'));
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      faviconPendingRef.current.set(id, { resolve, reject });
+      const request: WorkerRequest = { type: 'favicon-bundle', id, buffer };
+      worker.postMessage(request, [buffer]);
+    });
+  }, []);
+
+  const optimizeGif = useCallback((buffer: ArrayBuffer): Promise<ArrayBuffer> => {
+    const worker = workerRef.current;
+    if (!worker) return Promise.reject(new Error('GIF 工具尚未就緒'));
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      const pending = gifPendingRef.current;
+      const finish = () => {
+        window.clearTimeout(timeout);
+        pending.delete(id);
+      };
+      const fail = (error: Error) => {
+        finish();
+        reject(error);
+      };
+      const timeout = window.setTimeout(() => {
+        fail(new Error('GIF 處理逾時，請重試'));
+      }, GIF_WORKER_TIMEOUT_MS);
+      pending.set(id, {
+        resolve: (result) => {
+          finish();
+          resolve(result);
+        },
+        reject: fail,
+      });
+
+      try {
+        const request: WorkerRequest = { type: 'gif-optimize', id, buffer };
+        worker.postMessage(request, [buffer]);
+      } catch {
+        fail(new Error('無法送出 GIF，請重試'));
+      }
+    });
+  }, []);
 
   const cleanSvgViaWorker = useCallback(
     (buffer: ArrayBuffer, collapseWhitespace: boolean): Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }> => {
@@ -357,9 +491,7 @@ export function App() {
   );
 
   const addFiles = useCallback(async (fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList).filter(
-      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(f.name),
-    );
+    const incoming = Array.from(fileList).filter(isAcceptedImageFile);
     if (incoming.length === 0) return;
 
     const created: ImageTask[] = incoming.map((file) => ({
@@ -378,38 +510,85 @@ export function App() {
     if (!worker) return;
 
     for (const item of created) {
-      const buffer = await item.file.arrayBuffer();
-      const req: WorkerRequest = { type: 'inspect', id: item.id, buffer };
-      worker.postMessage(req, [buffer]);
+      try {
+        const buffer = await item.file.arrayBuffer();
+        const req: WorkerRequest = { type: 'inspect', id: `inspect:${item.id}`, buffer };
+        worker.postMessage(req, [buffer]);
+      } catch {
+        failImageTask(item.id, '無法讀取或檢查圖片，請重試', true);
+      }
     }
-  }, []);
+  }, [failImageTask]);
 
   const processTask = useCallback(
-    async (task: ImageTask, opts: ProcessOptions) => {
+    async (task: ImageTask, opts: ProcessOptions, index?: number) => {
       const worker = workerRef.current;
       if (!worker || !wasmReady) return;
+      const pending = pendingImageTasks.current;
+      const existing = pending.get(task.id);
+      if (existing) return existing.done;
 
       setTasks((prev) =>
         prev.map((item) => (item.id === task.id ? { ...item, status: 'processing', error: null } : item)),
       );
-      const buffer = await task.file.arrayBuffer();
-      const req: WorkerRequest = {
-        type: 'process',
-        id: task.id,
-        fileName: task.file.name,
-        buffer,
-        options: opts,
+      const requestId = `${task.id}:${++nextImageRequest.current}`;
+      let resolveDone!: () => void;
+      const done = new Promise<void>((resolve) => {
+        resolveDone = resolve;
+      });
+      const operation = {
+        requestId,
+        done,
+        finish() {
+          pending.delete(task.id);
+          resolveDone();
+        },
       };
-      worker.postMessage(req, [buffer]);
+      pending.set(task.id, operation);
+
+      try {
+        const buffer = await task.file.arrayBuffer();
+        if (pending.get(task.id) === operation) {
+          const req: WorkerRequest = {
+            type: 'process',
+            id: requestId,
+            fileName: task.file.name,
+            buffer,
+            options: opts,
+            index,
+          };
+          worker.postMessage(req, [buffer]);
+        }
+      } catch {
+        if (pending.get(task.id) === operation) {
+          failImageTask(task.id, '無法讀取或送出圖片，請重試');
+          operation.finish();
+        }
+      }
+      return done;
     },
-    [wasmReady],
+    [failImageTask, wasmReady],
   );
 
   const processAll = useCallback(async () => {
-    for (const task of tasks) {
-      await processTask(task, options);
+    if (tasks.length === 0) return;
+    batchCancelRef.current = false;
+    setBatchProgress({ done: 0, total: tasks.length });
+    try {
+      for (let i = 0; i < tasks.length; i++) {
+        if (batchCancelRef.current) break;
+        await processTask(tasks[i], options, i + 1);
+        setBatchProgress({ done: i + 1, total: tasks.length });
+      }
+    } finally {
+      setBatchProgress(null);
+      batchCancelRef.current = false;
     }
   }, [tasks, options, processTask]);
+
+  const cancelBatch = useCallback(() => {
+    batchCancelRef.current = true;
+  }, []);
 
   const removeTask = useCallback((id: string) => {
     setTasks((prev) => {
@@ -596,24 +775,6 @@ export function App() {
             ))}
           </div>
 
-          <div className="sidebar__section">
-            <div className="sidebar__label">即將推出</div>
-            {UPCOMING_MODULES.map((mod) => (
-              <div
-                key={mod.id}
-                className="sidebar-item sidebar-item--soon"
-                aria-disabled="true"
-                title={`${mod.label}（${mod.note}）`}
-              >
-                <span className="sidebar-item__icon">
-                  <ModuleIcon id={mod.id} />
-                </span>
-                <span className="sidebar-item__text">{mod.label}</span>
-                <span className="sidebar-item__tag">{mod.note}</span>
-              </div>
-            ))}
-          </div>
-
           <div className="sidebar__foot">
             <div className="sidebar-trust" title="所有檔案皆於瀏覽器本地 Rust WASM 運算，絕不上傳">
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
@@ -629,8 +790,14 @@ export function App() {
           <main className="main">
             {activeModule === 'svg' ? (
               <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />
+            ) : activeModule === 'favicon' ? (
+              <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />
+            ) : activeModule === 'gif' ? (
+              <GifWorkbench wasmReady={wasmReady} optimize={optimizeGif} />
             ) : activeModule === 'video' ? (
               <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
+            ) : activeModule === 'audio' ? (
+              <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
             ) : (
               <>
         <section className="hero">
@@ -638,6 +805,13 @@ export function App() {
           <p className="hero__desc">
             由純 Rust 編譯的 WebAssembly 核心在瀏覽器背景執行，支援自動剝離 GPS 座標與相機資訊、批次轉為 WebP／JPEG／PNG 與一鍵打包 ZIP，所有檔案全程留在您的裝置內。
           </p>
+          <button
+            type="button"
+            className="btn btn--primary image-picker--mobile"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            選取圖片檔案
+          </button>
         </section>
 
         {wasmError && (
@@ -741,6 +915,122 @@ export function App() {
                   ))}
                 </select>
               </div>
+
+              <div className="field">
+                <label htmlFor="crop-ratio" className="field__label">
+                  智慧置中裁切比例
+                </label>
+                <select
+                  id="crop-ratio"
+                  className="field__input"
+                  value={options.cropRatio}
+                  onChange={(e) =>
+                    setOptions((prev) => ({ ...prev, cropRatio: e.target.value as CropRatio }))
+                  }
+                >
+                  <option value="original">維持原比例</option>
+                  <option value="1:1">1:1（正方形頭像／IG）</option>
+                  <option value="4:3">4:3（標準簡報／相片）</option>
+                  <option value="16:9">16:9（寬螢幕封面）</option>
+                  <option value="3:2">3:2（經典單眼相片）</option>
+                  <option value="9:16">9:16（直式短影音封面）</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <span className="field__label">
+                  旋轉與翻轉
+                  {options.rotate !== 0 || options.flipH || options.flipV
+                    ? `（${options.rotate}°${options.flipH ? ' · 水平翻轉' : ''}${options.flipV ? ' · 垂直翻轉' : ''}）`
+                    : ''}
+                </span>
+                <div className="transform-toolbar" role="group" aria-label="旋轉與翻轉">
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--compact"
+                    onClick={() =>
+                      setOptions((prev) => ({
+                        ...prev,
+                        rotate: (((prev.rotate + 270) % 360) as RotationDeg),
+                      }))
+                    }
+                    title="逆時針旋轉 90°"
+                  >
+                    ↺ 90°
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--compact"
+                    onClick={() =>
+                      setOptions((prev) => ({
+                        ...prev,
+                        rotate: (((prev.rotate + 90) % 360) as RotationDeg),
+                      }))
+                    }
+                    title="順時針旋轉 90°"
+                  >
+                    ↻ 90°
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn--secondary btn--compact ${options.flipH ? 'btn--active' : ''}`}
+                    aria-pressed={options.flipH}
+                    onClick={() => setOptions((prev) => ({ ...prev, flipH: !prev.flipH }))}
+                    title="水平翻轉"
+                  >
+                    ⇄ 水平
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn--secondary btn--compact ${options.flipV ? 'btn--active' : ''}`}
+                    aria-pressed={options.flipV}
+                    onClick={() => setOptions((prev) => ({ ...prev, flipV: !prev.flipV }))}
+                    title="垂直翻轉"
+                  >
+                    ⇅ 垂直
+                  </button>
+                  {(options.rotate !== 0 || options.flipH || options.flipV) && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--compact"
+                      onClick={() =>
+                        setOptions((prev) => ({ ...prev, rotate: 0, flipH: false, flipV: false }))
+                      }
+                    >
+                      重設
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="filename-template" className="field__label">
+                  自訂檔名規則
+                </label>
+                <input
+                  id="filename-template"
+                  type="text"
+                  className="field__input"
+                  value={options.fileNameTemplate}
+                  placeholder="{name}-craft"
+                  onChange={(e) =>
+                    setOptions((prev) => ({ ...prev, fileNameTemplate: e.target.value }))
+                  }
+                />
+                <span className="field__hint">
+                  可用 {'{name}'} {'{width}'} {'{height}'} {'{index}'} · 預覽：
+                  {formatOutputFileName(
+                    'photo.jpg',
+                    options.outputFormat === 'image/jpeg'
+                      ? 'jpg'
+                      : options.outputFormat === 'image/x-icon'
+                        ? 'ico'
+                        : options.outputFormat.replace('image/', ''),
+                    options.fileNameTemplate,
+                    { width: 1280, height: 720, index: 1 },
+                  )}
+                </span>
+              </div>
             </div>
           )}
         </section>
@@ -804,26 +1094,53 @@ export function App() {
                 <button
                   type="button"
                   className="btn btn--primary"
-                  disabled={!wasmReady}
+                  disabled={!wasmReady || batchProgress !== null}
                   onClick={() => void processAll()}
                 >
-                  全部處理（{tasks.length}）
+                  {batchProgress
+                    ? `處理中 ${batchProgress.done}/${batchProgress.total}…`
+                    : `全部處理（${tasks.length}）`}
                 </button>
+                {batchProgress && (
+                  <button type="button" className="btn btn--ghost" onClick={cancelBatch}>
+                    中止
+                  </button>
+                )}
                 {summary.doneCount >= 2 && (
                   <button
                     type="button"
                     className="btn btn--secondary"
-                    disabled={zipping}
+                    disabled={zipping || batchProgress !== null}
                     onClick={() => void downloadBatchZip()}
                   >
                     {zipping ? 'Rust 打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
                   </button>
                 )}
-                <button type="button" className="btn btn--ghost" onClick={clearAll}>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  disabled={batchProgress !== null}
+                  onClick={clearAll}
+                >
                   清空
                 </button>
               </div>
             </div>
+
+            {batchProgress && (
+              <div
+                className="progress-track"
+                role="progressbar"
+                aria-valuenow={Math.round((batchProgress.done / batchProgress.total) * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="progress-track__fill"
+                  style={{ width: `${Math.round((batchProgress.done / batchProgress.total) * 100)}%` }}
+                />
+              </div>
+            )}
 
             <ul className="task-list">
               {tasks.map((task) => {
