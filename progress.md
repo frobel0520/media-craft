@@ -29,7 +29,7 @@
 - [x] 【中】圖片工作台進階編輯（智慧置中裁切比例、90° 旋轉與水平／垂直翻轉、自訂輸出檔名規則、批次進度條與中止鈕）。
 - [x] 【中】圖片批次保留原檔名與失敗後重試已合併（[PR #23](https://github.com/frobel0520/media-craft/pull/23)，合併提交 `d201b75`，[CI 與部署](https://github.com/frobel0520/media-craft/actions/runs/45381455434) 成功），見[圖片批次回復驗收](docs/evidence/image-batch-recovery-20261124.md)；正式站與實體手機待複驗。
 - [x] 【低】Favicon／PWA 圖示組產生器（已合併，見 [圖示驗收](docs/evidence/favicon-pwa-20261123.md)）。
-- [x] 【低】SVG 清理工作台：[正式部署](https://github.com/frobel0520/media-craft/actions/runs/45103253934) 成功，Rust 單元測試與 Clippy 由 CI 通過。2026-11-24 正式站 Chromium（375px、1280px）確認可預覽與下載，輸出可重新解析、保留 viewBox、移除中繼資料及外部引用；預覽 0 外部請求、0 CSP 違規，兩種寬度均無橫向溢出。WASM 由約 74 KB 增為約 94 KB。
+- [x] 【低】SVG 清理工作台：[正式部署](https://github.com/frobel0520/media-craft/actions/runs/45103253934) 成功，Rust 單元測試與 Clippy 由 CI 通過。2026-11-24 正式站 Chromium（375px、1280px）確認可預覽與下載，輸出可重新解析、保留 viewBox、移除中繼資料及外部引用；預覽 0 外部請求、0 CSP 違規，兩種寬度均無橫向溢出。另見[2026-11-23 正式站驗證](docs/evidence/svg-production-20261123.md)，涵蓋腳本與事件屬性清理及單一小檔耗時。WASM 由約 74 KB 增為約 94 KB。
 - [x] 【低】站內 0 成本 SEO 與 AI 搜尋優化（已合併，見 [SEO 驗收](docs/evidence/static-seo-20261123.md)）。
 - [x] 【低】前端補齊自動化單元／元件測試（Vitest）並納入 CI（已合併，見 [Vitest 驗收](docs/evidence/web-vitest-ci-20261123.md)）。
 - [x] 【低】GIF 最佳化已合併（[PR #18](https://github.com/frobel0520/media-craft/pull/18)，合併提交 `52481fa`，[CI 與部署](https://github.com/frobel0520/media-craft/actions/runs/45520788706) 成功），影格、透明與播放時間驗證見 [GIF 驗收](docs/evidence/gif-optimize-20261123.md)；正式環境與實體手機待驗。
