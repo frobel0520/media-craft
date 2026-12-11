@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
-  type PdfInput, type PdfResponse,
+  type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
 } from '../lib/pdf-limits';
 
 type Entry = PdfInput & { id: number };
+type Mode = PdfRequest['type'];
 type Result = { url: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
 
 export function PdfWorkbench() {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [mode, setMode] = useState<Mode>('pages');
+  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], images: [] });
+  const [size, setSize] = useState<PdfImageSize>('a4');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const nextId = useRef(0);
   const operation = useRef<{ worker: Worker; timer: number } | null>(null);
   const resultUrl = result?.url;
+  const images = mode === 'images';
+  const entries = lists[mode];
 
   function stop() {
     const current = operation.current;
@@ -31,7 +36,7 @@ export function PdfWorkbench() {
   }, [resultUrl]);
 
   function update(next: Entry[]) {
-    setEntries(next);
+    setLists((current) => ({ ...current, [mode]: next }));
     setError('');
     setResult(null);
   }
@@ -39,12 +44,13 @@ export function PdfWorkbench() {
   function addFiles(files: File[]) {
     if (!files.length) return;
     const total = [...entries.map(({ file }) => file), ...files];
-    if (files.some((file) => !file.size || !/\.pdf$/i.test(file.name))) {
-      setError('請選取非空白的 .pdf 檔案');
+    const extension = images ? /\.(jpe?g|png)$/i : /\.pdf$/i;
+    if (files.some((file) => !file.size || !extension.test(file.name))) {
+      setError(images ? '請選取非空白的 JPEG 或 PNG 圖片' : '請選取非空白的 .pdf 檔案');
       return;
     }
     if (total.length > PDF_MAX_FILES || total.reduce((sum, file) => sum + file.size, 0) > PDF_MAX_BYTES) {
-      setError('最多 20 份 PDF，合計不得超過 32 MiB');
+      setError('最多 20 個檔案，合計不得超過 32 MiB');
       return;
     }
     update([...entries, ...files.map((file) => ({ file, range: '', id: ++nextId.current }))]);
@@ -83,7 +89,15 @@ export function PdfWorkbench() {
         setResult({ url, pageCount: data.pageCount });
       };
       worker.onerror = worker.onmessageerror = () => fail('PDF 工作程序無法完成，請重試');
-      worker.postMessage(entries.map(({ file, range }) => ({ file, range })));
+      const request: PdfRequest = images
+        ? {
+            type: 'images',
+            files: entries.map(({ file }) => file),
+            size,
+            wasmUrl: new URL(`${import.meta.env.BASE_URL}wasm/media_wasm.wasm`, window.location.href).href,
+          }
+        : { type: 'pages', inputs: entries.map(({ file, range }) => ({ file, range })) };
+      worker.postMessage(request);
     } catch {
       fail('無法啟動 PDF 工作程序，請重試');
     }
@@ -92,31 +106,59 @@ export function PdfWorkbench() {
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">PDF 合併與頁面擷取</h1>
-        <p className="hero__desc">依序合併檔案或擷取指定頁面，PDF 在瀏覽器內處理。</p>
+        <h1 className="hero__title">PDF 工具</h1>
+        <p className="hero__desc">在瀏覽器內合併 PDF、擷取頁面，或把圖片做成 PDF。</p>
       </section>
       <section className="panel" aria-label="PDF 工作台">
         <label className="field">
-          <span className="field__label">選取 PDF</span>
-          <input type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={(event) => {
+          <span className="field__label">處理方式</span>
+          <select className="field__input" value={mode} disabled={busy} onChange={(event) => {
+            setMode(event.currentTarget.value === 'images' ? 'images' : 'pages');
+            setResult(null);
+            setError('');
+          }}>
+            <option value="pages">合併 PDF／擷取頁面</option>
+            <option value="images">圖片轉 PDF</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="field__label">{images ? '選取 JPEG／PNG' : '選取 PDF'}</span>
+          <input key={mode} type="file" accept={images ? '.jpg,.jpeg,.png,image/jpeg,image/png' : '.pdf,application/pdf'} multiple disabled={busy} onChange={(event) => {
             addFiles(Array.from(event.currentTarget.files ?? []));
             event.currentTarget.value = '';
           }} />
         </label>
-        <p className="muted">最多 {PDF_MAX_FILES} 份、合計 32 MiB，輸出最多 {PDF_MAX_OUTPUT_PAGES} 頁。加密檔案與互動表單不支援。</p>
+        {images ? (
+          <>
+            <p className="muted">最多 {PDF_MAX_FILES} 張、合計 32 MiB。單張最多 1,600 萬像素、任一邊最多 8,192 px，總計最多 4,000 萬像素。</p>
+            <label className="field">
+              <span className="field__label">頁面尺寸</span>
+              <select className="field__input" value={size} disabled={busy} onChange={(event) => {
+                setSize(event.currentTarget.value === 'original' ? 'original' : 'a4');
+                setError('');
+                setResult(null);
+              }}>
+                <option value="a4">A4 直式</option>
+                <option value="original">依原圖尺寸（96 dpi）</option>
+              </select>
+            </label>
+          </>
+        ) : (
+          <p className="muted">最多 {PDF_MAX_FILES} 份、合計 32 MiB，輸出最多 {PDF_MAX_OUTPUT_PAGES} 頁。加密檔案與互動表單不支援。</p>
+        )}
         {entries.length > 0 && (
           <>
             <ol className="pdf-file-list" aria-label="PDF 檔案順序">
               {entries.map(({ id, file, range }, index) => (
                 <li key={id}>
                   <strong>{file.name}</strong>
-                  <label className="field">
+                  {!images && <label className="field">
                     <span className="field__label">第 {index + 1} 份的頁碼</span>
                     <input className="field__input" value={range} placeholder="全部頁面（例如 1,3-5）"
                       maxLength={4096} disabled={busy}
                       onChange={(event) => update(entries.map((entry) => entry.id === id
                         ? { ...entry, range: event.target.value } : entry))} />
-                  </label>
+                  </label>}
                   <div className="pdf-file-actions">
                     <button type="button" className="btn btn--secondary" disabled={busy || index === 0}
                       aria-label={`上移第 ${index + 1} 份`} onClick={() => move(index, -1)}>上移</button>
