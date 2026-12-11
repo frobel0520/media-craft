@@ -2,7 +2,7 @@
 
 100% 瀏覽器本地執行的 **Rust + WebAssembly 多媒體工作台**（多媒體微服務中心）——支援圖片壓縮、格式轉換（WebP / JPEG / PNG）、尺寸縮放、隱私雷達（EXIF / GPS / 相機資訊偵測）、無損二進位去 EXIF 與批次打包下載 ZIP。
 
-所有處理皆在您的裝置瀏覽器背景（Web Worker + Rust WASM）完成，HTML 嚴格鎖定 `connect-src 'self'` CSP，**檔案絕不上傳至任何外部伺服器**。
+所有處理皆在瀏覽器內完成，HTML 的 CSP 限制為 `connect-src 'self'`，**檔案不會上傳**。
 
 ## 架構概覽
 
@@ -16,6 +16,7 @@
   - 編譯為極輕量 `wasm32-unknown-unknown`（~47 KB）供瀏覽器直接載入。
 - **`web/`**（Vite + React + TypeScript）：
   - Web Worker 非同步執行 Rust WASM + 硬體加速 `OffscreenCanvas` 圖片壓縮與轉檔。
+  - PDF 工作台可排列輸入檔案、指定每份的頁碼，並由專用 Worker 合併為一份 PDF 或從單檔擷取頁面。
   - Before / After 左右拉桿對比、深淺色雙主題、375px 手機與 1280px 桌面響應式版面。
 
 ## 本機開發與建置

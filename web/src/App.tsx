@@ -3,6 +3,7 @@ import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { GifWorkbench } from './components/GifWorkbench';
+import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { formatBytes, formatSavings } from './lib/format';
@@ -30,7 +31,7 @@ const MAX_WIDTH_PRESETS = [
   { label: '最大 800 px', value: 800 },
 ];
 
-type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio';
+type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf';
 
 const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
@@ -39,6 +40,7 @@ const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
   { id: 'gif', label: 'GIF / 動圖最佳化', title: 'GIF 最佳化' },
   { id: 'audio', label: '音訊剪輯與轉檔', title: '音訊剪輯' },
+  { id: 'pdf', label: 'PDF 合併與頁面擷取', title: 'PDF 工具' },
 ];
 
 function ModuleIcon({ id }: { id: ModuleId }) {
@@ -79,6 +81,12 @@ function ModuleIcon({ id }: { id: ModuleId }) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="3" />
           <path d="m10 9 5 3-5 3V9Z" />
+        </svg>
+      );
+    case 'pdf':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" />
         </svg>
       );
     case 'audio':
@@ -776,7 +784,7 @@ export function App() {
           </div>
 
           <div className="sidebar__foot">
-            <div className="sidebar-trust" title="所有檔案皆於瀏覽器本地 Rust WASM 運算，絕不上傳">
+            <div className="sidebar-trust" title="所有檔案皆於瀏覽器本地處理，絕不上傳">
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
               <div className="sidebar-trust__body">
                 <strong>100% 本地離線</strong>
@@ -798,6 +806,8 @@ export function App() {
               <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
             ) : activeModule === 'audio' ? (
               <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
+            ) : activeModule === 'pdf' ? (
+              <PdfWorkbench />
             ) : (
               <>
         <section className="hero">
