@@ -17,6 +17,7 @@
 - **`web/`**（Vite + React + TypeScript）：
   - Web Worker 非同步執行 Rust WASM + 硬體加速 `OffscreenCanvas` 圖片壓縮與轉檔。
   - PDF 工作台可排列輸入檔案、指定每份的頁碼，並由專用 Worker 合併為一份 PDF 或從單檔擷取頁面。
+  - 圖片轉 PDF 可排列 JPEG／PNG，每張輸出一頁，使用 A4 直式或依原圖尺寸，全程在相同 Worker 處理。
   - Before / After 左右拉桿對比、深淺色雙主題、375px 手機與 1280px 桌面響應式版面。
 
 ## 本機開發與建置

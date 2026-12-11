@@ -40,7 +40,7 @@ const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
   { id: 'gif', label: 'GIF / 動圖最佳化', title: 'GIF 最佳化' },
   { id: 'audio', label: '音訊剪輯與轉檔', title: '音訊剪輯' },
-  { id: 'pdf', label: 'PDF 合併與頁面擷取', title: 'PDF 工具' },
+  { id: 'pdf', label: 'PDF 工具', title: 'PDF 工具' },
 ];
 
 function ModuleIcon({ id }: { id: ModuleId }) {
