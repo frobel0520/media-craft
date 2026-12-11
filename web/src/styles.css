@@ -1285,3 +1285,20 @@ input[type='range']::-moz-range-thumb {
   margin: 12px 0 0;
   line-height: 1.6;
 }
+
+.pdf-file-list {
+  display: grid;
+  gap: 1rem;
+  padding-inline-start: 1.5rem;
+}
+
+.pdf-file-list li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pdf-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

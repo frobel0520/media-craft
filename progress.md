@@ -4,6 +4,8 @@
 
 ## 現況
 
+- PDF 合併與頁面擷取已在功能分支完成，可調整來源順序、設定頁碼並下載。以合成檔通過本機 1280px／375px Chromium、22 項前端測試與建置。正式站待合併後驗收。[設計與限制](docs/03-system-design.md#pdf-合併與頁面擷取)
+
 - **線上正式站**：https://media-craft.pages.dev（100% 純靜態 Cloudflare Pages，無 Pages Functions middleware，享免費無上限靜態請求與頻寬；由 Harbor 監控在線健康燈號、CI 狀態與開發進度）。
 - **核心引擎（Rust + WebAssembly）**：
   - `crates/media-core`（`#![forbid(unsafe_code)]`，零外部相依，`cargo test` **11/11**、`cargo clippy -- -D warnings` **0 警告**）：
