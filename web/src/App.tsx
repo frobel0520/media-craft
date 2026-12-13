@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
+import { WatermarkWorkbench } from './components/WatermarkWorkbench';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
@@ -31,12 +32,13 @@ const MAX_WIDTH_PRESETS = [
   { label: '最大 800 px', value: 800 },
 ];
 
-type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf';
+type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf' | 'watermark';
 
 const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
   { id: 'video', label: '影片轉檔', title: '影片轉檔' },
   { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
+  { id: 'watermark', label: '圖片浮水印', title: '圖片浮水印' },
   { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
   { id: 'gif', label: 'GIF / 動圖最佳化', title: 'GIF 最佳化' },
   { id: 'audio', label: '音訊剪輯與轉檔', title: '音訊剪輯' },
@@ -65,6 +67,13 @@ function ModuleIcon({ id }: { id: ModuleId }) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3 4 9l8 6 8-6-8-6Z" />
           <path d="m4 15 8 6 8-6" />
+        </svg>
+      );
+    case 'watermark':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M8 15h8M12 8v7" />
         </svg>
       );
     case 'favicon':
@@ -798,6 +807,8 @@ export function App() {
           <main className="main">
             {activeModule === 'svg' ? (
               <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />
+            ) : activeModule === 'watermark' ? (
+              <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />
             ) : activeModule === 'favicon' ? (
               <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />
             ) : activeModule === 'gif' ? (
