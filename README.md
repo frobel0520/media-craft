@@ -1,6 +1,6 @@
 # media-craft
 
-100% 瀏覽器本地執行的 **Rust + WebAssembly 多媒體工作台**（多媒體微服務中心）——支援圖片壓縮、格式轉換（WebP / JPEG / PNG）、尺寸縮放、隱私雷達（EXIF / GPS / 相機資訊偵測）、無損二進位去 EXIF 與批次打包下載 ZIP。
+100% 瀏覽器本地執行的 **Rust + WebAssembly 多媒體工作台**（多媒體微服務中心）——支援圖片壓縮、格式轉換（WebP / JPEG / PNG）、尺寸縮放、隱私雷達（EXIF / GPS / 相機資訊偵測）、無損二進位去 EXIF 與批次打包下載 ZIP；另有圖片修整、圖片浮水印、SVG 清理、Favicon／PWA 圖示、GIF 最佳化、影片轉檔、音訊剪輯與 PDF 工具。
 
 所有處理皆在瀏覽器內完成，HTML 的 CSP 限制為 `connect-src 'self'`，**檔案不會上傳**。
 
@@ -12,13 +12,18 @@
   - 無損二進位中繼資料剝離（JPEG / PNG / WebP，0% 重新編碼畫質損失）。
   - 零相依 ZIP 封裝器（IEEE 802.3 CRC-32）。
   - SVG 安全清理與最佳化（移除腳本、事件屬性、外部引用、DOCTYPE／實體、註解與編輯器資料，保留 viewBox）。
+  - GIF 容器無損最佳化（移除註解延伸區塊、壓縮子區塊框架，影格資料維持原本的 LZW 編碼）。
+  - ICO 封裝（由 PNG 產生 `favicon.ico`）與 16-bit PCM WAV 編碼。
 - **`crates/media-wasm`**：
-  - 編譯為極輕量 `wasm32-unknown-unknown`（~47 KB）供瀏覽器直接載入。
+  - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-13 release 建置實測 95,497 bytes，約 93 KiB）供瀏覽器直接載入。
 - **`web/`**（Vite + React + TypeScript）：
   - Web Worker 非同步執行 Rust WASM + 硬體加速 `OffscreenCanvas` 圖片壓縮與轉檔。
   - 圖片修整工作台支援液化推移、仿製筆刷、手繪遮罩清除小物件，以及本機 PNG 匯出。
   - PDF 工作台可排列輸入檔案、指定每份的頁碼，並由專用 Worker 合併為一份 PDF 或從單檔擷取頁面。
   - 圖片轉 PDF 可排列 JPEG／PNG，每張輸出一頁，使用 A4 直式或依原圖尺寸，全程在相同 Worker 處理。
+  - 圖片浮水印可批次替 JPEG、PNG、WebP 加上文字浮水印（單一位置或斜向平鋪），輸出移除原始 EXIF 與 GPS。
+  - Favicon／PWA 圖示由一張圖片產生 `favicon.ico`、`icon-192.png`、`icon-512.png`，可個別或打包 ZIP 下載。
+  - GIF 最佳化保留影格、速度、循環及透明度；影片轉檔支援 MP4／WebM 輸出、抽出 WAV 音訊與時間軸截圖；音訊剪輯可試聽後匯出 WAV 片段。
   - Before / After 左右拉桿對比、深淺色雙主題、375px 手機與 1280px 桌面響應式版面。
 
 ## 本機開發與建置
