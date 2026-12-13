@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
@@ -22,6 +22,7 @@ import type {
 } from './types';
 
 const GIF_WORKER_TIMEOUT_MS = 30_000;
+const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const MAX_WIDTH_PRESETS = [
   { label: '維持原尺寸', value: 0 },
@@ -31,10 +32,11 @@ const MAX_WIDTH_PRESETS = [
   { label: '最大 800 px', value: 800 },
 ];
 
-type ModuleId = 'image' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf';
+type ModuleId = 'image' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf';
 
 const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
+  { id: 'retouch', label: '圖片修整', title: '圖片修整' },
   { id: 'video', label: '影片轉檔', title: '影片轉檔' },
   { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
   { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
@@ -51,6 +53,12 @@ function ModuleIcon({ id }: { id: ModuleId }) {
           <rect x="3" y="4" width="18" height="16" rx="3" />
           <circle cx="8.5" cy="9.5" r="1.5" />
           <path d="m21 15-4.5-4.5L9 18" />
+        </svg>
+      );
+    case 'retouch':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m3 21 4-1 13-13a2.1 2.1 0 0 0-3-3L4 17zM14 7l3 3M3 21h8" />
         </svg>
       );
     case 'video':
@@ -808,6 +816,8 @@ export function App() {
               <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
             ) : activeModule === 'pdf' ? (
               <PdfWorkbench />
+            ) : activeModule === 'retouch' ? (
+              <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>
             ) : (
               <>
         <section className="hero">
