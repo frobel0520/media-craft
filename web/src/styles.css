@@ -1423,3 +1423,18 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--border);
   background: repeating-conic-gradient(var(--border) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
 }
+
+.cutout-panel { min-width: 0; }
+.cutout-canvas:not([hidden]) {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: 1rem auto;
+  background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+  border-radius: var(--radius-md);
+}
+
+.cutout-canvas[data-editing='true'] {
+  cursor: crosshair;
+  touch-action: none;
+}

@@ -4,6 +4,8 @@
 
 ## 現況
 
+- 圖片去背功能分支已完成本機主體分離、擦除／還原筆刷與透明 PNG 輸出。合成圖已通過 375 px 觸控模擬和 1280 px 滑鼠驗收，正式站與手機實機待驗。[模型與限制](docs/03-system-design.md#圖片去背)
+
 - 圖片修整、批次文字浮水印、PDF 合併與擷取、圖片轉 PDF 已上線。12/14 以合成檔在正式站 375 px 觸控模擬與 1280 px 滑鼠驗收通過，手機實機待驗。[下載與內容讀回](docs/evidence/media-live-20261214.md)
 
 - **線上正式站**：https://media-craft.pages.dev（100% 純靜態 Cloudflare Pages，無 Pages Functions middleware，享免費無上限靜態請求與頻寬；由 Harbor 監控在線健康燈號、CI 狀態與開發進度）。

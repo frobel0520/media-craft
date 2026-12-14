@@ -83,3 +83,11 @@
 - 在主執行緒用 Canvas 逐張解碼 JPEG／PNG／WebP，依照片方向繪製後加上文字浮水印，再依原格式重新編碼（JPEG、WebP 品質 0.92；瀏覽器不支援 WebP 編碼時改輸出 PNG）。重新編碼不帶入來源 EXIF 與 GPS。不新增依賴，也不新增 Worker。
 - 位置可選九宮格或斜向（-30°）平鋪。字級以短邊百分比計算（1–20%，最小 8 px），平鋪最多 400 份。文字最多 80 字，控制字元會換成空白。
 - 預覽畫布最長邊 1,200 px。最多 20 張、合計 32 MiB，單張最多 2,400 萬像素且每邊不超過 8,192 px。任一張失敗就停止並顯示檔名。多張時以既有 WASM ZIP 打包，同名輸出自動加序號。
+
+## 圖片去背
+
+- 圖片輸入沿用修整工具的檔案、像素上限和照片方向處理。JPEG／PNG／WebP 最大 20 MiB，單邊不超過 8,192 px，總計不超過 2,400 萬像素。預覽和透明 PNG 最長邊 2,048 px。支援 WASM SIMD 的瀏覽器以單執行緒 Worker 推論，取消或逾時 90 秒即終止。
+- 使用 [U²-Net 小型模型](https://github.com/xuebinqin/U-2-Net)（Apache-2.0），[rembg 提供的 ONNX 檔](https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx) 與上游 MD5 一致，SHA-256 為 `309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8`。模型隨原始碼固定版本，授權見 web/public/licenses/U2Net.txt。
+- [ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1) 採 MIT，授權見 web/public/licenses/onnxruntime.txt 及[第三方聲明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)。鎖定 npm 版本和完整性，僅載入 WASM 後端。模型 4,574,861 bytes、引擎 14,848,852 bytes，點擊去背才讀取同源靜態資源，兩者各低於 Pages 的 25 MiB 單檔上限。沿用既有 CSP，無外部推論 API 或執行期模型網址輸入。
+- 320×320 RGB 推論產生柔邊遮罩，濾除兩端低信心水平的殘影。以遮罩乘上原始透明度，保留原有透明區。可切換原圖並手動擦除或還原，復原記錄最多 10 筆、48 MiB。模型偏向顯著主體，細髮、半透明材質或多個主體需檢查邊緣。
+- 本機 Chromium 154 正式版建置，640×480 合成杯子在 375 px 深色觸控模擬與 1280 px 淺色滑鼠各一次，按下去背至結果約 2.9 秒。下載 PNG 保持 640×480，杯身中心不透明、背景與杯把內部透明。另測來源帶透明孔洞、兩支筆刷、復原、取消重試、錯誤檔和同源 GET。正式站、實機和自然照片品質待驗。
