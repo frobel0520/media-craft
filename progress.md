@@ -1,13 +1,10 @@
 # media-craft Progress
 
-更新：2026-12-11（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
+更新：2026-12-14（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
 
 ## 現況
 
-- 圖片修整功能分支加入液化、仿製與物件清除。以合成圖通過 375 px 觸控模擬、1280 px 滑鼠與 29 項前端測試。正式站與手機實機待驗。[設計與驗收](docs/03-system-design.md#圖片修整)
-- PDF 合併與頁面擷取已在功能分支完成，可調整來源順序、設定頁碼並下載。以合成檔通過本機 1280px／375px Chromium、22 項前端測試與建置。正式站待合併後驗收。[設計與限制](docs/03-system-design.md#pdf-工具)
-- 圖片轉 PDF 接續 PDF 工作台分支，可調整 JPEG／PNG 順序並匯出 A4 或原圖尺寸。沿用 PDF Worker，正式站與手機實機待驗。[設計與限制](docs/03-system-design.md#圖片轉-pdf)
-- 圖片浮水印在功能分支完成：批次替 JPEG／PNG／WebP 加文字浮水印（九宮格或斜向平鋪，可調顏色、字級、不透明度），單張或 ZIP 下載。本機 35 項前端測試（與圖片修整合併後）、建置與 1280px／375px Chromium 通過；正式站與手機實機待驗。[設計與限制](docs/03-system-design.md#圖片浮水印)
+- 圖片修整、批次文字浮水印、PDF 合併與擷取、圖片轉 PDF 已上線。12/14 以合成檔在正式站 375 px 觸控模擬與 1280 px 滑鼠驗收通過，手機實機待驗。[下載與內容讀回](docs/evidence/media-live-20261214.md)
 
 - **線上正式站**：https://media-craft.pages.dev（100% 純靜態 Cloudflare Pages，無 Pages Functions middleware，享免費無上限靜態請求與頻寬；由 Harbor 監控在線健康燈號、CI 狀態與開發進度）。
 - **核心引擎（Rust + WebAssembly）**：
