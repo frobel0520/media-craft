@@ -4,6 +4,8 @@
 
 所有處理皆在瀏覽器內完成，HTML 的 CSP 限制為 `connect-src 'self'`，**檔案不會上傳**。
 
+**圖片去背**：選擇 JPEG、PNG 或 WebP，按「自動去背」後可手動擦除或還原邊緣，下載透明 PNG。第一次執行時才從本站載入模型與推論引擎。[使用限制與模型來源](docs/03-system-design.md#圖片去背)
+
 ## 架構概覽
 
 - **`crates/media-core`**（`#![forbid(unsafe_code)]`，零外部相依）：

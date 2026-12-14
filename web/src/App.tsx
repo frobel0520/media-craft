@@ -23,6 +23,7 @@ import type {
 } from './types';
 
 const GIF_WORKER_TIMEOUT_MS = 30_000;
+const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const MAX_WIDTH_PRESETS = [
@@ -33,10 +34,11 @@ const MAX_WIDTH_PRESETS = [
   { label: '最大 800 px', value: 800 },
 ];
 
-type ModuleId = 'image' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf' | 'watermark';
+type ModuleId = 'image' | 'cutout' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf' | 'watermark';
 
 const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
+  { id: 'cutout', label: '圖片去背', title: '圖片去背' },
   { id: 'retouch', label: '圖片修整', title: '圖片修整' },
   { id: 'video', label: '影片轉檔', title: '影片轉檔' },
   { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
@@ -55,6 +57,13 @@ function ModuleIcon({ id }: { id: ModuleId }) {
           <rect x="3" y="4" width="18" height="16" rx="3" />
           <circle cx="8.5" cy="9.5" r="1.5" />
           <path d="m21 15-4.5-4.5L9 18" />
+        </svg>
+      );
+    case 'cutout':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" strokeDasharray="4 2" />
+          <circle cx="12" cy="12" r="5" />
         </svg>
       );
     case 'retouch':
@@ -827,6 +836,8 @@ export function App() {
               <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
             ) : activeModule === 'pdf' ? (
               <PdfWorkbench />
+            ) : activeModule === 'cutout' ? (
+              <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>
             ) : activeModule === 'retouch' ? (
               <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>
             ) : (
