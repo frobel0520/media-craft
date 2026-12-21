@@ -1,0 +1,420 @@
+import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
+import {
+  MAX_GIF_FRAMES,
+  type VideoOutputFormatId,
+  type VideoRotation,
+  computeOutputDimensions,
+  drawTransformedFrame,
+  getVideoFormatSpec,
+  normalizeTrimRange,
+  pickVideoFormatMime,
+  sliceAudioToInterleavedPcm16,
+} from './video-compress';
+
+export interface VideoRunResult {
+  url: string;
+  fileName: string;
+  byteLength: number;
+  mimeType: string;
+  durationMs: number;
+  outputWidth?: number;
+  outputHeight?: number;
+}
+
+export interface TranscodeRequest {
+  videoUrl: string;
+  baseName: string;
+  formatId: VideoOutputFormatId;
+  maxWidth: number;
+  fps: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond: number;
+  keepAudio: boolean;
+  speed: number;
+  trimStartSec: number;
+  trimEndSec: number;
+  rotation: VideoRotation;
+  flipH: boolean;
+  flipV: boolean;
+  onProgress: (percent: number) => void;
+  registerAbort: (abortFn: () => void) => void;
+}
+
+export interface GifConvertRequest {
+  videoUrl: string;
+  baseName: string;
+  maxWidth: number;
+  fps: number;
+  speed: number;
+  trimStartSec: number;
+  trimEndSec: number;
+  rotation: VideoRotation;
+  flipH: boolean;
+  flipV: boolean;
+  onProgress: (percent: number) => void;
+  registerAbort: (abortFn: () => void) => void;
+}
+
+export interface ExtractWavRequest {
+  file: File;
+  baseName: string;
+  trimStartSec: number;
+  trimEndSec: number;
+  durationSec: number;
+  encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
+  onProgress: (percent: number) => void;
+}
+
+export interface SnapshotRequest {
+  videoEl: HTMLVideoElement;
+  baseName: string;
+  format: 'image/webp' | 'image/png' | 'image/jpeg';
+  rotation: VideoRotation;
+  flipH: boolean;
+  flipV: boolean;
+}
+
+function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
+  return new Promise((resolve, reject) => {
+    video.onloadedmetadata = () => resolve();
+    video.onerror = () => reject(new Error('無法解碼此影片檔案，瀏覽器可能不支援此容器或編碼格式'));
+  });
+}
+
+function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (Math.abs(video.currentTime - timeSec) < 0.01) {
+      resolve();
+      return;
+    }
+    const onSeeked = () => {
+      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('error', onError);
+      resolve();
+    };
+    const onError = () => {
+      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('error', onError);
+      reject(new Error('影片跳轉時間軸失敗'));
+    };
+    video.addEventListener('seeked', onSeeked);
+    video.addEventListener('error', onError);
+    video.currentTime = timeSec;
+  });
+}
+
+export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRunResult | null> {
+  const spec = getVideoFormatSpec(req.formatId);
+  const mime = pickVideoFormatMime(req.formatId);
+  if (!mime) {
+    throw new Error(`目前瀏覽器不支援本地 ${spec.shortLabel} 編碼，請改選其他輸出格式`);
+  }
+
+  const startTime = performance.now();
+  const hiddenVideo = document.createElement('video');
+  hiddenVideo.src = req.videoUrl;
+  hiddenVideo.muted = !req.keepAudio;
+  hiddenVideo.playsInline = true;
+  hiddenVideo.crossOrigin = 'anonymous';
+
+  let rafId = 0;
+  let audioCtx: AudioContext | null = null;
+  let recorder: MediaRecorder | null = null;
+  let cancelled = false;
+  let stopping = false;
+
+  const cleanup = () => {
+    cancelAnimationFrame(rafId);
+    hiddenVideo.pause();
+    hiddenVideo.src = '';
+    if (audioCtx) {
+      void audioCtx.close();
+      audioCtx = null;
+    }
+  };
+
+  req.registerAbort(() => {
+    cancelled = true;
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.stop();
+    }
+    cleanup();
+  });
+
+  try {
+    await loadVideoMetadata(hiddenVideo);
+    if (cancelled) return null;
+
+    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : 0;
+    const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
+    const { width: targetW, height: targetH } = computeOutputDimensions(
+      hiddenVideo.videoWidth,
+      hiddenVideo.videoHeight,
+      req.maxWidth,
+      req.rotation,
+    );
+
+    if (trim.startSec > 0.01) {
+      await seekVideo(hiddenVideo, trim.startSec);
+      if (cancelled) return null;
+    }
+
+    hiddenVideo.playbackRate = req.speed;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+
+    const stream = canvas.captureStream(req.fps);
+    if (req.keepAudio) {
+      try {
+        audioCtx = new AudioContext();
+        const source = audioCtx.createMediaElementSource(hiddenVideo);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        for (const track of dest.stream.getAudioTracks()) {
+          stream.addTrack(track);
+        }
+      } catch {
+        // Video may have no audio track; continue video-only
+      }
+    }
+
+    const recorderOptions: MediaRecorderOptions = {
+      mimeType: mime,
+      videoBitsPerSecond: req.videoBitsPerSecond,
+    };
+    if (req.keepAudio && req.audioBitsPerSecond > 0) {
+      recorderOptions.audioBitsPerSecond = req.audioBitsPerSecond;
+    }
+
+    const chunks: Blob[] = [];
+    recorder = new MediaRecorder(stream, recorderOptions);
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise<Blob>((resolve, reject) => {
+      if (!recorder) return reject(new Error('MediaRecorder 初始化失敗'));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: spec.blobMime }));
+      recorder.onerror = () => reject(new Error('影片轉檔過程中發生編碼錯誤'));
+    });
+
+    const stopRecording = () => {
+      if (stopping) return;
+      stopping = true;
+      req.onProgress(100);
+      hiddenVideo.pause();
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.stop();
+      }
+    };
+
+    const drawLoop = () => {
+      if (cancelled || stopping) return;
+      drawTransformedFrame(ctx, hiddenVideo, targetW, targetH, req.rotation, req.flipH, req.flipV);
+
+      if (trim.clipDurationSec > 0) {
+        const elapsed = Math.max(0, hiddenVideo.currentTime - trim.startSec);
+        req.onProgress(Math.min(99, Math.round((elapsed / trim.clipDurationSec) * 100)));
+      }
+
+      if (trim.endSec > 0 && hiddenVideo.currentTime >= trim.endSec - 0.03) {
+        stopRecording();
+        return;
+      }
+
+      if (!hiddenVideo.paused && !hiddenVideo.ended) {
+        rafId = requestAnimationFrame(drawLoop);
+      }
+    };
+
+    recorder.start(250);
+    hiddenVideo.onended = () => stopRecording();
+
+    await hiddenVideo.play();
+    drawLoop();
+
+    const outBlob = await donePromise;
+    if (cancelled) return null;
+
+    return {
+      url: URL.createObjectURL(outBlob),
+      fileName: `${req.baseName}-craft.${spec.extension}`,
+      byteLength: outBlob.size,
+      mimeType: spec.blobMime,
+      durationMs: Math.max(1, Math.round(performance.now() - startTime)),
+      outputWidth: targetW,
+      outputHeight: targetH,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunResult | null> {
+  const startTime = performance.now();
+  const hiddenVideo = document.createElement('video');
+  hiddenVideo.src = req.videoUrl;
+  hiddenVideo.muted = true;
+  hiddenVideo.playsInline = true;
+  hiddenVideo.crossOrigin = 'anonymous';
+
+  let cancelled = false;
+  const cleanup = () => {
+    hiddenVideo.pause();
+    hiddenVideo.src = '';
+  };
+
+  req.registerAbort(() => {
+    cancelled = true;
+    cleanup();
+  });
+
+  try {
+    await loadVideoMetadata(hiddenVideo);
+    if (cancelled) return null;
+
+    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : 0;
+    const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
+    if (trim.clipDurationSec <= 0) {
+      throw new Error('無法讀取影片長度，請確認檔案可正常播放');
+    }
+
+    const { width, height } = computeOutputDimensions(
+      hiddenVideo.videoWidth,
+      hiddenVideo.videoHeight,
+      req.maxWidth,
+      req.rotation,
+    );
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+
+    const outputDuration = Math.max(0.2, trim.clipDurationSec / req.speed);
+    const desiredFrames = Math.max(1, Math.round(outputDuration * req.fps));
+    const frameCount = Math.min(MAX_GIF_FRAMES, desiredFrames);
+    const delayCs = Math.max(2, Math.round((outputDuration / frameCount) * 100));
+
+    const frames: GifFrameInput[] = [];
+    for (let i = 0; i < frameCount; i++) {
+      if (cancelled) return null;
+      const ratio = frameCount === 1 ? 0 : i / (frameCount - 1);
+      const sampleTime = Math.min(
+        Math.max(0, duration - 0.02),
+        trim.startSec + ratio * trim.clipDurationSec,
+      );
+      await seekVideo(hiddenVideo, sampleTime);
+      if (cancelled) return null;
+
+      drawTransformedFrame(ctx, hiddenVideo, width, height, req.rotation, req.flipH, req.flipV);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      frames.push({ rgba: imageData.data, delayCs });
+      req.onProgress(Math.min(90, Math.round(((i + 1) / frameCount) * 90)));
+    }
+
+    if (cancelled) return null;
+    req.onProgress(95);
+    const gifBytes = encodeAnimatedGif(width, height, frames);
+    const gifBuffer = gifBytes.buffer.slice(
+      gifBytes.byteOffset,
+      gifBytes.byteOffset + gifBytes.byteLength,
+    ) as ArrayBuffer;
+    const blob = new Blob([gifBuffer], { type: 'image/gif' });
+    req.onProgress(100);
+
+    return {
+      url: URL.createObjectURL(blob),
+      fileName: `${req.baseName}-craft.gif`,
+      byteLength: blob.size,
+      mimeType: 'image/gif',
+      durationMs: Math.max(1, Math.round(performance.now() - startTime)),
+      outputWidth: width,
+      outputHeight: height,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunResult> {
+  const startTime = performance.now();
+  const audioCtx = new AudioContext();
+  try {
+    req.onProgress(20);
+    const arrayBuf = await req.file.arrayBuffer();
+    req.onProgress(45);
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    const channels = Math.min(2, audioBuf.numberOfChannels);
+    const channelData = Array.from({ length: channels }, (_, ch) => audioBuf.getChannelData(ch));
+
+    const totalSec = req.durationSec > 0 ? req.durationSec : audioBuf.duration;
+    const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, totalSec);
+    const pcm = sliceAudioToInterleavedPcm16(
+      channelData,
+      audioBuf.sampleRate,
+      trim.startSec,
+      trim.endSec,
+    );
+    if (pcm.length === 0) {
+      throw new Error('選取的時間區間沒有可抽離的音訊資料');
+    }
+
+    req.onProgress(80);
+    const wavBuffer = await req.encodeWav(pcm.buffer as ArrayBuffer, audioBuf.sampleRate, channels);
+    const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+    req.onProgress(100);
+
+    return {
+      url: URL.createObjectURL(wavBlob),
+      fileName: `${req.baseName}-audio.wav`,
+      byteLength: wavBlob.size,
+      mimeType: 'audio/wav',
+      durationMs: Math.max(1, Math.round(performance.now() - startTime)),
+    };
+  } finally {
+    void audioCtx.close();
+  }
+}
+
+export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult> {
+  const startTime = performance.now();
+  const srcW = req.videoEl.videoWidth;
+  const srcH = req.videoEl.videoHeight;
+  if (!srcW || !srcH) {
+    throw new Error('請等待影片載入完成後再擷取封面');
+  }
+
+  const { width, height } = computeOutputDimensions(srcW, srcH, 0, req.rotation);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+
+  drawTransformedFrame(ctx, req.videoEl, width, height, req.rotation, req.flipH, req.flipV);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('擷取封面失敗'))),
+      req.format,
+      req.format === 'image/png' ? undefined : 0.92,
+    );
+  });
+  const ext = req.format === 'image/png' ? 'png' : req.format === 'image/jpeg' ? 'jpg' : 'webp';
+
+  return {
+    url: URL.createObjectURL(blob),
+    fileName: `${req.baseName}-frame.${ext}`,
+    byteLength: blob.size,
+    mimeType: req.format,
+    durationMs: Math.max(1, Math.round(performance.now() - startTime)),
+    outputWidth: width,
+    outputHeight: height,
+  };
+}

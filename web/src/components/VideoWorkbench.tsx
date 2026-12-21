@@ -1,8 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatBytes } from '../lib/format';
+import { formatBytes, formatSavings } from '../lib/format';
+import {
+  BITRATE_PRESETS,
+  COMPRESSION_PERCENT_PRESETS,
+  MAX_GIF_FRAMES,
+  MAX_TARGET_PERCENT,
+  MIN_TARGET_PERCENT,
+  VIDEO_FPS_PRESETS,
+  VIDEO_INPUT_ACCEPT,
+  VIDEO_OUTPUT_FORMATS,
+  VIDEO_RES_PRESETS,
+  VIDEO_SPEED_PRESETS,
+  type CompressionMode,
+  type VideoOutputFormatId,
+  type VideoRotation,
+  computeCompressionPlan,
+  formatDuration,
+  formatTimestamp,
+  getDefaultSupportedFormat,
+  getVideoFormatSpec,
+  normalizeTrimRange,
+  pickVideoFormatMime,
+} from '../lib/video-compress';
+import {
+  type VideoRunResult,
+  runExtractWav,
+  runSnapshot,
+  runVideoToGif,
+  runVideoTranscode,
+} from '../lib/video-runner';
 
-type VideoMode = 'transcode' | 'extract-wav' | 'snapshot';
-type VideoOutputFormat = 'video/webm' | 'video/mp4';
+type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
 type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
 
 interface VideoWorkbenchProps {
@@ -10,53 +38,47 @@ interface VideoWorkbenchProps {
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
 }
 
-interface VideoResult {
-  url: string;
-  fileName: string;
-  byteLength: number;
-  mimeType: string;
-  durationMs: number;
-}
+const GIF_WIDTH_PRESETS = [
+  { label: '寬 ≤ 320 px（輕量動圖）', value: 320 },
+  { label: '寬 ≤ 480 px（標準）', value: 480 },
+  { label: '寬 ≤ 640 px（清晰）', value: 640 },
+] as const;
 
-const VIDEO_RES_PRESETS = [
-  { label: '維持原解析度', value: 0 },
-  { label: '最大 1080p（寬 ≤ 1920）', value: 1920 },
-  { label: '最大 720p（寬 ≤ 1280）', value: 1280 },
-  { label: '最大 480p（寬 ≤ 854）', value: 854 },
-];
-
-const BITRATE_PRESETS = [
-  { label: '高畫質（6 Mbps）', value: 6_000_000 },
-  { label: '標準（3 Mbps）', value: 3_000_000 },
-  { label: '輕量（1.5 Mbps）', value: 1_500_000 },
-];
-
-function pickRecorderMime(target: VideoOutputFormat): string | null {
-  if (typeof MediaRecorder === 'undefined') return null;
-  const candidates =
-    target === 'video/mp4'
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=h264,aac', 'video/mp4']
-      : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm'];
-  for (const mime of candidates) {
-    if (MediaRecorder.isTypeSupported(mime)) return mime;
-  }
-  return null;
-}
-
-function formatDuration(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
+const GIF_FPS_PRESETS = [
+  { label: '5 fps（極省體積）', value: 5 },
+  { label: '8 fps（平衡）', value: 8 },
+  { label: '10 fps（流暢）', value: 10 },
+  { label: '12 fps（高流暢）', value: 12 },
+] as const;
 
 export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
+  const formatSupport = useMemo(() => {
+    const map = new Map<VideoOutputFormatId, boolean>();
+    for (const spec of VIDEO_OUTPUT_FORMATS) {
+      map.set(spec.id, pickVideoFormatMime(spec.id) !== null);
+    }
+    return map;
+  }, []);
+
   const [mode, setMode] = useState<VideoMode>('transcode');
-  const [videoFormat, setVideoFormat] = useState<VideoOutputFormat>('video/webm');
+  const [formatId, setFormatId] = useState<VideoOutputFormatId>(() => getDefaultSupportedFormat());
+  const [compressionMode, setCompressionMode] = useState<CompressionMode>('percent');
+  const [targetPercent, setTargetPercent] = useState<number>(60);
+  const [manualBitrate, setManualBitrate] = useState<number>(3_000_000);
   const [maxWidth, setMaxWidth] = useState<number>(1280);
-  const [bitrate, setBitrate] = useState<number>(3_000_000);
+  const [fps, setFps] = useState<number>(30);
+  const [speed, setSpeed] = useState<number>(1);
   const [keepAudio, setKeepAudio] = useState<boolean>(true);
+
+  const [gifMaxWidth, setGifMaxWidth] = useState<number>(480);
+  const [gifFps, setGifFps] = useState<number>(8);
   const [snapshotFormat, setSnapshotFormat] = useState<SnapshotFormat>('image/webp');
+
+  const [trimStart, setTrimStart] = useState<number>(0);
+  const [trimEnd, setTrimEnd] = useState<number>(0);
+  const [rotation, setRotation] = useState<VideoRotation>(0);
+  const [flipH, setFlipH] = useState<boolean>(false);
+  const [flipV, setFlipV] = useState<boolean>(false);
 
   const [file, setFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -66,14 +88,11 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<VideoResult | null>(null);
+  const [result, setResult] = useState<VideoRunResult | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
-
-  const supportedMp4 = useMemo(() => pickRecorderMime('video/mp4') !== null, []);
-  const supportedWebm = useMemo(() => pickRecorderMime('video/webm') !== null, []);
 
   useEffect(() => {
     return () => {
@@ -99,148 +118,135 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
     setError(null);
     setMeta(null);
     setProgress(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setRotation(0);
+    setFlipH(false);
+    setFlipV(false);
     setFile(selected);
     setVideoUrl(URL.createObjectURL(selected));
   };
 
   const baseName = file ? file.name.replace(/\.[^/.]+$/, '') : 'video';
+  const currentSpec = getVideoFormatSpec(formatId);
+
+  const trimRange = useMemo(
+    () => normalizeTrimRange(trimStart, trimEnd, meta?.duration ?? 0),
+    [trimStart, trimEnd, meta?.duration],
+  );
+
+  const compressionPlan = useMemo(
+    () =>
+      computeCompressionPlan({
+        fileSizeBytes: file?.size ?? 0,
+        durationSec: meta?.duration ?? 0,
+        trimStartSec: trimRange.startSec,
+        trimEndSec: trimRange.endSec,
+        speed,
+        targetPercent,
+        keepAudio,
+      }),
+    [file?.size, meta?.duration, trimRange.startSec, trimRange.endSec, speed, targetPercent, keepAudio],
+  );
+
+  const estimatedGifFrames = useMemo(() => {
+    if (!meta || trimRange.clipDurationSec <= 0) return 0;
+    const outputSec = Math.max(0.2, trimRange.clipDurationSec / speed);
+    return Math.min(MAX_GIF_FRAMES, Math.max(1, Math.round(outputSec * gifFps)));
+  }, [meta, trimRange.clipDurationSec, speed, gifFps]);
+
+  const hasTransform = rotation !== 0 || flipH || flipV;
+  const previewTransform = useMemo(() => {
+    const parts: string[] = [];
+    if (rotation !== 0) parts.push(`rotate(${rotation}deg)`);
+    if (flipH || flipV) parts.push(`scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`);
+    return parts.length > 0 ? parts.join(' ') : undefined;
+  }, [rotation, flipH, flipV]);
+
+  const clearPreviousResult = () => {
+    if (result?.url) URL.revokeObjectURL(result.url);
+    setResult(null);
+    setError(null);
+    setProgress(0);
+  };
 
   const handleTranscode = async () => {
     if (!file || !videoUrl) return;
-    const mime = pickRecorderMime(videoFormat);
-    if (!mime) {
-      setError(`目前瀏覽器不支援本地 ${videoFormat === 'video/mp4' ? 'MP4' : 'WebM'} 編碼，請改選另一種格式`);
-      return;
-    }
-
     setBusy(true);
-    setError(null);
-    setProgress(0);
-    if (result?.url) URL.revokeObjectURL(result.url);
-    setResult(null);
-
-    const startTime = performance.now();
-    const hiddenVideo = document.createElement('video');
-    hiddenVideo.src = videoUrl;
-    hiddenVideo.muted = !keepAudio;
-    hiddenVideo.playsInline = true;
-    hiddenVideo.crossOrigin = 'anonymous';
-
-    let rafId = 0;
-    let audioCtx: AudioContext | null = null;
-    let recorder: MediaRecorder | null = null;
-    let cancelled = false;
-
-    const cleanup = () => {
-      cancelAnimationFrame(rafId);
-      hiddenVideo.pause();
-      hiddenVideo.src = '';
-      if (audioCtx) {
-        void audioCtx.close();
-        audioCtx = null;
-      }
-    };
-
-    abortRef.current = () => {
-      cancelled = true;
-      if (recorder && recorder.state !== 'inactive') {
-        recorder.stop();
-      }
-      cleanup();
-      setBusy(false);
-      setProgress(0);
-    };
+    clearPreviousResult();
+    const videoBps =
+      compressionMode === 'percent' ? compressionPlan.videoBitsPerSecond : manualBitrate;
+    const audioBps =
+      compressionMode === 'percent'
+        ? compressionPlan.audioBitsPerSecond
+        : keepAudio
+          ? 128_000
+          : 0;
 
     try {
-      await new Promise<void>((resolve, reject) => {
-        hiddenVideo.onloadedmetadata = () => resolve();
-        hiddenVideo.onerror = () => reject(new Error('無法解碼此影片檔案，瀏覽器可能不支援此編碼格式'));
+      const output = await runVideoTranscode({
+        videoUrl,
+        baseName,
+        formatId,
+        maxWidth,
+        fps,
+        videoBitsPerSecond: videoBps,
+        audioBitsPerSecond: audioBps,
+        keepAudio,
+        speed,
+        trimStartSec: trimRange.startSec,
+        trimEndSec: trimRange.endSec,
+        rotation,
+        flipH,
+        flipV,
+        onProgress: setProgress,
+        registerAbort: (fn) => {
+          abortRef.current = () => {
+            fn();
+            setBusy(false);
+            setProgress(0);
+          };
+        },
       });
-
-      let targetW = hiddenVideo.videoWidth || 1280;
-      let targetH = hiddenVideo.videoHeight || 720;
-      if (maxWidth > 0 && targetW > maxWidth) {
-        const scale = maxWidth / targetW;
-        targetW = Math.max(2, Math.round((targetW * scale) / 2) * 2);
-        targetH = Math.max(2, Math.round((targetH * scale) / 2) * 2);
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
-
-      const stream = canvas.captureStream(30);
-      if (keepAudio) {
-        try {
-          audioCtx = new AudioContext();
-          const source = audioCtx.createMediaElementSource(hiddenVideo);
-          const dest = audioCtx.createMediaStreamDestination();
-          source.connect(dest);
-          for (const track of dest.stream.getAudioTracks()) {
-            stream.addTrack(track);
-          }
-        } catch {
-          // Video may have no audio track; continue video-only
-        }
-      }
-
-      const chunks: Blob[] = [];
-      recorder = new MediaRecorder(stream, {
-        mimeType: mime,
-        videoBitsPerSecond: bitrate,
-      });
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunks.push(ev.data);
-      };
-
-      const donePromise = new Promise<Blob>((resolve, reject) => {
-        if (!recorder) return reject(new Error('MediaRecorder 初始化失敗'));
-        recorder.onstop = () => resolve(new Blob(chunks, { type: videoFormat }));
-        recorder.onerror = () => reject(new Error('影片轉檔過程中發生編碼錯誤'));
-      });
-
-      const drawLoop = () => {
-        if (cancelled) return;
-        ctx.drawImage(hiddenVideo, 0, 0, targetW, targetH);
-        if (hiddenVideo.duration > 0) {
-          setProgress(Math.min(99, Math.round((hiddenVideo.currentTime / hiddenVideo.duration) * 100)));
-        }
-        if (!hiddenVideo.paused && !hiddenVideo.ended) {
-          rafId = requestAnimationFrame(drawLoop);
-        }
-      };
-
-      recorder.start(250);
-      hiddenVideo.onended = () => {
-        setProgress(100);
-        if (recorder && recorder.state !== 'inactive') {
-          recorder.stop();
-        }
-      };
-
-      await hiddenVideo.play();
-      drawLoop();
-
-      const outBlob = await donePromise;
-      if (cancelled) return;
-
-      const ext = videoFormat === 'video/mp4' ? 'mp4' : 'webm';
-      setResult({
-        url: URL.createObjectURL(outBlob),
-        fileName: `${baseName}-craft.${ext}`,
-        byteLength: outBlob.size,
-        mimeType: videoFormat,
-        durationMs: Math.max(1, Math.round(performance.now() - startTime)),
-      });
+      if (output) setResult(output);
     } catch (err) {
-      if (!cancelled) {
-        setError(err instanceof Error ? err.message : '影片轉檔失敗');
-      }
+      setError(err instanceof Error ? err.message : '影片壓縮轉檔失敗');
     } finally {
       abortRef.current = null;
-      cleanup();
+      setBusy(false);
+    }
+  };
+
+  const handleToGif = async () => {
+    if (!file || !videoUrl) return;
+    setBusy(true);
+    clearPreviousResult();
+    try {
+      const output = await runVideoToGif({
+        videoUrl,
+        baseName,
+        maxWidth: gifMaxWidth,
+        fps: gifFps,
+        speed,
+        trimStartSec: trimRange.startSec,
+        trimEndSec: trimRange.endSec,
+        rotation,
+        flipH,
+        flipV,
+        onProgress: setProgress,
+        registerAbort: (fn) => {
+          abortRef.current = () => {
+            fn();
+            setBusy(false);
+            setProgress(0);
+          };
+        },
+      });
+      if (output) setResult(output);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '影片轉 GIF 失敗');
+    } finally {
+      abortRef.current = null;
       setBusy(false);
     }
   };
@@ -248,40 +254,18 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
   const handleExtractWav = async () => {
     if (!file || !wasmReady) return;
     setBusy(true);
-    setError(null);
-    setProgress(25);
-    if (result?.url) URL.revokeObjectURL(result.url);
-    setResult(null);
-
-    const startTime = performance.now();
-    const audioCtx = new AudioContext();
+    clearPreviousResult();
     try {
-      const arrayBuf = await file.arrayBuffer();
-      setProgress(50);
-      const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
-      const channels = Math.min(2, audioBuf.numberOfChannels);
-      const length = audioBuf.length;
-      const pcm = new Int16Array(length * channels);
-      const channelData = Array.from({ length: channels }, (_, ch) => audioBuf.getChannelData(ch));
-
-      for (let i = 0; i < length; i++) {
-        for (let ch = 0; ch < channels; ch++) {
-          const sample = Math.max(-1, Math.min(1, channelData[ch][i]));
-          pcm[i * channels + ch] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
-        }
-      }
-
-      setProgress(80);
-      const wavBuffer = await encodeWav(pcm.buffer, audioBuf.sampleRate, channels);
-      const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
-      setProgress(100);
-      setResult({
-        url: URL.createObjectURL(wavBlob),
-        fileName: `${baseName}-audio.wav`,
-        byteLength: wavBlob.size,
-        mimeType: 'audio/wav',
-        durationMs: Math.max(1, Math.round(performance.now() - startTime)),
+      const output = await runExtractWav({
+        file,
+        baseName,
+        trimStartSec: trimRange.startSec,
+        trimEndSec: trimRange.endSec,
+        durationSec: meta?.duration ?? 0,
+        encodeWav,
+        onProgress: setProgress,
       });
+      setResult(output);
     } catch (err) {
       setError(
         err instanceof Error
@@ -289,7 +273,6 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           : '無法從此影片解碼音訊軌（可能無音軌或瀏覽器不支援該音訊編碼）',
       );
     } finally {
-      void audioCtx.close();
       setBusy(false);
     }
   };
@@ -298,38 +281,17 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
     const videoEl = videoRef.current;
     if (!videoEl || !file) return;
     setBusy(true);
-    setError(null);
-    if (result?.url) URL.revokeObjectURL(result.url);
-    setResult(null);
-
-    const startTime = performance.now();
+    clearPreviousResult();
     try {
-      const w = videoEl.videoWidth;
-      const h = videoEl.videoHeight;
-      if (!w || !h) throw new Error('請等待影片載入完成後再擷取封面');
-
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('無法建立 Canvas 繪圖環境');
-      ctx.drawImage(videoEl, 0, 0, w, h);
-
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('擷取封面失敗'))),
-          snapshotFormat,
-          snapshotFormat === 'image/png' ? undefined : 0.92,
-        );
+      const output = await runSnapshot({
+        videoEl,
+        baseName,
+        format: snapshotFormat,
+        rotation,
+        flipH,
+        flipV,
       });
-      const ext = snapshotFormat === 'image/png' ? 'png' : snapshotFormat === 'image/jpeg' ? 'jpg' : 'webp';
-      setResult({
-        url: URL.createObjectURL(blob),
-        fileName: `${baseName}-frame.${ext}`,
-        byteLength: blob.size,
-        mimeType: snapshotFormat,
-        durationMs: Math.max(1, Math.round(performance.now() - startTime)),
-      });
+      setResult(output);
     } catch (err) {
       setError(err instanceof Error ? err.message : '擷取封面失敗');
     } finally {
@@ -337,22 +299,28 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
     }
   };
 
+  const savings = useMemo(() => {
+    if (!file || !result) return null;
+    return formatSavings(file.size, result.byteLength);
+  }, [file, result]);
+
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">影片轉檔、抽離無損音訊與封面擷取</h1>
+        <h1 className="hero__title">影片壓縮、多格式轉檔與剪輯工具</h1>
         <p className="hero__desc">
-          100% 瀏覽器本地硬體加速與 Rust WebAssembly 封裝，支援 MP4、WebM、MOV、OGV 影片轉檔、一鍵抽離無損 WAV 音訊與時間軸高畫質截圖，檔案全程不離開您的裝置。
+          100% 瀏覽器本地處理與 Rust WebAssembly 封裝，支援自訂壓縮比例（%）、MP4 / WebM（VP9・VP8・AV1）/ MKV 轉檔、片段裁切、變速、旋轉翻轉、影片轉 GIF 與無損 WAV 音訊抽離，檔案全程不離開您的裝置。
         </p>
       </section>
 
       <section className="panel controls" aria-label="影片處理設定">
-        <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="影片處理模式">
+        <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="影片處理模式">
           {(
             [
-              { id: 'transcode', title: '影片轉檔', desc: '轉為 WebM / MP4 並調整解析度與位元率' },
-              { id: 'extract-wav', title: '抽離音訊（WAV）', desc: 'Rust WASM 封裝 16-bit 無損 WAV 音檔' },
-              { id: 'snapshot', title: '擷取封面圖', desc: '精準時間軸擷取 WebP / PNG / JPEG 畫面' },
+              { id: 'transcode', title: '影片壓縮／轉檔', desc: '按比例（%）壓縮、多格式轉檔、裁切與變速' },
+              { id: 'to-gif', title: '影片轉 GIF', desc: '將影片片段轉為循環動圖（GIF89a）' },
+              { id: 'extract-wav', title: '抽離音訊（WAV）', desc: 'Rust WASM 封裝 16-bit 無損 WAV（支援裁切）' },
+              { id: 'snapshot', title: '擷取封面圖', desc: '時間軸截圖 WebP / PNG / JPEG（支援旋轉）' },
             ] as Array<{ id: VideoMode; title: string; desc: string }>
           ).map((item) => (
             <button
@@ -373,37 +341,192 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
         </div>
 
         {mode === 'transcode' && (
+          <>
+            <div className="video-compress-box">
+              <div className="video-compress-box__head">
+                <span className="field__label">壓縮控制方式</span>
+                <div className="transform-toolbar" role="radiogroup" aria-label="壓縮控制方式">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={compressionMode === 'percent'}
+                    className={`btn btn--secondary btn--compact ${compressionMode === 'percent' ? 'btn--active' : ''}`}
+                    onClick={() => setCompressionMode('percent')}
+                  >
+                    按目標比例壓縮（%）
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={compressionMode === 'bitrate'}
+                    className={`btn btn--secondary btn--compact ${compressionMode === 'bitrate' ? 'btn--active' : ''}`}
+                    onClick={() => setCompressionMode('bitrate')}
+                  >
+                    指定位元率（Mbps）
+                  </button>
+                </div>
+              </div>
+
+              {compressionMode === 'percent' ? (
+                <div className="video-percent-control">
+                  <div className="video-percent-control__row">
+                    <label htmlFor="video-target-percent" className="field__label">
+                      目標檔案大小：原檔的 <strong>{compressionPlan.targetPercent}%</strong>
+                      （約減少 {compressionPlan.reductionPercent}%）
+                    </label>
+                    <span className="muted">
+                      {file && meta
+                        ? `預估約 ${formatBytes(compressionPlan.estimatedBytes)} · ${(compressionPlan.videoBitsPerSecond / 1_000_000).toFixed(2)} Mbps`
+                        : '選取影片後顯示預估大小'}
+                    </span>
+                  </div>
+                  <input
+                    id="video-target-percent"
+                    type="range"
+                    min={MIN_TARGET_PERCENT}
+                    max={MAX_TARGET_PERCENT}
+                    step={5}
+                    value={targetPercent}
+                    onChange={(e) => setTargetPercent(Number(e.target.value))}
+                  />
+                  <div className="transform-toolbar" aria-label="快速壓縮比例預設">
+                    {COMPRESSION_PERCENT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.targetPercent}
+                        type="button"
+                        className={`btn btn--secondary btn--compact ${targetPercent === preset.targetPercent ? 'btn--active' : ''}`}
+                        onClick={() => setTargetPercent(preset.targetPercent)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="video-bitrate" className="field__label">
+                    畫質位元率
+                  </label>
+                  <select
+                    id="video-bitrate"
+                    className="field__input"
+                    value={manualBitrate}
+                    onChange={(e) => setManualBitrate(Number(e.target.value))}
+                  >
+                    {BITRATE_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="controls-grid">
+              <div className="field">
+                <label htmlFor="video-output-format" className="field__label">
+                  輸出格式
+                </label>
+                <select
+                  id="video-output-format"
+                  className="field__input"
+                  value={formatId}
+                  onChange={(e) => setFormatId(e.target.value as VideoOutputFormatId)}
+                >
+                  {VIDEO_OUTPUT_FORMATS.map((spec) => {
+                    const supported = formatSupport.get(spec.id) ?? false;
+                    return (
+                      <option key={spec.id} value={spec.id} disabled={!supported}>
+                        {spec.label}
+                        {supported ? '' : ' — 此瀏覽器不支援'}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="video-max-width" className="field__label">
+                  解析度上限
+                </label>
+                <select
+                  id="video-max-width"
+                  className="field__input"
+                  value={maxWidth}
+                  onChange={(e) => setMaxWidth(Number(e.target.value))}
+                >
+                  {VIDEO_RES_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="video-fps" className="field__label">
+                  影格率（FPS）
+                </label>
+                <select
+                  id="video-fps"
+                  className="field__input"
+                  value={fps}
+                  onChange={(e) => setFps(Number(e.target.value))}
+                >
+                  {VIDEO_FPS_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="video-speed" className="field__label">
+                  播放速度
+                </label>
+                <select
+                  id="video-speed"
+                  className="field__input"
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                >
+                  {VIDEO_SPEED_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={keepAudio}
+                    onChange={(e) => setKeepAudio(e.target.checked)}
+                  />
+                  <span>保留原始音訊軌（取消勾選即靜音／移除音訊）</span>
+                </label>
+              </div>
+            </div>
+          </>
+        )}
+
+        {mode === 'to-gif' && (
           <div className="controls-grid">
             <div className="field">
-              <label htmlFor="video-output-format" className="field__label">
-                輸出格式
+              <label htmlFor="gif-max-width" className="field__label">
+                GIF 尺寸上限
               </label>
               <select
-                id="video-output-format"
+                id="gif-max-width"
                 className="field__input"
-                value={videoFormat}
-                onChange={(e) => setVideoFormat(e.target.value as VideoOutputFormat)}
+                value={gifMaxWidth}
+                onChange={(e) => setGifMaxWidth(Number(e.target.value))}
               >
-                <option value="video/webm" disabled={!supportedWebm}>
-                  WebM（VP9/VP8 網頁高壓縮）{supportedWebm ? '' : ' — 此瀏覽器不支援'}
-                </option>
-                <option value="video/mp4" disabled={!supportedMp4}>
-                  MP4（H.264 通用相容）{supportedMp4 ? '' : ' — 此瀏覽器不支援'}
-                </option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="video-max-width" className="field__label">
-                解析度上限
-              </label>
-              <select
-                id="video-max-width"
-                className="field__input"
-                value={maxWidth}
-                onChange={(e) => setMaxWidth(Number(e.target.value))}
-              >
-                {VIDEO_RES_PRESETS.map((p) => (
+                {GIF_WIDTH_PRESETS.map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>
@@ -412,16 +535,16 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
             </div>
 
             <div className="field">
-              <label htmlFor="video-bitrate" className="field__label">
-                畫質位元率
+              <label htmlFor="gif-fps" className="field__label">
+                GIF 影格率
               </label>
               <select
-                id="video-bitrate"
+                id="gif-fps"
                 className="field__input"
-                value={bitrate}
-                onChange={(e) => setBitrate(Number(e.target.value))}
+                value={gifFps}
+                onChange={(e) => setGifFps(Number(e.target.value))}
               >
-                {BITRATE_PRESETS.map((p) => (
+                {GIF_FPS_PRESETS.map((p) => (
                   <option key={p.value} value={p.value}>
                     {p.label}
                   </option>
@@ -430,14 +553,30 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
             </div>
 
             <div className="field">
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={keepAudio}
-                  onChange={(e) => setKeepAudio(e.target.checked)}
-                />
-                <span>保留原始音訊軌</span>
+              <label htmlFor="gif-speed" className="field__label">
+                動圖速度
               </label>
+              <select
+                id="gif-speed"
+                className="field__input"
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              >
+                {VIDEO_SPEED_PRESETS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <span className="field__label">影格估算</span>
+              <p className="muted" style={{ margin: '10px 0 0' }}>
+                {meta
+                  ? `預計擷取 ${estimatedGifFrames} 張影格（上限 ${MAX_GIF_FRAMES} 張）`
+                  : `最多 ${MAX_GIF_FRAMES} 張影格，建議裁切 15 秒以內片段`}
+              </p>
             </div>
           </div>
         )}
@@ -481,7 +620,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept="video/mp4,video/webm,video/quicktime,video/ogg,.mp4,.m4v,.webm,.mov,.ogv"
+          accept={VIDEO_INPUT_ACCEPT}
           className="sr-only"
           id="video-file-picker"
           onChange={(e) => {
@@ -495,7 +634,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           {file ? `已選取：${file.name}` : '拖放影片到這裡，或點擊選取檔案'}
         </p>
         <p className="dropzone__hint">
-          支援 MP4、WebM、MOV、OGV · 100% 本機處理，不會上傳至任何伺服器
+          支援 MP4、MOV、WebM、MKV、OGV、3GP、M4V（依瀏覽器解碼支援）· 100% 本機處理，不會上傳至任何伺服器
         </p>
         <button
           type="button"
@@ -514,17 +653,165 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
 
       {file && videoUrl && (
         <section className="panel video-stage" aria-label="影片預覽與執行">
-          <video
-            ref={videoRef}
-            src={videoUrl}
-            controls
-            playsInline
-            className="video-player"
-            onLoadedMetadata={(e) => {
-              const v = e.currentTarget;
-              setMeta({ width: v.videoWidth, height: v.videoHeight, duration: v.duration });
-            }}
-          />
+          <div className="video-player-wrap">
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              controls
+              playsInline
+              className="video-player"
+              style={previewTransform ? { transform: previewTransform } : undefined}
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                const dur = Number.isFinite(v.duration) ? v.duration : 0;
+                setMeta({ width: v.videoWidth, height: v.videoHeight, duration: dur });
+                setTrimStart(0);
+                setTrimEnd(Number(dur.toFixed(2)));
+              }}
+            />
+          </div>
+
+          {meta && mode !== 'snapshot' && (
+            <div className="video-edit-panel" aria-label="影片時間裁切">
+              <div className="video-edit-panel__head">
+                <strong>時間裁切區間</strong>
+                <span className="muted">
+                  已選 {formatTimestamp(trimRange.startSec)} – {formatTimestamp(trimRange.endSec)}
+                  （共 {trimRange.clipDurationSec.toFixed(1)} 秒
+                  {speed !== 1 && mode !== 'extract-wav'
+                    ? ` → ${speed}x 輸出約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒`
+                    : ''}
+                  ）
+                </span>
+              </div>
+              <div className="video-trim-row">
+                <div className="video-trim-field">
+                  <label htmlFor="video-trim-start" className="field__label">
+                    開始秒數
+                  </label>
+                  <div className="video-trim-input-group">
+                    <input
+                      id="video-trim-start"
+                      type="number"
+                      className="field__input"
+                      min={0}
+                      max={Math.max(0, meta.duration - 0.2)}
+                      step={0.1}
+                      value={trimStart}
+                      onChange={(e) => setTrimStart(Math.max(0, Number(e.target.value) || 0))}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--compact"
+                      onClick={() => {
+                        const cur = videoRef.current?.currentTime ?? 0;
+                        setTrimStart(Number(cur.toFixed(2)));
+                      }}
+                    >
+                      設為目前位置
+                    </button>
+                  </div>
+                </div>
+
+                <div className="video-trim-field">
+                  <label htmlFor="video-trim-end" className="field__label">
+                    結束秒數
+                  </label>
+                  <div className="video-trim-input-group">
+                    <input
+                      id="video-trim-end"
+                      type="number"
+                      className="field__input"
+                      min={0.2}
+                      max={meta.duration}
+                      step={0.1}
+                      value={trimEnd}
+                      onChange={(e) => setTrimEnd(Math.min(meta.duration, Number(e.target.value) || meta.duration))}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--compact"
+                      onClick={() => {
+                        const cur = videoRef.current?.currentTime ?? meta.duration;
+                        setTrimEnd(Number(Math.max(0.2, cur).toFixed(2)));
+                      }}
+                    >
+                      設為目前位置
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--compact"
+                  onClick={() => {
+                    setTrimStart(0);
+                    setTrimEnd(Number(meta.duration.toFixed(2)));
+                  }}
+                >
+                  重設區間
+                </button>
+              </div>
+            </div>
+          )}
+
+          {meta && mode !== 'extract-wav' && (
+            <div className="video-edit-panel" aria-label="畫面旋轉與翻轉">
+              <div className="video-edit-panel__head">
+                <strong>畫面旋轉與翻轉</strong>
+                <span className="muted">
+                  {hasTransform
+                    ? `旋轉 ${rotation}°${flipH ? ' · 水平翻轉' : ''}${flipV ? ' · 垂直翻轉' : ''}`
+                    : '維持原始方向'}
+                </span>
+              </div>
+              <div className="transform-toolbar">
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  onClick={() => setRotation((prev) => (((prev + 270) % 360) as VideoRotation))}
+                >
+                  ↺ 左轉 90°
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  onClick={() => setRotation((prev) => (((prev + 90) % 360) as VideoRotation))}
+                >
+                  ↻ 右轉 90°
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--secondary btn--compact ${flipH ? 'btn--active' : ''}`}
+                  aria-pressed={flipH}
+                  onClick={() => setFlipH((prev) => !prev)}
+                >
+                  ⇄ 水平翻轉
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--secondary btn--compact ${flipV ? 'btn--active' : ''}`}
+                  aria-pressed={flipV}
+                  onClick={() => setFlipV((prev) => !prev)}
+                >
+                  ⇅ 垂直翻轉
+                </button>
+                {hasTransform && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact"
+                    onClick={() => {
+                      setRotation(0);
+                      setFlipH(false);
+                      setFlipV(false);
+                    }}
+                  >
+                    重設方向
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="video-bar">
             <div className="queue__stats" aria-live="polite">
@@ -544,7 +831,33 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                     disabled={busy}
                     onClick={() => void handleTranscode()}
                   >
-                    {busy ? `轉檔中 ${progress}%…` : `開始轉為 ${videoFormat === 'video/mp4' ? 'MP4' : 'WebM'}`}
+                    {busy
+                      ? `處理中 ${progress}%…`
+                      : compressionMode === 'percent'
+                        ? `開始壓縮至 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
+                        : `開始轉為 ${currentSpec.shortLabel}`}
+                  </button>
+                  {busy && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      onClick={() => abortRef.current?.()}
+                    >
+                      中止
+                    </button>
+                  )}
+                </>
+              )}
+
+              {mode === 'to-gif' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    disabled={busy}
+                    onClick={() => void handleToGif()}
+                  >
+                    {busy ? `產生 GIF 中 ${progress}%…` : '開始轉為 GIF 動圖'}
                   </button>
                   {busy && (
                     <button
@@ -593,12 +906,31 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
               <div className="video-result__info">
                 <strong>處理完成：{result.fileName}</strong>
                 <span className="muted">
-                  輸出 {formatBytes(result.byteLength)} · 耗時 {result.durationMs}ms
+                  {file ? `原始 ${formatBytes(file.size)} → ` : ''}
+                  輸出 {formatBytes(result.byteLength)}
+                  {savings && result.mimeType.startsWith('video/') ? `（${savings.label}）` : ''}
+                  {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth}×${result.outputHeight}` : ''}
+                  {` · 耗時 ${result.durationMs}ms`}
                 </span>
+                {savings && result.mimeType.startsWith('video/') && !savings.reduced && (
+                  <span className="muted">
+                    提示：輸出檔比原檔大，建議調低目標比例（%）、降低解析度或改選 WebM（VP9/AV1）。
+                  </span>
+                )}
               </div>
-              {result.mimeType === 'audio/wav' && <audio src={result.url} controls className="video-result__audio" />}
+
+              {result.mimeType.startsWith('video/') && (
+                <video src={result.url} controls playsInline className="video-result__video" />
+              )}
+              {result.mimeType === 'audio/wav' && (
+                <audio src={result.url} controls className="video-result__audio" />
+              )}
               {result.mimeType.startsWith('image/') && (
-                <img src={result.url} alt="擷取的影片封面" className="video-result__thumb" />
+                <img
+                  src={result.url}
+                  alt={result.mimeType === 'image/gif' ? '轉換後的 GIF 動圖' : '擷取的影片封面'}
+                  className="video-result__thumb"
+                />
               )}
               <a href={result.url} download={result.fileName} className="btn btn--primary">
                 下載檔案

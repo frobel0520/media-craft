@@ -1,8 +1,10 @@
 # media-craft Progress
 
-更新：2026-12-14（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
+更新：2026-12-21（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
 
 ## 現況
+
+- **影片壓縮與轉檔工作台升級（2026-12-21）**：新增 FlexClip 風格的目標壓縮比例（10%–95% 滑桿與快速預設，即時估算輸出大小與位元率）、擴充輸入與輸出格式（輸出支援 MP4 H.264、WebM VP9/VP8/AV1、MKV H.264/VP9，依瀏覽器 `MediaRecorder` 能力自動偵測）、解析度（含 360p）與 FPS（30/24/15）、時間區間裁切、播放變速（0.5x–2x）、90° 旋轉與水平／垂直翻轉、零外部相依影片轉 GIF（GIF89a），並讓無損 WAV 抽離與封面擷取分別套用裁切／旋轉設定。單元與元件測試通過；正式站與手機實機待驗。
 
 - 圖片去背功能分支已完成本機主體分離、擦除／還原筆刷與透明 PNG 輸出。合成圖已通過 375 px 觸控模擬和 1280 px 滑鼠驗收，正式站與手機實機待驗。[模型與限制](docs/03-system-design.md#圖片去背)
 
@@ -20,7 +22,7 @@
   - **GCP × iOS 視覺設計系統**（見 [`docs/04-ui-design-system.md`](docs/04-ui-design-system.md)）：`系統 / 淺色 / 深色` 三段式主題切換（預設跟隨系統）、多彩科技光圈（Prismatic Tech Aperture）Brand Icon 與全套書籤／主畫面縮圖（`favicon.svg`、`apple-touch-icon.png`、`icon-512.png`、`site.webmanifest`）。
   - **Canva × Photoshop 工作台骨架**：單層 `56px` 毛玻璃上方欄＋可收合左側導覽欄（桌面展開 `232px` / 窄軌 `72px`、行動版滑出抽屜）。
   - **圖片工作台**：支援 **8 種輸入**（JPEG/PNG/WebP/AVIF/GIF/BMP/SVG/ICO）與 **6 種輸出**（WebP/JPEG/PNG/AVIF/BMP/ICO）、品質滑桿、最大寬度縮放、純無損去 EXIF、Before/After 拉桿對比、批次 ZIP 下載。
-  - **影片轉檔工作台（方案 A）**：支援 **4 種輸入**（MP4/WebM/MOV/OGV），提供 WebM/MP4 本地轉檔（解析度上限、位元率、進度條與中止鈕）、Rust WASM 抽離無損 WAV 音訊（含試聽下載）與時間軸高畫質封面擷取（WebP/PNG/JPEG）。
+  - **影片壓縮與轉檔工作台**：支援多容器輸入（MP4/MOV/WebM/MKV/OGV/3GP/M4V，依瀏覽器解碼支援），提供按比例壓縮（%）或指定位元率、MP4 / WebM（VP9・VP8・AV1）/ MKV 本地轉檔、片段裁切、變速、旋轉翻轉、影片轉 GIF（GIF89a）、Rust WASM 抽離無損 WAV 音訊與時間軸封面擷取。
 - **效能與安全驗收通過**：
   - 本機 Headless Chrome 實測通過（見 [`docs/evidence/perf-20261120.md`](docs/evidence/perf-20261120.md)）。
   - 正式網址（`https://media-craft.pages.dev`）HTTP 安全標頭（`_headers` 全數生效）與 7 次清快取線上 Web Vitals 驗收通過（LCP `p50=336ms / p95=460ms`、CLS `0.0004`、TBT `p50=0ms / max=2ms`、WASM `7/7` 就緒、第三方請求與 CSP 違規皆為 `0`，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。

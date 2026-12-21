@@ -1,0 +1,337 @@
+export type VideoOutputFormatId =
+  | 'mp4-h264'
+  | 'webm-vp9'
+  | 'webm-vp8'
+  | 'webm-av1'
+  | 'mkv-h264'
+  | 'mkv-vp9';
+
+export type CompressionMode = 'percent' | 'bitrate';
+export type VideoRotation = 0 | 90 | 180 | 270;
+
+export interface VideoOutputFormatSpec {
+  id: VideoOutputFormatId;
+  label: string;
+  shortLabel: string;
+  extension: 'mp4' | 'webm' | 'mkv';
+  blobMime: string;
+  candidates: readonly string[];
+}
+
+export const VIDEO_INPUT_ACCEPT =
+  'video/mp4,video/webm,video/quicktime,video/ogg,video/x-matroska,video/3gpp,video/x-msvideo,.mp4,.m4v,.webm,.mov,.ogv,.ogg,.mkv,.3gp,.avi';
+
+export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
+  {
+    id: 'mp4-h264',
+    label: 'MP4（H.264 通用相容）',
+    shortLabel: 'MP4',
+    extension: 'mp4',
+    blobMime: 'video/mp4',
+    candidates: [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+      'video/mp4;codecs=h264,aac',
+      'video/mp4',
+    ],
+  },
+  {
+    id: 'webm-vp9',
+    label: 'WebM（VP9 網頁高壓縮）',
+    shortLabel: 'WebM (VP9)',
+    extension: 'webm',
+    blobMime: 'video/webm',
+    candidates: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9'],
+  },
+  {
+    id: 'webm-vp8',
+    label: 'WebM（VP8 輕量相容）',
+    shortLabel: 'WebM (VP8)',
+    extension: 'webm',
+    blobMime: 'video/webm',
+    candidates: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'],
+  },
+  {
+    id: 'webm-av1',
+    label: 'WebM（AV1 次世代高壓縮）',
+    shortLabel: 'WebM (AV1)',
+    extension: 'webm',
+    blobMime: 'video/webm',
+    candidates: [
+      'video/webm;codecs=av01.0.04M.08,opus',
+      'video/webm;codecs=av01,opus',
+      'video/webm;codecs=av01',
+    ],
+  },
+  {
+    id: 'mkv-h264',
+    label: 'MKV（Matroska H.264）',
+    shortLabel: 'MKV (H.264)',
+    extension: 'mkv',
+    blobMime: 'video/x-matroska',
+    candidates: [
+      'video/x-matroska;codecs=avc1.42E01E,opus',
+      'video/x-matroska;codecs=avc1,opus',
+      'video/x-matroska;codecs=h264,opus',
+    ],
+  },
+  {
+    id: 'mkv-vp9',
+    label: 'MKV（Matroska VP9）',
+    shortLabel: 'MKV (VP9)',
+    extension: 'mkv',
+    blobMime: 'video/x-matroska',
+    candidates: [
+      'video/x-matroska;codecs=vp9,opus',
+      'video/x-matroska;codecs=vp8,opus',
+      'video/x-matroska',
+    ],
+  },
+];
+
+export const VIDEO_RES_PRESETS = [
+  { label: '維持原解析度', value: 0 },
+  { label: '最大 1080p（寬 ≤ 1920）', value: 1920 },
+  { label: '最大 720p（寬 ≤ 1280）', value: 1280 },
+  { label: '最大 480p（寬 ≤ 854）', value: 854 },
+  { label: '最大 360p（寬 ≤ 640）', value: 640 },
+] as const;
+
+export const VIDEO_FPS_PRESETS = [
+  { label: '30 fps（標準流暢）', value: 30 },
+  { label: '24 fps（電影節奏）', value: 24 },
+  { label: '15 fps（極省體積）', value: 15 },
+] as const;
+
+export const VIDEO_SPEED_PRESETS = [
+  { label: '0.5x（慢動作）', value: 0.5 },
+  { label: '0.75x', value: 0.75 },
+  { label: '1x（原速）', value: 1 },
+  { label: '1.25x', value: 1.25 },
+  { label: '1.5x', value: 1.5 },
+  { label: '2x（快轉）', value: 2 },
+] as const;
+
+export const BITRATE_PRESETS = [
+  { label: '高畫質（6 Mbps）', value: 6_000_000 },
+  { label: '標準（3 Mbps）', value: 3_000_000 },
+  { label: '輕量（1.5 Mbps）', value: 1_500_000 },
+  { label: '極致小檔（0.8 Mbps）', value: 800_000 },
+] as const;
+
+export const COMPRESSION_PERCENT_PRESETS = [
+  { label: '80%（高畫質）', targetPercent: 80 },
+  { label: '60%（平衡）', targetPercent: 60 },
+  { label: '40%（強壓縮）', targetPercent: 40 },
+  { label: '20%（極致小檔）', targetPercent: 20 },
+] as const;
+
+export const MIN_VIDEO_BPS = 150_000;
+export const MAX_VIDEO_BPS = 20_000_000;
+export const MIN_TARGET_PERCENT = 10;
+export const MAX_TARGET_PERCENT = 95;
+export const MAX_GIF_FRAMES = 150;
+
+export function getVideoFormatSpec(id: VideoOutputFormatId): VideoOutputFormatSpec {
+  const found = VIDEO_OUTPUT_FORMATS.find((item) => item.id === id);
+  return found ?? VIDEO_OUTPUT_FORMATS[0];
+}
+
+export function pickVideoFormatMime(
+  id: VideoOutputFormatId,
+  isTypeSupported?: (mime: string) => boolean,
+): string | null {
+  const check =
+    isTypeSupported ??
+    (typeof MediaRecorder !== 'undefined' ? (mime: string) => MediaRecorder.isTypeSupported(mime) : null);
+  if (!check) return null;
+
+  const spec = getVideoFormatSpec(id);
+  for (const candidate of spec.candidates) {
+    if (check(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function getDefaultSupportedFormat(
+  isTypeSupported?: (mime: string) => boolean,
+): VideoOutputFormatId {
+  for (const spec of VIDEO_OUTPUT_FORMATS) {
+    if (pickVideoFormatMime(spec.id, isTypeSupported) !== null) {
+      return spec.id;
+    }
+  }
+  return 'webm-vp9';
+}
+
+export interface TrimRange {
+  startSec: number;
+  endSec: number;
+  clipDurationSec: number;
+}
+
+export function normalizeTrimRange(
+  rawStartSec: number,
+  rawEndSec: number,
+  totalDurationSec: number,
+): TrimRange {
+  if (!Number.isFinite(totalDurationSec) || totalDurationSec <= 0) {
+    return { startSec: 0, endSec: 0, clipDurationSec: 0 };
+  }
+  const minSpan = Math.min(0.2, totalDurationSec);
+  const clampedStart = Number.isFinite(rawStartSec)
+    ? Math.max(0, Math.min(rawStartSec, totalDurationSec - minSpan))
+    : 0;
+  const fallbackEnd = Number.isFinite(rawEndSec) && rawEndSec > 0 ? rawEndSec : totalDurationSec;
+  const clampedEnd = Math.max(clampedStart + minSpan, Math.min(fallbackEnd, totalDurationSec));
+
+  return {
+    startSec: Number(clampedStart.toFixed(2)),
+    endSec: Number(clampedEnd.toFixed(2)),
+    clipDurationSec: Number((clampedEnd - clampedStart).toFixed(2)),
+  };
+}
+
+export interface CompressionPlanInput {
+  fileSizeBytes: number;
+  durationSec: number;
+  trimStartSec: number;
+  trimEndSec: number;
+  speed: number;
+  targetPercent: number;
+  keepAudio: boolean;
+}
+
+export interface CompressionPlan {
+  targetPercent: number;
+  reductionPercent: number;
+  clipDurationSec: number;
+  outputDurationSec: number;
+  estimatedBytes: number;
+  videoBitsPerSecond: number;
+  audioBitsPerSecond: number;
+}
+
+export function computeCompressionPlan(input: CompressionPlanInput): CompressionPlan {
+  const targetPercent = Math.max(
+    MIN_TARGET_PERCENT,
+    Math.min(MAX_TARGET_PERCENT, Math.round(input.targetPercent)),
+  );
+  const reductionPercent = 100 - targetPercent;
+  const safeSpeed = Number.isFinite(input.speed) && input.speed > 0 ? input.speed : 1;
+  const trim = normalizeTrimRange(input.trimStartSec, input.trimEndSec, input.durationSec);
+  const clipDurationSec = trim.clipDurationSec > 0 ? trim.clipDurationSec : Math.max(1, input.durationSec || 1);
+  const outputDurationSec = Math.max(0.2, clipDurationSec / safeSpeed);
+
+  const clipFraction =
+    input.durationSec > 0 ? Math.min(1, Math.max(0.01, clipDurationSec / input.durationSec)) : 1;
+  const clipBaselineBytes = Math.max(1024, input.fileSizeBytes * clipFraction);
+  const estimatedBytes = Math.max(1024, Math.round(clipBaselineBytes * (targetPercent / 100)));
+
+  const totalBps = (estimatedBytes * 8) / outputDurationSec;
+  const audioBitsPerSecond = input.keepAudio
+    ? Math.min(128_000, Math.max(48_000, Math.round(totalBps * 0.15)))
+    : 0;
+  const rawVideoBps = Math.round(totalBps - audioBitsPerSecond);
+  const videoBitsPerSecond = Math.max(MIN_VIDEO_BPS, Math.min(MAX_VIDEO_BPS, rawVideoBps));
+
+  return {
+    targetPercent,
+    reductionPercent,
+    clipDurationSec,
+    outputDurationSec,
+    estimatedBytes,
+    videoBitsPerSecond,
+    audioBitsPerSecond,
+  };
+}
+
+export function computeOutputDimensions(
+  sourceWidth: number,
+  sourceHeight: number,
+  maxWidth: number,
+  rotation: VideoRotation,
+): { width: number; height: number } {
+  const baseW = Math.max(2, Math.round(sourceWidth || 1280));
+  const baseH = Math.max(2, Math.round(sourceHeight || 720));
+  const rotated = rotation === 90 || rotation === 270;
+  let width = rotated ? baseH : baseW;
+  let height = rotated ? baseW : baseH;
+
+  if (maxWidth > 0 && width > maxWidth) {
+    const scale = maxWidth / width;
+    width = Math.max(2, Math.round((width * scale) / 2) * 2);
+    height = Math.max(2, Math.round((height * scale) / 2) * 2);
+  } else {
+    width = Math.max(2, Math.round(width / 2) * 2);
+    height = Math.max(2, Math.round(height / 2) * 2);
+  }
+
+  return { width, height };
+}
+
+export function drawTransformedFrame(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  canvasWidth: number,
+  canvasHeight: number,
+  rotation: VideoRotation,
+  flipH: boolean,
+  flipV: boolean,
+): void {
+  ctx.save();
+  ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+  ctx.translate(canvasWidth / 2, canvasHeight / 2);
+  if (rotation !== 0) {
+    ctx.rotate((rotation * Math.PI) / 180);
+  }
+  if (flipH || flipV) {
+    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+  }
+  const rotated = rotation === 90 || rotation === 270;
+  const drawW = rotated ? canvasHeight : canvasWidth;
+  const drawH = rotated ? canvasWidth : canvasHeight;
+  ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.restore();
+}
+
+export function formatDuration(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function formatTimestamp(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00.0';
+  const m = Math.floor(sec / 60);
+  const s = (sec % 60).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
+}
+
+export function sliceAudioToInterleavedPcm16(
+  channelData: readonly Float32Array[],
+  sampleRate: number,
+  startSec: number,
+  endSec: number,
+): Int16Array {
+  const channels = Math.min(2, channelData.length);
+  if (channels === 0 || sampleRate <= 0) return new Int16Array(0);
+  const totalFrames = channelData[0].length;
+  const startFrame = Math.max(0, Math.min(totalFrames, Math.floor(Math.max(0, startSec) * sampleRate)));
+  const endFrame =
+    endSec > startSec
+      ? Math.max(startFrame, Math.min(totalFrames, Math.ceil(endSec * sampleRate)))
+      : totalFrames;
+  const frameCount = Math.max(0, endFrame - startFrame);
+  const pcm = new Int16Array(frameCount * channels);
+
+  for (let i = 0; i < frameCount; i++) {
+    const srcIdx = startFrame + i;
+    for (let ch = 0; ch < channels; ch++) {
+      const sample = Math.max(-1, Math.min(1, channelData[ch][srcIdx] ?? 0));
+      pcm[i * channels + ch] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+    }
+  }
+  return pcm;
+}
