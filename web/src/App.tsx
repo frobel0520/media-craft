@@ -40,7 +40,7 @@ const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
   { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
   { id: 'cutout', label: '圖片去背', title: '圖片去背' },
   { id: 'retouch', label: '圖片修整', title: '圖片修整' },
-  { id: 'video', label: '影片轉檔', title: '影片轉檔' },
+  { id: 'video', label: '影片壓縮與轉檔', title: '影片壓縮與轉檔' },
   { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
   { id: 'watermark', label: '圖片浮水印', title: '圖片浮水印' },
   { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },

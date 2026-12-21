@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_VIDEO_BPS,
+  MIN_VIDEO_BPS,
+  computeCompressionPlan,
+  computeOutputDimensions,
+  formatDuration,
+  formatTimestamp,
+  getDefaultSupportedFormat,
+  normalizeTrimRange,
+  pickVideoFormatMime,
+  sliceAudioToInterleavedPcm16,
+} from './video-compress';
+
+describe('video-compress format detection', () => {
+  it('picks the first supported candidate MIME for a format', () => {
+    const mime = pickVideoFormatMime('mkv-h264', (m) => m === 'video/x-matroska;codecs=avc1,opus');
+    expect(mime).toBe('video/x-matroska;codecs=avc1,opus');
+  });
+
+  it('returns null when no candidate is supported', () => {
+    expect(pickVideoFormatMime('webm-av1', () => false)).toBeNull();
+  });
+
+  it('selects the first supported format as default', () => {
+    const format = getDefaultSupportedFormat((m) => m.startsWith('video/webm;codecs=vp8'));
+    expect(format).toBe('webm-vp8');
+  });
+});
+
+describe('computeCompressionPlan', () => {
+  it('calculates target bytes and bitrate from compression percentage', () => {
+    // 10 MB file, 10 seconds -> 8 Mbps original; 50% target -> 5 MB -> 4 Mbps total
+    const plan = computeCompressionPlan({
+      fileSizeBytes: 10_000_000,
+      durationSec: 10,
+      trimStartSec: 0,
+      trimEndSec: 10,
+      speed: 1,
+      targetPercent: 50,
+      keepAudio: true,
+    });
+    expect(plan.targetPercent).toBe(50);
+    expect(plan.reductionPercent).toBe(50);
+    expect(plan.estimatedBytes).toBe(5_000_000);
+    expect(plan.audioBitsPerSecond).toBe(128_000);
+    expect(plan.videoBitsPerSecond).toBe(4_000_000 - 128_000);
+  });
+
+  it('scales estimated bytes proportionally when trimmed and adjusts bitrate for speed', () => {
+    // 10 MB file, 10s total, trimmed to 5s (half clip -> 5 MB baseline), 60% target -> 3 MB
+    // At 2x speed, output duration is 2.5s -> totalBps = (3_000_000 * 8) / 2.5 = 9_600_000
+    const plan = computeCompressionPlan({
+      fileSizeBytes: 10_000_000,
+      durationSec: 10,
+      trimStartSec: 2,
+      trimEndSec: 7,
+      speed: 2,
+      targetPercent: 60,
+      keepAudio: false,
+    });
+    expect(plan.clipDurationSec).toBe(5);
+    expect(plan.outputDurationSec).toBe(2.5);
+    expect(plan.estimatedBytes).toBe(3_000_000);
+    expect(plan.audioBitsPerSecond).toBe(0);
+    expect(plan.videoBitsPerSecond).toBe(9_600_000);
+  });
+
+  it('clamps bitrate to safe min/max bounds', () => {
+    const tiny = computeCompressionPlan({
+      fileSizeBytes: 50_000,
+      durationSec: 120,
+      trimStartSec: 0,
+      trimEndSec: 120,
+      speed: 1,
+      targetPercent: 10,
+      keepAudio: false,
+    });
+    expect(tiny.videoBitsPerSecond).toBe(MIN_VIDEO_BPS);
+
+    const huge = computeCompressionPlan({
+      fileSizeBytes: 500_000_000,
+      durationSec: 5,
+      trimStartSec: 0,
+      trimEndSec: 5,
+      speed: 2,
+      targetPercent: 95,
+      keepAudio: false,
+    });
+    expect(huge.videoBitsPerSecond).toBe(MAX_VIDEO_BPS);
+  });
+});
+
+describe('normalizeTrimRange', () => {
+  it('clamps start and end within video duration', () => {
+    expect(normalizeTrimRange(-5, 999, 30)).toEqual({
+      startSec: 0,
+      endSec: 30,
+      clipDurationSec: 30,
+    });
+  });
+
+  it('enforces minimum clip span when end <= start', () => {
+    const range = normalizeTrimRange(10, 8, 20);
+    expect(range.startSec).toBe(10);
+    expect(range.endSec).toBeCloseTo(10.2, 2);
+    expect(range.clipDurationSec).toBeCloseTo(0.2, 2);
+  });
+});
+
+describe('computeOutputDimensions', () => {
+  it('swaps width and height for 90 and 270 degree rotations and keeps even pixels', () => {
+    expect(computeOutputDimensions(1920, 1080, 0, 90)).toEqual({ width: 1080, height: 1920 });
+    expect(computeOutputDimensions(1920, 1080, 720, 270)).toEqual({ width: 720, height: 1280 });
+  });
+
+  it('scales down when exceeding maxWidth and rounds to even dimensions', () => {
+    expect(computeOutputDimensions(1921, 1081, 1280, 0)).toEqual({ width: 1280, height: 720 });
+  });
+});
+
+describe('sliceAudioToInterleavedPcm16', () => {
+  it('slices trimmed stereo window into interleaved 16-bit PCM', () => {
+    const left = new Float32Array([0, 0.5, 1, -1, 0]);
+    const right = new Float32Array([0, -0.5, -1, 1, 0]);
+    // sampleRate = 1 Hz -> frames [1, 3) => indices 1 and 2
+    const pcm = sliceAudioToInterleavedPcm16([left, right], 1, 1, 3);
+    expect(Array.from(pcm)).toEqual([
+      Math.round(0.5 * 0x7fff),
+      Math.round(-0.5 * 0x8000),
+      0x7fff,
+      -0x8000,
+    ]);
+  });
+});
+
+describe('time formatters', () => {
+  it('formats duration and timestamps cleanly', () => {
+    expect(formatDuration(65)).toBe('1:05');
+    expect(formatTimestamp(65.4)).toBe('1:05.4');
+    expect(formatDuration(-1)).toBe('0:00');
+  });
+});
