@@ -12,10 +12,11 @@ describe('tool search', () => {
   it.each([
     ['去背', ['cutout']],
     ['MP3', ['audio']],
-    ['ｇｉｆ', ['gif']],
+    ['ｇｉｆ', ['gif', 'gif-maker']],
+    ['多張 gif', ['gif-maker']],
     ['照片 浮水印', ['watermark']],
     ['縮小', ['image', 'gif']],
-    ['影音', ['video', 'gif', 'audio']],
+    ['影音', ['video', 'gif', 'gif-maker', 'audio']],
     ['不存在的工具', []],
   ])('finds %j', (query, expected) => expect(find(query)).toEqual(expected));
 

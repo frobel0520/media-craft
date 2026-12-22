@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use media_core::gif_build::{GifBuildOptions, GifBuilder};
 use media_core::strip::strip_metadata;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -14,6 +15,7 @@ thread_local! {
     static OUTPUT_BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static SVG_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
     static SVG_ERROR: RefCell<u32> = const { RefCell::new(0) };
+    static GIF_BUILDER: RefCell<Option<GifBuilder>> = const { RefCell::new(None) };
     static ZIP_ENTRIES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -319,6 +321,37 @@ pub unsafe extern "C" fn compress_gif_wasm(
         tolerance: tolerance.min(255) as u8,
     };
     set_output(media_core::gif_compress::compress_gif(input, options).unwrap_or_default())
+}
+
+/// Starts an animated GIF. Returns 1 on success, 0 when the size is not allowed.
+#[unsafe(no_mangle)]
+pub extern "C" fn gif_begin(width: u32, height: u32, transparent: u32, dither: u32, repeat: u32) -> u32 {
+    let options = GifBuildOptions { transparent: transparent != 0, dither: dither != 0, repeat: repeat != 0 };
+    let builder = GifBuilder::new(width as usize, height as usize, options);
+    let ready = builder.is_some();
+    GIF_BUILDER.with(|cell| *cell.borrow_mut() = builder);
+    u32::from(ready)
+}
+
+/// Adds one RGBA picture shown for `delay` hundredths of a second. Returns 1 on success, 0 on invalid arguments.
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gif_add_frame(ptr: *const u8, len: usize, delay: u32) -> u32 {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let rgba = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let delay = delay.min(u32::from(u16::MAX)) as u16;
+    GIF_BUILDER.with(|cell| u32::from(cell.borrow_mut().as_mut().is_some_and(|builder| builder.add_frame(rgba, delay))))
+}
+
+/// Finishes the GIF. Returns its byte length (0 when it has no frames).
+#[unsafe(no_mangle)]
+pub extern "C" fn gif_finish() -> usize {
+    let builder = GIF_BUILDER.with(|cell| cell.borrow_mut().take());
+    set_output(builder.and_then(GifBuilder::finish).unwrap_or_default())
 }
 
 /// Error code of the last `clean_svg_wasm` call (0 = success).

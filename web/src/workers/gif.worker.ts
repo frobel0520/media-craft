@@ -1,17 +1,21 @@
 /// <reference lib="webworker" />
 
+import { buildGif, type GifBuildOptions, type GifFrameSource } from '../lib/gif-build';
 import { compressToTarget, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
-export type GifWorkerRequest = { wasmUrl: string; buffer: ArrayBuffer } & (
-  | { type: 'inspect' }
-  | { type: 'compress'; settings: GifSettings }
-  | { type: 'target'; targetBytes: number; frameStep: number }
+export type GifWorkerRequest = { wasmUrl: string } & (
+  | { type: 'inspect'; buffer: ArrayBuffer }
+  | { type: 'compress'; buffer: ArrayBuffer; settings: GifSettings }
+  | { type: 'target'; buffer: ArrayBuffer; targetBytes: number; frameStep: number }
+  | { type: 'build'; frames: GifFrameSource[]; options: GifBuildOptions }
 );
 
 export type GifWorkerResponse =
   | { type: 'inspected'; info: GifInfo }
-  | { type: 'attempt'; count: number }
+  /** 壓縮時是第幾次嘗試，合成時是完成了幾張。 */
+  | { type: 'progress'; count: number }
+  | { type: 'built'; buffer: ArrayBuffer; info: GifInfo }
   | { type: 'compressed'; buffer: ArrayBuffer; info: GifInfo; settings: GifSettings; reached: boolean }
   | { type: 'error'; message: string };
 
@@ -23,6 +27,12 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
   const request = event.data;
   try {
     const engine = await MediaWasmEngine.load(request.wasmUrl);
+    if (request.type === 'build') {
+      const { bytes, info } = await buildGif(engine, request.frames, request.options, (count) => post({ type: 'progress', count }));
+      const buffer = bytes.buffer as ArrayBuffer;
+      post({ type: 'built', buffer, info }, [buffer]);
+      return;
+    }
     const source = new Uint8Array(request.buffer);
     const sourceInfo = engine.inspectGif(source);
     if (request.type === 'inspect') {
@@ -31,7 +41,7 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
     }
     let count = 0;
     const compress = (settings: GifSettings) => {
-      post({ type: 'attempt', count: ++count });
+      post({ type: 'progress', count: ++count });
       return engine.compressGif(source, settings);
     };
     const result =
@@ -42,6 +52,6 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
     const buffer = result.output.slice().buffer;
     post({ type: 'compressed', buffer, info, settings: result.settings, reached: result.reached }, [buffer]);
   } catch (failure) {
-    post({ type: 'error', message: failure instanceof Error ? failure.message : '壓縮 GIF 時發生未知錯誤' });
+    post({ type: 'error', message: failure instanceof Error ? failure.message : '處理 GIF 時發生未知錯誤' });
   }
 };

@@ -38,6 +38,11 @@
     - 沒有內容消失時只存變動區域，否則每格存完整內容並清除；重複影格合併成較長的顯示時間，總時間不變。
     - 「合併相近顏色」允許像素沿用左邊或上一格的顏色，誤差以原始顏色計算，不會逐格累積。
     - 指定大小由 `web/src/lib/gif-target.ts` 先降畫質、再縮尺寸，最多壓縮 8 次。工作放在獨立的 `gif.worker.ts`，取消時直接終止，不影響其他工具。
+  - `gif_build.rs`：多張圖片合成 GIF。
+    - 每張圖片各有自己的調色盤（最多 256 色）。不同照片的顏色差很多，共用一份會明顯失真。
+    - 「照片」以 Floyd–Steinberg 混色，把顏色誤差分給旁邊的像素，減少漸層的色塊；「插圖、截圖」不混色，檔案較小。
+    - 圖片逐張送入（`gif_begin`、`gif_add_frame`、`gif_finish`），記憶體只保留一張原圖與已壓縮的內容。
+    - 找最接近的顏色時，依綠色由近往外找並提早停止，結果與逐一比對相同。`media-core` 以 `opt-level = 2` 編譯：1600 × 1200 一張由約 1.7 秒降到 0.75 秒，WASM 傳輸大小增加約 6 KB。
   - `svg.rs`：SVG 安全清理與最佳化（嚴格 XML tokenizer → 白名單清理 → 序列化，輸出前再以同一 tokenizer 重新解析確認合法）。
     - 移除整個子樹：`script`、`foreignObject`、`iframe`／`embed`／`object`、`metadata`、帶命名空間前綴（Inkscape／Sodipodi 等）與白名單外的元素；`use`／`image`／`feImage` 的 href 被移除後一併刪除。
     - 移除屬性：`on*` 事件、含 `javascript:`／`vbscript:` 的值、`xml:base`、非 `xlink`／`xml` 的命名空間屬性；`attributeName` 指向 `href`／`on*`／`style` 的動畫元素整個移除。
@@ -49,7 +54,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。`viewBox` 小於 10 時自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，讓 WASM 體積壓在 ~50 KB 以內且無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 161 KiB（gzip 約 73 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -118,7 +123,7 @@
 
 ### 調整頁面
 
-- `PdfPageGrid.tsx` 每頁一張卡片：拖曳縮圖、按鈕或輸入頁次調整順序，也可旋轉與刪除，每一步都能復原。可加入多份檔案混合排列，合計 400 頁以內。
+- `PdfPageGrid.tsx` 每頁一張卡片（排序介面在 `SortableCards.tsx`，與圖片合成 GIF 共用）：拖曳縮圖、按鈕或輸入頁次調整順序，也可旋轉與刪除，每一步都能復原。可加入多份檔案混合排列，合計 400 頁以內。
 - 輸出仍由 `pdf-lib` 在 Worker 完成（`arrangePdf`）：旋轉只改頁面的角度設定，不重新繪製內容，畫質不變。
 - 縮圖使用 [PDF.js 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438)（`pdf-preview.ts`）：Apache-2.0，可商用，未修改原始碼；鎖定版本與完整性，2026-12-22 `npm audit` 無已知弱點。採用相容舊瀏覽器的版本，主程式與 Worker 合計約 1.86 MB（gzip 約 550 KB），加入 PDF 後才執行。
   - 捲到附近的頁面才畫，一次畫一頁。註解不畫，和輸出結果一致。
@@ -153,6 +158,13 @@
 - 在主執行緒用 Canvas 逐張解碼 JPEG／PNG／WebP，依照片方向繪製後加上文字浮水印，再依原格式重新編碼（JPEG、WebP 品質 0.92；瀏覽器不支援 WebP 編碼時改輸出 PNG）。重新編碼不帶入來源 EXIF 與 GPS。不新增依賴，也不新增 Worker。
 - 位置可選九宮格或斜向（-30°）平鋪。字級以短邊百分比計算（1–20%，最小 8 px），平鋪最多 400 份。文字最多 80 字，控制字元會換成空白。
 - 預覽畫布最長邊 1,200 px。最多 20 張、合計 32 MiB，單張最多 2,400 萬像素且每邊不超過 8,192 px。任一張失敗就停止並顯示檔名。多張時以既有 WASM ZIP 打包，同名輸出自動加序號。
+
+## 圖片合成 GIF
+
+- `GifMaker.tsx` 收 JPEG、PNG、WebP，最多 100 張、合計 200 MB。可拖曳、用按鈕或輸入位置排序，也可依檔名排序。每張可用共用的停留時間，或自己設定（0.02–60 秒）。
+- 尺寸比例以第一張為準，最長邊 16–1600 px，不放大第一張。比例不同的圖片可以留邊或裁切；留邊與透明處填入選定的顏色，或保持透明。
+- 解碼、縮放與編碼都在 `gif.worker.ts` 執行，一次只解碼一張，取消時直接終止 Worker。張數乘以輸出像素超過 1 億時，先請使用者縮小尺寸或減少張數。
+- 任何一張讀不到就停止，並顯示檔名。瀏覽器不套用 WebP 的旋轉標記，GIF 也依畫面看到的方向輸出。
 
 ## 圖片去背
 

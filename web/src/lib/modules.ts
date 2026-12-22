@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf' | 'watermark';
+export type ModuleId = 'image' | 'cutout' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'gif-maker' | 'audio' | 'pdf' | 'watermark';
 
 export interface ToolModule {
   id: ModuleId;
@@ -25,6 +25,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: string; modules: readonly Too
     modules: [
       { id: 'video', label: '影片壓縮與轉檔', keywords: '剪輯 截圖 速度 旋轉 裁剪 取出音訊 封面 mp4 webm mkv mov h264 vp9 av1 video compress' },
       { id: 'gif', label: 'GIF 壓縮', keywords: '動圖 動畫 最佳化 縮小 貼圖 animation' },
+      { id: 'gif-maker', label: '圖片合成 GIF', keywords: '照片 多張 動圖 動畫 幻燈片 連拍 製作 make create animation slideshow' },
       { id: 'audio', label: '音訊剪輯', keywords: '轉檔 聲音 音樂 錄音 剪接 鈴聲 mp3 wav m4a ogg audio trim' },
     ],
   },

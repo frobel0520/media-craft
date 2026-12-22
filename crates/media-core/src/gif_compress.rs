@@ -125,7 +125,7 @@ pub fn compress_gif(input: &[u8], options: GifCompressOptions) -> Option<Vec<u8>
     Some(writer.out)
 }
 
-fn bits_for(entries: usize) -> usize {
+pub(crate) fn bits_for(entries: usize) -> usize {
     (1..8).find(|bits| 1usize << bits >= entries).unwrap_or(8)
 }
 
@@ -218,7 +218,7 @@ fn hash(color: u32, bits: u32) -> usize {
 }
 
 /// Counts exact colours. When there are too many, it merges neighbours by dropping low bits.
-struct ColorCounts {
+pub(crate) struct ColorCounts {
     /// Colour plus one, so zero marks an empty slot.
     keys: Vec<u32>,
     counts: Vec<u32>,
@@ -227,11 +227,11 @@ struct ColorCounts {
 }
 
 impl ColorCounts {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         ColorCounts { keys: vec![0; COUNT_SLOTS], counts: vec![0; COUNT_SLOTS], used: 0, dropped_bits: 0 }
     }
 
-    fn add(&mut self, color: Rgba) {
+    pub(crate) fn add(&mut self, color: Rgba) {
         self.insert(pack(color), 1);
         while self.used > MAX_COUNTED {
             // 5 bits per channel give at most 32,768 colours, so this ends after three rounds.
@@ -308,7 +308,7 @@ impl ColorBox {
 
 /// Splits the box with the largest error at its mean until the palette is full, then lets every
 /// colour settle at the centre of the pixels that use it.
-fn build_palette(counts: &ColorCounts, size: usize) -> Vec<[u8; 3]> {
+pub(crate) fn build_palette(counts: &ColorCounts, size: usize) -> Vec<[u8; 3]> {
     let entries = counts.entries();
     let unpack = |color: u32| {
         let [_, r, g, b] = color.to_be_bytes();
@@ -372,27 +372,52 @@ fn distance(a: [u8; 3], b: Rgba) -> i32 {
 
 const CACHE_BITS: u32 = 16;
 
-struct ColorMapper {
-    palette: Vec<[u8; 3]>,
+pub(crate) struct ColorMapper {
+    pub(crate) palette: Vec<[u8; 3]>,
     /// Largest accepted `distance`; negative when every pixel must use its closest colour.
     limit: i32,
     cache: Vec<(u32, u8)>,
+    /// The palette sorted by green, with the original index.
+    by_green: Vec<([u8; 3], u8)>,
 }
 
 impl ColorMapper {
-    fn new(palette: Vec<[u8; 3]>, tolerance: u8) -> Self {
+    pub(crate) fn new(palette: Vec<[u8; 3]>, tolerance: u8) -> Self {
         let limit = if tolerance == 0 { -1 } else { 9 * i32::from(tolerance).pow(2) };
-        ColorMapper { palette, limit, cache: vec![(u32::MAX, 0); 1 << CACHE_BITS] }
+        let mut by_green: Vec<_> = palette.iter().enumerate().map(|(index, entry)| (*entry, index as u8)).collect();
+        by_green.sort_by_key(|(entry, _)| entry[1]);
+        ColorMapper { palette, limit, cache: vec![(u32::MAX, 0); 1 << CACHE_BITS], by_green }
     }
 
-    fn nearest(&mut self, color: Rgba) -> u8 {
+    pub(crate) fn nearest(&mut self, color: Rgba) -> u8 {
         let key = pack(color);
         let slot = hash(key, CACHE_BITS);
         if self.cache[slot].0 != key {
-            let best = self.palette.iter().enumerate().min_by_key(|(_, entry)| distance(**entry, color));
-            self.cache[slot] = (key, best.map_or(0, |(index, _)| index as u8));
+            self.cache[slot] = (key, self.search(color));
         }
         self.cache[slot].1
+    }
+
+    /// Walks away from the wanted green in both directions. Green alone soon differs by more than the best
+    /// colour so far, which leaves most of the palette unread. The lowest index wins a tie.
+    fn search(&self, color: Rgba) -> u8 {
+        let (mut best, mut best_distance) = (0, i32::MAX);
+        let mut check = |(entry, index): &([u8; 3], u8)| {
+            let far = 4 * (i32::from(entry[1]) - i32::from(color[1])).pow(2) > best_distance;
+            let found = distance(*entry, color);
+            if found < best_distance || (found == best_distance && *index < best) {
+                (best, best_distance) = (*index, found);
+            }
+            !far
+        };
+        let (below, above) = self.by_green.split_at(self.by_green.partition_point(|(entry, _)| entry[1] < color[1]));
+        let (mut below, mut above) = (below.iter().rev(), above.iter());
+        let (mut down, mut up) = (true, true);
+        while down || up {
+            down = down && below.next().is_some_and(&mut check);
+            up = up && above.next().is_some_and(&mut check);
+        }
+        best
     }
 
     fn close_enough(&self, index: u8, color: Rgba) -> bool {
@@ -642,6 +667,26 @@ mod tests {
         }
         let mean = total / (before.len() * 64 * 48) as f64 / 9.0;
         assert!(mean.sqrt() < 14.0, "average error {}", mean.sqrt());
+    }
+
+    #[test]
+    fn color_search_matches_checking_the_whole_palette() {
+        let mut seed = 7u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            [(seed >> 24) as u8, (seed >> 16) as u8, (seed >> 11) as u8]
+        };
+        for size in [1, 2, 17, 256] {
+            // Few distinct values give many ties.
+            let palette: Vec<[u8; 3]> = (0..size).map(|at| if at % 2 == 0 { next() } else { next().map(|value| value & 0xc0) }).collect();
+            let mut mapper = ColorMapper::new(palette.clone(), 0);
+            for _ in 0..4000 {
+                let [r, g, b] = next();
+                let color = [r, g, b, 255];
+                let expected = palette.iter().enumerate().min_by_key(|(_, entry)| distance(**entry, color)).unwrap().0;
+                assert_eq!(usize::from(mapper.nearest(color)), expected);
+            }
+        }
     }
 
     #[test]

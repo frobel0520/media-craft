@@ -58,7 +58,7 @@ it('sends the target size and explains when it cannot be reached', async () => {
   fireEvent.click(screen.getByRole('button', { name: '開始壓縮' }));
   await vi.waitFor(() => expect(compressing()?.request).toMatchObject({ type: 'target', targetBytes: 524_288, frameStep: 2 }));
 
-  compressing()!.reply({ type: 'attempt', count: 3 });
+  compressing()!.reply({ type: 'progress', count: 3 });
   await screen.findByText(/第 3 次嘗試/);
   compressing()!.reply({
     type: 'compressed',
