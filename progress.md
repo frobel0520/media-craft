@@ -12,7 +12,7 @@
   - 側欄工具分成三組並可搜尋，每個工具有自己的網址。
   - 開啟過一次後可離線使用。
   - 影片在 1x 速度且瀏覽器支援時直接轉檔，不必等影片播放完；其他情況沿用即時錄製。
-  - 本機 Chromium 在 375 px 與 1280 px、淺色與深色驗收通過；正式站、Safari、Firefox 與手機實機待驗。
+  - 已部署（[CI 與部署](https://github.com/frobel0520/media-craft/actions/runs/50951925014)）。正式站以 Chromium 在 375 px 與 1280 px、淺色與深色複驗通過；影片轉檔與斷網使用只驗 1280 px 淺色。Safari、Firefox 與手機實機待驗。
 
 - **修正兩個既有問題（2026-12-22）**：SVG 的短標籤後面接中文或表情符號時清理會當掉；WASM 核心沿用固定網址並快取一年，回訪者更新後可能用到舊檔。
 
@@ -44,7 +44,7 @@
 ## 待辦
 
 - [ ] 【Owner 決定】repo 根目錄還沒有 `LICENSE`，而 `Cargo.toml` 標示 MIT。要決定採 MIT 開放，或保留所有權利並移除該標示。
-- [ ] 【中】12/22 的七項功能部署後，在正式站與實體手機各複驗一次。
+- [ ] 【中】12/22 的七項功能在實體手機（iOS Safari、Android Chrome）與桌面 Safari、Firefox 複驗一次；正式站 Chromium 已通過。
 - [x] 【中】正式網址（`https://media-craft.pages.dev`）實測效能與安全標頭核對（已完成，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。
 - [x] 【中】UI 視覺定調與工作台骨架（GCP × iOS 設計系統、系統預設主題、多彩科技光圈 Icon、Canva × Photoshop 單層頂欄與可收合側邊欄）。
 - [x] 【中】圖片轉檔格式擴充（8 輸入 × 6 輸出）與影片轉檔工作台方案 A（MP4/WebM/MOV/OGV → WebM/MP4/WAV/封面圖）。
