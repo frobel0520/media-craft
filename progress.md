@@ -43,7 +43,7 @@
 
 ## 待辦
 
-- [ ] 【Owner 決定】repo 根目錄還沒有 `LICENSE`，而 `Cargo.toml` 標示 MIT。要決定採 MIT 開放，或保留所有權利並移除該標示。
+- [x] 【Owner 決定】2026-12-22 決定保留所有權利：新增 [`LICENSE`](LICENSE)，並移除 `Cargo.toml` 的 MIT 標示。
 - [ ] 【中】12/22 的七項功能在實體手機（iOS Safari、Android Chrome）與桌面 Safari、Firefox 複驗一次；正式站 Chromium 已通過。
 - [x] 【中】正式網址（`https://media-craft.pages.dev`）實測效能與安全標頭核對（已完成，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。
 - [x] 【中】UI 視覺定調與工作台骨架（GCP × iOS 設計系統、系統預設主題、多彩科技光圈 Icon、Canva × Photoshop 單層頂欄與可收合側邊欄）。
