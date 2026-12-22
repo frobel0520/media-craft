@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { sortFiles, matchesAccept } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
+import { isSvgFile } from '../lib/rasterize-svg';
 import {
-  DEFAULT_WATERMARK, WATERMARK_MAX_FILES, WATERMARK_MAX_TEXT,
-  decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, uniqueNames, validateWatermarkFiles,
+  LOGO_ACCEPT, LOGO_MAX_BYTES, WATERMARK_MAX_FILES, WATERMARK_MAX_TEXT,
+  decodeLogo, decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, uniqueNames, validateWatermarkFiles,
   type WatermarkOptions, type WatermarkOutput, type WatermarkPosition,
 } from '../lib/watermark';
 import { ColorField } from './ColorField';
@@ -22,7 +24,26 @@ const POSITIONS: Array<{ id: WatermarkPosition; label: string }> = [
   { id: 'tile', label: '斜向平鋪' },
 ];
 
+const KINDS = [
+  { id: 'text', title: '文字', desc: '輸入姓名、網址或版權聲明' },
+  { id: 'image', title: '圖片或商標', desc: '放上自己的 PNG、SVG、JPEG 或 WebP' },
+] as const;
+
 type Entry = { id: number; file: File };
+type Logo = { name: string; detail: string; bitmap: ImageBitmap };
+type Settings = {
+  kind: (typeof KINDS)[number]['id'];
+  text: string;
+  color: string;
+  textScale: number;
+  logoScale: number;
+  opacity: number;
+  position: WatermarkPosition;
+};
+
+const DEFAULT_SETTINGS: Settings = {
+  kind: 'text', text: '© media-craft', color: '#ffffff', textScale: 5, logoScale: 25, opacity: 60, position: 'bottom-right',
+};
 
 function save(buffer: ArrayBuffer, type: string, name: string): void {
   const url = URL.createObjectURL(new Blob([buffer], { type }));
@@ -36,45 +57,85 @@ function save(buffer: ArrayBuffer, type: string, name: string): void {
 export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchProps) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState(0);
-  const [options, setOptions] = useState<WatermarkOptions>(DEFAULT_WATERMARK);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [logo, setLogo] = useState<Logo | null>(null);
+  const [logoLoading, setLogoLoading] = useState(false);
+  const [logoError, setLogoError] = useState('');
+  /** 縮小後的預覽底圖；調整設定時不必重新解碼照片。 */
+  const [base, setBase] = useState<OffscreenCanvas | null>(null);
   const [outputs, setOutputs] = useState<WatermarkOutput[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState('');
   const preview = useRef<HTMLCanvasElement>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
   const run = useRef(0);
   const busy = progress !== null;
   const current = entries[Math.min(selected, entries.length - 1)];
-  const textReady = normalizeWatermarkText(options.text).length > 0;
+  const options = useMemo<WatermarkOptions | null>(() => {
+    const { kind, text, color, textScale, logoScale, opacity, position } = settings;
+    if (kind === 'text') {
+      return normalizeWatermarkText(text) ? { mark: { kind, text, color, scale: textScale }, opacity, position } : null;
+    }
+    return logo ? { mark: { kind, image: logo.bitmap, scale: logoScale }, opacity, position } : null;
+  }, [settings, logo]);
 
   useEffect(() => () => { run.current++; }, []);
+  useEffect(() => () => logo?.bitmap.close(), [logo]);
 
   useEffect(() => {
-    const canvas = preview.current;
-    if (!canvas || !current) return;
+    if (!current) return;
     let cancelled = false;
     void decodeWatermarkSource(current.file).then((bitmap) => {
       try {
         if (cancelled) return;
         const scale = Math.min(1, PREVIEW_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) return;
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        drawWatermark(context, canvas.width, canvas.height, options);
+        const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+        canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        setBase(canvas);
       } finally {
         bitmap.close();
       }
     }).catch((failure: unknown) => {
       if (!cancelled) setError(`${current.file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
     });
-    return () => { cancelled = true; };
-  }, [current, options]);
+    return () => {
+      cancelled = true;
+      setBase(null);
+    };
+  }, [current]);
 
-  function change(patch: Partial<WatermarkOptions>) {
-    setOptions((previous) => ({ ...previous, ...patch }));
+  useEffect(() => {
+    const canvas = preview.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context || !base) return;
+    canvas.width = base.width;
+    canvas.height = base.height;
+    context.drawImage(base, 0, 0);
+    if (options) drawWatermark(context, canvas.width, canvas.height, options);
+  }, [base, options]);
+
+  function change(patch: Partial<Settings>) {
+    setSettings((previous) => ({ ...previous, ...patch }));
     setOutputs([]);
+  }
+
+  async function chooseLogo(files: File[]) {
+    const { accepted: [file], notice } = sortFiles(files, {
+      accepts: (candidate) => matchesAccept(candidate, LOGO_ACCEPT), formats: 'PNG、SVG、JPEG、WebP', multiple: false, maxBytes: LOGO_MAX_BYTES,
+    });
+    setLogoError(notice);
+    if (!file) return;
+    setLogoLoading(true);
+    try {
+      const bitmap = await decodeLogo(file);
+      setLogo({ name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
+      setOutputs([]);
+    } catch (failure) {
+      setLogoError(`${file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
+    } finally {
+      setLogoLoading(false);
+    }
   }
 
   function addFiles(files: File[]) {
@@ -98,6 +159,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
   }
 
   async function apply() {
+    if (!options) return;
     const token = ++run.current;
     setOutputs([]);
     setError('');
@@ -136,37 +198,81 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
     <>
       <section className="hero">
         <h1 className="hero__title">圖片浮水印</h1>
-        <p className="hero__desc">批次替 JPEG、PNG、WebP 加上文字浮水印。圖片只在瀏覽器內處理，輸出會移除原始 EXIF 與 GPS。</p>
+        <p className="hero__desc">批次替 JPEG、PNG、WebP 加上文字、圖片或商標浮水印。圖片只在瀏覽器內處理，輸出會移除原始 EXIF 與 GPS。</p>
       </section>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${WATERMARK_MAX_FILES} 張、合計 32 MB；單張最多 2,400 萬像素、任一邊最多 8,192 px`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       <section className="panel" aria-label="浮水印設定" aria-busy={busy}>
+        <div className="mode-switch" role="radiogroup" aria-label="浮水印類型">
+          {KINDS.map(({ id, title, desc }) => (
+            <button key={id} type="button" role="radio" aria-checked={settings.kind === id} disabled={busy}
+              className={`mode-card ${settings.kind === id ? 'mode-card--active' : ''}`} onClick={() => change({ kind: id })}>
+              <strong>{title}</strong>
+              <span>{desc}</span>
+            </button>
+          ))}
+        </div>
         <div className="field-grid">
-          <label className="field">
-            <span className="field__label">浮水印文字</span>
-            <input className="field__input" value={options.text} maxLength={WATERMARK_MAX_TEXT} disabled={busy}
-              onChange={(event) => change({ text: event.currentTarget.value })} />
-          </label>
+          {settings.kind === 'text' ? (
+            <>
+              <label className="field">
+                <span className="field__label">浮水印文字</span>
+                <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={busy}
+                  onChange={(event) => change({ text: event.currentTarget.value })} />
+              </label>
+              <ColorField id="watermark-color" label="顏色" value={settings.color} disabled={busy} onChange={(color) => change({ color })} />
+            </>
+          ) : (
+            <div className="field watermark-logo">
+              <span className="field__label">圖片或商標</span>
+              <input ref={logoInput} type="file" hidden accept={LOGO_ACCEPT} aria-label="圖片或商標檔案" onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = '';
+                void chooseLogo(files);
+              }} />
+              <button type="button" className="btn btn--secondary" disabled={busy || logoLoading} onClick={() => logoInput.current?.click()}>
+                {logo ? '更換' : '選取'}圖片或商標
+              </button>
+              <p className="field__hint" role="status">
+                {logoLoading ? '正在讀取…' : logo
+                  ? `${logo.name} · ${logo.detail}`
+                  : '建議用透明背景的 PNG 或 SVG'}
+              </p>
+            </div>
+          )}
           <label className="field">
             <span className="field__label">位置</span>
-            <select className="field__input" value={options.position} disabled={busy}
+            <select className="field__input" value={settings.position} disabled={busy}
               onChange={(event) => change({ position: event.currentTarget.value as WatermarkPosition })}>
               {POSITIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <ColorField id="watermark-color" label="顏色" value={options.color} disabled={busy} onChange={(color) => change({ color })} />
+          {settings.kind === 'text' ? (
+            <label className="field">
+              <span className="field__label">字級：短邊的 {settings.textScale}%</span>
+              <input type="range" min={1} max={20} value={settings.textScale} disabled={busy}
+                onChange={(event) => change({ textScale: Number(event.currentTarget.value) })} />
+            </label>
+          ) : (
+            <label className="field">
+              <span className="field__label">大小：短邊的 {settings.logoScale}%</span>
+              <input type="range" min={5} max={80} value={settings.logoScale} disabled={busy}
+                onChange={(event) => change({ logoScale: Number(event.currentTarget.value) })} />
+            </label>
+          )}
           <label className="field">
-            <span className="field__label">字級：短邊的 {options.scale}%</span>
-            <input type="range" min={1} max={20} value={options.scale} disabled={busy}
-              onChange={(event) => change({ scale: Number(event.currentTarget.value) })} />
-          </label>
-          <label className="field">
-            <span className="field__label">不透明度：{options.opacity}%</span>
-            <input type="range" min={5} max={100} step={5} value={options.opacity} disabled={busy}
+            <span className="field__label">不透明度：{settings.opacity}%</span>
+            <input type="range" min={5} max={100} step={5} value={settings.opacity} disabled={busy}
               onChange={(event) => change({ opacity: Number(event.currentTarget.value) })} />
           </label>
         </div>
+        {settings.kind === 'image' && (
+          <>
+            {logoError && <p role="alert" className="alert alert--error">{logoError}</p>}
+            <p className="field__hint watermark-tip">商標有白色背景時，可以先用 <a href="#cutout">圖片去背</a> 處理。</p>
+          </>
+        )}
         {error && <p role="alert" className="alert alert--error">{error}</p>}
       </section>
       {entries.length > 0 && (
@@ -187,7 +293,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             ))}
           </ol>
           <div className="pdf-file-actions">
-            <button type="button" className="btn btn--primary" disabled={busy || !textReady} onClick={() => void apply()}>
+            <button type="button" className="btn btn--primary" disabled={busy || !options} onClick={() => void apply()}>
               套用到 {entries.length} 張
             </button>
             {busy && <button type="button" className="btn btn--secondary" onClick={() => {
@@ -201,7 +307,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             )}
           </div>
           <p role="status">
-            {busy ? `處理中 ${progress.done}／${progress.total}` : outputs.length ? `完成 ${outputs.length} 張` : (!textReady ? '請輸入浮水印文字' : '')}
+            {busy ? `處理中 ${progress.done}／${progress.total}` : outputs.length ? `完成 ${outputs.length} 張` : options ? '' : settings.kind === 'text' ? '請輸入浮水印文字' : '請選取圖片或商標'}
           </p>
           {outputs.length > 0 && (
             <DownloadList label="浮水印輸出" files={outputs.map(({ name, type, buffer }) => ({
