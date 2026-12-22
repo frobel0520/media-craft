@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatBytes, formatSavings } from '../lib/format';
+import { formatBytes, formatSavings, uniqueNames } from '../lib/format';
 import { measureGzipSize } from '../lib/gzip-size';
 import { DEFAULT_SVG_SETTINGS, SVG_DECIMAL_CHOICES, type SvgSettings } from '../lib/svg-settings';
 import type { SvgCleanReport } from '../types';
@@ -130,8 +130,9 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
     if (done.length === 0) return;
     setZipping(true);
     try {
+      const names = uniqueNames(done.map((task) => task.result!.fileName));
       const files = await Promise.all(
-        done.map(async (task) => ({ name: task.result!.fileName, buffer: await task.result!.blob.arrayBuffer() })),
+        done.map(async (task, index) => ({ name: names[index], buffer: await task.result!.blob.arrayBuffer() })),
       );
       const zip = await buildZip(files);
       const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));

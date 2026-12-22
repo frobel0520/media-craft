@@ -51,7 +51,7 @@
     - 上限：20 MiB、巢狀 256 層、非 UTF-8 或格式錯誤直接拒絕，不做「盡量修好」的寬鬆解析。
     - 選用步驟（預設關閉）：最外層有可用的 `viewBox` 時移除 `width`／`height`、移除 `<title>`／`<desc>`、座標四捨五入（`svg_numbers.rs`）。
       - 相對路徑指令以「輸出累計到的位置」計算差值，不論路徑多長，誤差都不超過最後一位小數的一半。
-      - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。`viewBox` 小於 10 時自動多留小數。
+      - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
   - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 161 KiB（gzip 約 73 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。

@@ -6,10 +6,13 @@ import { AudioWorkbench } from './AudioWorkbench';
 const encodeCompressedAudio = vi.hoisted(() => vi.fn());
 vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
+let duration: number;
+
 beforeEach(() => {
+  duration = 2;
   vi.stubGlobal('AudioContext', class {
     decodeAudioData = async () => ({
-      length: 200, sampleRate: 100, duration: 2, numberOfChannels: 1, getChannelData: () => new Float32Array(200),
+      length: 200, sampleRate: 100, duration, numberOfChannels: 1, getChannelData: () => new Float32Array(200),
     });
     close = async () => undefined;
   });
@@ -54,6 +57,24 @@ it('explains a failed export in plain words and still offers WAV', async () => {
   fireEvent.click(screen.getByRole('button', { name: '產生 Opus 並試聽' }));
   expect((await screen.findByRole('alert')).textContent).toBe('無法輸出 Opus，請改用其他格式再試一次');
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'wav' } });
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV 並試聽' }));
+  await screen.findByRole('link', { name: '下載 WAV' });
+  expect(encodeWav).toHaveBeenCalledOnce();
+});
+
+it('keeps a selection dragged close to the end valid', async () => {
+  duration = 2.0006;
+  const encodeWav = await openFile();
+  // 波形寬 2000.6 px，1 px 等於 1 毫秒。
+  Element.prototype.getBoundingClientRect = () => ({ left: 0, width: 2000.6 }) as DOMRect;
+  Element.prototype.setPointerCapture = () => undefined;
+  const area = document.querySelector('.waveform')!;
+  for (const [type, clientX] of [['pointerdown', 500], ['pointermove', 2000.55]] as const) {
+    const event = new MouseEvent(type, { bubbles: true, button: 0 });
+    Object.defineProperty(event, 'clientX', { value: clientX });
+    fireEvent(area, event);
+  }
+  expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('2.0006');
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV 並試聽' }));
   await screen.findByRole('link', { name: '下載 WAV' });
   expect(encodeWav).toHaveBeenCalledOnce();

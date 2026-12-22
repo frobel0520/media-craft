@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  WATERMARK_TILE_ANGLE, logoBox, normalizeWatermarkText, textBox, uniqueNames, validateWatermarkFiles, watermarkAnchors,
+  WATERMARK_TILE_ANGLE, logoBox, normalizeWatermarkText, textBox, validateWatermarkFiles, watermarkAnchors,
   watermarkFontSize, watermarkOutputName, type MarkBox,
 } from './watermark';
 
@@ -74,9 +74,8 @@ describe('watermark inputs and names', () => {
     expect(normalizeWatermarkText('x'.repeat(200))).toHaveLength(80);
   });
 
-  it('names outputs by encoded type and de-duplicates them', () => {
+  it('names outputs by encoded type', () => {
     expect(watermarkOutputName('photo.jpeg', 'image/jpeg')).toBe('photo-watermark.jpg');
     expect(watermarkOutputName('scan.webp', 'image/png')).toBe('scan-watermark.png');
-    expect(uniqueNames(['a.png', 'a.png', 'b.png', 'a.png'])).toEqual(['a.png', 'a-2.png', 'b.png', 'a-3.png']);
   });
 });

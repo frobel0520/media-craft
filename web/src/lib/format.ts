@@ -14,3 +14,14 @@ export function formatSavings(before: number, after: number): { label: string; r
   }
   return { label: `+${pct}%`, reduced: false };
 }
+
+/** 替同名檔案加上編號，解壓縮時才不會互相覆蓋。Windows 與 macOS 不分大小寫，比對時也不分。 */
+export function uniqueNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    let unique = name;
+    for (let number = 2; used.has(unique.toLowerCase()); number++) unique = name.replace(/(\.[^.]+)?$/, (extension) => `-${number}${extension}`);
+    used.add(unique.toLowerCase());
+    return unique;
+  });
+}

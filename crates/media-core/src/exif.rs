@@ -15,6 +15,8 @@ pub struct MetadataReport {
     pub software: Option<String>,
     pub date_time: Option<String>,
     pub tags_found: Vec<String>,
+    /// Shown rotated by a quarter turn, so the stored width and height swap.
+    pub sideways: bool,
 }
 
 pub(crate) const EXIF_PREFIX: &[u8] = b"Exif\0\0";
@@ -43,6 +45,10 @@ pub(crate) fn read_orientation(tiff: &[u8]) -> Option<u16> {
         let value = read_u16(tiff, entry + 8, le)?;
         (is_orientation && (2..=8).contains(&value)).then_some(value)
     })
+}
+
+fn is_sideways(tiff: &[u8]) -> bool {
+    read_orientation(tiff).is_some_and(|value| value >= 5)
 }
 
 /// Our own minimal block says nothing about the person or the camera.
@@ -115,6 +121,7 @@ fn inspect_jpeg(data: &[u8]) -> MetadataReport {
             0xE1 => {
                 // APP1: EXIF or XMP
                 report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
+                report.sideways |= payload.strip_prefix(EXIF_PREFIX).is_some_and(is_sideways);
                 if payload.starts_with(EXIF_PREFIX) && is_orientation_only(&payload[6..]) {
                     report.metadata_bytes -= seg_len + 2;
                 } else if payload.starts_with(EXIF_PREFIX) {
@@ -173,6 +180,7 @@ fn inspect_png(data: &[u8]) -> MetadataReport {
             break;
         }
         let payload = &data[i + 8..i + 8 + len];
+        report.sideways |= chunk_type == b"eXIf" && is_sideways(payload);
 
         match chunk_type {
             b"eXIf" if is_orientation_only(payload) => {}

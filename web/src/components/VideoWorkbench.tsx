@@ -165,6 +165,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
+  const runRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -179,10 +180,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }, [result]);
 
   const handleSelectFile = (selected: File) => {
-    if (abortRef.current) {
-      abortRef.current();
-      abortRef.current = null;
-    }
+    abortRef.current?.();
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     if (result?.url) URL.revokeObjectURL(result.url);
     setResult(null);
@@ -206,9 +204,18 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setTrimEnd(Number(duration.toFixed(2)));
   };
 
+  const inspect = (selected: File) =>
+    import('../lib/video-fast').then(({ inspectVideo }) => inspectVideo(selected)).catch(() => null);
+
+  /** 錄影檔常沒有寫入長度，播放器只回報無限長：改從檔案內容算出來。 */
+  const applyPlayerMeta = async (selected: File, { videoWidth, videoHeight, duration }: HTMLVideoElement) => {
+    const seconds = Number.isFinite(duration) ? duration : ((await inspect(selected))?.durationSec ?? 0);
+    if (fileRef.current === selected) applyMeta(videoWidth, videoHeight, seconds);
+  };
+
   /** 播放器沒有畫面：讀檔案找出原因，順便補上播放器給不了的長度與尺寸。 */
   const explainNoPicture = async (selected: File) => {
-    const info = await import('../lib/video-fast').then(({ inspectVideo }) => inspectVideo(selected)).catch(() => null);
+    const info = await inspect(selected);
     if (fileRef.current !== selected) return;
     if (info) applyMeta(info.width, info.height, info.durationSec);
     setProblem(describeVideoProblem(info));
@@ -257,84 +264,87 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setProgress(0);
   };
 
-  const handleTranscode = async () => {
-    if (!file || !videoUrl) return;
+  /** 執行一項處理。按下中止或換影片後，舊的那次就不能再更新畫面。 */
+  const run = async (
+    work: (job: { onProgress: (percent: number) => void; registerAbort: (abortFn: () => void) => void }) => Promise<VideoRunResult | null>,
+    failure: string,
+  ) => {
+    const id = ++runRef.current;
+    const isCurrent = () => runRef.current === id;
     setBusy(true);
     clearPreviousResult();
-    const { videoBitsPerSecond, audioBitsPerSecond } = {
-      source: sourcePlan,
-      percent: compressionPlan,
-      bitrate: { videoBitsPerSecond: bitrate, audioBitsPerSecond: keepAudio ? 128_000 : 0 },
-    }[compressionMode];
-
     try {
-      const output = await transcodeVideo({
-        file,
-        videoUrl,
-        baseName,
-        formatId,
-        maxWidth,
-        fps,
-        keepQuality: compressionMode === 'source',
-        videoBitsPerSecond,
-        audioBitsPerSecond,
-        keepAudio,
-        speed,
-        trimStartSec: trimRange.startSec,
-        trimEndSec: trimRange.endSec,
-        rotation,
-        flipH,
-        flipV,
-        onProgress: setProgress,
-        registerAbort: (fn) => {
-          abortRef.current = () => {
-            fn();
-            setBusy(false);
-            setProgress(0);
-          };
+      const output = await work({
+        onProgress: (percent) => {
+          if (isCurrent()) setProgress(percent);
         },
-      }, fastFormats);
-      if (output) setResult(output);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '影片壓縮轉檔失敗');
-    } finally {
-      abortRef.current = null;
-      setBusy(false);
-    }
-  };
-
-  const handleToGif = async () => {
-    if (!file || !videoUrl) return;
-    setBusy(true);
-    clearPreviousResult();
-    try {
-      const output = await runVideoToGif({
-        videoUrl,
-        baseName,
-        maxWidth: gifMaxWidth,
-        fps: gifFps,
-        speed,
-        trimStartSec: trimRange.startSec,
-        trimEndSec: trimRange.endSec,
-        rotation,
-        flipH,
-        flipV,
-        onProgress: setProgress,
         registerAbort: (fn) => {
           abortRef.current = () => {
+            runRef.current++;
+            abortRef.current = null;
             fn();
             setBusy(false);
             setProgress(0);
           };
         },
       });
-      if (output) setResult(output);
+      if (isCurrent()) setResult(output);
+      else if (output) URL.revokeObjectURL(output.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '影片轉 GIF 失敗');
+      if (isCurrent()) setError(err instanceof Error ? err.message : failure);
     } finally {
-      abortRef.current = null;
-      setBusy(false);
+      if (isCurrent()) {
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
+  };
+
+  const handleTranscode = () => {
+    if (!file || !videoUrl) return;
+    const { videoBitsPerSecond, audioBitsPerSecond } = {
+      source: sourcePlan,
+      percent: compressionPlan,
+      bitrate: { videoBitsPerSecond: bitrate, audioBitsPerSecond: keepAudio ? 128_000 : 0 },
+    }[compressionMode];
+    void run((job) => transcodeVideo({
+      file,
+      videoUrl,
+      baseName,
+      formatId,
+      maxWidth,
+      fps,
+      keepQuality: compressionMode === 'source',
+      videoBitsPerSecond,
+      audioBitsPerSecond,
+      keepAudio,
+      speed,
+      trimStartSec: trimRange.startSec,
+      trimEndSec: trimRange.endSec,
+      rotation,
+      flipH,
+      flipV,
+      durationSec: meta?.duration ?? 0,
+      ...job,
+    }, fastFormats), '影片壓縮轉檔失敗');
+  };
+
+  const handleToGif = () => {
+    if (!file || !videoUrl) return;
+    void run((job) => runVideoToGif({
+      videoUrl,
+      baseName,
+      maxWidth: gifMaxWidth,
+      fps: gifFps,
+      speed,
+      trimStartSec: trimRange.startSec,
+      trimEndSec: trimRange.endSec,
+      rotation,
+      flipH,
+      flipV,
+      durationSec: meta?.duration ?? 0,
+      ...job,
+    }), '影片轉 GIF 失敗');
   };
 
   const handleExtractWav = async () => {
@@ -363,26 +373,17 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     }
   };
 
-  const handleSnapshot = async () => {
+  const handleSnapshot = () => {
     const videoEl = videoRef.current;
     if (!videoEl || !file) return;
-    setBusy(true);
-    clearPreviousResult();
-    try {
-      const output = await runSnapshot({
-        videoEl,
-        baseName,
-        format: snapshotFormat,
-        rotation,
-        flipH,
-        flipV,
-      });
-      setResult(output);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '擷取畫面失敗');
-    } finally {
-      setBusy(false);
-    }
+    void run(() => runSnapshot({
+      videoEl,
+      baseName,
+      format: snapshotFormat,
+      rotation,
+      flipH,
+      flipV,
+    }), '擷取畫面失敗');
   };
 
   const savings = useMemo(() => {
@@ -752,7 +753,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
                 if (v.videoWidth === 0) return void explainNoPicture(file);
-                applyMeta(v.videoWidth, v.videoHeight, Number.isFinite(v.duration) ? v.duration : 0);
+                void applyPlayerMeta(file, v);
               }}
               onError={() => void explainNoPicture(file)}
             />
@@ -899,8 +900,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   <button
                     type="button"
                     className="btn btn--primary"
-                    disabled={busy || noPicture}
-                    onClick={() => void handleTranscode()}
+                    disabled={busy || noPicture || !meta}
+                    onClick={handleTranscode}
                   >
                     {busy
                       ? `處理中 ${progress}%…`
@@ -925,8 +926,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   <button
                     type="button"
                     className="btn btn--primary"
-                    disabled={busy || noPicture}
-                    onClick={() => void handleToGif()}
+                    disabled={busy || noPicture || !meta}
+                    onClick={handleToGif}
                   >
                     {busy ? `產生 GIF 中 ${progress}%…` : '開始轉為 GIF 動圖'}
                   </button>
@@ -958,7 +959,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   type="button"
                   className="btn btn--primary"
                   disabled={busy || noPicture}
-                  onClick={() => void handleSnapshot()}
+                  onClick={handleSnapshot}
                 >
                   擷取目前畫面
                 </button>

@@ -6,6 +6,7 @@ import { PdfToImages } from './PdfToImages';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
+vi.mock('../lib/pdf-limits', async (original) => ({ ...(await original<object>()), PDF_TO_IMAGE_MAX_OUTPUT_BYTES: 10 }));
 
 const drawn: Array<[page: number, options: PageImageOptions]> = [];
 const saved: string[] = [];
@@ -97,4 +98,15 @@ it('keeps finished pages when one fails, some shrink, or the user stops', async 
   expect(screen.queryByRole('alert')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '下載圖片' }));
   expect(saved).toEqual(['book3-p1.jpg']);
+});
+
+it('says which pages failed and where it stopped when both happen', async () => {
+  await openFile('book5.pdf');
+  image = async (page) => {
+    if (page === 0) throw new Error('broken');
+    return { blob: new Blob(['123456']), width: 10, height: 20, reduced: false };
+  };
+  convert();
+  await waitFor(() => expect(status()).toMatch(/^完成 2 頁/));
+  expect(screen.getByRole('alert').textContent).toMatch(/先停在第 3 頁.*第 1 頁無法轉換/);
 });

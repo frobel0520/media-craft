@@ -6,6 +6,7 @@
 //! in the last kept decimal, however long the path is.
 
 const MAX_UNITS: f64 = 1e15;
+const MAX_EXTRA_DECIMALS: u32 = 6;
 
 /// Attributes holding user-space coordinates. Opacities, gradient offsets and transforms are left
 /// alone: they are ratios or factors, where the same rounding would be clearly visible.
@@ -33,7 +34,7 @@ pub fn round_attribute(element: &str, name: &str, value: &str, decimals: u32) ->
 }
 
 /// Extra decimals for tiny coordinate systems, so an icon drawn in a 1×1 view box keeps its shape.
-pub fn extra_decimals(view_box: &str) -> u32 {
+fn extra_decimals(view_box: &str) -> u32 {
     let mut scanner = Scanner::new(view_box);
     let mut values = [0.0f64; 4];
     for slot in &mut values {
@@ -49,6 +50,67 @@ pub fn extra_decimals(view_box: &str) -> u32 {
         extra += 1;
     }
     extra
+}
+
+/// How much a `transform` attribute enlarges what it applies to.
+fn transform_scale(transform: &str) -> f64 {
+    transform.split(')').fold(1.0, |total, call| {
+        let Some((name, arguments)) = call.split_once('(') else { return total };
+        let mut scanner = Scanner::new(arguments);
+        let v: Vec<f64> = core::iter::from_fn(|| scanner.number()).collect();
+        total
+            * match (name.trim_matches(|c: char| c == ',' || c.is_whitespace()), v.as_slice()) {
+                ("scale", [x]) => x.abs(),
+                ("scale", [x, y]) => x.abs().max(y.abs()),
+                ("matrix", [a, b, c, d, _, _]) => a.hypot(*b).max(c.hypot(*d)),
+                _ => 1.0,
+            }
+    })
+}
+
+/// Finds how many extra decimals the smallest coordinate system in the document needs.
+///
+/// One number covers the whole file: `use` can draw any element inside any other coordinate system.
+#[derive(Default)]
+pub struct PrecisionScan {
+    /// Enlargement of each open element, including its ancestors.
+    open: Vec<f64>,
+    largest: f64,
+    largest_use: f64,
+    view_box_extra: u32,
+}
+
+impl PrecisionScan {
+    pub fn start(&mut self, element: &str, attrs: &[(&str, String)], self_closing: bool) {
+        let mut scale = self.open.last().copied().unwrap_or(1.0);
+        for (name, value) in attrs {
+            match *name {
+                "transform" => scale *= transform_scale(value),
+                "viewBox" => self.view_box_extra = self.view_box_extra.max(extra_decimals(value)),
+                _ => {}
+            }
+        }
+        let largest = if element == "use" { &mut self.largest_use } else { &mut self.largest };
+        *largest = largest.max(scale);
+        if !self_closing {
+            self.open.push(scale);
+        }
+    }
+
+    pub fn end(&mut self) {
+        self.open.pop();
+    }
+
+    pub fn extra(&self) -> u32 {
+        let mut scale = self.largest.max(1.0) * self.largest_use.max(1.0);
+        let mut extra = self.view_box_extra;
+        // Doubling a rounding error is still invisible, and icons are often scaled slightly.
+        while scale > 2.0 && extra < MAX_EXTRA_DECIMALS {
+            scale /= 10.0;
+            extra += 1;
+        }
+        extra
+    }
 }
 
 struct Scanner<'a> {
@@ -379,6 +441,19 @@ mod tests {
             ("linearGradient", "x1", "0.12345"),
         ] {
             assert_eq!(round_attribute(element, name, value, 2), None, "{element} {name}");
+        }
+    }
+
+    #[test]
+    fn measures_how_much_transforms_enlarge() {
+        for (transform, expected) in [
+            ("translate(500 500) rotate(45)", 1.0),
+            ("scale(4)", 4.0),
+            ("scale(-1, 30), scale(2)", 60.0),
+            ("matrix(0 5 -5 0 100 100)", 5.0),
+            ("scale(", 1.0),
+        ] {
+            assert!((transform_scale(transform) - expected).abs() < 1e-9, "{transform}");
         }
     }
 
