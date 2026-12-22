@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { NO_AUDIO_EFFECTS, createAudioClip } from './audio-clip';
+
+const RATE = 100;
+
+function source(...channels: number[][]): AudioBuffer {
+  return {
+    length: channels[0].length,
+    sampleRate: RATE,
+    duration: channels[0].length / RATE,
+    numberOfChannels: channels.length,
+    getChannelData: (index: number) => Float32Array.from(channels[index]),
+  } as unknown as AudioBuffer;
+}
+
+function samples(clip: { pcm: ArrayBuffer }): number[] {
+  return Array.from(new Int16Array(clip.pcm), (value) => value / 32767);
+}
+
+const flat = Array.from({ length: 100 }, () => 0.5);
+const ramp = Array.from({ length: 100 }, (_, at) => at / 200);
+
+describe('createAudioClip', () => {
+  it('leaves the samples alone without effects', () => {
+    const out = samples(createAudioClip(source(ramp), '0.1', '0.2'));
+    expect(out).toHaveLength(10);
+    out.forEach((value, at) => expect(value).toBeCloseTo((10 + at) / 200, 3));
+  });
+
+  it('fades from and to silence without touching the middle', () => {
+    const effects = { ...NO_AUDIO_EFFECTS, fadeInSeconds: 0.2, fadeOutSeconds: 0.3 };
+    const out = samples(createAudioClip(source(flat), '0', '1', effects));
+    expect(out[0]).toBe(0);
+    expect(out[10]).toBeCloseTo(0.25, 3);
+    expect(out[20]).toBeCloseTo(0.5, 3);
+    expect(out[69]).toBeCloseTo(0.5, 3);
+    expect(out[99]).toBeCloseTo(0, 6);
+    for (let at = 1; at < 20; at++) expect(out[at]).toBeGreaterThan(out[at - 1]);
+    for (let at = 71; at < 100; at++) expect(out[at]).toBeLessThan(out[at - 1]);
+  });
+
+  it('reverses before fading, so the fade-in stays at the start', () => {
+    const out = samples(createAudioClip(source(ramp), '0', '1', { ...NO_AUDIO_EFFECTS, reverse: true, fadeInSeconds: 0.1 }));
+    expect(out[0]).toBe(0);
+    expect(out[50]).toBeCloseTo(49 / 200, 3);
+  });
+
+  it('normalizes by the loudest selected sample and keeps the channel balance', () => {
+    const loudOutside = [1, ...Array.from({ length: 99 }, () => 0.1)];
+    const quiet = Array.from({ length: 100 }, () => -0.05);
+    const out = samples(createAudioClip(source(loudOutside, quiet), '0.5', '1', { ...NO_AUDIO_EFFECTS, normalize: true }));
+    expect(out[0]).toBeCloseTo(0.891, 2);
+    expect(out[1]).toBeCloseTo(-0.4456, 2);
+  });
+
+  it('reaches the target peak even when the loudest part is faded', () => {
+    const loudStart = [1, ...Array.from({ length: 99 }, () => 0.2)];
+    const effects = { ...NO_AUDIO_EFFECTS, normalize: true, fadeInSeconds: 0.5 };
+    expect(Math.max(...samples(createAudioClip(source(loudStart), '0', '1', effects)))).toBeCloseTo(0.891, 2);
+  });
+
+  it('keeps silence silent when normalizing', () => {
+    const silent = source(Array.from({ length: 100 }, () => 0));
+    expect(samples(createAudioClip(silent, '0', '1', { ...NO_AUDIO_EFFECTS, normalize: true })).every((v) => v === 0)).toBe(true);
+  });
+
+  it('rejects fades longer than the selection', () => {
+    const effects = { ...NO_AUDIO_EFFECTS, fadeInSeconds: 0.3, fadeOutSeconds: 0.3 };
+    expect(() => createAudioClip(source(flat), '0', '0.5', effects)).toThrow('淡入加淡出的時間比選取區間長');
+  });
+});

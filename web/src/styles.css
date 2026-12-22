@@ -1384,6 +1384,91 @@ input[type='range']::-moz-range-thumb {
   word-break: break-all;
 }
 
+/* Audio workbench */
+.waveform {
+  position: relative;
+  height: 128px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  cursor: crosshair;
+  /* 手機上左右拖曳用來選取，上下仍可捲動頁面。 */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.waveform--disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.waveform svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.waveform path {
+  fill: var(--accent);
+}
+
+.waveform__outside {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--surface-subtle);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.waveform__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  margin-left: -12px;
+  cursor: ew-resize;
+}
+
+.waveform__handle::before {
+  content: '';
+  position: absolute;
+  inset: 0 10px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.waveform__handle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.waveform-field__times {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.waveform-field__times strong {
+  color: var(--text);
+}
+
+.audio-options {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.audio-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 12px 0 16px;
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *,
