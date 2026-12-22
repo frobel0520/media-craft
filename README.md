@@ -1,6 +1,6 @@
 # media-craft
 
-100% 瀏覽器本地執行的 **Rust + WebAssembly 多媒體工作台**（多媒體微服務中心）——支援圖片壓縮、格式轉換（WebP / JPEG / PNG）、尺寸縮放、隱私雷達（EXIF / GPS / 相機資訊偵測）、無損二進位去 EXIF 與批次打包下載 ZIP；另有圖片修整、圖片浮水印、SVG 清理、Favicon／PWA 圖示、GIF 最佳化、影片轉檔、音訊剪輯與 PDF 工具。
+100% 瀏覽器本地執行的 **Rust + WebAssembly 多媒體工作台**（多媒體微服務中心）——支援圖片壓縮、格式轉換（輸出 WebP、JPEG、PNG、AVIF、BMP、ICO）、指定檔案大小或尺寸、隱私雷達（EXIF / GPS / 相機資訊偵測）、無損二進位去 EXIF 與批次打包下載 ZIP；另有圖片修整、圖片浮水印、SVG 清理、Favicon／PWA 圖示、GIF 最佳化、影片轉檔、音訊剪輯與 PDF 工具。
 
 所有處理皆在瀏覽器內完成，HTML 的 CSP 限制為 `connect-src 'self'`，**檔案不會上傳**。
 
@@ -11,14 +11,14 @@
 - **`crates/media-core`**（`#![forbid(unsafe_code)]`，零外部相依）：
   - Magic-byte 格式偵測與標頭尺寸解析（JPEG / PNG / WebP / GIF / BMP）。
   - TIFF/EXIF IFD 解析器（相機廠牌型號、拍攝時間、軟體、GPS 座標偵測）與 PNG/WebP 中繼資料掃描。
-  - 無損二進位中繼資料剝離（JPEG / PNG / WebP，0% 重新編碼畫質損失）。
+  - 無損二進位中繼資料剝離（JPEG / PNG / WebP，0% 重新編碼畫質損失），保留照片方向與色彩描述檔，並丟棄影像結尾後附加的影片。
   - 零相依 ZIP 封裝器（IEEE 802.3 CRC-32）。
   - SVG 安全清理與最佳化（移除腳本、事件屬性、外部引用、DOCTYPE／實體、註解與編輯器資料，保留 viewBox；可另選移除固定寬高、標題說明與減少座標小數位數）。
   - GIF 容器無損最佳化（移除註解延伸區塊、壓縮子區塊框架，影格資料維持原本的 LZW 編碼）。
   - ICO 封裝（由 PNG 產生 `favicon.ico`）與 16-bit PCM WAV 編碼。
   - GIF 重新壓縮（減色、縮小、丟影格、只存變動區域），可指定檔案大小上限。
 - **`crates/media-wasm`**：
-  - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-22 release 建置實測 131,107 bytes，約 128 KiB）供瀏覽器直接載入。
+  - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-22 release 建置實測 133,054 bytes，約 130 KiB）供瀏覽器直接載入。
 - **`web/`**（Vite + React + TypeScript）：
   - Web Worker 非同步執行 Rust WASM + 硬體加速 `OffscreenCanvas` 圖片壓縮與轉檔。
   - 圖片修整工作台支援液化推移、仿製筆刷、手繪遮罩清除小物件，以及本機 PNG 匯出。
@@ -53,6 +53,8 @@ npm run dev
 
 - 專案計畫：[`docs/01-project-plan.md`](docs/01-project-plan.md)
 - 系統設計：[`docs/03-system-design.md`](docs/03-system-design.md)
+- 介面設計系統：[`docs/04-ui-design-system.md`](docs/04-ui-design-system.md)
+- 功能盤點與路線圖：[`docs/05-roadmap.md`](docs/05-roadmap.md)
 
 ## 授權與功能參考
 

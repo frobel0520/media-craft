@@ -4,6 +4,12 @@
 
 ## 現況
 
+- **第一輪介面與功能改善（2026-12-22）**：[功能盤點與後續候選](docs/05-roadmap.md)。Chromium 實測通過，尚未在 Safari、Firefox 與實體手機驗證。
+  - 圖片可指定每張上限 KB，或指定最長邊、寬、高、百分比。
+  - 檔案可拖到頁面任何位置或直接貼上；切換工具不會清掉檔案與結果；不能加入的檔案會說明原因。
+  - 介面改用一般用語，補齊文字對比、44 px 觸控高度與手機版面。
+  - 修正：離線時圖片修整、去背與圖片轉 PDF 無法使用；SVG 不能輸入；清除隱私資訊後照片變橫、偏色，以及動態照片的附加影片沒有清除。
+
 - **參考可商用工具補強七項功能（2026-12-22）**：只取用公開說明裡的功能方向，程式、圖示與文案都是自行撰寫，[參考對象與界線](docs/03-system-design.md#功能參考來源與界線)。
   - SVG 可單獨開關最佳化選項、設定小數位數，並顯示 gzip 後大小與前後比對。
   - GIF 可指定目標大小，或自訂寬度、顏色數、影格數與容許誤差。
@@ -43,6 +49,7 @@
 
 ## 待辦
 
+- [ ] 【Owner 決定】從[後續功能候選](docs/05-roadmap.md#2-後續功能候選)挑下一輪要做的項目。
 - [x] 【Owner 決定】2026-12-22 決定保留所有權利：新增 [`LICENSE`](LICENSE)，並移除 `Cargo.toml` 的 MIT 標示。
 - [ ] 【中】12/22 的七項功能在實體手機（iOS Safari、Android Chrome）與桌面 Safari、Firefox 複驗一次；正式站 Chromium 已通過。
 - [x] 【中】正式網址（`https://media-craft.pages.dev`）實測效能與安全標頭核對（已完成，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。
@@ -59,10 +66,12 @@
 
 ## 暫緩
 
+- 商店上架與營收：Owner 2026-12-22 決定列為長遠目標，現階段以強化功能為主。順序、費用、缺口與界線見[路線圖](docs/05-roadmap.md#3-長遠目標上架與營收暫緩)。
 - HEIC 本機解碼：Owner 2026-11-28 決定先不做。Chromium 原生解碼不可行；可行做法是按需載入 `libheif-js` WASM 版，但需先決定 LGPL-3.0 義務與 HEVC 專利立場。評估與候選比較見 [HEIC 可行性評估](docs/evidence/heic-feasibility-20261126.md)，恢復時從該文件的「是否達到實作前提」開始。
 
 ## 限制
 
 - 尚未完成實體手機（iOS Safari / Android Chrome）大圖／影片批次處理實測。
+- 清除隱私資訊只用合成樣本驗證過，待用實際手機照片（含動態照片與 HDR）複驗。
 - 影片只能處理瀏覽器播得動的檔案（AVI 等容器通常不行）；可用的輸出格式依瀏覽器的 WebCodecs 與 `MediaRecorder` 而定，變速一律即時錄製。
 - `crates/media-core` 維持零外部相依；若未來模組（如 HEIC 或 FFmpeg.wasm）需引入外部相依，須先於 `docs/03-system-design.md` 記錄體積、授權與安全評估。已用合成 HEIC 確認目前 Chromium 的原生 Worker 解碼不支援該樣本，候選解碼器尚待選型。[可行性證據](docs/evidence/heic-feasibility-20261126.md)

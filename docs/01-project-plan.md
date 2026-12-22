@@ -30,10 +30,9 @@
    - **Before / After 左右拖曳對比檢視**、壓縮前後大小與節省百分比統計、隱私標籤清除報告。
    - 完整 `light` / `dark` 深淺色模式、`375px` 手機與 `1280px` 桌面 RWD 零水平溢位、嚴格 `<meta>` CSP（`connect-src 'none'`）。
 
-### Phase 2（後續可擴充模組）
-- 進階影像工具（圖片裁切、浮水印、Favicon／PWA 圖示組一鍵生成）。
-- 音訊輕量剪輯與 WAV/MP3 轉換。
-- SVG 清理最佳化。
+### Phase 2（擴充模組）
+- 已完成：圖片修整、去背、浮水印、網站圖示、SVG、GIF、影片、音訊與 PDF 工具。
+- 後續候選功能與長遠目標（商店上架、營收）見 [`05-roadmap.md`](05-roadmap.md)。
 
 ## 3. 驗收標準
 - `cargo test`：Rust 核心所有格式偵測、EXIF 解析、JPEG/PNG/WebP 無損剝離與 ZIP 打包單元測試 100% 通過。

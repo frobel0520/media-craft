@@ -51,6 +51,13 @@
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
   - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，讓 WASM 體積壓在 ~50 KB 以內且無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
+### 圖片輸入與輸出大小
+
+- SVG 由頁面先畫成 PNG 再交給 Worker（`rasterize-svg.ts`），因為 Worker 無法解碼 SVG。根元素會寫上明確的像素寬高，指定的輸出尺寸較大時直接以該尺寸繪製，最長邊上限 8192 px。
+- 其他格式一律經由 `decode-image.ts` 解碼，失敗時顯示同一套中文說明。
+- 每張上限 KB（`target-size.ts`）：先用品質 92% 輸出，超過才降品質，最低 50%；仍超過才縮小尺寸。PNG 等無損格式沒有品質設定，只能縮小尺寸。仍達不到上限時，保留最小的版本並告知使用者。
+- 「全部處理」只處理設定改變、尚未完成或失敗的圖片。
+
 ### Favicon 圖示組
 
 - `web/src/lib/favicon-kit.ts` 是檔名、尺寸、`site.webmanifest` 與 HTML 片段的唯一來源，測試確認片段引用的檔案與實際產生的檔案一致。
