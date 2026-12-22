@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
   BITRATE_PRESETS,
@@ -32,7 +32,8 @@ import {
 } from '../lib/video-runner';
 import type { OutputFormat } from '../types';
 import { FilePicker } from './FilePicker';
-import { useEntryMode } from './ToolPane';
+import { Fold } from './Fold';
+import { CurrentEntry, useEntryMode } from './ToolPane';
 
 type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
 
@@ -122,6 +123,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }
 
   useEntryMode(MODES, busy, openMode);
+  /** 使用者要找的功能在收合的設定裡，先全部展開。 */
+  const expand = useContext(CurrentEntry)?.expand ?? false;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
@@ -336,6 +339,15 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     return formatSavings(file.size, result.byteLength);
   }, [file, result]);
 
+  // 收合時顯示在標題旁，讓使用者不展開也知道會怎麼處理。
+  const speedLabel = speed === 1 ? '原速' : `${speed}x`;
+  const maxWidthLabel = VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/^(最大 |維持)|（.*/g, '');
+  const moreSummary = [maxWidthLabel, `${fps} fps`, speedLabel, !keepAudio && '靜音'].filter(Boolean).join(' · ');
+  const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
+  const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒` : '';
+  const trimSummary = `${trimmed ? `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}，共` : '整部'} ${trimRange.clipDurationSec.toFixed(1)} 秒${outputSeconds}`;
+  const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
+
   return (
     <>
       <section className="hero">
@@ -379,7 +391,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                     className={`btn btn--secondary btn--compact ${compressionMode === 'percent' ? 'btn--active' : ''}`}
                     onClick={() => setCompressionMode('percent')}
                   >
-                    依原檔比例（%）
+                    依原檔比例
                   </button>
                   <button
                     type="button"
@@ -388,7 +400,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                     className={`btn btn--secondary btn--compact ${compressionMode === 'bitrate' ? 'btn--active' : ''}`}
                     onClick={() => setCompressionMode('bitrate')}
                   >
-                    指定位元率（Mbps）
+                    指定位元率
                   </button>
                 </div>
               </div>
@@ -471,143 +483,148 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   })}
                 </select>
               </div>
-
-              <div className="field">
-                <label htmlFor="video-max-width" className="field__label">
-                  解析度上限
-                </label>
-                <select
-                  id="video-max-width"
-                  className="field__input"
-                  value={maxWidth}
-                  onChange={(e) => setMaxWidth(Number(e.target.value))}
-                >
-                  {VIDEO_RES_PRESETS.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="video-fps" className="field__label">
-                  影格率（FPS）
-                </label>
-                <select
-                  id="video-fps"
-                  className="field__input"
-                  value={fps}
-                  onChange={(e) => setFps(Number(e.target.value))}
-                >
-                  {VIDEO_FPS_PRESETS.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="video-speed" className="field__label">
-                  播放速度
-                </label>
-                <select
-                  id="video-speed"
-                  className="field__input"
-                  value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                >
-                  {VIDEO_SPEED_PRESETS.map((p) => (
-                    <option key={p.value} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-                {mode === 'transcode' && speed !== 1 && (
-                  <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
-                )}
-              </div>
-
-              <div className="field">
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={keepAudio}
-                    onChange={(e) => setKeepAudio(e.target.checked)}
-                  />
-                  <span>保留原始音訊軌（取消勾選即靜音／移除音訊）</span>
-                </label>
-              </div>
             </div>
+
+            <Fold title="更多設定" value={moreSummary} open={expand}>
+              <div className="controls-grid">
+                <div className="field">
+                  <label htmlFor="video-max-width" className="field__label">
+                    解析度上限
+                  </label>
+                  <select
+                    id="video-max-width"
+                    className="field__input"
+                    value={maxWidth}
+                    onChange={(e) => setMaxWidth(Number(e.target.value))}
+                  >
+                    {VIDEO_RES_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="video-fps" className="field__label">
+                    影格率（FPS）
+                  </label>
+                  <select
+                    id="video-fps"
+                    className="field__input"
+                    value={fps}
+                    onChange={(e) => setFps(Number(e.target.value))}
+                  >
+                    {VIDEO_FPS_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="video-speed" className="field__label">
+                    播放速度
+                  </label>
+                  <select
+                    id="video-speed"
+                    className="field__input"
+                    value={speed}
+                    onChange={(e) => setSpeed(Number(e.target.value))}
+                  >
+                    {VIDEO_SPEED_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  {speed !== 1 && (
+                    <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
+                  )}
+                </div>
+
+                <div className="field">
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={keepAudio}
+                      onChange={(e) => setKeepAudio(e.target.checked)}
+                    />
+                    <span>保留聲音</span>
+                  </label>
+                </div>
+              </div>
+            </Fold>
           </>
         )}
 
         {mode === 'to-gif' && (
-          <div className="controls-grid">
-            <div className="field">
-              <label htmlFor="gif-max-width" className="field__label">
-                GIF 尺寸上限
-              </label>
-              <select
-                id="gif-max-width"
-                className="field__input"
-                value={gifMaxWidth}
-                onChange={(e) => setGifMaxWidth(Number(e.target.value))}
-              >
-                {GIF_WIDTH_PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+          <>
+            <div className="controls-grid">
+              <div className="field">
+                <label htmlFor="gif-max-width" className="field__label">
+                  GIF 尺寸上限
+                </label>
+                <select
+                  id="gif-max-width"
+                  className="field__input"
+                  value={gifMaxWidth}
+                  onChange={(e) => setGifMaxWidth(Number(e.target.value))}
+                >
+                  {GIF_WIDTH_PRESETS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="field__hint">
+                  {meta
+                    ? `預計擷取 ${estimatedGifFrames} 張影格（上限 ${MAX_GIF_FRAMES} 張）`
+                    : `最多 ${MAX_GIF_FRAMES} 張影格，建議裁切 15 秒以內的片段`}
+                </span>
+              </div>
             </div>
+            <Fold title="更多設定" value={`${gifFps} fps · ${speedLabel}`} open={expand}>
+              <div className="controls-grid">
+                <div className="field">
+                  <label htmlFor="gif-fps" className="field__label">
+                    GIF 影格率
+                  </label>
+                  <select
+                    id="gif-fps"
+                    className="field__input"
+                    value={gifFps}
+                    onChange={(e) => setGifFps(Number(e.target.value))}
+                  >
+                    {GIF_FPS_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="field">
-              <label htmlFor="gif-fps" className="field__label">
-                GIF 影格率
-              </label>
-              <select
-                id="gif-fps"
-                className="field__input"
-                value={gifFps}
-                onChange={(e) => setGifFps(Number(e.target.value))}
-              >
-                {GIF_FPS_PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="gif-speed" className="field__label">
-                動圖速度
-              </label>
-              <select
-                id="gif-speed"
-                className="field__input"
-                value={speed}
-                onChange={(e) => setSpeed(Number(e.target.value))}
-              >
-                {VIDEO_SPEED_PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <span className="field__label">影格估算</span>
-              <p className="muted" style={{ margin: '10px 0 0' }}>
-                {meta
-                  ? `預計擷取 ${estimatedGifFrames} 張影格（上限 ${MAX_GIF_FRAMES} 張）`
-                  : `最多 ${MAX_GIF_FRAMES} 張影格，建議裁切 15 秒以內片段`}
-              </p>
-            </div>
-          </div>
+                <div className="field">
+                  <label htmlFor="gif-speed" className="field__label">
+                    動圖速度
+                  </label>
+                  <select
+                    id="gif-speed"
+                    className="field__input"
+                    value={speed}
+                    onChange={(e) => setSpeed(Number(e.target.value))}
+                  >
+                    {VIDEO_SPEED_PRESETS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </Fold>
+          </>
         )}
 
         {mode === 'snapshot' && (
@@ -659,18 +676,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </div>
 
           {meta && mode !== 'snapshot' && (
-            <div className="video-edit-panel" aria-label="影片時間裁切">
-              <div className="video-edit-panel__head">
-                <strong>時間裁切區間</strong>
-                <span className="muted">
-                  已選 {formatTimestamp(trimRange.startSec)} – {formatTimestamp(trimRange.endSec)}
-                  （共 {trimRange.clipDurationSec.toFixed(1)} 秒
-                  {speed !== 1 && mode !== 'extract-wav'
-                    ? ` → ${speed}x 輸出約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒`
-                    : ''}
-                  ）
-                </span>
-              </div>
+            <Fold title="時間裁切" value={trimSummary} open={expand || mode !== 'transcode'}>
               <div className="video-trim-row">
                 <div className="video-trim-field">
                   <label htmlFor="video-trim-start" className="field__label">
@@ -728,30 +734,24 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--compact"
-                  onClick={() => {
-                    setTrimStart(0);
-                    setTrimEnd(Number(meta.duration.toFixed(2)));
-                  }}
-                >
-                  重設區間
-                </button>
+                {trimmed && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact"
+                    onClick={() => {
+                      setTrimStart(0);
+                      setTrimEnd(Number(meta.duration.toFixed(2)));
+                    }}
+                  >
+                    重設區間
+                  </button>
+                )}
               </div>
-            </div>
+            </Fold>
           )}
 
           {meta && mode !== 'extract-wav' && (
-            <div className="video-edit-panel" aria-label="畫面旋轉與翻轉">
-              <div className="video-edit-panel__head">
-                <strong>畫面旋轉與翻轉</strong>
-                <span className="muted">
-                  {hasTransform
-                    ? `旋轉 ${rotation}°${flipH ? ' · 水平翻轉' : ''}${flipV ? ' · 垂直翻轉' : ''}`
-                    : '維持原始方向'}
-                </span>
-              </div>
+            <Fold title="旋轉與翻轉" value={transformSummary} open={expand}>
               <div className="transform-toolbar">
                 <button
                   type="button"
@@ -797,7 +797,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   </button>
                 )}
               </div>
-            </div>
+            </Fold>
           )}
 
           <div className="video-bar">

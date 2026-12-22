@@ -17,7 +17,7 @@ type Result = { url: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'pages', title: '合併 PDF／擷取頁面', desc: '合併檔案，或只留需要的頁' },
+  { id: 'pages', title: '合併／擷取頁面', desc: '合併檔案，或只留需要的頁' },
   { id: 'arrange', title: '調整頁面', desc: '看著縮圖旋轉、刪除或重新排序' },
   { id: 'images', title: '圖片轉 PDF', desc: '每張圖片做成一頁，可調整順序' },
   { id: 'export', title: 'PDF 轉圖片', desc: '每頁存成一張 JPEG 或 PNG' },

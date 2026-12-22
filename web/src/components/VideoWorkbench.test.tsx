@@ -48,7 +48,7 @@ describe('VideoWorkbench', () => {
     expect(screen.getByLabelText('畫面輸出格式')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
-    fireEvent.click(screen.getByRole('radio', { name: '指定位元率（Mbps）' }));
+    fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
     expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
   });
 
@@ -60,5 +60,42 @@ describe('VideoWorkbench', () => {
     expect(select.value).toBe('image/jpeg');
     expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp']);
     expect(screen.getByText('這個瀏覽器無法輸出 WebP')).toBeTruthy();
+  });
+
+  const fold = (title: string) => screen.getByText(title, { selector: 'strong' }).closest('details')!;
+
+  it('folds the less-used settings and shows their values next to the title', () => {
+    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const more = fold('更多設定');
+    expect(more.open).toBe(false);
+    expect(more.querySelector('summary')!.textContent).toBe('更多設定720p · 30 fps · 原速');
+
+    fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '2' } });
+    fireEvent.click(screen.getByLabelText('保留聲音'));
+    expect(more.querySelector('summary')!.textContent).toBe('更多設定原解析度 · 30 fps · 2x · 靜音');
+  });
+
+  it('opens trimming only where it is usually needed, and shows the chosen range', () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
+    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    fireEvent.change(container.querySelector('#video-file-picker')!, { target: { files: [new File(['x'], 'clip.mp4', { type: 'video/mp4' })] } });
+    const video = container.querySelector('video')!;
+    Object.defineProperties(video, { duration: { value: 10 }, videoWidth: { value: 640 }, videoHeight: { value: 360 } });
+    fireEvent.loadedMetadata(video);
+
+    expect(fold('時間裁切').open).toBe(false);
+    expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 10.0 秒');
+    expect(screen.queryByRole('button', { name: '重設區間' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '4' } });
+    expect(fold('時間裁切').querySelector('summary')!.textContent).toMatch(/共 6\.0 秒$/);
+    fireEvent.click(screen.getByRole('button', { name: '重設區間' }));
+    expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 10.0 秒');
+
+    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    expect(fold('時間裁切').open).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+    expect(fold('時間裁切').open).toBe(true);
   });
 });

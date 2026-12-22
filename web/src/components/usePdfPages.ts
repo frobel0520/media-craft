@@ -50,7 +50,7 @@ export function usePdfPages() {
         const added = opened.flatMap(([file, { pageCount }]) =>
           Array.from({ length: pageCount }, (_, page): PdfPageItem => ({ id: ++nextId.current, file, page, turn: 0 })));
         if (pages.length + added.length > PDF_MAX_OUTPUT_PAGES) {
-          throw new Error(`最多 ${PDF_MAX_OUTPUT_PAGES} 頁，請先用「合併 PDF／擷取頁面」取出需要的頁`);
+          throw new Error(`最多 ${PDF_MAX_OUTPUT_PAGES} 頁，請先用「合併／擷取頁面」取出需要的頁`);
         }
         for (const [file, preview] of opened) previews.current.set(file, preview);
         setPages([...pages, ...added]);
