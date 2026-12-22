@@ -44,10 +44,10 @@ describe('VideoWorkbench', () => {
     expect(screen.getByLabelText('GIF 尺寸上限')).toBeTruthy();
     expect(screen.getByLabelText('GIF 影格率')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: /擷取封面圖/ }));
-    expect(screen.getByLabelText('封面輸出格式')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+    expect(screen.getByLabelText('畫面輸出格式')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: /影片壓縮／轉檔/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
     fireEvent.click(screen.getByRole('radio', { name: '指定位元率（Mbps）' }));
     expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
   });

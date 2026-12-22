@@ -9,7 +9,8 @@ export function formatSavings(before: number, after: number): { label: string; r
   const diff = before - after;
   const pct = Math.round((Math.abs(diff) / before) * 100);
   if (diff >= 0) {
-    return { label: `-${pct}%`, reduced: true };
+    // 還有內容的檔案不寫成減少 100%。
+    return { label: `-${after > 0 ? Math.min(99, pct) : pct}%`, reduced: true };
   }
   return { label: `+${pct}%`, reduced: false };
 }

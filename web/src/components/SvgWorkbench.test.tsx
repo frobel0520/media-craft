@@ -69,7 +69,7 @@ it('switches between the original and cleaned drawing and closes with Escape', a
   const cleanSvg = vi.fn(async () => ({ buffer: new ArrayBuffer(8), report: report(90) }));
   render(<SvgWorkbench wasmReady cleanSvg={cleanSvg} buildZip={vi.fn()} />);
   addSvg();
-  fireEvent.click(await screen.findByRole('button', { name: '比對 icon.svg' }));
+  fireEvent.click(await screen.findByRole('button', { name: '比較 icon.svg' }));
   const original = screen.getByAltText('icon.svg 原始檔') as HTMLImageElement;
   expect(original.hidden).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /^原始檔/ }));

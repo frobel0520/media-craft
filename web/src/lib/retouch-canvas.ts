@@ -9,7 +9,7 @@ export const RETOUCH_MAX_BYTES = 20 * 1024 * 1024;
 let engine: Promise<MediaWasmEngine> | undefined;
 
 export async function decodeRetouchImage(file: File) {
-  if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選擇 20 MiB 以內的圖片');
+  if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選擇 20 MB 以內的圖片');
   engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
     engine = undefined;
     throw error;

@@ -32,7 +32,7 @@ interface MediaWasmExports {
 }
 
 const SVG_ERROR_MESSAGES: Record<number, string> = {
-  1: 'SVG 檔案超過 20 MiB 上限',
+  1: 'SVG 檔案超過 20 MB 上限',
   2: 'SVG 不是有效的 UTF-8 文字檔',
   3: 'SVG 格式錯誤（標籤未正確關閉或屬性重複），無法安全解析',
   4: '這不是 SVG 檔案（最外層必須是 <svg>）',
@@ -63,7 +63,7 @@ export class MediaWasmEngine {
     const len = data.byteLength;
     const ptr = this.exports.alloc(len);
     if (ptr === 0) {
-      throw new Error('WASM 記憶體配置失敗（檔案可能超過 100 MiB 上限）');
+      throw new Error('記憶體不足，檔案可能超過 100 MB 上限');
     }
     new Uint8Array(this.exports.memory.buffer, ptr, len).set(data);
     return { ptr, len };
@@ -86,7 +86,7 @@ export class MediaWasmEngine {
     try {
       const outLen = this.exports.inspect_image_wasm(ptr, len);
       if (outLen === 0) {
-        throw new Error('Rust WASM 無法解析此圖片標頭');
+        throw new Error('無法辨識這張圖片的內容');
       }
       const jsonBytes = this.readLastOutput();
       return JSON.parse(textDecoder.decode(jsonBytes)) as InspectReport;
@@ -103,7 +103,7 @@ export class MediaWasmEngine {
     try {
       const outLen = this.exports.strip_metadata_wasm(ptr, len);
       if (outLen === 0) {
-        throw new Error('無損去 EXIF 僅支援標準 JPEG、PNG 或 WebP 檔案');
+        throw new Error('「只清除隱私資訊」支援 JPEG、PNG、WebP，其他格式請改用「壓縮與轉檔」');
       }
       return this.readLastOutput();
     } finally {
@@ -144,7 +144,7 @@ export class MediaWasmEngine {
     try {
       const outLen = this.exports.encode_bmp_wasm(ptr, len, width, height);
       if (outLen === 0) {
-        throw new Error('Rust WASM 編碼 BMP 失敗');
+        throw new Error('無法產生 BMP');
       }
       return this.readLastOutput();
     } finally {
@@ -157,7 +157,7 @@ export class MediaWasmEngine {
     try {
       const outLen = this.exports.encode_ico_wasm(ptr, len, width, height);
       if (outLen === 0) {
-        throw new Error('Rust WASM 封裝 ICO 失敗（尺寸須在 256×256 以內）');
+        throw new Error('無法產生 ICO（尺寸須在 256 × 256 以內）');
       }
       return this.readLastOutput();
     } finally {
@@ -170,7 +170,7 @@ export class MediaWasmEngine {
     try {
       const outLen = this.exports.encode_wav_wasm(ptr, len, sampleRate, channels);
       if (outLen === 0) {
-        throw new Error('Rust WASM 封裝 WAV 音訊失敗');
+        throw new Error('無法產生 WAV');
       }
       return this.readLastOutput();
     } finally {
@@ -220,7 +220,7 @@ export class MediaWasmEngine {
       const outLen = this.exports.clean_svg_wasm(ptr, len, encodeSvgFlags(settings));
       if (outLen === 0) {
         const code = this.exports.svg_last_error();
-        throw new Error(SVG_ERROR_MESSAGES[code] ?? 'Rust WASM 無法清理此 SVG');
+        throw new Error(SVG_ERROR_MESSAGES[code] ?? '無法清理這個 SVG');
       }
       const svg = this.readLastOutput();
       this.exports.svg_last_report();

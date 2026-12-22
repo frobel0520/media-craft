@@ -5,6 +5,8 @@ import {
   decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, uniqueNames, validateWatermarkFiles,
   type WatermarkOptions, type WatermarkOutput, type WatermarkPosition,
 } from '../lib/watermark';
+import { ColorField } from './ColorField';
+import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
 
 interface WatermarkWorkbenchProps {
@@ -153,11 +155,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
               {POSITIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label className="field">
-            <span className="field__label">顏色</span>
-            <input className="field__input watermark-color" type="color" value={options.color} disabled={busy}
-              onChange={(event) => change({ color: event.currentTarget.value })} />
-          </label>
+          <ColorField id="watermark-color" label="顏色" value={options.color} disabled={busy} onChange={(color) => change({ color })} />
           <label className="field">
             <span className="field__label">字級：短邊的 {options.scale}%</span>
             <input type="range" min={1} max={20} value={options.scale} disabled={busy}
@@ -206,14 +204,9 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             {busy ? `處理中 ${progress.done}／${progress.total}` : outputs.length ? `完成 ${outputs.length} 張` : (!textReady ? '請輸入浮水印文字' : '')}
           </p>
           {outputs.length > 0 && (
-            <ul aria-label="浮水印輸出">
-              {outputs.map(({ name, type, buffer }) => (
-                <li key={name}>
-                  <button type="button" className="btn" onClick={() => save(buffer, type, name)}>下載 {name}</button>
-                  {' '}{formatBytes(buffer.byteLength)}
-                </li>
-              ))}
-            </ul>
+            <DownloadList label="浮水印輸出" files={outputs.map(({ name, type, buffer }) => ({
+              name, detail: formatBytes(buffer.byteLength), onDownload: () => save(buffer, type, name),
+            }))} />
           )}
         </section>
       )}

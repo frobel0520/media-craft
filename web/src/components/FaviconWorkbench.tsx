@@ -3,6 +3,8 @@ import { DEFAULT_FAVICON_OPTIONS, buildHtmlSnippet, normalizePath, type FaviconO
 import { formatBytes } from '../lib/format';
 import { isSvgFile, rasterizeSvg } from '../lib/rasterize-svg';
 import type { FaviconBundle } from '../types';
+import { ColorField } from './ColorField';
+import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
 
 interface FaviconWorkbenchProps {
@@ -108,7 +110,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">Favicon 與 PWA 圖示</h1>
+        <h1 className="hero__title">網站圖示 Favicon</h1>
         <p className="hero__desc">
           用一張圖片產生網站需要的整組圖示、設定檔與 HTML，可以先看各平台的顯示效果。原圖等比例置中，網頁圖示保留透明。
         </p>
@@ -131,12 +133,8 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
               onChange={(event) => updateOptions({ siteName: event.target.value })} />
             <p className="field__hint">加到手機主畫面時顯示的名稱</p>
           </div>
-          <div className="field">
-            <label className="field__label" htmlFor="favicon-background">主畫面圖示底色</label>
-            <input id="favicon-background" className="field__input field__input--color" type="color" value={options.background}
-              onChange={(event) => updateOptions({ background: event.target.value })} />
-            <p className="field__hint">手機主畫面圖示不支援透明</p>
-          </div>
+          <ColorField id="favicon-background" label="主畫面圖示底色" hint="手機主畫面圖示不支援透明" value={options.background}
+            onChange={(background) => updateOptions({ background })} />
           <div className="field">
             <label className="field__label" htmlFor="favicon-padding">主畫面圖示留白</label>
             <select id="favicon-padding" className="field__input" value={options.padding}
@@ -179,23 +177,18 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
           </section>
           <section className="panel" aria-label="圖示組下載">
             <h2>圖示組下載</h2>
-            <ul className="icon-files">
-              {bundle.files.map(({ name, size, type, buffer }) => (
-                <li key={name}>
-                  <button className="btn btn--secondary" type="button" disabled={busy} onClick={() => download(buffer, type, name)}>
-                    下載 {name}
-                  </button>
-                  {' '}{size} × {size} · {formatBytes(buffer.byteLength)}
-                </li>
-              ))}
-              <li>
-                <button className="btn btn--secondary" type="button" disabled={busy}
-                  onClick={() => download(bundle.manifest, 'application/manifest+json', 'site.webmanifest')}>
-                  下載 site.webmanifest
-                </button>
-                {' '}網站設定檔
-              </li>
-            </ul>
+            <DownloadList label="圖示檔案" disabled={busy} files={[
+              ...bundle.files.map(({ name, size, type, buffer }) => ({
+                name,
+                detail: `${size} × ${size} · ${formatBytes(buffer.byteLength)}`,
+                onDownload: () => download(buffer, type, name),
+              })),
+              {
+                name: 'site.webmanifest',
+                detail: '網站設定檔',
+                onDownload: () => download(bundle.manifest, 'application/manifest+json', 'site.webmanifest'),
+              },
+            ]} />
             <button className="btn btn--primary" type="button" disabled={busy}
               onClick={() => download(bundle.zip, 'application/zip', 'favicon-pwa.zip')}>
               下載全部（ZIP）

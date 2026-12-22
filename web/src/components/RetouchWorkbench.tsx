@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
@@ -319,7 +319,7 @@ export default function RetouchWorkbench() {
           </div>
         </>}
         <div className="retouch-viewport" hidden={!photo}>
-          <div className="retouch-stage" data-zoom={zoom} data-panning={panning} data-previewing={previewing}>
+          <div className="retouch-stage" style={photo && { '--photo-ratio': photo.width / photo.height } as CSSProperties} data-zoom={zoom} data-panning={panning} data-previewing={previewing}>
             <canvas ref={canvas} className="retouch-image" aria-label="圖片修整畫布" aria-describedby="retouch-help"
               onPointerDown={beginStroke} onPointerMove={moveStroke} onPointerUp={finishStroke} onPointerCancel={finishStroke}
               onLostPointerCapture={finishStroke} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />

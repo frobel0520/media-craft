@@ -18,7 +18,6 @@ interface SvgResult {
   fileName: string;
   report: SvgCleanReport;
   gzipBytes: { input: number; output: number } | null;
-  durationMs: number;
 }
 
 interface SvgTask {
@@ -64,12 +63,10 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
 
   const runTask = async (task: SvgTask, nextSettings: SvgSettings) => {
     const revision = revisionRef.current;
-    const start = performance.now();
     try {
       const input = await task.file.arrayBuffer();
       const inputGzip = await measureGzipSize(input);
       const { buffer, report } = await cleanSvg(input, nextSettings);
-      const durationMs = Math.max(1, Math.round(performance.now() - start));
       const outputGzip = await measureGzipSize(buffer);
       if (revision !== revisionRef.current) return;
       const blob = new Blob([buffer], { type: 'image/svg+xml' });
@@ -79,7 +76,6 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
         fileName: cleanFileName(task.file.name),
         report,
         gzipBytes: inputGzip === null || outputGzip === null ? null : { input: inputGzip, output: outputGzip },
-        durationMs,
       };
       setTasks((prev) =>
         prev.map((item) => {
@@ -151,9 +147,9 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">SVG 安全清理與最佳化</h1>
+        <h1 className="hero__title">SVG 清理與壓縮</h1>
         <p className="hero__desc">
-          Rust WebAssembly 在瀏覽器本地移除 SVG 內的腳本、事件屬性、外部引用、編輯器資料與註解，保留 viewBox 與合法圖形，輸出可直接預覽與下載，檔案全程不離開您的裝置。
+          移除 SVG 裡的腳本、外部連結、編輯器資料與註解，圖形保持不變，檔案也會變小。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -203,7 +199,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                 </option>
               ))}
             </select>
-            <p className="field__hint">位數越少檔案越小。圖形若有放大變形，請按「比對」確認外觀。</p>
+            <p className="field__hint">位數越少檔案越小。圖形若有放大變形，請按「比較」確認外觀。</p>
           </div>
         </div>
         <p className="muted svg-policy">
@@ -265,7 +261,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                     {report && savings && (
                       <div className="badges">
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                          輸出 {formatBytes(report.outputBytes)}（{savings.label}）· {task.result?.durationMs}ms
+                          輸出 {formatBytes(report.outputBytes)}（{savings.label}）
                         </span>
                         {task.result?.gzipBytes && (
                           <span className="badge badge--info" title="網站以 gzip 傳送時的大小">
@@ -300,9 +296,9 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                         type="button"
                         className="btn btn--secondary"
                         onClick={() => setPreviewId(task.id)}
-                        aria-label={`比對 ${task.file.name}`}
+                        aria-label={`比較 ${task.file.name}`}
                       >
-                        比對
+                        比較
                       </button>
                     )}
                     {task.result && (

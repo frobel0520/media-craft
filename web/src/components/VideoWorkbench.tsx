@@ -280,7 +280,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
     } catch (err) {
       setError(
         err instanceof Error
-          ? `音訊抽離失敗：${err.message}`
+          ? `無法取出音訊：${err.message}`
           : '無法從此影片解碼音訊軌（可能無音軌或瀏覽器不支援該音訊編碼）',
       );
     } finally {
@@ -304,7 +304,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
       });
       setResult(output);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '擷取封面失敗');
+      setError(err instanceof Error ? err.message : '擷取畫面失敗');
     } finally {
       setBusy(false);
     }
@@ -318,9 +318,9 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">影片壓縮、多格式轉檔與剪輯工具</h1>
+        <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          100% 瀏覽器本地處理與 Rust WebAssembly 封裝，支援自訂壓縮比例（%）、MP4 / WebM（VP9・VP8・AV1）/ MKV 轉檔、片段裁切、變速、旋轉翻轉、影片轉 GIF 與無損 WAV 音訊抽離，檔案全程不離開您的裝置。
+          縮小影片、轉換格式、剪片段、變速與旋轉，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -332,10 +332,10 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
         <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="影片處理模式">
           {(
             [
-              { id: 'transcode', title: '影片壓縮／轉檔', desc: '按比例（%）壓縮、多格式轉檔、裁切與變速' },
-              { id: 'to-gif', title: '影片轉 GIF', desc: '將影片片段轉為循環動圖（GIF89a）' },
-              { id: 'extract-wav', title: '抽離音訊（WAV）', desc: 'Rust WASM 封裝 16-bit 無損 WAV（支援裁切）' },
-              { id: 'snapshot', title: '擷取封面圖', desc: '時間軸截圖 WebP / PNG / JPEG（支援旋轉）' },
+              { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式、剪片段與變速' },
+              { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
+              { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
+              { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
             ] as Array<{ id: VideoMode; title: string; desc: string }>
           ).map((item) => (
             <button
@@ -359,8 +359,8 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           <>
             <div className="video-compress-box">
               <div className="video-compress-box__head">
-                <span className="field__label">壓縮控制方式</span>
-                <div className="transform-toolbar" role="radiogroup" aria-label="壓縮控制方式">
+                <span className="field__label">壓縮方式</span>
+                <div className="transform-toolbar" role="radiogroup" aria-label="壓縮方式">
                   <button
                     type="button"
                     role="radio"
@@ -368,7 +368,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                     className={`btn btn--secondary btn--compact ${compressionMode === 'percent' ? 'btn--active' : ''}`}
                     onClick={() => setCompressionMode('percent')}
                   >
-                    按目標比例壓縮（%）
+                    依原檔比例（%）
                   </button>
                   <button
                     type="button"
@@ -603,7 +603,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           <div className="controls-grid">
             <div className="field">
               <label htmlFor="snapshot-format" className="field__label">
-                封面輸出格式
+                畫面輸出格式
               </label>
               <select
                 id="snapshot-format"
@@ -853,7 +853,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                   disabled={busy || !wasmReady}
                   onClick={() => void handleExtractWav()}
                 >
-                  {busy ? `Rust 封裝中 ${progress}%…` : '抽離為無損 WAV'}
+                  {busy ? `處理中 ${progress}%…` : '取出音訊（WAV）'}
                 </button>
               )}
 
@@ -885,7 +885,6 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                   輸出 {formatBytes(result.byteLength)}
                   {savings && result.mimeType.startsWith('video/') ? `（${savings.label}）` : ''}
                   {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth}×${result.outputHeight}` : ''}
-                  {` · 耗時 ${result.durationMs}ms`}
                 </span>
                 {savings && result.mimeType.startsWith('video/') && !savings.reduced && (
                   <span className="muted">
@@ -903,7 +902,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
               {result.mimeType.startsWith('image/') && (
                 <img
                   src={result.url}
-                  alt={result.mimeType === 'image/gif' ? '轉換後的 GIF 動圖' : '擷取的影片封面'}
+                  alt={result.mimeType === 'image/gif' ? '轉換後的 GIF 動圖' : '擷取的影片畫面'}
                   className="video-result__thumb"
                 />
               )}

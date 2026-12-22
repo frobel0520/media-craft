@@ -43,7 +43,7 @@ export function validateWatermarkFiles(files: File[]): string | null {
   if (!files.length) return null;
   if (files.length > WATERMARK_MAX_FILES) return `最多 ${WATERMARK_MAX_FILES} 張圖片`;
   if (files.some((file) => !file.size || !ACCEPTED.test(file.name))) return '請選取非空白的 JPEG、PNG 或 WebP 圖片';
-  if (files.reduce((sum, file) => sum + file.size, 0) > WATERMARK_MAX_BYTES) return '合計不得超過 32 MiB';
+  if (files.reduce((sum, file) => sum + file.size, 0) > WATERMARK_MAX_BYTES) return '合計不得超過 32 MB';
   return null;
 }
 

@@ -398,7 +398,7 @@ export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunRes
       trim.endSec,
     );
     if (pcm.length === 0) {
-      throw new Error('選取的時間區間沒有可抽離的音訊資料');
+      throw new Error('選取的時間區間沒有可取出的音訊');
     }
 
     req.onProgress(80);
@@ -423,7 +423,7 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
   const srcW = req.videoEl.videoWidth;
   const srcH = req.videoEl.videoHeight;
   if (!srcW || !srcH) {
-    throw new Error('請等待影片載入完成後再擷取封面');
+    throw new Error('請等待影片載入完成後再擷取畫面');
   }
 
   const { width, height } = computeOutputDimensions(srcW, srcH, 0, req.rotation);
@@ -437,7 +437,7 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('擷取封面失敗'))),
+      (b) => (b ? resolve(b) : reject(new Error('擷取畫面失敗'))),
       req.format,
       req.format === 'image/png' ? undefined : 0.92,
     );

@@ -104,7 +104,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">音訊片段剪輯</h1>
+        <h1 className="hero__title">音訊剪輯</h1>
         <p className="hero__desc">在波形上拖曳選取區間，可加淡入淡出、調整音量或倒轉，試聽後匯出 WAV。</p>
       </section>
       <FilePicker what="音訊" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
