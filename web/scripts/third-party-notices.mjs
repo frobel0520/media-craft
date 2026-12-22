@@ -48,6 +48,11 @@ export function collectRuntimePackages(lock) {
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
+/** MPL 要求告知收到執行檔的人去哪裡取得原始碼；npm 套件本身就包含原始碼。 */
+function sourceNotice({ name, version, license }) {
+  return license.includes('MPL') ? [`  原始碼（未經修改）：https://www.npmjs.com/package/${name}/v/${version}`] : [];
+}
+
 export function renderNotices(root = webRoot) {
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   const packages = collectRuntimePackages(lock);
@@ -63,7 +68,7 @@ export function renderNotices(root = webRoot) {
     '本檔由 web/scripts/third-party-notices.mjs 依 package-lock.json 產生，請勿手動修改。',
     '去背模型 U²-Net 的授權見 U2Net.txt。',
     '',
-    ...packages.map(({ name, version, license }) => `- ${name} ${version}（${license}）`),
+    ...packages.flatMap((item) => [`- ${item.name} ${item.version}（${item.license}）`, ...sourceNotice(item)]),
   ];
   for (const [text, items] of byText) {
     lines.push('', '='.repeat(72), ...items.map(({ name, version, license }) => `${name} ${version}（${license}）`), '='.repeat(72), '', text);

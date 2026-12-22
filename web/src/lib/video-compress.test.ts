@@ -1,15 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_VIDEO_BPS,
   MIN_VIDEO_BPS,
   computeCompressionPlan,
   computeOutputDimensions,
+  detectFastFormats,
   formatDuration,
   formatTimestamp,
   getDefaultSupportedFormat,
   normalizeTrimRange,
   pickVideoFormatMime,
   sliceAudioToInterleavedPcm16,
+  toRotateThenFlip,
 } from './video-compress';
 
 describe('video-compress format detection', () => {
@@ -139,5 +141,47 @@ describe('time formatters', () => {
     expect(formatDuration(65)).toBe('1:05');
     expect(formatTimestamp(65.4)).toBe('1:05.4');
     expect(formatDuration(-1)).toBe('0:00');
+  });
+});
+
+describe('toRotateThenFlip', () => {
+  type Matrix = [number, number, number, number];
+  const multiply = ([a, b, c, d]: Matrix, [e, f, g, h]: Matrix): Matrix => [a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h];
+  const rotate = (degrees: number): Matrix => {
+    const cos = Math.round(Math.cos((degrees * Math.PI) / 180));
+    const sin = Math.round(Math.sin((degrees * Math.PI) / 180));
+    return [cos, -sin, sin, cos];
+  };
+  const scale = (x: boolean, y: boolean): Matrix => [x ? -1 : 1, 0, 0, y ? -1 : 1];
+
+  it('matches the preview for every rotation and flip', () => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      for (const flipH of [false, true]) {
+        for (const flipV of [false, true]) {
+          const engine = toRotateThenFlip(rotation, flipH, flipV);
+          const preview = multiply(rotate(rotation), scale(flipH, flipV));
+          expect(multiply(scale(engine.flip, false), rotate(engine.rotate)).map((v) => v + 0)).toEqual(preview.map((v) => v + 0));
+        }
+      }
+    }
+  });
+});
+
+describe('detectFastFormats', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('returns nothing without WebCodecs', async () => {
+    expect((await detectFastFormats()).size).toBe(0);
+  });
+
+  it('keeps only codecs the browser can encode and survives a rejected query', async () => {
+    vi.stubGlobal('VideoDecoder', class {});
+    vi.stubGlobal('VideoEncoder', {
+      isConfigSupported: async ({ codec }: { codec: string }) => {
+        if (codec.startsWith('av01')) throw new TypeError('unknown codec');
+        return { supported: codec.startsWith('avc1') };
+      },
+    });
+    expect([...(await detectFastFormats())]).toEqual(['mp4-h264', 'mkv-h264']);
   });
 });

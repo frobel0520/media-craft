@@ -14,3 +14,8 @@ it('covers every direct dependency and leaves out development-only packages', ()
   expect(names).toEqual(expect.arrayContaining(Object.keys(manifest.dependencies)));
   for (const name of Object.keys(manifest.devDependencies)) expect(names).not.toContain(name);
 });
+
+it('tells people where to get the source of MPL packages', () => {
+  const { version } = JSON.parse(read('../package-lock.json')).packages['node_modules/mediabunny'];
+  expect(renderNotices()).toContain(`https://www.npmjs.com/package/mediabunny/v/${version}`);
+});

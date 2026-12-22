@@ -13,6 +13,7 @@
     "check:licenses": "node scripts/third-party-notices.mjs --check"
   },
   "dependencies": {
+    "mediabunny": "1.66.8",
     "onnxruntime-web": "1.31.1",
     "pdf-lib": "1.17.1",
     "react": "^19.1.0",
