@@ -75,6 +75,6 @@ it('switches between the original and cleaned drawing and closes with Escape', a
   fireEvent.click(screen.getByRole('button', { name: /^原始檔/ }));
   expect(original.hidden).toBe(false);
   expect((screen.getByAltText('icon.svg 清理後') as HTMLImageElement).hidden).toBe(true);
-  fireEvent.keyDown(window, { key: 'Escape' });
+  fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });

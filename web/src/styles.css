@@ -943,27 +943,29 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* Compare Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: rgba(15, 17, 21, 0.56);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
-
 .modal {
-  width: 100%;
+  width: calc(100% - 32px);
   max-width: 860px;
   max-height: 92vh;
+  margin: auto;
+  padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-modal);
+}
+
+.modal::backdrop {
+  background: rgba(15, 17, 21, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.modal__body {
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1096,6 +1098,109 @@ input[type='range']::-moz-range-thumb {
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+  /* 內容比視窗高時，按鈕仍留在看得到的地方。 */
+  position: sticky;
+  bottom: 0;
+  margin: -8px -20px -20px;
+  padding: 12px 20px;
+  background: var(--surface);
+}
+
+/* 裁切 */
+.crop-stage {
+  display: grid;
+  place-items: center;
+  /* 控制點有一半在圖片外，留空間才不會被切掉。 */
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.crop-stage__image {
+  position: relative;
+  line-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.crop-stage__image img {
+  max-width: 100%;
+  max-height: min(46vh, 480px);
+}
+
+.crop-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.crop-shade div {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(10, 12, 16, 0.6);
+}
+
+.crop-box {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  outline: 2px solid #ffffff;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 2px rgba(10, 12, 16, 0.55);
+  /* 三分線，方便對齊主體。 */
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(66.66% + 0.5px), transparent 0),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(66.66% + 0.5px), transparent 0);
+}
+
+.crop-box:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+/* 可觸控範圍 44px，看得到的圓點較小。 */
+.crop-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.crop-handle::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #1a73e8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.crop-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.crop-fields__preset {
+  grid-column: 1 / -1;
+}
+
+.crop-notes:empty {
+  display: none;
+}
+
+.crop-notes p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.crop-notes .crop-notes__warn {
+  color: var(--warn);
 }
 
 /* Responsive — Tablet/Mobile slide-over sidebar (< 960px) */
@@ -1201,6 +1306,10 @@ input[type='range']::-moz-range-thumb {
   .task-card__actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
+  }
+
+  .crop-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .compare-meta-grid {

@@ -97,6 +97,12 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
   if (failure === 'send') expect(dispatched).toHaveLength(3); // 只補做失敗的那張。
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/jpeg' } });
   expect(screen.getByRole('button', { name: '全部處理（2）' })).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: '重新處理' })).toHaveLength(2);
+  expect(screen.getAllByText('設定已改，下載的是先前的結果')).toHaveLength(2);
+  // 改回原本的設定，先前的結果就又適用了。
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/webp' } });
+  expect(screen.queryByRole('button', { name: '重新處理' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: '比較' })).toHaveLength(2);
 });
 
 it.each([
