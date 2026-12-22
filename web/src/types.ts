@@ -1,4 +1,5 @@
 import type { SvgSettings } from './lib/svg-settings';
+import type { FaviconOptions } from './lib/favicon-kit';
 
 export type OutputFormat =
   | 'image/webp'
@@ -71,7 +72,7 @@ export type WorkerRequest =
   | { type: 'process'; id: string; fileName: string; buffer: ArrayBuffer; options: ProcessOptions; index?: number }
   | { type: 'zip'; id: string; files: Array<{ name: string; buffer: ArrayBuffer }> }
   | { type: 'encode-wav'; id: string; pcmBuffer: ArrayBuffer; sampleRate: number; channels: number }
-  | { type: 'favicon-bundle'; id: string; buffer: ArrayBuffer }
+  | { type: 'favicon-bundle'; id: string; buffer: ArrayBuffer; options: FaviconOptions }
   | { type: 'gif-optimize'; id: string; buffer: ArrayBuffer }
   | { type: 'svg-clean'; id: string; buffer: ArrayBuffer; settings: SvgSettings };
 
@@ -99,6 +100,7 @@ export type WorkerResponse =
 
 export interface FaviconBundle {
   files: Array<{ name: string; size: number; type: string; buffer: ArrayBuffer }>;
+  manifest: string;
   zip: ArrayBuffer;
 }
 

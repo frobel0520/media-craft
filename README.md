@@ -25,7 +25,7 @@
   - PDF 工作台可排列輸入檔案、指定每份的頁碼，並由專用 Worker 合併為一份 PDF 或從單檔擷取頁面。
   - 圖片轉 PDF 可排列 JPEG／PNG，每張輸出一頁，使用 A4 直式或依原圖尺寸，全程在相同 Worker 處理。
   - 圖片浮水印可批次替 JPEG、PNG、WebP 加上文字浮水印（單一位置或斜向平鋪），輸出移除原始 EXIF 與 GPS。
-  - Favicon／PWA 圖示由一張圖片產生 `favicon.ico`、`icon-192.png`、`icon-512.png`，可個別或打包 ZIP 下載。
+  - Favicon／PWA 圖示由一張圖片產生整組圖示、`site.webmanifest` 與可貼上的 HTML，並預覽瀏覽器分頁、iPhone 與 Android 的顯示效果，可個別或打包 ZIP 下載。
   - GIF 最佳化保留影格、速度、循環及透明度；影片轉檔支援 MP4／WebM 輸出、抽出 WAV 音訊與時間軸截圖；音訊剪輯可試聽後匯出 WAV 片段。
   - Before / After 左右拉桿對比、深淺色雙主題、375px 手機與 1280px 桌面響應式版面。
 

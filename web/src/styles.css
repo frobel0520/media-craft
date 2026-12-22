@@ -1452,6 +1452,92 @@ input[type='range']::-moz-range-thumb {
   gap: 8px;
 }
 
+.field__input--color {
+  padding: 4px;
+  cursor: pointer;
+}
+
+.icon-previews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.icon-previews figure {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.icon-previews figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.tab-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px 10px 0 0;
+  font-size: 13px;
+}
+
+.tab-preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 模擬瀏覽器本身的外觀，不隨網站主題改變。 */
+.tab-preview--light {
+  background: #ffffff;
+  color: #1f2328;
+  box-shadow: inset 0 0 0 1px #d5d9de;
+}
+
+.tab-preview--dark {
+  background: #2b2d31;
+  color: #eceef1;
+  box-shadow: inset 0 0 0 1px #4a4d53;
+}
+
+.home-icon {
+  display: block;
+  width: 72px;
+  height: 72px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.home-icon--rounded {
+  border-radius: 23%;
+}
+
+.home-icon--circle {
+  border-radius: 50%;
+}
+
+.icon-files {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.html-snippet {
+  margin-bottom: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+}
+
 .pdf-file-list {
   display: grid;
   gap: 1rem;

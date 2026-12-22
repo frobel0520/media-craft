@@ -211,7 +211,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (req.type === 'favicon-bundle') {
-      const bundle = await renderFaviconBundle(engine, req.buffer);
+      const bundle = await renderFaviconBundle(engine, req.buffer, req.options);
       post({ type: 'favicon-generated', id: req.id, bundle }, [bundle.zip, ...bundle.files.map((file) => file.buffer)]);
       return;
     }
