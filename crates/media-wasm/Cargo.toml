@@ -3,7 +3,8 @@ name = "media-wasm"
 version = "0.1.0"
 edition = "2024"
 description = "WebAssembly ABI bindings for media-core."
-license = "MIT"
+license-file = "../../LICENSE"
+publish = false
 
 [lib]
 crate-type = ["cdylib"]
