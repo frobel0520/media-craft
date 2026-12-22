@@ -3,6 +3,7 @@ import {
 } from 'mediabunny';
 import type { AudioClip } from './audio-clip';
 import type { CompressedFormatId } from './audio-format';
+import { MAX_CHANNELS, packetFrames, splitIntoPackets } from './audio-packets';
 
 const CODECS: Record<CompressedFormatId, AudioCodec> = { m4a: 'aac', opus: 'opus' };
 /** AAC 與 Opus 編碼器都支援的取樣率。 */
@@ -17,13 +18,15 @@ export async function encodeCompressedAudio(
 ): Promise<ArrayBuffer> {
   const codec = CODECS[format];
   const quality = new Quality({ bitrate });
-  // 超過雙聲道時混成立體聲：手機與瀏覽器的編碼器通常只收單聲道或立體聲。
-  const numberOfChannels = Math.min(2, clip.channels);
+  const numberOfChannels = Math.min(MAX_CHANNELS, clip.channels);
   const keepsRate = await canEncodeAudio(codec, { numberOfChannels, sampleRate: clip.sampleRate, quality });
+  const sampleRate = keepsRate ? clip.sampleRate : COMMON_SAMPLE_RATE;
+  // 不需要轉換時不指定聲道與取樣率，函式庫就不會重新分塊。
+  const converts = !keepsRate || numberOfChannels !== clip.channels;
   const source = new AudioSampleSource({
     codec,
     quality,
-    transform: { numberOfChannels, sampleRate: keepsRate ? clip.sampleRate : COMMON_SAMPLE_RATE },
+    transform: { ...(converts && { numberOfChannels, sampleRate }), process: (sample) => splitIntoPackets(sample, codec) },
   });
   const target = new BufferTarget();
   const output = new Output({
@@ -33,9 +36,12 @@ export async function encodeCompressedAudio(
   output.addAudioTrack(source);
   try {
     await output.start();
-    for (let frame = 0; frame < clip.frames; frame += clip.sampleRate) {
+    // 每次約 1 秒，而且是壓縮長度的整數倍。
+    const frames = packetFrames(codec, clip.sampleRate);
+    const step = frames * Math.ceil(clip.sampleRate / frames);
+    for (let frame = 0; frame < clip.frames; frame += step) {
       const sample = new AudioSample({
-        data: clip.read(frame, clip.sampleRate),
+        data: clip.read(frame, step),
         format: 's16',
         numberOfChannels: clip.channels,
         sampleRate: clip.sampleRate,
