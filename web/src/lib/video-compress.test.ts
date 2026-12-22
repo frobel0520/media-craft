@@ -3,6 +3,7 @@ import {
   MAX_VIDEO_BPS,
   MIN_VIDEO_BPS,
   computeCompressionPlan,
+  computeSourcePlan,
   computeOutputDimensions,
   detectFastFormats,
   formatDuration,
@@ -27,6 +28,26 @@ describe('video-compress format detection', () => {
   it('selects the first supported format as default', () => {
     const format = getDefaultSupportedFormat((m) => m.startsWith('video/webm;codecs=vp8'));
     expect(format).toBe('webm-vp8');
+  });
+});
+
+describe('computeSourcePlan', () => {
+  const clip = { durationSec: 10, trimStartSec: 2, trimEndSec: 7, speed: 1, keepAudio: false, width: 1280, height: 720 };
+  /** 指定原檔的位元率。 */
+  const at = (bps: number, patch = {}) => computeSourcePlan({ ...clip, fileSizeBytes: (bps * clip.durationSec) / 8, ...patch });
+
+  it('never goes below the source bitrate and tops up low ones by at most half', () => {
+    expect(at(1_000_000).videoBitsPerSecond).toBe(1_500_000);
+    // 720p 夠用的位元率約 4.15 Mbps，補到這裡為止。
+    expect(at(3_500_000).videoBitsPerSecond).toBe(4_147_200);
+    expect(at(12_000_000).videoBitsPerSecond).toBe(12_000_000);
+    expect(at(200_000_000).videoBitsPerSecond).toBe(80_000_000);
+  });
+
+  it('estimates the size from the output length', () => {
+    expect(at(8_000_000).estimatedBytes).toBe(5_000_000);
+    expect(at(8_000_000, { speed: 2 }).estimatedBytes).toBe(2_500_000);
+    expect(at(8_000_000, { keepAudio: true })).toMatchObject({ audioBitsPerSecond: 192_000, estimatedBytes: 5_120_000 });
   });
 });
 

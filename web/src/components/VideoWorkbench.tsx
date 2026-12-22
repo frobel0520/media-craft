@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
   BITRATE_PRESETS,
@@ -15,6 +15,7 @@ import {
   type VideoOutputFormatId,
   type VideoRotation,
   computeCompressionPlan,
+  computeSourcePlan,
   detectFastFormats,
   formatDuration,
   formatTimestamp,
@@ -33,16 +34,39 @@ import {
 import type { OutputFormat } from '../types';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
-import { CurrentEntry, useEntryMode } from './ToolPane';
+import { useEntryMode } from './ToolPane';
 
-type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
+type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
 
 const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
-  { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式、剪片段與變速' },
+  { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式' },
+  { id: 'edit', title: '剪輯與變速', desc: '剪片段、變速、旋轉，維持原畫質' },
   { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
   { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
   { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
 ];
+
+interface EncodeSettings {
+  compressionMode: CompressionMode;
+  targetPercent: number;
+  bitrate: number;
+  maxWidth: number;
+  /** 0 是維持原影格率。 */
+  fps: number;
+}
+
+/** 壓縮要變小，剪輯要維持原樣，所以各有自己的預設值，也各自記住使用者改過的設定。 */
+const ENCODE_DEFAULTS: Record<'transcode' | 'edit', EncodeSettings> = {
+  transcode: { compressionMode: 'percent', targetPercent: 60, bitrate: 3_000_000, maxWidth: 1280, fps: 30 },
+  edit: { compressionMode: 'source', targetPercent: 60, bitrate: 3_000_000, maxWidth: 0, fps: 0 },
+};
+
+const COMPRESSION_MODES: ReadonlyArray<{ id: CompressionMode; label: string }> = [
+  { id: 'source', label: '原畫質' },
+  { id: 'percent', label: '依原檔比例' },
+  { id: 'bitrate', label: '指定位元率' },
+];
+
 type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
 
 interface VideoWorkbenchProps {
@@ -89,11 +113,21 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const [mode, setMode] = useState<VideoMode>('transcode');
   const [formatId, setFormatId] = useState<VideoOutputFormatId>(() => getDefaultSupportedFormat());
-  const [compressionMode, setCompressionMode] = useState<CompressionMode>('percent');
-  const [targetPercent, setTargetPercent] = useState<number>(60);
-  const [manualBitrate, setManualBitrate] = useState<number>(3_000_000);
-  const [maxWidth, setMaxWidth] = useState<number>(1280);
-  const [fps, setFps] = useState<number>(30);
+  const [encode, setEncode] = useState(ENCODE_DEFAULTS);
+  const purpose = mode === 'edit' ? 'edit' : 'transcode';
+  const { compressionMode, targetPercent, bitrate, maxWidth, fps } = encode[purpose];
+  const setEncodeSettings = (patch: Partial<EncodeSettings>) =>
+    setEncode((previous) => ({ ...previous, [purpose]: { ...previous[purpose], ...patch } }));
+  /** 原畫質要連解析度與影格率一起保留；改選其他方式時，再換回這個模式的預設值。 */
+  const chooseCompression = (next: CompressionMode) => {
+    const defaults = ENCODE_DEFAULTS[purpose];
+    const leavingSource = compressionMode === 'source' && maxWidth === 0 && fps === 0;
+    setEncodeSettings({
+      compressionMode: next,
+      ...(next === 'source' && { maxWidth: 0, fps: 0 }),
+      ...(next !== 'source' && leavingSource && { maxWidth: defaults.maxWidth, fps: defaults.fps }),
+    });
+  };
   const [speed, setSpeed] = useState<number>(1);
   const [keepAudio, setKeepAudio] = useState<boolean>(true);
 
@@ -123,8 +157,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }
 
   useEntryMode(MODES, busy, openMode);
-  /** 使用者要找的功能在收合的設定裡，先全部展開。 */
-  const expand = useContext(CurrentEntry)?.expand ?? false;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
@@ -169,19 +201,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     [trimStart, trimEnd, meta?.duration],
   );
 
-  const compressionPlan = useMemo(
-    () =>
-      computeCompressionPlan({
-        fileSizeBytes: file?.size ?? 0,
-        durationSec: meta?.duration ?? 0,
-        trimStartSec: trimRange.startSec,
-        trimEndSec: trimRange.endSec,
-        speed,
-        targetPercent,
-        keepAudio,
-      }),
-    [file?.size, meta?.duration, trimRange.startSec, trimRange.endSec, speed, targetPercent, keepAudio],
-  );
+  const planInput = {
+    fileSizeBytes: file?.size ?? 0,
+    durationSec: meta?.duration ?? 0,
+    trimStartSec: trimRange.startSec,
+    trimEndSec: trimRange.endSec,
+    speed,
+    keepAudio,
+  };
+  const compressionPlan = computeCompressionPlan({ ...planInput, targetPercent });
+  const sourcePlan = computeSourcePlan({ ...planInput, width: meta?.width ?? 0, height: meta?.height ?? 0 });
 
   const estimatedGifFrames = useMemo(() => {
     if (!meta || trimRange.clipDurationSec <= 0) return 0;
@@ -208,14 +237,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     if (!file || !videoUrl) return;
     setBusy(true);
     clearPreviousResult();
-    const videoBps =
-      compressionMode === 'percent' ? compressionPlan.videoBitsPerSecond : manualBitrate;
-    const audioBps =
-      compressionMode === 'percent'
-        ? compressionPlan.audioBitsPerSecond
-        : keepAudio
-          ? 128_000
-          : 0;
+    const { videoBitsPerSecond, audioBitsPerSecond } = {
+      source: sourcePlan,
+      percent: compressionPlan,
+      bitrate: { videoBitsPerSecond: bitrate, audioBitsPerSecond: keepAudio ? 128_000 : 0 },
+    }[compressionMode];
 
     try {
       const output = await transcodeVideo({
@@ -225,8 +251,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         formatId,
         maxWidth,
         fps,
-        videoBitsPerSecond: videoBps,
-        audioBitsPerSecond: audioBps,
+        keepQuality: compressionMode === 'source',
+        videoBitsPerSecond,
+        audioBitsPerSecond,
         keepAudio,
         speed,
         trimStartSec: trimRange.startSec,
@@ -342,11 +369,188 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 收合時顯示在標題旁，讓使用者不展開也知道會怎麼處理。
   const speedLabel = speed === 1 ? '原速' : `${speed}x`;
   const maxWidthLabel = VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/^(最大 |維持)|（.*/g, '');
-  const moreSummary = [maxWidthLabel, `${fps} fps`, speedLabel, !keepAudio && '靜音'].filter(Boolean).join(' · ');
+  const fpsLabel = fps ? `${fps} fps` : '原影格率';
+  const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
+  // 每個模式只列收在裡面的設定。
+  const moreSummary = [mode === 'edit' && compressionLabel, maxWidthLabel, fpsLabel, mode !== 'edit' && speedLabel, !keepAudio && '靜音'].filter(Boolean).join(' · ');
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
   const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒` : '';
   const trimSummary = `${trimmed ? `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}，共` : '整部'} ${trimRange.clipDurationSec.toFixed(1)} 秒${outputSeconds}`;
   const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
+
+  const compressionFields = (
+    <div className="video-compress-box">
+      <div className="video-compress-box__head">
+        <span className="field__label">壓縮方式</span>
+        <div className="transform-toolbar" role="radiogroup" aria-label="壓縮方式">
+          {COMPRESSION_MODES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={compressionMode === id}
+              className={`btn btn--secondary btn--compact ${compressionMode === id ? 'btn--active' : ''}`}
+              onClick={() => chooseCompression(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {compressionMode === 'source' && (
+        <p className="muted">
+          盡量維持原檔的畫質{file && meta ? `，預估約 ${formatBytes(sourcePlan.estimatedBytes)}，超過 30 fps 的影片會更大` : ''}。只剪掉結尾時通常可以直接複製，畫質完全不變。
+        </p>
+      )}
+      {compressionMode === 'percent' && (
+        <div className="video-percent-control">
+          <div className="video-percent-control__row">
+            <label htmlFor="video-target-percent" className="field__label">
+              目標檔案大小：原檔的 <strong>{compressionPlan.targetPercent}%</strong>
+              （約減少 {compressionPlan.reductionPercent}%）
+            </label>
+            <span className="muted">
+              {file && meta
+                ? `預估約 ${formatBytes(compressionPlan.estimatedBytes)} · ${(compressionPlan.videoBitsPerSecond / 1_000_000).toFixed(2)} Mbps`
+                : '選取影片後顯示預估大小'}
+            </span>
+          </div>
+          <input
+            id="video-target-percent"
+            type="range"
+            min={MIN_TARGET_PERCENT}
+            max={MAX_TARGET_PERCENT}
+            step={5}
+            value={targetPercent}
+            onChange={(e) => setEncodeSettings({ targetPercent: Number(e.target.value) })}
+          />
+          <div className="transform-toolbar" aria-label="快速壓縮比例預設">
+            {COMPRESSION_PERCENT_PRESETS.map((preset) => (
+              <button
+                key={preset.targetPercent}
+                type="button"
+                className={`btn btn--secondary btn--compact ${targetPercent === preset.targetPercent ? 'btn--active' : ''}`}
+                onClick={() => setEncodeSettings({ targetPercent: preset.targetPercent })}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {compressionMode === 'bitrate' && (
+        <div className="field">
+          <label htmlFor="video-bitrate" className="field__label">
+            畫質位元率
+          </label>
+          <select
+            id="video-bitrate"
+            className="field__input"
+            value={bitrate}
+            onChange={(e) => setEncodeSettings({ bitrate: Number(e.target.value) })}
+          >
+            {BITRATE_PRESETS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+    </div>
+  );
+  const formatField = (
+    <div className="field">
+      <label htmlFor="video-output-format" className="field__label">
+        輸出格式
+      </label>
+      <select
+        id="video-output-format"
+        className="field__input"
+        value={formatId}
+        onChange={(e) => setFormatId(e.target.value as VideoOutputFormatId)}
+      >
+        {VIDEO_OUTPUT_FORMATS.map((spec) => {
+          const supported = formatSupport.get(spec.id) || fastFormats.has(spec.id);
+          return (
+            <option key={spec.id} value={spec.id} disabled={!supported}>
+              {spec.label}
+              {supported ? '' : ' — 此瀏覽器不支援'}
+            </option>
+          );
+        })}
+      </select>
+    </div>
+  );
+  const speedField = (
+    <div className="field">
+      <label htmlFor="video-speed" className="field__label">
+        播放速度
+      </label>
+      <select
+        id="video-speed"
+        className="field__input"
+        value={speed}
+        onChange={(e) => setSpeed(Number(e.target.value))}
+      >
+        {VIDEO_SPEED_PRESETS.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+      {speed !== 1 && (
+        <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
+      )}
+    </div>
+  );
+  const sizeFields = (
+    <>
+      <div className="field">
+        <label htmlFor="video-max-width" className="field__label">
+          解析度上限
+        </label>
+        <select
+          id="video-max-width"
+          className="field__input"
+          value={maxWidth}
+          onChange={(e) => setEncodeSettings({ maxWidth: Number(e.target.value) })}
+        >
+          {VIDEO_RES_PRESETS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="video-fps" className="field__label">
+          影格率（FPS）
+        </label>
+        <select
+          id="video-fps"
+          className="field__input"
+          value={fps}
+          onChange={(e) => setEncodeSettings({ fps: Number(e.target.value) })}
+        >
+          {VIDEO_FPS_PRESETS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+  const audioField = (
+    <div className="field">
+      <label className="checkbox-row">
+        <input type="checkbox" checked={keepAudio} onChange={(e) => setKeepAudio(e.target.checked)} />
+        <span>保留聲音</span>
+      </label>
+    </div>
+  );
 
   return (
     <>
@@ -362,7 +566,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         onFiles={([selected]) => handleSelectFile(selected)} />
 
       <section className="panel controls" aria-label="影片處理設定">
-        <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="影片處理模式">
+        <div className="mode-switch mode-switch--five" role="radiogroup" aria-label="影片處理模式">
           {MODES.map((item) => (
             <button
               key={item.id}
@@ -380,180 +584,30 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
         {mode === 'transcode' && (
           <>
-            <div className="video-compress-box">
-              <div className="video-compress-box__head">
-                <span className="field__label">壓縮方式</span>
-                <div className="transform-toolbar" role="radiogroup" aria-label="壓縮方式">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={compressionMode === 'percent'}
-                    className={`btn btn--secondary btn--compact ${compressionMode === 'percent' ? 'btn--active' : ''}`}
-                    onClick={() => setCompressionMode('percent')}
-                  >
-                    依原檔比例
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={compressionMode === 'bitrate'}
-                    className={`btn btn--secondary btn--compact ${compressionMode === 'bitrate' ? 'btn--active' : ''}`}
-                    onClick={() => setCompressionMode('bitrate')}
-                  >
-                    指定位元率
-                  </button>
-                </div>
-              </div>
-
-              {compressionMode === 'percent' ? (
-                <div className="video-percent-control">
-                  <div className="video-percent-control__row">
-                    <label htmlFor="video-target-percent" className="field__label">
-                      目標檔案大小：原檔的 <strong>{compressionPlan.targetPercent}%</strong>
-                      （約減少 {compressionPlan.reductionPercent}%）
-                    </label>
-                    <span className="muted">
-                      {file && meta
-                        ? `預估約 ${formatBytes(compressionPlan.estimatedBytes)} · ${(compressionPlan.videoBitsPerSecond / 1_000_000).toFixed(2)} Mbps`
-                        : '選取影片後顯示預估大小'}
-                    </span>
-                  </div>
-                  <input
-                    id="video-target-percent"
-                    type="range"
-                    min={MIN_TARGET_PERCENT}
-                    max={MAX_TARGET_PERCENT}
-                    step={5}
-                    value={targetPercent}
-                    onChange={(e) => setTargetPercent(Number(e.target.value))}
-                  />
-                  <div className="transform-toolbar" aria-label="快速壓縮比例預設">
-                    {COMPRESSION_PERCENT_PRESETS.map((preset) => (
-                      <button
-                        key={preset.targetPercent}
-                        type="button"
-                        className={`btn btn--secondary btn--compact ${targetPercent === preset.targetPercent ? 'btn--active' : ''}`}
-                        onClick={() => setTargetPercent(preset.targetPercent)}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="field">
-                  <label htmlFor="video-bitrate" className="field__label">
-                    畫質位元率
-                  </label>
-                  <select
-                    id="video-bitrate"
-                    className="field__input"
-                    value={manualBitrate}
-                    onChange={(e) => setManualBitrate(Number(e.target.value))}
-                  >
-                    {BITRATE_PRESETS.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            <div className="controls-grid">
-              <div className="field">
-                <label htmlFor="video-output-format" className="field__label">
-                  輸出格式
-                </label>
-                <select
-                  id="video-output-format"
-                  className="field__input"
-                  value={formatId}
-                  onChange={(e) => setFormatId(e.target.value as VideoOutputFormatId)}
-                >
-                  {VIDEO_OUTPUT_FORMATS.map((spec) => {
-                    const supported = formatSupport.get(spec.id) || fastFormats.has(spec.id);
-                    return (
-                      <option key={spec.id} value={spec.id} disabled={!supported}>
-                        {spec.label}
-                        {supported ? '' : ' — 此瀏覽器不支援'}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            </div>
-
-            <Fold title="更多設定" value={moreSummary} open={expand}>
+            {compressionFields}
+            <div className="controls-grid">{formatField}</div>
+            <Fold title="更多設定" value={moreSummary}>
               <div className="controls-grid">
-                <div className="field">
-                  <label htmlFor="video-max-width" className="field__label">
-                    解析度上限
-                  </label>
-                  <select
-                    id="video-max-width"
-                    className="field__input"
-                    value={maxWidth}
-                    onChange={(e) => setMaxWidth(Number(e.target.value))}
-                  >
-                    {VIDEO_RES_PRESETS.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {sizeFields}
+                {speedField}
+                {audioField}
+              </div>
+            </Fold>
+          </>
+        )}
 
-                <div className="field">
-                  <label htmlFor="video-fps" className="field__label">
-                    影格率（FPS）
-                  </label>
-                  <select
-                    id="video-fps"
-                    className="field__input"
-                    value={fps}
-                    onChange={(e) => setFps(Number(e.target.value))}
-                  >
-                    {VIDEO_FPS_PRESETS.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="video-speed" className="field__label">
-                    播放速度
-                  </label>
-                  <select
-                    id="video-speed"
-                    className="field__input"
-                    value={speed}
-                    onChange={(e) => setSpeed(Number(e.target.value))}
-                  >
-                    {VIDEO_SPEED_PRESETS.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  {speed !== 1 && (
-                    <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
-                  )}
-                </div>
-
-                <div className="field">
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={keepAudio}
-                      onChange={(e) => setKeepAudio(e.target.checked)}
-                    />
-                    <span>保留聲音</span>
-                  </label>
-                </div>
+        {mode === 'edit' && (
+          <>
+            <div className="controls-grid">
+              {speedField}
+              {formatField}
+            </div>
+            {!meta && <p className="field__hint">加入影片後，下面會出現時間裁切與旋轉。</p>}
+            <Fold title="更多設定" value={moreSummary}>
+              {compressionFields}
+              <div className="controls-grid">
+                {sizeFields}
+                {audioField}
               </div>
             </Fold>
           </>
@@ -585,7 +639,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 </span>
               </div>
             </div>
-            <Fold title="更多設定" value={`${gifFps} fps · ${speedLabel}`} open={expand}>
+            <Fold title="更多設定" value={`${gifFps} fps · ${speedLabel}`}>
               <div className="controls-grid">
                 <div className="field">
                   <label htmlFor="gif-fps" className="field__label">
@@ -676,7 +730,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </div>
 
           {meta && mode !== 'snapshot' && (
-            <Fold title="時間裁切" value={trimSummary} open={expand || mode !== 'transcode'}>
+            <Fold title="時間裁切" value={trimSummary} open={mode !== 'transcode'}>
               <div className="video-trim-row">
                 <div className="video-trim-field">
                   <label htmlFor="video-trim-start" className="field__label">
@@ -751,7 +805,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           )}
 
           {meta && mode !== 'extract-wav' && (
-            <Fold title="旋轉與翻轉" value={transformSummary} open={expand}>
+            <Fold title="旋轉與翻轉" value={transformSummary} open={mode === 'edit'}>
               <div className="transform-toolbar">
                 <button
                   type="button"
@@ -810,7 +864,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </div>
 
             <div className="queue__actions">
-              {mode === 'transcode' && (
+              {(mode === 'transcode' || mode === 'edit') && (
                 <>
                   <button
                     type="button"
@@ -822,7 +876,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                       ? `處理中 ${progress}%…`
                       : compressionMode === 'percent'
                         ? `開始壓縮至 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
-                        : `開始轉為 ${currentSpec.shortLabel}`}
+                        : mode === 'edit' ? `開始輸出（${currentSpec.shortLabel}）` : `開始轉為 ${currentSpec.shortLabel}`}
                   </button>
                   {busy && (
                     <button
@@ -898,7 +952,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   {savings && result.mimeType.startsWith('video/') ? `（${savings.label}）` : ''}
                   {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth}×${result.outputHeight}` : ''}
                 </span>
-                {savings && result.mimeType.startsWith('video/') && !savings.reduced && (
+                {mode === 'transcode' && compressionMode !== 'source' && savings && result.mimeType.startsWith('video/') && !savings.reduced && (
                   <span className="muted">
                     提示：輸出檔比原檔大，建議調低目標比例（%）、降低解析度或改選 WebM（VP9/AV1）。
                   </span>

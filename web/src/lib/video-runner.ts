@@ -22,6 +22,8 @@ export interface VideoRunResult {
 }
 
 export interface TranscodeRequest {
+  /** 維持原畫質：不需要重新編碼時直接複製。 */
+  keepQuality?: boolean;
   file: File;
   videoUrl: string;
   baseName: string;
@@ -203,7 +205,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
 
-    const stream = canvas.captureStream(req.fps);
+    const stream = canvas.captureStream(req.fps || 60);
     if (req.keepAudio) {
       try {
         audioCtx = new AudioContext();

@@ -6,7 +6,8 @@ export type VideoOutputFormatId =
   | 'mkv-h264'
   | 'mkv-vp9';
 
-export type CompressionMode = 'percent' | 'bitrate';
+/** source：維持原畫質，不刻意縮小。 */
+export type CompressionMode = 'source' | 'percent' | 'bitrate';
 export type VideoRotation = 0 | 90 | 180 | 270;
 
 export interface VideoOutputFormatSpec {
@@ -98,6 +99,7 @@ export const VIDEO_RES_PRESETS = [
 ] as const;
 
 export const VIDEO_FPS_PRESETS = [
+  { label: '維持原影格率', value: 0 },
   { label: '30 fps（標準流暢）', value: 30 },
   { label: '24 fps（電影節奏）', value: 24 },
   { label: '15 fps（極省體積）', value: 15 },
@@ -128,6 +130,8 @@ export const COMPRESSION_PERCENT_PRESETS = [
 
 export const MIN_VIDEO_BPS = 150_000;
 export const MAX_VIDEO_BPS = 20_000_000;
+/** 維持原畫質時的上限，容得下手機拍的 4K 60 fps。 */
+export const MAX_SOURCE_VIDEO_BPS = 80_000_000;
 export const MIN_TARGET_PERCENT = 10;
 export const MAX_TARGET_PERCENT = 95;
 export const MAX_GIF_FRAMES = 150;
@@ -277,6 +281,29 @@ export function computeCompressionPlan(input: CompressionPlanInput): Compression
     estimatedBytes,
     videoBitsPerSecond,
     audioBitsPerSecond,
+  };
+}
+
+/** 每個像素每秒 30 格時夠用的位元數；原檔已經高於這個值，再加位元率也看不出差別。 */
+const SOURCE_BITS_PER_PIXEL = 0.15;
+
+/**
+ * 維持原畫質：重新編碼一定有損失，低位元率的影片最明顯，所以最多加到原檔的 1.5 倍來補。
+ * 實測見 docs/evidence/video-trim-quality-20261222.md。變速後每秒的位元率不變，檔案大小跟著長度變。
+ */
+export function computeSourcePlan(
+  input: Omit<CompressionPlanInput, 'targetPercent'> & { width: number; height: number },
+): Pick<CompressionPlan, 'estimatedBytes' | 'videoBitsPerSecond' | 'audioBitsPerSecond'> {
+  const { clipDurationSec } = normalizeTrimRange(input.trimStartSec, input.trimEndSec, input.durationSec);
+  const sourceBps = input.durationSec > 0 ? (input.fileSizeBytes * 8) / input.durationSec : 0;
+  const enoughBps = input.width * input.height * 30 * SOURCE_BITS_PER_PIXEL;
+  const targetBps = Math.max(sourceBps, Math.min(sourceBps * 1.5, enoughBps));
+  const videoBitsPerSecond = Math.round(Math.max(MIN_VIDEO_BPS, Math.min(MAX_SOURCE_VIDEO_BPS, targetBps)));
+  const audioBitsPerSecond = input.keepAudio ? 192_000 : 0;
+  return {
+    videoBitsPerSecond,
+    audioBitsPerSecond,
+    estimatedBytes: Math.round(((videoBitsPerSecond + audioBitsPerSecond) * (clipDurationSec / (input.speed || 1))) / 8),
   };
 }
 

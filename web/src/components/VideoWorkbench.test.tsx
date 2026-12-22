@@ -76,6 +76,35 @@ describe('VideoWorkbench', () => {
     expect(more.querySelector('summary')!.textContent).toBe('更多設定原解析度 · 30 fps · 2x · 靜音');
   });
 
+  it('remembers compression and editing settings separately', () => {
+    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const summary = () => fold('更多設定').querySelector('summary')!.textContent;
+    const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
+
+    pick(/剪輯與變速/);
+    expect(summary()).toBe('更多設定原畫質 · 原解析度 · 原影格率');
+    fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
+    pick(/壓縮與轉檔/);
+    expect(summary()).toBe('更多設定720p · 30 fps · 原速');
+    pick(/剪輯與變速/);
+    expect(summary()).toBe('更多設定原畫質 · 1080p · 原影格率');
+  });
+
+  it('keeps the resolution when original quality is chosen for converting, and restores it afterwards', () => {
+    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const summary = () => fold('更多設定').querySelector('summary')!.textContent;
+
+    fireEvent.click(screen.getByRole('radio', { name: '原畫質' }));
+    expect(summary()).toBe('更多設定原解析度 · 原影格率 · 原速');
+    fireEvent.click(screen.getByRole('radio', { name: '依原檔比例' }));
+    expect(summary()).toBe('更多設定720p · 30 fps · 原速');
+
+    fireEvent.click(screen.getByRole('radio', { name: '原畫質' }));
+    fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
+    fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
+    expect(summary()).toBe('更多設定1080p · 原影格率 · 原速');
+  });
+
   it('opens trimming only where it is usually needed, and shows the chosen range', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
     const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);

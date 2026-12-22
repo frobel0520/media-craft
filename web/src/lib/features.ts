@@ -12,8 +12,6 @@ export interface Feature extends Place {
   accept: string;
   /** 幾個功能共用同一個畫面時，說明這件事在哪裡做。 */
   hint?: string;
-  /** 這件事的設定平常收合著，進入時先展開。 */
-  expand?: boolean;
   /** 使用者可能會輸入、但標題與說明裡沒有的說法。 */
   keywords: string;
 }
@@ -55,11 +53,9 @@ export const FEATURES: readonly Feature[] = [
     hint: '壓縮影片：在「壓縮方式」選比例或位元率。',
     keywords: '變小 太大 容量 檔案大小 瘦身 解析度 compress video' },
   { title: '影片轉檔', desc: '轉成 MP4、WebM 或 MKV', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    hint: '影片轉檔：在「輸出格式」選要轉成的格式。',
+    hint: '影片轉檔：在「輸出格式」選要轉成的格式；不想壓縮的話，「壓縮方式」改選「原畫質」。',
     keywords: '轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },
-  { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    hint: '剪影片與變速：在「播放速度」選倍率；加入影片後，下方會出現時間裁切與旋轉。',
-    expand: true,
+  { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'edit', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },

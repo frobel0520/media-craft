@@ -50,6 +50,12 @@ async function audioOptions(input: Input, extension: 'mp4' | 'webm' | 'mkv', bit
   return {};
 }
 
+/** 有影像或聲音沒辦法照要求處理時，回傳原因。 */
+function droppedReason({ isValid, discardedTracks }: Conversion): string | undefined {
+  const dropped = discardedTracks.find(({ reason }) => reason !== 'discarded_by_user' && reason !== 'max_track_count_of_type_reached');
+  return dropped?.reason ?? (isValid ? undefined : 'invalid');
+}
+
 /**
  * 直接解碼與編碼，不必等影片播放完。取消時回傳 null；
  * 這個檔案或瀏覽器做不到時丟出錯誤，由呼叫端改用即時錄製。
@@ -74,13 +80,10 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       req.maxWidth,
       req.rotation,
     );
-    // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
-    const { averagePacketRate } = await track.computePacketStats(120);
     const duration = await input.computeDuration();
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
     const target = new BufferTarget();
-
-    conversion = await Conversion.init({
+    const shared = {
       input,
       output: new Output({ format: createFormat(spec.extension), target }),
       tracks: 'primary',
@@ -88,26 +91,47 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
         ...(trim.startSec > 0 ? { start: trim.startSec } : {}),
         ...(trim.endSec < duration - 0.02 ? { end: trim.endSec } : {}),
       },
-      video: {
-        codec: CODECS[req.formatId],
-        quality: new Quality({ bitrate: req.videoBitsPerSecond }),
-        width,
-        height,
-        fit: 'fill',
-        ...toRotateThenFlip(req.rotation, req.flipH, req.flipV),
-        // 直接轉好畫面，不靠播放器解讀旋轉標記。
-        allowTransformationMetadata: false,
-        forceTranscode: true,
-        ...(averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
-      },
-      audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond) : { discard: true },
       // 手機影片的描述資料可能含拍攝地點，不帶到輸出檔。
       tags: {},
       showWarnings: false,
-    });
+    } as const;
+
+    // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
+    // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
+    if (req.keepQuality && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV) {
+      conversion = await Conversion.init({
+        ...shared,
+        copy: { mode: 'forced' },
+        video: { codec: CODECS[req.formatId] },
+        audio: req.keepAudio ? { codec: spec.extension === 'mp4' ? 'aac' : 'opus' } : { discard: true },
+      });
+      if (droppedReason(conversion)) conversion = null;
+    }
     if (cancelled) return null;
-    const dropped = conversion.discardedTracks.find(({ reason }) => reason !== 'discarded_by_user' && reason !== 'max_track_count_of_type_reached');
-    if (!conversion.isValid || dropped) throw new Error(`無法快速轉檔：${dropped?.reason ?? 'invalid'}`);
+
+    if (!conversion) {
+      // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
+      const { averagePacketRate } = await track.computePacketStats(120);
+      conversion = await Conversion.init({
+        ...shared,
+        video: {
+          codec: CODECS[req.formatId],
+          quality: new Quality({ bitrate: req.videoBitsPerSecond }),
+          width,
+          height,
+          fit: 'fill',
+          ...toRotateThenFlip(req.rotation, req.flipH, req.flipV),
+          // 直接轉好畫面，不靠播放器解讀旋轉標記。
+          allowTransformationMetadata: false,
+          forceTranscode: true,
+          ...(req.fps > 0 && averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
+        },
+        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond) : { discard: true },
+      });
+    }
+    if (cancelled) return null;
+    const dropped = droppedReason(conversion);
+    if (dropped) throw new Error(`無法快速轉檔：${dropped}`);
 
     conversion.onProgress = (progress) => req.onProgress(Math.min(99, Math.round(progress * 100)));
     await conversion.execute();
