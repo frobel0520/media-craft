@@ -51,3 +51,8 @@ npm run dev
 
 - 專案計畫：[`docs/01-project-plan.md`](docs/01-project-plan.md)
 - 系統設計：[`docs/03-system-design.md`](docs/03-system-design.md)
+
+## 授權與功能參考
+
+- **第三方授權**：正式版用到的 npm 套件、推論引擎與模型，授權全文隨站發布在 [`web/public/licenses/`](web/public/licenses/)，頁尾有連結。新增或升級套件後執行 `npm run licenses` 重新產生，CI 會檢查是否一致。
+- **功能參考**：部分功能的方向參考了其他工具，程式碼、介面、圖示與文案都是自行撰寫。參考對象與界線見[系統設計](docs/03-system-design.md#功能參考來源與界線)。

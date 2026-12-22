@@ -1290,6 +1290,9 @@ export function App() {
             <p>
               media-craft · 純 Rust WebAssembly 核心（<code>media-core</code> + <code>media-wasm</code>）· 100% 本機離線運算
             </p>
+            <p>
+              <a href={`${import.meta.env.BASE_URL}licenses/index.html`}>第三方授權聲明</a>
+            </p>
           </footer>
         </div>
       </div>

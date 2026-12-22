@@ -91,3 +91,26 @@
 - [ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1) 採 MIT，授權見 web/public/licenses/onnxruntime.txt 及[第三方聲明](https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt)。鎖定 npm 版本和完整性，僅載入 WASM 後端。模型 4,574,861 bytes、引擎 14,848,852 bytes，點擊去背才讀取同源靜態資源，兩者各低於 Pages 的 25 MiB 單檔上限。沿用既有 CSP，無外部推論 API 或執行期模型網址輸入。
 - 320×320 RGB 推論產生柔邊遮罩，濾除兩端低信心水平的殘影。以遮罩乘上原始透明度，保留原有透明區。可切換原圖並手動擦除或還原，復原記錄最多 10 筆、48 MiB。模型偏向顯著主體，細髮、半透明材質或多個主體需檢查邊緣。
 - 本機 Chromium 154 正式版建置，640×480 合成杯子在 375 px 深色觸控模擬與 1280 px 淺色滑鼠各一次，按下去背至結果約 2.9 秒。下載 PNG 保持 640×480，杯身中心不透明、背景與杯把內部透明。另測來源帶透明孔洞、兩支筆刷、復原、取消重試、錯誤檔和同源 GET。正式站、實機和自然照片品質待驗。
+
+## 第三方授權
+
+- `web/scripts/third-party-notices.mjs` 依 `package-lock.json` 收集正式版相依套件的授權檔，產生 `web/public/licenses/npm-packages.txt`。Vite 壓縮會移除套件原始檔裡的授權註解，所以聲明必須另外發布。
+- 套件沒有附授權檔時建置會失敗，要在腳本的 `LICENSE_FALLBACK` 補上來源後才能通過。CI 以 `npm run check:licenses` 檢查。
+- ONNX Runtime 內含元件的聲明取自官方 `v1.31.1` 標籤的 `ThirdPartyNotices.txt`，升級引擎時要一起更新。
+
+## 功能參考來源與界線
+
+規劃功能時參考下列工具的公開說明（官網、README、說明頁）。只取用「提供哪些功能」這一層的想法，沒有閱讀或複製它們的原始碼，也不沿用介面配置、圖示、文案與品牌名稱。
+
+| 工具 | 授權 | 參考的方向 |
+|---|---|---|
+| Squoosh | Apache-2.0 | 離線使用 |
+| SVGOMG | MIT | 可單獨開關的最佳化選項、gzip 後大小 |
+| Omniclip | MIT | 以 WebCodecs 在本機輸出影片 |
+| AudioMass | MIT | 以波形圖選取區間 |
+| OmniTools | MIT | 多工具的分類與搜尋 |
+| RealFaviconGenerator | 核心套件 MIT | 可貼上的 HTML 與平台預覽 |
+| ezgif | 未公開原始碼 | 指定 GIF 目標大小、減色與丟影格 |
+
+- GPL／AGPL 專案（例如 MAZANOKE、VERT、BentoPDF）不列入參考範圍，也不得搬入其程式碼。
+- 需要直接使用第三方程式碼時，只加入授權允許商用的套件，以相依套件的形式引用，並更新上節的授權聲明。

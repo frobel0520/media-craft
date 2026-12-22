@@ -55,6 +55,7 @@ jobs:
         run: |
           npm ci
           npm audit --audit-level=high
+          npm run check:licenses
 
       - name: Typecheck and build web bundle
         working-directory: web
@@ -72,6 +73,7 @@ jobs:
           test -f web/dist/wasm/media_wasm.wasm
           version=$(sha256sum web/dist/wasm/media_wasm.wasm | cut -c1-12)
           grep -rqF "$version" web/dist/assets --include='index-*.js'
+          test -f web/dist/licenses/npm-packages.txt
 
       - name: Upload dist artifact
         if: github.event_name != 'pull_request'
