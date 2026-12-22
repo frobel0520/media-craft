@@ -15,6 +15,7 @@ import {
   type VideoOutputFormatId,
   type VideoRotation,
   computeCompressionPlan,
+  detectFastFormats,
   formatDuration,
   formatTimestamp,
   getDefaultSupportedFormat,
@@ -27,7 +28,7 @@ import {
   runExtractWav,
   runSnapshot,
   runVideoToGif,
-  runVideoTranscode,
+  transcodeVideo,
 } from '../lib/video-runner';
 
 type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -58,6 +59,17 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
       map.set(spec.id, pickVideoFormatMime(spec.id) !== null);
     }
     return map;
+  }, []);
+
+  const [fastFormats, setFastFormats] = useState<ReadonlySet<VideoOutputFormatId>>(new Set());
+  useEffect(() => {
+    let active = true;
+    void detectFastFormats().then((formats) => {
+      if (active) setFastFormats(formats);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const [mode, setMode] = useState<VideoMode>('transcode');
@@ -184,7 +196,8 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           : 0;
 
     try {
-      const output = await runVideoTranscode({
+      const output = await transcodeVideo({
+        file,
         videoUrl,
         baseName,
         formatId,
@@ -207,7 +220,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
             setProgress(0);
           };
         },
-      });
+      }, fastFormats);
       if (output) setResult(output);
     } catch (err) {
       setError(err instanceof Error ? err.message : '影片壓縮轉檔失敗');
@@ -435,7 +448,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                   onChange={(e) => setFormatId(e.target.value as VideoOutputFormatId)}
                 >
                   {VIDEO_OUTPUT_FORMATS.map((spec) => {
-                    const supported = formatSupport.get(spec.id) ?? false;
+                    const supported = formatSupport.get(spec.id) || fastFormats.has(spec.id);
                     return (
                       <option key={spec.id} value={spec.id} disabled={!supported}>
                         {spec.label}
@@ -498,6 +511,9 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                     </option>
                   ))}
                 </select>
+                {mode === 'transcode' && speed !== 1 && (
+                  <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
+                )}
               </div>
 
               <div className="field">

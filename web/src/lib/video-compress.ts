@@ -164,6 +164,40 @@ export function getDefaultSupportedFormat(
   return 'webm-vp9';
 }
 
+/** WebCodecs 用的編碼名稱，只用來詢問瀏覽器做不做得到；720p 是常見的輸出尺寸。 */
+const FAST_CODEC_STRINGS: Record<VideoOutputFormatId, string> = {
+  'mp4-h264': 'avc1.64001f',
+  'webm-vp9': 'vp09.00.31.08',
+  'webm-vp8': 'vp8',
+  'webm-av1': 'av01.0.05M.08',
+  'mkv-h264': 'avc1.64001f',
+  'mkv-vp9': 'vp09.00.31.08',
+};
+
+/** 列出這個瀏覽器可以不靠即時錄製、直接編碼的格式。 */
+export async function detectFastFormats(): Promise<Set<VideoOutputFormatId>> {
+  const formats = new Set<VideoOutputFormatId>();
+  if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') return formats;
+  await Promise.all(
+    VIDEO_OUTPUT_FORMATS.map(async ({ id }) => {
+      const config = { codec: FAST_CODEC_STRINGS[id], width: 1280, height: 720, bitrate: 3_000_000 };
+      const support = await VideoEncoder.isConfigSupported(config).catch(() => null);
+      if (support?.supported) formats.add(id);
+    }),
+  );
+  return formats;
+}
+
+/**
+ * 畫面預覽是「先翻轉再旋轉」，轉檔引擎是「先旋轉再水平翻轉」。
+ * 換成後者的寫法：水平翻轉會讓旋轉方向相反，垂直翻轉等於水平翻轉再轉 180 度。
+ */
+export function toRotateThenFlip(rotation: VideoRotation, flipH: boolean, flipV: boolean): { rotate: VideoRotation; flip: boolean } {
+  const angle = rotation + (flipV ? 180 : 0);
+  const flip = flipH !== flipV;
+  return { rotate: ((flip ? 720 - angle : angle) % 360) as VideoRotation, flip };
+}
+
 export interface TrimRange {
   startSec: number;
   endSec: number;

@@ -22,6 +22,7 @@ export interface VideoRunResult {
 }
 
 export interface TranscodeRequest {
+  file: File;
   videoUrl: string;
   baseName: string;
   formatId: VideoOutputFormatId;
@@ -101,6 +102,41 @@ function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
     video.addEventListener('error', onError);
     video.currentTime = timeSec;
   });
+}
+
+type TranscodeEngine = (req: TranscodeRequest) => Promise<VideoRunResult | null>;
+
+const fastEngine: TranscodeEngine = async (req) => (await import('./video-fast')).runFastTranscode(req);
+
+/**
+ * 能直接編碼就不用即時錄製；做不到時改用錄製，兩種結果的畫面與檔名規則相同。
+ * 變速要保留音高，只有播放器做得到，所以固定用錄製。
+ */
+export async function transcodeVideo(
+  req: TranscodeRequest,
+  fastFormats: ReadonlySet<VideoOutputFormatId>,
+  engines: { fast: TranscodeEngine; realtime: TranscodeEngine } = { fast: fastEngine, realtime: runVideoTranscode },
+): Promise<VideoRunResult | null> {
+  if (req.speed !== 1 || !fastFormats.has(req.formatId)) return engines.realtime(req);
+
+  let cancelled = false;
+  const registerAbort = (abort: () => void) => {
+    // 還在下載轉檔程式時就按了中止：引擎一登記就立刻停掉。
+    if (cancelled) return abort();
+    req.registerAbort(() => {
+      cancelled = true;
+      abort();
+    });
+  };
+  registerAbort(() => undefined);
+  try {
+    return await engines.fast({ ...req, registerAbort });
+  } catch (error) {
+    if (cancelled) return null;
+    if (pickVideoFormatMime(req.formatId) === null) throw error;
+    req.onProgress(0);
+    return engines.realtime(req);
+  }
 }
 
 export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRunResult | null> {
