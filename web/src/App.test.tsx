@@ -328,13 +328,14 @@ it('searches by what the user wants to do and opens the first match', () => {
   expect(screen.getByRole('radio', { name: /^只清除隱私資訊/ }).getAttribute('aria-checked')).toBe('true');
 });
 
-it('unfolds the video settings when the chosen feature is inside them', () => {
+it('keeps the original quality for trimming and shrinks for compressing', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('details')!;
+  const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('summary')!.textContent;
   fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
-  expect(more().open).toBe(true);
+  expect(window.location.hash).toBe('#video/edit');
+  expect(more()).toBe('更多設定原畫質 · 原解析度 · 原影格率');
   fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
-  expect(more().open).toBe(false);
+  expect(more()).toBe('更多設定720p · 30 fps · 原速');
 });

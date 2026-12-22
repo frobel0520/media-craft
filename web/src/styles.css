@@ -1465,9 +1465,17 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.mode-switch--five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 @media (max-width: 960px) {
   .mode-switch--four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mode-switch--five {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1476,14 +1484,19 @@ input[type='range']::-moz-range-thumb {
     grid-template-columns: 1fr;
   }
 
-  /* 四種模式排成兩列，只留名稱，設定才不會被推到太下面。 */
-  .mode-switch--four .mode-card {
+  /* 模式排成兩列，只留名稱，設定才不會被推到太下面。 */
+  :is(.mode-switch--four, .mode-switch--five) .mode-card {
     justify-content: center;
     min-height: 48px;
     padding: 8px 12px;
   }
 
-  .mode-switch--four .mode-card span {
+  .mode-switch--five .mode-card {
+    align-items: center;
+    padding: 8px 4px;
+  }
+
+  :is(.mode-switch--four, .mode-switch--five) .mode-card span {
     display: none;
   }
 }
@@ -1505,6 +1518,10 @@ input[type='range']::-moz-range-thumb {
   border-radius: 12px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
+}
+
+.video-compress-box > .muted {
+  margin: 0;
 }
 
 .video-compress-box__head {
@@ -1580,7 +1597,8 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface-subtle);
 }
 
-.controls-grid + .fold {
+.controls-grid + .fold,
+.controls-grid + .field__hint + .fold {
   margin-top: 14px;
 }
 

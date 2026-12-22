@@ -187,12 +187,12 @@ export function App() {
   }, [sidebarCollapsed]);
 
   /** 換到指定的工具與模式，並交給它已經選好的檔案；沒有指定就回首頁。 */
-  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint' | 'expand'>) | null, files?: File[]) => {
+  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint'>) | null, files?: File[]) => {
     setActiveModule(place?.tool ?? null);
     setMobileNavOpen(false);
     setToolQuery('');
     if (!place) return;
-    setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, expand: place.expand, files } }));
+    setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, files } }));
     if (place.mode === 'compress' || place.mode === 'lossless-strip') setOptions((previous) => ({ ...previous, mode: place.mode as ProcessMode }));
   }, []);
 
