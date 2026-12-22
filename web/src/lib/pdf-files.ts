@@ -1,27 +1,6 @@
 import { degrees, EncryptedPDFError, PDFDocument, PDFName, type PDFPage } from 'pdf-lib';
 import { PDF_MAX_OUTPUT_PAGES, type PdfInput, type PdfPageEdit } from './pdf-limits';
-
-export function parsePdfPages(range: string, count: number, limit: number): number[] {
-  if (!range.trim()) {
-    if (count > limit) throw new Error('輸出頁數超過上限');
-    return Array.from({ length: count }, (_, i) => i);
-  }
-  const pages = new Set<number>();
-  for (const part of range.split(',')) {
-    const match = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(part.trim());
-    if (!match) throw new Error('頁碼格式不正確，請使用 1,3-5');
-    const first = Number(match[1]);
-    const last = Number(match[2] ?? match[1]);
-    if (first < 1 || first > last || last > count) {
-      throw new Error(`頁碼必須在 1–${count} 之間，且範圍須由小到大`);
-    }
-    for (let page = first; page <= last; page++) {
-      pages.add(page - 1);
-      if (pages.size > limit) throw new Error('輸出頁數超過上限');
-    }
-  }
-  return [...pages];
-}
+import { parsePdfPages } from './pdf-range';
 
 const openSource = async (file: File) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
 

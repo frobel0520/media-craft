@@ -43,7 +43,7 @@ function add(container: HTMLElement, ...names: string[]) {
 }
 
 async function openPages(...names: string[]) {
-  const { container } = render(<PdfWorkbench />);
+  const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
   fireEvent.click(screen.getByRole('radio', { name: /調整頁面/ }));
   add(container, ...names);
   await screen.findByRole('list', { name: '輸出頁面' });

@@ -131,8 +131,8 @@ function PositionField({ position, max, disabled, onMove }: {
   );
 }
 
-function PageThumbnail({ item, load }: { item: PdfPageItem; load: LoadThumbnail }) {
-  const box = useRef<HTMLDivElement>(null);
+export function PageThumbnail({ item, load }: { item: PdfPageItem; load: LoadThumbnail }) {
+  const box = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const latest = useRef({ item, load });
@@ -158,9 +158,9 @@ function PageThumbnail({ item, load }: { item: PdfPageItem; load: LoadThumbnail 
   }, []);
 
   return (
-    <div ref={box} className="pdf-page__sheet" style={{ transform: `rotate(${item.turn}deg)` }}>
+    <span ref={box} className="pdf-page__sheet" style={{ transform: `rotate(${item.turn}deg)` }}>
       {url && <img src={url} alt={`${nameOf(item)}的縮圖`} draggable={false} />}
       {failed && <span>無法顯示縮圖</span>}
-    </div>
+    </span>
   );
 }

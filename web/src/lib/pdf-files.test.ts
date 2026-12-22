@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { degrees, PDFDocument, PDFName } from 'pdf-lib';
-import { arrangePdf, composePdf, parsePdfPages } from './pdf-files';
+import { arrangePdf, composePdf } from './pdf-files';
 
 async function fixture(name: string, widths: number[]) {
   const doc = await PDFDocument.create();
@@ -10,21 +10,6 @@ async function fixture(name: string, widths: number[]) {
   doc.getPage(0).node.set(PDFName.of('AA'), doc.context.obj({}));
   return new File([new Uint8Array(await doc.save())], name, { type: 'application/pdf' });
 }
-
-describe('PDF selection', () => {
-  it('defaults to all pages and preserves requested order without repeating pages', () => {
-    expect(parsePdfPages(' ', 3, 3)).toEqual([0, 1, 2]);
-    expect(parsePdfPages('3, 1-2, 1', 3, 3)).toEqual([2, 0, 1]);
-  });
-
-  it('rejects malformed ranges, unavailable pages, and over-limit output', () => {
-    for (const range of ['1,', 'x', '1--2', '2-1', '0', '4', '9'.repeat(50)]) {
-      expect(() => parsePdfPages(range, 3, 3)).toThrow(/頁碼/);
-    }
-    expect(() => parsePdfPages('', 3, 2)).toThrow(/上限/);
-    expect(() => parsePdfPages('1-3', 3, 2)).toThrow(/上限/);
-  });
-});
 
 describe('PDF composition', () => {
   it('combines documents in input order and copies only selected pages', async () => {

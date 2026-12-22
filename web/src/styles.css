@@ -1953,6 +1953,39 @@ input[type='range']::-moz-range-thumb {
   text-align: center;
 }
 
+.pdf-page__pick {
+  display: grid;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.pdf-page__pick .pdf-page__thumb {
+  display: block;
+  cursor: inherit;
+}
+
+.pdf-page__pick > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.pdf-page__pick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.pdf-page--picked {
+  border-color: var(--accent);
+}
+
+.pdf-page:not(.pdf-page--picked) .pdf-page__pick .pdf-page__sheet {
+  opacity: 0.45;
+}
+
 .pdf-page-size {
   max-width: 320px;
 }
@@ -1964,6 +1997,10 @@ input[type='range']::-moz-range-thumb {
 .pdf-file-list li {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.field-grid + .pdf-file-actions {
+  margin-top: 16px;
 }
 
 .pdf-file-actions {
@@ -2075,7 +2112,7 @@ input[type='range']::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 
-.watermark-grid {
+.field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 16px;

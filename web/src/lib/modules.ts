@@ -31,7 +31,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: string; modules: readonly Too
   {
     title: '文件',
     modules: [
-      { id: 'pdf', label: 'PDF 工具', keywords: '合併 分割 擷取 頁面 旋轉 轉正 刪除頁面 排序 圖片轉pdf 文件 merge split rotate' },
+      { id: 'pdf', label: 'PDF 工具', keywords: '合併 分割 擷取 頁面 旋轉 轉正 刪除頁面 排序 圖片轉pdf pdf轉圖片 pdf轉jpg 文件 merge split rotate' },
     ],
   },
 ];
