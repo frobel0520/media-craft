@@ -24,9 +24,12 @@
   - `format.rs`：Magic bytes 偵測與標頭解析（JPEG SOF0/SOF2、PNG IHDR、WebP VP8/VP8L/VP8X、GIF、BMP）。
   - `exif.rs`：TIFF Header（Little/Big Endian `II`/`MM`）與 IFD0 / ExifIFD / GPSIFD 解析器，萃取 `Make`、`Model`、`Software`、`DateTime`、`DateTimeOriginal` 與是否含 `GPS` 座標。
   - `strip.rs`：
-    - `strip_jpeg()`：保留 `SOI`、`APP0`（JFIF）、`DQT`、`DHT`、`DRI`、`SOF*`、`SOS`..`EOI`；移除 `APP1`–`APP15`（EXIF/XMP/IPTC/ICC）與 `COM`。
-    - `strip_png()`：保留關鍵區塊（`IHDR`、`PLTE`、`IDAT`、`IEND`）與視覺必要區塊（`tRNS`、`sRGB`、`gAMA`、`cHRM`、`acTL`/`fcTL`/`fdAT`）；移除 `eXIf`、`tEXt`、`zTXt`、`iTXt`、`tIME`、`pHYs` 等中繼資料區塊，並驗證／維持 CRC-32。
-    - `strip_webp()`：解析 RIFF 容器，移除 `EXIF` 與 `XMP ` chunk，更新 `VP8X` 旗標位元（清除 bit 3 EXIF 與 bit 2 XMP）並重算 RIFF 總長度。
+    - 原則：移除能辨識人、地點與裝置的資料，保留決定畫面樣子的資料。
+    - 方向（EXIF Orientation）：手機直拍的照片存成橫的，再用這個標籤轉正。移除原本的 EXIF 後，改寫入只含方向的最小 EXIF（26 bytes）；隱私掃描只在內容完全相同時才不列為隱私資訊。
+    - `strip_jpeg()`：移除 `APP1`–`APP15` 與 `COM`，但保留 ICC 色彩描述檔（`APP2`）與 Adobe 色彩轉換標記（`APP14`）。掃描資料只複製到影像結尾（`EOI`），之後附加的檔案一律丟棄，例如動態照片的影片、第二張圖。HDR 增益圖也在其中，處理後只剩一般動態範圍。
+    - `strip_png()`：保留關鍵區塊（`IHDR`、`PLTE`、`IDAT`、`IEND`）與視覺必要區塊（`tRNS`、`sRGB`、`gAMA`、`cHRM`、`iCCP`、`cICP`、`acTL`/`fcTL`/`fdAT`）；移除 `eXIf`、`tEXt`、`zTXt`、`iTXt`、`tIME`、`pHYs` 等中繼資料區塊。
+    - `strip_webp()`：解析 RIFF 容器，移除 `EXIF` 與 `XMP ` chunk，保留 `ICCP`，更新 `VP8X` 旗標並重算 RIFF 總長度。
+    - 色彩描述檔可能含螢幕或裝置的型號名稱（例如螢幕截圖），保留是為了不偏色；要連它一起去除，用「壓縮與轉檔」重新輸出。
   - `zip.rs`：純 Rust ZIP（Store method + IEEE 802.3 CRC-32）封裝器，無壓縮負擔（圖片本身已壓縮）且相容 macOS / Windows / Linux 內建解壓工具。
   - `json.rs`：輕量 JSON 序列化器，將 `InspectReport` 安全轉成 JSON 字串回傳給 JS Worker。
   - `gif_codec.rs`／`gif_compress.rs`：GIF 有損壓縮。

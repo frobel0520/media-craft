@@ -17,6 +17,44 @@ pub struct MetadataReport {
     pub tags_found: Vec<String>,
 }
 
+pub(crate) const EXIF_PREFIX: &[u8] = b"Exif\0\0";
+pub(crate) const ICC_PREFIX: &[u8] = b"ICC_PROFILE\0";
+
+/// Smallest valid TIFF block: one IFD holding only the orientation tag.
+/// Phones store upright photos sideways plus this tag, so dropping it would turn the picture.
+pub(crate) fn orientation_only_tiff(orientation: u16) -> [u8; 26] {
+    let mut tiff = *b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\0\0\0\0\0\0\0\0";
+    tiff[18..20].copy_from_slice(&orientation.to_le_bytes());
+    tiff
+}
+
+/// Orientation from IFD0 when it changes how the picture is shown (2..=8).
+pub(crate) fn read_orientation(tiff: &[u8]) -> Option<u16> {
+    let le = match tiff.get(..2)? {
+        b"II" => true,
+        b"MM" => false,
+        _ => return None,
+    };
+    let ifd = read_u32(tiff, 4, le)? as usize;
+    let count = read_u16(tiff, ifd, le)? as usize;
+    (0..count.min(128)).find_map(|idx| {
+        let entry = ifd.checked_add(2 + idx * 12)?;
+        let is_orientation = read_u16(tiff, entry, le)? == 0x0112 && read_u16(tiff, entry + 2, le)? == 3;
+        let value = read_u16(tiff, entry + 8, le)?;
+        (is_orientation && (2..=8).contains(&value)).then_some(value)
+    })
+}
+
+/// Our own minimal block says nothing about the person or the camera.
+fn is_orientation_only(tiff: &[u8]) -> bool {
+    read_orientation(tiff).is_some_and(|value| tiff == orientation_only_tiff(value))
+}
+
+/// Fixed-size APP14 segment that tells decoders which colour transform was used.
+pub(crate) fn is_adobe_color_marker(payload: &[u8]) -> bool {
+    payload.len() == 12 && payload.starts_with(b"Adobe")
+}
+
 impl MetadataReport {
     pub fn has_privacy_risk(&self) -> bool {
         self.has_exif || self.has_gps || self.has_xmp || self.has_comments || !self.tags_found.is_empty()
@@ -77,7 +115,9 @@ fn inspect_jpeg(data: &[u8]) -> MetadataReport {
             0xE1 => {
                 // APP1: EXIF or XMP
                 report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
-                if payload.starts_with(b"Exif\0\0") {
+                if payload.starts_with(EXIF_PREFIX) && is_orientation_only(&payload[6..]) {
+                    report.metadata_bytes -= seg_len + 2;
+                } else if payload.starts_with(EXIF_PREFIX) {
                     report.has_exif = true;
                     report.push_tag("EXIF");
                     parse_tiff_exif(&payload[6..], &mut report);
@@ -89,16 +129,15 @@ fn inspect_jpeg(data: &[u8]) -> MetadataReport {
                 }
             }
             0xE2 => {
-                if payload.starts_with(b"ICC_PROFILE\0") {
+                if payload.starts_with(ICC_PREFIX) {
                     report.has_icc = true;
-                    report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
-                    report.push_tag("ICC");
                 }
             }
             0xED => {
                 report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
                 report.push_tag("IPTC");
             }
+            0xEE if is_adobe_color_marker(payload) => {}
             0xE3..=0xEC | 0xEE..=0xEF => {
                 report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
                 report.push_tag("APP");
@@ -136,6 +175,7 @@ fn inspect_png(data: &[u8]) -> MetadataReport {
         let payload = &data[i + 8..i + 8 + len];
 
         match chunk_type {
+            b"eXIf" if is_orientation_only(payload) => {}
             b"eXIf" => {
                 report.has_exif = true;
                 report.metadata_bytes = report.metadata_bytes.saturating_add(len + 12);
@@ -157,11 +197,7 @@ fn inspect_png(data: &[u8]) -> MetadataReport {
                 report.metadata_bytes = report.metadata_bytes.saturating_add(len + 12);
                 report.push_tag("tIME");
             }
-            b"iCCP" => {
-                report.has_icc = true;
-                report.metadata_bytes = report.metadata_bytes.saturating_add(len + 12);
-                report.push_tag("iCCP");
-            }
+            b"iCCP" => report.has_icc = true,
             b"IEND" => break,
             _ => {}
         }
@@ -192,27 +228,20 @@ fn inspect_webp(data: &[u8]) -> MetadataReport {
         let payload = &data[i + 8..data_end];
 
         match fourcc {
+            b"EXIF" if is_orientation_only(payload) => {}
             b"EXIF" => {
                 report.has_exif = true;
                 report.metadata_bytes = report.metadata_bytes.saturating_add(padded + 8);
                 report.push_tag("EXIF");
-                let tiff_slice = if payload.starts_with(b"Exif\0\0") {
-                    &payload[6..]
-                } else {
-                    payload
-                };
-                parse_tiff_exif(tiff_slice, &mut report);
+                // Some encoders keep the JPEG prefix in front of the TIFF block.
+                parse_tiff_exif(payload.strip_prefix(EXIF_PREFIX).unwrap_or(payload), &mut report);
             }
             b"XMP " => {
                 report.has_xmp = true;
                 report.metadata_bytes = report.metadata_bytes.saturating_add(padded + 8);
                 report.push_tag("XMP");
             }
-            b"ICCP" => {
-                report.has_icc = true;
-                report.metadata_bytes = report.metadata_bytes.saturating_add(padded + 8);
-                report.push_tag("ICCP");
-            }
+            b"ICCP" => report.has_icc = true,
             _ => {}
         }
 

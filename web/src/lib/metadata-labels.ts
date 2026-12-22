@@ -6,9 +6,6 @@ const TAG_LABELS: Record<string, string> = {
   Software: '編輯軟體',
   COMMENT: '註解',
   eXIf: 'EXIF',
-  ICC: '色彩描述檔',
-  ICCP: '色彩描述檔',
-  iCCP: '色彩描述檔',
 };
 
 /** 把檔案裡找到的中繼資料名稱換成看得懂的說法。 */
