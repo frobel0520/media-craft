@@ -114,14 +114,13 @@ const fastEngine: TranscodeEngine = async (req) => (await import('./video-fast')
 
 /**
  * 能直接編碼就不用即時錄製；做不到時改用錄製，兩種結果的畫面與檔名規則相同。
- * 變速要保留音高，只有播放器做得到，所以固定用錄製。
  */
 export async function transcodeVideo(
   req: TranscodeRequest,
   fastFormats: ReadonlySet<VideoOutputFormatId>,
   engines: { fast: TranscodeEngine; realtime: TranscodeEngine } = { fast: fastEngine, realtime: runVideoTranscode },
 ): Promise<VideoRunResult | null> {
-  if (req.speed !== 1 || !fastFormats.has(req.formatId)) return engines.realtime(req);
+  if (!fastFormats.has(req.formatId)) return engines.realtime(req);
 
   let cancelled = false;
   const registerAbort = (abort: () => void) => {

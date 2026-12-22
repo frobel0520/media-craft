@@ -25,19 +25,16 @@ describe('transcodeVideo', () => {
   beforeEach(() => vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true }));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('uses the fast engine when the browser can encode the format', async () => {
-    const { req, engines } = setup();
+  it.each([1, 2])('uses the fast engine at %sx when the browser can encode the format', async (speed) => {
+    const { req, engines } = setup({ speed });
     expect(await transcodeVideo(req, allFast, engines)).toEqual(result('fast'));
     expect(engines.realtime).not.toHaveBeenCalled();
   });
 
-  it('records in real time for speed changes and unsupported formats', async () => {
-    const speed = setup({ speed: 2 });
-    expect(await transcodeVideo(speed.req, allFast, speed.engines)).toEqual(result('realtime'));
-    const format = setup();
-    expect(await transcodeVideo(format.req, new Set(), format.engines)).toEqual(result('realtime'));
-    expect(speed.engines.fast).not.toHaveBeenCalled();
-    expect(format.engines.fast).not.toHaveBeenCalled();
+  it('records in real time for formats the browser cannot encode directly', async () => {
+    const { req, engines } = setup();
+    expect(await transcodeVideo(req, new Set(), engines)).toEqual(result('realtime'));
+    expect(engines.fast).not.toHaveBeenCalled();
   });
 
   it('falls back to recording when the fast engine fails', async () => {
