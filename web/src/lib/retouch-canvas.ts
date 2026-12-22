@@ -1,3 +1,4 @@
+import { decodeImage } from './decode-image';
 import { clonePixels, pushPixels, type Point } from './retouch';
 import { MediaWasmEngine } from './wasm-client';
 import { currentWasmUrl } from './wasm-url';
@@ -21,9 +22,7 @@ export async function decodeRetouchImage(file: File) {
   if (width * height > 24_000_000 || Math.max(width, height) > 8192) {
     throw new Error('原圖最多 2,400 萬像素，任一邊不得超過 8,192 px');
   }
-  return createImageBitmap(new Blob([bytes], { type: format === 'jpeg' ? 'image/jpeg' : 'image/' + format }), {
-    imageOrientation: 'from-image',
-  });
+  return decodeImage(new Blob([bytes], { type: 'image/' + format }));
 }
 
 export function brushPoint(canvas: HTMLCanvasElement, position: Point): Point {
