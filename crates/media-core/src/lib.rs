@@ -8,6 +8,7 @@ pub mod gif;
 pub mod json;
 pub mod strip;
 pub mod svg;
+mod svg_numbers;
 pub mod zip;
 
 use exif::{MetadataReport, inspect_metadata};

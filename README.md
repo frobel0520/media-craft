@@ -13,7 +13,7 @@
   - TIFF/EXIF IFD 解析器（相機廠牌型號、拍攝時間、軟體、GPS 座標偵測）與 PNG/WebP 中繼資料掃描。
   - 無損二進位中繼資料剝離（JPEG / PNG / WebP，0% 重新編碼畫質損失）。
   - 零相依 ZIP 封裝器（IEEE 802.3 CRC-32）。
-  - SVG 安全清理與最佳化（移除腳本、事件屬性、外部引用、DOCTYPE／實體、註解與編輯器資料，保留 viewBox）。
+  - SVG 安全清理與最佳化（移除腳本、事件屬性、外部引用、DOCTYPE／實體、註解與編輯器資料，保留 viewBox；可另選移除固定寬高、標題說明與減少座標小數位數）。
   - GIF 容器無損最佳化（移除註解延伸區塊、壓縮子區塊框架，影格資料維持原本的 LZW 編碼）。
   - ICO 封裝（由 PNG 產生 `favicon.ico`）與 16-bit PCM WAV 編碼。
 - **`crates/media-wasm`**：

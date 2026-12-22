@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatBytes, formatSavings } from '../lib/format';
+import { measureGzipSize } from '../lib/gzip-size';
+import { DEFAULT_SVG_SETTINGS, SVG_DECIMAL_CHOICES, type SvgSettings } from '../lib/svg-settings';
 import type { SvgCleanReport } from '../types';
+import { SvgPreviewModal } from './SvgPreviewModal';
 
 interface SvgWorkbenchProps {
   wasmReady: boolean;
-  cleanSvg: (buffer: ArrayBuffer, collapseWhitespace: boolean) => Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }>;
+  cleanSvg: (buffer: ArrayBuffer, settings: SvgSettings) => Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }>;
   buildZip: (files: Array<{ name: string; buffer: ArrayBuffer }>) => Promise<ArrayBuffer>;
 }
 
@@ -13,6 +16,7 @@ interface SvgResult {
   url: string;
   fileName: string;
   report: SvgCleanReport;
+  gzipBytes: { input: number; output: number } | null;
   durationMs: number;
 }
 
@@ -40,7 +44,8 @@ function triggerDownload(url: string, fileName: string) {
 }
 
 export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProps) {
-  const [collapseWhitespace, setCollapseWhitespace] = useState(true);
+  const [settings, setSettings] = useState<SvgSettings>(DEFAULT_SVG_SETTINGS);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<SvgTask[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [zipping, setZipping] = useState(false);
@@ -48,6 +53,9 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const tasksRef = useRef<SvgTask[]>([]);
   tasksRef.current = tasks;
+  // 連續切換選項時，只採用最後一次設定的結果。
+  const revisionRef = useRef(0);
+  const closePreview = useCallback(() => setPreviewId(null), []);
 
   useEffect(() => {
     return () => {
@@ -57,18 +65,24 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
     };
   }, []);
 
-  const runTask = async (task: SvgTask, collapse: boolean) => {
+  const runTask = async (task: SvgTask, nextSettings: SvgSettings) => {
+    const revision = revisionRef.current;
     const start = performance.now();
     try {
       const input = await task.file.arrayBuffer();
-      const { buffer, report } = await cleanSvg(input, collapse);
+      const inputGzip = await measureGzipSize(input);
+      const { buffer, report } = await cleanSvg(input, nextSettings);
+      const durationMs = Math.max(1, Math.round(performance.now() - start));
+      const outputGzip = await measureGzipSize(buffer);
+      if (revision !== revisionRef.current) return;
       const blob = new Blob([buffer], { type: 'image/svg+xml' });
       const result: SvgResult = {
         blob,
         url: URL.createObjectURL(blob),
         fileName: cleanFileName(task.file.name),
         report,
-        durationMs: Math.max(1, Math.round(performance.now() - start)),
+        gzipBytes: inputGzip === null || outputGzip === null ? null : { input: inputGzip, output: outputGzip },
+        durationMs,
       };
       setTasks((prev) =>
         prev.map((item) => {
@@ -78,6 +92,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
         }),
       );
     } catch (err) {
+      if (revision !== revisionRef.current) return;
       const message = err instanceof Error ? err.message : '清理 SVG 時發生未知錯誤';
       setTasks((prev) => prev.map((item) => (item.id === task.id ? { ...item, status: 'error', error: message } : item)));
     }
@@ -96,12 +111,16 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
       error: null,
     }));
     setTasks((prev) => [...created, ...prev]);
-    for (const task of created) void runTask(task, collapseWhitespace);
+    for (const task of created) void runTask(task, settings);
   };
 
-  const reprocessAll = (collapse: boolean) => {
+  const updateSettings = (change: Partial<SvgSettings>) => {
+    const next = { ...settings, ...change };
+    setSettings(next);
+    if (tasksRef.current.length === 0) return;
+    revisionRef.current += 1;
     setTasks((prev) => prev.map((item) => ({ ...item, status: 'processing', error: null })));
-    for (const task of tasksRef.current) void runTask(task, collapse);
+    for (const task of tasksRef.current) void runTask(task, next);
   };
 
   const removeTask = (id: string) => {
@@ -115,6 +134,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
   const done = tasks.filter((task) => task.status === 'done' && task.result);
   const totalIn = done.reduce((sum, task) => sum + (task.result?.report.inputBytes ?? 0), 0);
   const totalOut = done.reduce((sum, task) => sum + (task.result?.report.outputBytes ?? 0), 0);
+  const previewTask = tasks.find((task) => task.id === previewId && task.result);
 
   const downloadZip = async () => {
     if (done.length === 0) return;
@@ -144,17 +164,50 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
       </section>
 
       <section className="panel controls" aria-label="SVG 清理設定">
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={collapseWhitespace}
-            onChange={(e) => {
-              setCollapseWhitespace(e.target.checked);
-              if (tasksRef.current.length > 0) reprocessAll(e.target.checked);
-            }}
-          />
-          <span>移除標籤之間的空白與換行（文字內容不受影響）</span>
-        </label>
+        <div className="svg-options">
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={settings.collapseWhitespace}
+              onChange={(e) => updateSettings({ collapseWhitespace: e.target.checked })}
+            />
+            <span>移除標籤之間的空白與換行（文字內容不受影響）</span>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={settings.dropRootSize}
+              onChange={(e) => updateSettings({ dropRootSize: e.target.checked })}
+            />
+            <span>移除固定寬高，改由網頁決定大小（有 viewBox 才會移除）</span>
+          </label>
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={settings.dropDescriptions}
+              onChange={(e) => updateSettings({ dropDescriptions: e.target.checked })}
+            />
+            <span>移除標題與說明（螢幕報讀軟體會讀不到圖片名稱）</span>
+          </label>
+          <div className="field svg-options__decimals">
+            <label className="field__label" htmlFor="svg-decimals">
+              座標精度
+            </label>
+            <select
+              id="svg-decimals"
+              className="field__input"
+              value={settings.decimals ?? 'keep'}
+              onChange={(e) => updateSettings({ decimals: e.target.value === 'keep' ? null : Number(e.target.value) })}
+            >
+              {SVG_DECIMAL_CHOICES.map(({ value, label }) => (
+                <option key={label} value={value ?? 'keep'}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <p className="field__hint">位數越少檔案越小。圖形若有放大變形，請按「比對」確認外觀。</p>
+          </div>
+        </div>
         <p className="muted svg-policy">
           一律移除：&lt;script&gt;、&lt;foreignObject&gt;、on* 事件、javascript: 連結、外部圖片與樣式（含 @import）、DOCTYPE／實體、註解、&lt;metadata&gt; 與 Inkscape／Sodipodi 等編輯器資料。只保留文件內的 #id 引用與內嵌 PNG／JPEG／GIF／WebP／AVIF 圖片。
         </p>
@@ -253,6 +306,11 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
                           輸出 {formatBytes(report.outputBytes)}（{savings.label}）· {task.result?.durationMs}ms
                         </span>
+                        {task.result?.gzipBytes && (
+                          <span className="badge badge--info" title="網站以 gzip 傳送時的大小">
+                            gzip {formatBytes(task.result.gzipBytes.input)} → {formatBytes(task.result.gzipBytes.output)}
+                          </span>
+                        )}
                         {report.removedActive > 0 && (
                           <span className="badge badge--warn">移除主動內容 {report.removedActive}</span>
                         )}
@@ -279,6 +337,16 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                     {task.result && (
                       <button
                         type="button"
+                        className="btn btn--secondary"
+                        onClick={() => setPreviewId(task.id)}
+                        aria-label={`比對 ${task.file.name}`}
+                      >
+                        比對
+                      </button>
+                    )}
+                    {task.result && (
+                      <button
+                        type="button"
                         className="btn btn--primary"
                         onClick={() => triggerDownload(task.result!.url, task.result!.fileName)}
                       >
@@ -299,6 +367,16 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
             })}
           </ul>
         </section>
+      )}
+
+      {previewTask?.result && (
+        <SvgPreviewModal
+          fileName={previewTask.file.name}
+          original={previewTask.file}
+          cleanedUrl={previewTask.result.url}
+          cleanedBytes={previewTask.result.report.outputBytes}
+          onClose={closePreview}
+        />
       )}
     </>
   );

@@ -220,7 +220,8 @@ pub unsafe extern "C" fn encode_wav_wasm(
 }
 
 /// Sanitizes and optimizes an SVG document (see `media_core::svg`).
-/// `flags` bit 0 = collapse whitespace between elements.
+/// `flags`: bit 0 = collapse whitespace between elements, bit 1 = drop the root size when a `viewBox`
+/// exists, bit 2 = drop `<title>`/`<desc>`, bits 8–11 = decimals to keep plus one (0 = keep every digit).
 /// Returns the cleaned SVG byte length, or 0 on failure (`svg_last_error` gives the reason).
 ///
 /// # Safety
@@ -232,7 +233,12 @@ pub unsafe extern "C" fn clean_svg_wasm(ptr: *const u8, len: usize, flags: u32) 
         return 0;
     }
     let input = unsafe { core::slice::from_raw_parts(ptr, len) };
-    let options = media_core::svg::SvgCleanOptions { collapse_whitespace: flags & 1 == 1 };
+    let options = media_core::svg::SvgCleanOptions {
+        collapse_whitespace: flags & 1 != 0,
+        drop_root_size: flags & 2 != 0,
+        drop_descriptions: flags & 4 != 0,
+        decimals: ((flags >> 8) & 0xf).checked_sub(1).map(|decimals| decimals.min(6)),
+    };
     match media_core::svg::clean_svg(input, options) {
         Ok(out) => {
             SVG_ERROR.with(|cell| *cell.borrow_mut() = 0);

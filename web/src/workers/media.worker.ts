@@ -242,7 +242,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (req.type === 'svg-clean') {
-      const { svg, report } = engine.cleanSvg(new Uint8Array(req.buffer), req.collapseWhitespace);
+      const { svg, report } = engine.cleanSvg(new Uint8Array(req.buffer), req.settings);
       const svgBuffer = svg.slice().buffer;
       post({ type: 'svg-cleaned', id: req.id, buffer: svgBuffer, report }, [svgBuffer]);
     }
