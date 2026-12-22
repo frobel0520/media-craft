@@ -1,8 +1,22 @@
 # media-craft Progress
 
-更新：2026-12-21（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
+更新：2026-12-22（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
 
 ## 現況
+
+- **參考可商用工具補強七項功能（2026-12-22）**：只取用公開說明裡的功能方向，程式、圖示與文案都是自行撰寫，[參考對象與界線](docs/03-system-design.md#功能參考來源與界線)。
+  - SVG 可單獨開關最佳化選項、設定小數位數，並顯示 gzip 後大小與前後比對。
+  - GIF 可指定目標大小，或自訂寬度、顏色數、影格數與容許誤差。
+  - Favicon 產生完整圖示組、`site.webmanifest`、可貼上的 HTML 與平台預覽。
+  - 音訊可在波形上選取區間，加淡入淡出、調整音量或倒轉。
+  - 側欄工具分成三組並可搜尋，每個工具有自己的網址。
+  - 開啟過一次後可離線使用。
+  - 影片在 1x 速度且瀏覽器支援時直接轉檔，不必等影片播放完；其他情況沿用即時錄製。
+  - 本機 Chromium 在 375 px 與 1280 px、淺色與深色驗收通過；正式站、Safari、Firefox 與手機實機待驗。
+
+- **修正兩個既有問題（2026-12-22）**：SVG 的短標籤後面接中文或表情符號時清理會當掉；WASM 核心沿用固定網址並快取一年，回訪者更新後可能用到舊檔。
+
+- **第三方授權聲明（2026-12-22）**：網站頁尾連到授權頁，內容由 `npm run licenses` 依 `package-lock.json` 產生，CI 檢查是否一致。
 
 - **影片壓縮與轉檔工作台升級（2026-12-21）**：新增 FlexClip 風格的目標壓縮比例（10%–95% 滑桿與快速預設，即時估算輸出大小與位元率）、擴充輸入與輸出格式（輸出支援 MP4 H.264、WebM VP9/VP8/AV1、MKV H.264/VP9，依瀏覽器 `MediaRecorder` 能力自動偵測）、解析度（含 360p）與 FPS（30/24/15）、時間區間裁切、播放變速（0.5x–2x）、90° 旋轉與水平／垂直翻轉、零外部相依影片轉 GIF（GIF89a），並讓無損 WAV 抽離與封面擷取分別套用裁切／旋轉設定。單元與元件測試通過；正式站與手機實機待驗。
 
@@ -12,7 +26,7 @@
 
 - **線上正式站**：https://media-craft.pages.dev（100% 純靜態 Cloudflare Pages，無 Pages Functions middleware，享免費無上限靜態請求與頻寬；由 Harbor 監控在線健康燈號、CI 狀態與開發進度）。
 - **核心引擎（Rust + WebAssembly）**：
-  - `crates/media-core`（`#![forbid(unsafe_code)]`，零外部相依，`cargo test` **11/11**、`cargo clippy -- -D warnings` **0 警告**）：
+  - `crates/media-core`（`#![forbid(unsafe_code)]`，零外部相依，`cargo test` **47/47**、`cargo clippy -- -D warnings` **0 警告**）：
     - 8 種圖片格式偵測與標頭尺寸解析（JPEG / PNG / WebP / AVIF / GIF / BMP / SVG / ICO）。
     - TIFF/EXIF/GPS 隱私掃描與 JPEG/PNG/WebP 無損二進位去 EXIF。
     - 純 Rust 編碼器：24-bit Windows BMP、PNG-in-ICO（`≤ 256px`）、16-bit PCM WAV、IEEE 802.3 CRC-32 ZIP。
@@ -29,6 +43,8 @@
 
 ## 待辦
 
+- [ ] 【Owner 決定】repo 根目錄還沒有 `LICENSE`，而 `Cargo.toml` 標示 MIT。要決定採 MIT 開放，或保留所有權利並移除該標示。
+- [ ] 【中】12/22 的七項功能部署後，在正式站與實體手機各複驗一次。
 - [x] 【中】正式網址（`https://media-craft.pages.dev`）實測效能與安全標頭核對（已完成，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。
 - [x] 【中】UI 視覺定調與工作台骨架（GCP × iOS 設計系統、系統預設主題、多彩科技光圈 Icon、Canva × Photoshop 單層頂欄與可收合側邊欄）。
 - [x] 【中】圖片轉檔格式擴充（8 輸入 × 6 輸出）與影片轉檔工作台方案 A（MP4/WebM/MOV/OGV → WebM/MP4/WAV/封面圖）。
@@ -48,5 +64,5 @@
 ## 限制
 
 - 尚未完成實體手機（iOS Safari / Android Chrome）大圖／影片批次處理實測。
-- 影片轉檔方案 A 仰賴瀏覽器原生 `MediaRecorder` 與 `AudioContext` 解碼，尚不支援 MKV / AVI 等冷門容器。
+- 影片只能處理瀏覽器播得動的檔案（AVI 等容器通常不行）；可用的輸出格式依瀏覽器的 WebCodecs 與 `MediaRecorder` 而定，變速一律即時錄製。
 - `crates/media-core` 維持零外部相依；若未來模組（如 HEIC 或 FFmpeg.wasm）需引入外部相依，須先於 `docs/03-system-design.md` 記錄體積、授權與安全評估。已用合成 HEIC 確認目前 Chromium 的原生 Worker 解碼不支援該樣本，候選解碼器尚待選型。[可行性證據](docs/evidence/heic-feasibility-20261126.md)
