@@ -177,6 +177,120 @@ mod tests {
         assert!(!after.metadata.has_privacy_risk());
     }
 
+    /// Big-endian TIFF, as phones write it: orientation, a camera model, and a GPS pointer.
+    fn phone_tiff(orientation: u16) -> Vec<u8> {
+        let mut tiff = b"MM\0\x2A\0\0\0\x08\0\x03".to_vec();
+        tiff.extend_from_slice(b"\x01\x10\0\x02\0\0\0\x04X10\0");
+        tiff.extend_from_slice(b"\x01\x12\0\x03\0\0\0\x01");
+        tiff.extend_from_slice(&orientation.to_be_bytes());
+        tiff.extend_from_slice(b"\0\0\x88\x25\0\x04\0\0\0\x01\0\0\0\x32\0\0\0\0\0\0");
+        tiff
+    }
+
+    fn jpeg_segment(marker: u8, payload: &[u8]) -> Vec<u8> {
+        let mut out = vec![0xFF, marker];
+        out.extend_from_slice(&((payload.len() + 2) as u16).to_be_bytes());
+        out.extend_from_slice(payload);
+        out
+    }
+
+    fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+        haystack.windows(needle.len()).any(|window| window == needle)
+    }
+
+    #[test]
+    fn stripping_a_jpeg_keeps_orientation_and_colour_but_nothing_personal() {
+        let icc = b"ICC_PROFILE\0\x01\x01display-p3";
+        let adobe = b"Adobe\0\x64\0\0\0\0\x01";
+        let mut jpeg = vec![0xFF, 0xD8];
+        jpeg.extend(jpeg_segment(0xE1, &[b"Exif\0\0".as_slice(), &phone_tiff(6)].concat()));
+        jpeg.extend(jpeg_segment(0xE2, icc));
+        jpeg.extend(jpeg_segment(0xE2, b"MPF\0second-picture-index"));
+        jpeg.extend(jpeg_segment(0xEE, adobe));
+        jpeg.extend(jpeg_segment(0xEE, b"vendor-note"));
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x08, 1, 1, 0, 0, 0x3F, 0, 0xAA, 0xFF, 0xD9]);
+
+        let before = inspect_image(&jpeg).metadata;
+        assert!(before.has_gps && before.has_icc);
+        assert_eq!(before.tags_found, ["EXIF", "Camera", "GPS", "APP"]);
+
+        let stripped = strip_metadata(&jpeg).expect("strip jpeg").bytes;
+        assert!(contains(&stripped, &jpeg_segment(0xE2, icc)));
+        assert!(contains(&stripped, &jpeg_segment(0xEE, adobe)));
+        assert!(!contains(&stripped, b"X10") && !contains(&stripped, b"vendor-note") && !contains(&stripped, b"MPF"));
+        let exif = [b"Exif\0\0".as_slice(), &crate::exif::orientation_only_tiff(6)].concat();
+        assert!(contains(&stripped, &jpeg_segment(0xE1, &exif)));
+
+        let after = inspect_image(&stripped).metadata;
+        assert!(after.has_icc && !after.has_privacy_risk());
+        assert_eq!(after.metadata_bytes, 0);
+        assert_eq!(strip_metadata(&stripped).expect("strip again").bytes, stripped);
+    }
+
+    #[test]
+    fn stripping_an_upright_jpeg_adds_no_exif() {
+        for orientation in [0, 1, 9] {
+            let mut jpeg = vec![0xFF, 0xD8];
+            jpeg.extend(jpeg_segment(0xE1, &[b"Exif\0\0".as_slice(), &phone_tiff(orientation)].concat()));
+            jpeg.extend_from_slice(&[0xFF, 0xD9]);
+            assert_eq!(strip_metadata(&jpeg).expect("strip jpeg").bytes, [0xFF, 0xD8, 0xFF, 0xD9]);
+        }
+    }
+
+    #[test]
+    fn stripping_a_jpeg_drops_files_appended_after_the_picture() {
+        // Progressive layout: two scans with a table in between, a restart marker, and an escaped 0xFF.
+        let mut picture = vec![0xFF, 0xD8];
+        picture.extend(jpeg_segment(0xDA, &[1, 1, 0, 0, 0, 0]));
+        picture.extend_from_slice(&[0xAA, 0xFF, 0x00, 0xBB, 0xFF, 0xD0, 0xCC]);
+        picture.extend(jpeg_segment(0xC4, &[0x10, 0x01]));
+        picture.extend(jpeg_segment(0xDA, &[1, 1, 0, 1, 0x3F, 0]));
+        picture.extend_from_slice(&[0xDD, 0xFF, 0xD9]);
+
+        let motion_photo = [picture.as_slice(), b"\0\0\0\x18ftypmp42 video with sound and place"].concat();
+        assert_eq!(strip_metadata(&motion_photo).expect("strip jpeg").bytes, picture);
+
+        let truncated = &picture[..picture.len() - 2];
+        assert_eq!(strip_metadata(truncated).expect("strip truncated jpeg").bytes, truncated);
+    }
+
+    #[test]
+    fn stripping_png_and_webp_keeps_orientation_and_colour() {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let profile = make_png_chunk(b"iCCP", b"P3\0\0data");
+        png.extend_from_slice(&make_png_chunk(b"IHDR", &[0, 0, 0, 4, 0, 0, 0, 3, 8, 2, 0, 0, 0]));
+        png.extend_from_slice(&profile);
+        png.extend_from_slice(&make_png_chunk(b"eXIf", &phone_tiff(8)));
+        png.extend_from_slice(&make_png_chunk(b"IEND", b""));
+        let stripped = strip_metadata(&png).expect("strip png").bytes;
+        assert!(contains(&stripped, &profile));
+        assert!(contains(&stripped, &make_png_chunk(b"eXIf", &crate::exif::orientation_only_tiff(8))));
+        assert!(!inspect_image(&stripped).metadata.has_privacy_risk());
+
+        let riff_chunk = |name: &[u8; 4], payload: &[u8]| {
+            let mut out = name.to_vec();
+            out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+            out.extend_from_slice(payload);
+            out
+        };
+        let body = [
+            riff_chunk(b"VP8X", &[0x2C, 0, 0, 0, 3, 0, 0, 2, 0, 0]),
+            riff_chunk(b"ICCP", b"p3p3"),
+            riff_chunk(b"VP8L", &[0x2F, 0, 0, 0]),
+            riff_chunk(b"EXIF", &phone_tiff(6)),
+            riff_chunk(b"XMP ", b"note"),
+        ]
+        .concat();
+        let webp = [b"RIFF".as_slice(), &((4 + body.len()) as u32).to_le_bytes(), b"WEBP", &body].concat();
+        let stripped = strip_metadata(&webp).expect("strip webp").bytes;
+        // ICC and EXIF stay announced, XMP does not.
+        assert_eq!(stripped[20], 0x28);
+        assert!(contains(&stripped, b"p3p3") && !contains(&stripped, b"note") && !contains(&stripped, b"X10"));
+        assert!(contains(&stripped, &riff_chunk(b"EXIF", &crate::exif::orientation_only_tiff(6))));
+        assert_eq!(u32::from_le_bytes(stripped[4..8].try_into().unwrap()) as usize, stripped.len() - 8);
+        assert!(!inspect_image(&stripped).metadata.has_privacy_risk());
+    }
+
     #[test]
     fn inspects_and_strips_png_text_chunks() {
         let png = build_synthetic_png_with_text();
