@@ -43,7 +43,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
       this.reply({
         type: 'processed', id: request.id, buffer: new ArrayBuffer(4), mimeType: 'image/png',
         fileName: request.fileName, width: 2, height: 2, beforeReport: report, afterReport: report,
-        durationMs: 1,
+        target: null, durationMs: 1,
       });
     }
 
@@ -90,7 +90,13 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
 
   fireEvent.click(screen.getByRole('button', { name: /全部處理/ }));
   await screen.findByText(/已完成 2 張/);
-  expect(dispatched.slice(-2)).toEqual(['first.png', 'second.png']);
+  // 已完成的圖片不必重做；改了設定才需要。
+  const allDone = screen.getByRole<HTMLButtonElement>('button', { name: '已全部處理' });
+  expect(allDone.disabled).toBe(true);
+  expect(dispatched.slice(-2).sort()).toEqual(['first.png', 'second.png']);
+  if (failure === 'send') expect(dispatched).toHaveLength(3); // 只補做失敗的那張。
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/jpeg' } });
+  expect(screen.getByRole('button', { name: '全部處理（2）' })).toBeTruthy();
 });
 
 it.each([

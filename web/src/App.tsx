@@ -3,6 +3,7 @@ import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FilePicker } from './components/FilePicker';
+import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
@@ -13,9 +14,10 @@ import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
-import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
+import { formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { useOfflineReady } from './lib/offline';
 import { isSvgFile, rasterizeSvg } from './lib/rasterize-svg';
+import { describeTarget } from './lib/target-size';
 import { currentWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
@@ -39,13 +41,11 @@ const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 const IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
 
-const MAX_WIDTH_PRESETS = [
-  { label: '維持原尺寸', value: 0 },
-  { label: '最大 2560 px', value: 2560 },
-  { label: '最大 1920 px', value: 1920 },
-  { label: '最大 1280 px', value: 1280 },
-  { label: '最大 800 px', value: 800 },
-];
+/** 用同樣設定做過的圖片不必重做；檔名含流水號時，位置變了就要重做。 */
+function isUpToDate({ status, processedWith }: ImageTask, options: ProcessOptions, index: number): boolean {
+  return status === 'done' && processedWith?.options === options
+    && (!options.fileNameTemplate.includes('{index}') || processedWith.index === index);
+}
 
 function ModuleIcon({ id }: { id: ModuleId }) {
   switch (id) {
@@ -176,7 +176,9 @@ export function App() {
     mode: 'compress',
     outputFormat: 'image/webp',
     quality: 82,
-    maxWidth: 0,
+    targetBytes: null,
+    sizeMode: 'original',
+    sizeValue: 1920,
     rotate: 0,
     flipH: false,
     flipV: false,
@@ -190,6 +192,7 @@ export function App() {
   const pendingImageTasks = useRef(new Map<string, {
     requestId: string;
     done: Promise<void>;
+    processedWith: ImageTask['processedWith'];
     finish: () => void;
   }>());
   const wavPendingRef = useRef<
@@ -332,8 +335,10 @@ export function App() {
             return {
               ...item,
               status: 'done',
-              beforeReport: msg.beforeReport,
+              // SVG 送出前已畫成點陣圖，保留一開始讀到的原始尺寸。
+              beforeReport: item.beforeReport ?? msg.beforeReport,
               error: null,
+              processedWith: operation.processedWith,
               output: {
                 blob,
                 url,
@@ -342,6 +347,7 @@ export function App() {
                 height: msg.height,
                 byteLength: blob.size,
                 afterReport: msg.afterReport,
+                target: msg.target,
                 durationMs: msg.durationMs,
               },
             };
@@ -542,6 +548,7 @@ export function App() {
       status: 'idle',
       beforeReport: null,
       output: null,
+      processedWith: null,
       error: null,
     }));
 
@@ -580,6 +587,7 @@ export function App() {
       const operation = {
         requestId,
         done,
+        processedWith: { options: opts, index },
         finish() {
           pending.delete(task.id);
           resolveDone();
@@ -589,7 +597,10 @@ export function App() {
 
       try {
         const buffer = opts.mode === 'compress' && isSvgFile(task.file)
-          ? await rasterizeSvg(task.file)
+          ? await rasterizeSvg(task.file, ({ width, height }) => {
+            const plan = planOutput(width, height, opts, true);
+            return plan.width / (plan.rotated ? plan.crop.sh : plan.crop.sw);
+          })
           : await task.file.arrayBuffer();
         if (pending.get(task.id) === operation) {
           const req: WorkerRequest = {
@@ -597,7 +608,7 @@ export function App() {
             id: requestId,
             fileName: task.file.name,
             buffer,
-            options: opts,
+            options: supportsTarget(opts) ? opts : { ...opts, targetBytes: null },
             index,
           };
           worker.postMessage(req, [buffer]);
@@ -614,14 +625,16 @@ export function App() {
   );
 
   const processAll = useCallback(async () => {
-    if (tasks.length === 0) return;
+    const waiting = tasks.map((task, i) => ({ task, index: i + 1 }))
+      .filter(({ task, index }) => !isUpToDate(task, options, index));
+    if (waiting.length === 0) return;
     batchCancelRef.current = false;
-    setBatchProgress({ done: 0, total: tasks.length });
+    setBatchProgress({ done: 0, total: waiting.length });
     try {
-      for (let i = 0; i < tasks.length; i++) {
+      for (const [i, { task, index }] of waiting.entries()) {
         if (batchCancelRef.current) break;
-        await processTask(tasks[i], options, i + 1);
-        setBatchProgress({ done: i + 1, total: tasks.length });
+        await processTask(task, options, index);
+        setBatchProgress({ done: i + 1, total: waiting.length });
       }
     } finally {
       setBatchProgress(null);
@@ -715,6 +728,8 @@ export function App() {
     [tasks, compareId],
   );
 
+  const waitingCount = tasks.filter((task, i) => !isUpToDate(task, options, i + 1)).length;
+
   const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
     watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
@@ -794,48 +809,7 @@ export function App() {
               </select>
             </div>
 
-            <div className="field">
-              <label htmlFor="quality-range" className="field__label">
-                壓縮品質：
-                {options.outputFormat === 'image/png' ||
-                options.outputFormat === 'image/bmp' ||
-                options.outputFormat === 'image/x-icon'
-                  ? '無損'
-                  : `${options.quality}%`}
-              </label>
-              <input
-                id="quality-range"
-                type="range"
-                min={10}
-                max={100}
-                step={1}
-                disabled={
-                  options.outputFormat === 'image/png' ||
-                  options.outputFormat === 'image/bmp' ||
-                  options.outputFormat === 'image/x-icon'
-                }
-                value={options.quality}
-                onChange={(e) => setOptions((prev) => ({ ...prev, quality: Number(e.target.value) }))}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="max-width" className="field__label">
-                尺寸限制（不放大）
-              </label>
-              <select
-                id="max-width"
-                className="field__input"
-                value={options.maxWidth}
-                onChange={(e) => setOptions((prev) => ({ ...prev, maxWidth: Number(e.target.value) }))}
-              >
-                {MAX_WIDTH_PRESETS.map((preset) => (
-                  <option key={preset.value} value={preset.value}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ImageOutputFields options={options} onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
 
             <div className="field">
               <label htmlFor="crop-ratio" className="field__label">
@@ -973,12 +947,12 @@ export function App() {
               <button
                 type="button"
                 className="btn btn--primary"
-                disabled={!wasmReady || batchProgress !== null}
+                disabled={!wasmReady || batchProgress !== null || waitingCount === 0}
                 onClick={() => void processAll()}
               >
                 {batchProgress
                   ? `處理中 ${batchProgress.done}/${batchProgress.total}…`
-                  : `全部處理（${tasks.length}）`}
+                  : waitingCount === 0 ? '已全部處理' : `全部處理（${waitingCount}）`}
               </button>
               {batchProgress && (
                 <button type="button" className="btn btn--ghost" onClick={cancelBatch}>
@@ -1068,8 +1042,14 @@ export function App() {
                       )}
                       {task.output && savings && (
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                          輸出 {formatBytes(task.output.byteLength)}（{savings.label}）·{' '}
-                          {task.output.durationMs}ms
+                          輸出 {task.output.width}×{task.output.height} · {formatBytes(task.output.byteLength)}
+                          {/* 向量圖轉點陣圖一定變大，比例沒有參考價值。 */}
+                          {!isSvgFile(task.file) && `（${savings.label}）`}
+                        </span>
+                      )}
+                      {task.output?.target && (
+                        <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
+                          {describeTarget(task.output.target)}
                         </span>
                       )}
                     </div>

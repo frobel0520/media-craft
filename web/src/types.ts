@@ -11,6 +11,8 @@ export type OutputFormat =
 
 export type ProcessMode = 'compress' | 'lossless-strip';
 export type RotationDeg = 0 | 90 | 180 | 270;
+/** 縮小圖片的方式；original 是維持原尺寸。 */
+export type SizeMode = 'original' | 'longest' | 'width' | 'height' | 'percent';
 export type CropRatio = 'original' | '1:1' | '4:3' | '16:9' | '3:2' | '9:16';
 
 export interface InspectReport {
@@ -37,12 +39,24 @@ export interface ProcessOptions {
   mode: ProcessMode;
   outputFormat: OutputFormat;
   quality: number; // 10..100
-  maxWidth: number; // 0 = keep original
+  /** 有值時改為自動找出品質與尺寸，讓每張不超過這個大小。 */
+  targetBytes: number | null;
+  sizeMode: SizeMode;
+  sizeValue: number; // px，或 percent 時為 1..100
   rotate: RotationDeg;
   flipH: boolean;
   flipV: boolean;
   cropRatio: CropRatio;
   fileNameTemplate: string;
+}
+
+/** 指定檔案大小時，實際採用的設定。 */
+export interface TargetOutcome {
+  reached: boolean;
+  /** 0..1；無損格式沒有品質設定。 */
+  quality: number | null;
+  /** 相對於設定尺寸的縮小比例，1 是沒有縮小。 */
+  scale: number;
 }
 
 export interface ProcessedOutput {
@@ -53,6 +67,7 @@ export interface ProcessedOutput {
   height: number;
   byteLength: number;
   afterReport: InspectReport;
+  target: TargetOutcome | null;
   durationMs: number;
 }
 
@@ -63,6 +78,8 @@ export interface ImageTask {
   status: 'idle' | 'processing' | 'done' | 'error';
   beforeReport: InspectReport | null;
   output: ProcessedOutput | null;
+  /** 產生 output 時用的設定；和目前設定相同就不必重做。 */
+  processedWith: { options: ProcessOptions; index?: number } | null;
   error: string | null;
 }
 
@@ -89,6 +106,7 @@ export type WorkerResponse =
       height: number;
       beforeReport: InspectReport;
       afterReport: InspectReport;
+      target: TargetOutcome | null;
       durationMs: number;
     }
   | { type: 'zipped'; id: string; buffer: ArrayBuffer }

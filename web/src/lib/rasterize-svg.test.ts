@@ -4,8 +4,8 @@ import { UnreadableImageError } from './decode-image';
 import { isSvgFile, sizeSvg } from './rasterize-svg';
 
 const svg = (attributes: string) => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><path d="M0 0h1v1z"/></svg>`;
-const size = (source: string, minSide?: number) => {
-  const { width, height } = sizeSvg(source, minSide);
+const size = (source: string, scaleFor?: Parameters<typeof sizeSvg>[1]) => {
+  const { width, height } = sizeSvg(source, scaleFor);
   return [width, height];
 };
 
@@ -21,13 +21,15 @@ describe('sizeSvg', () => {
     expect(size(svg(attributes))).toEqual(expected);
   });
 
-  it('enlarges small drawings without shrinking large ones', () => {
-    expect(size(svg('viewBox="0 0 24 12"'), 512)).toEqual([512, 256]);
-    expect(size(svg('width="800" height="600"'), 512)).toEqual([800, 600]);
+  it('enlarges small drawings without shrinking large ones or passing the limit', () => {
+    const toWidth = (width: number) => (natural: { width: number }) => width / natural.width;
+    expect(size(svg('viewBox="0 0 24 12"'), toWidth(512))).toEqual([512, 256]);
+    expect(size(svg('width="800" height="600"'), toWidth(512))).toEqual([800, 600]);
+    expect(size(svg('viewBox="0 0 10 20"'), toWidth(9000))).toEqual([4096, 8192]);
   });
 
   it('keeps the drawing area when the root has only a width and height', () => {
-    const { svg: output } = sizeSvg(svg('width="40" height="20"'), 400);
+    const { svg: output } = sizeSvg(svg('width="40" height="20"'), () => 10);
     expect(output).toContain('viewBox="0 0 40 20"');
     expect(output).toContain('width="400"');
   });

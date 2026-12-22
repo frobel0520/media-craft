@@ -1,4 +1,4 @@
-import type { CropRatio } from '../types';
+import type { CropRatio, ProcessOptions } from '../types';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(file.name);
@@ -39,6 +39,49 @@ export function computeCropRect(srcWidth: number, srcHeight: number, ratio: Crop
   const sh = Math.max(1, Math.round(srcWidth / targetRatio));
   const sy = Math.floor((srcHeight - sh) / 2);
   return { sx: 0, sy, sw: srcWidth, sh };
+}
+
+export interface OutputPlan {
+  crop: CropRect;
+  /** 轉 90 或 270 度時，輸出的寬高與裁切範圍互換。 */
+  rotated: boolean;
+  width: number;
+  height: number;
+}
+
+type PlanOptions = Pick<ProcessOptions, 'cropRatio' | 'rotate' | 'sizeMode' | 'sizeValue' | 'outputFormat'>;
+
+const ICO_MAX_SIDE = 256;
+
+function sizeScale(width: number, height: number, { sizeMode, sizeValue }: PlanOptions): number {
+  switch (sizeMode) {
+    case 'original':
+      return 1;
+    case 'longest':
+      return sizeValue / Math.max(width, height);
+    case 'width':
+      return sizeValue / width;
+    case 'height':
+      return sizeValue / height;
+    case 'percent':
+      return sizeValue / 100;
+  }
+}
+
+/** 依裁切、旋轉與尺寸設定算出輸出大小。點陣圖放大只會變模糊，所以預設不放大；向量圖才需要。 */
+export function planOutput(srcWidth: number, srcHeight: number, options: PlanOptions, enlarge = false): OutputPlan {
+  const crop = computeCropRect(srcWidth, srcHeight, options.cropRatio);
+  const rotated = options.rotate === 90 || options.rotate === 270;
+  const [width, height] = rotated ? [crop.sh, crop.sw] : [crop.sw, crop.sh];
+  let scale = sizeScale(width, height, options);
+  if (!enlarge) scale = Math.min(1, scale);
+  if (options.outputFormat === 'image/x-icon') scale = Math.min(scale, ICO_MAX_SIDE / Math.max(width, height));
+  return {
+    crop,
+    rotated,
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
 }
 
 /**

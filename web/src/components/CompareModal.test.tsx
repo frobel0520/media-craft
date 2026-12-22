@@ -14,11 +14,11 @@ const report: InspectReport = {
 };
 const task: ImageTask = {
   id: 'fixture', file: new File(['data'], 'fixture.png', { type: 'image/png' }),
-  previewUrl: 'blob:fixture-input', status: 'done', beforeReport: report, error: null,
+  previewUrl: 'blob:fixture-input', status: 'done', beforeReport: report, processedWith: null, error: null,
   output: {
     blob: new Blob(['out'], { type: 'image/png' }), url: 'blob:fixture-output',
     fileName: 'fixture-craft.png', width: 2, height: 2, byteLength: 3,
-    afterReport: report, durationMs: 1,
+    afterReport: report, target: null, durationMs: 1,
   },
 };
 

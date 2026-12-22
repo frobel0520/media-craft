@@ -14,8 +14,11 @@ function readLength(value: string | null): number | null {
   return length > 0 ? length : null;
 }
 
+/** 依原始寬高決定放大幾倍。 */
+type ScaleFor = (natural: { width: number; height: number }) => number;
+
 /** 把根元素寫上明確的像素寬高：有些瀏覽器遇到只有 viewBox 的 SVG 會畫不出來，放大時也才會清晰。 */
-export function sizeSvg(source: string, minSide = 0): { svg: string; width: number; height: number } {
+export function sizeSvg(source: string, scaleFor: ScaleFor = () => 1): { svg: string; width: number; height: number } {
   const parsed = new DOMParser().parseFromString(source, 'image/svg+xml');
   const root = parsed.documentElement;
   if (root.localName !== 'svg' || parsed.querySelector('parsererror')) {
@@ -32,8 +35,7 @@ export function sizeSvg(source: string, minSide = 0): { svg: string; width: numb
   const natural = width && height ? { width, height } : (view ?? FALLBACK);
   if (!view) root.setAttribute('viewBox', `0 0 ${natural.width} ${natural.height}`);
 
-  const longest = Math.max(natural.width, natural.height);
-  const scale = Math.min(MAX_SIDE, Math.max(longest, minSide)) / longest;
+  const scale = Math.min(Math.max(1, scaleFor(natural)), MAX_SIDE / Math.max(natural.width, natural.height));
   const size = {
     width: Math.max(1, Math.round(natural.width * scale)),
     height: Math.max(1, Math.round(natural.height * scale)),
@@ -47,8 +49,8 @@ export function sizeSvg(source: string, minSide = 0): { svg: string; width: numb
  * 背景執行緒的 createImageBitmap 讀不了 SVG，所以先在頁面上畫成 PNG 再交給它。
  * 以 <img> 載入的 SVG 不會執行腳本，也不會讀取外部檔案。
  */
-export async function rasterizeSvg(file: Blob, minSide = 0): Promise<ArrayBuffer> {
-  const { svg, width, height } = sizeSvg(await file.text(), minSide);
+export async function rasterizeSvg(file: Blob, scaleFor?: ScaleFor): Promise<ArrayBuffer> {
+  const { svg, width, height } = sizeSvg(await file.text(), scaleFor);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const image = new Image();
