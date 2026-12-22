@@ -291,10 +291,11 @@ const SOURCE_BITS_PER_PIXEL = 0.15;
 
 /**
  * 維持原畫質：重新編碼一定有損失，低位元率的影片最明顯，所以最多加到原檔的 1.5 倍來補。
- * 實測見 docs/evidence/video-trim-quality-20261222.md。變速後每秒的位元率不變，檔案大小跟著長度變。
+ * 實測見 docs/evidence/video-trim-quality-20261222.md。
+ * 加快時每一格都保留，每秒的格數變多、位元也跟著變多，所以檔案不會等比例縮短。
  */
 export function computeSourcePlan(
-  input: Omit<CompressionPlanInput, 'targetPercent'> & { width: number; height: number },
+  input: Omit<CompressionPlanInput, 'targetPercent'> & { width: number; height: number; fps: number },
 ): Pick<CompressionPlan, 'estimatedBytes' | 'videoBitsPerSecond' | 'audioBitsPerSecond'> {
   const { clipDurationSec } = normalizeTrimRange(input.trimStartSec, input.trimEndSec, input.durationSec);
   const sourceBps = input.durationSec > 0 ? (input.fileSizeBytes * 8) / input.durationSec : 0;
@@ -302,10 +303,12 @@ export function computeSourcePlan(
   const targetBps = Math.max(sourceBps, Math.min(sourceBps * 1.5, enoughBps));
   const videoBitsPerSecond = Math.round(Math.max(MIN_VIDEO_BPS, Math.min(MAX_SOURCE_VIDEO_BPS, targetBps)));
   const audioBitsPerSecond = input.keepAudio ? 192_000 : 0;
+  const speed = input.speed || 1;
+  const extraFrames = Math.max(1, Math.min(speed, (input.fps || 60) / 30));
   return {
     videoBitsPerSecond,
     audioBitsPerSecond,
-    estimatedBytes: Math.round(((videoBitsPerSecond + audioBitsPerSecond) * (clipDurationSec / (input.speed || 1))) / 8),
+    estimatedBytes: Math.round(((videoBitsPerSecond * extraFrames + audioBitsPerSecond) * (clipDurationSec / speed)) / 8),
   };
 }
 

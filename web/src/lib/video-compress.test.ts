@@ -32,7 +32,7 @@ describe('video-compress format detection', () => {
 });
 
 describe('computeSourcePlan', () => {
-  const clip = { durationSec: 10, trimStartSec: 2, trimEndSec: 7, speed: 1, keepAudio: false, width: 1280, height: 720 };
+  const clip = { durationSec: 10, trimStartSec: 2, trimEndSec: 7, speed: 1, keepAudio: false, width: 1280, height: 720, fps: 0 };
   /** 指定原檔的位元率。 */
   const at = (bps: number, patch = {}) => computeSourcePlan({ ...clip, fileSizeBytes: (bps * clip.durationSec) / 8, ...patch });
 
@@ -44,9 +44,12 @@ describe('computeSourcePlan', () => {
     expect(at(200_000_000).videoBitsPerSecond).toBe(80_000_000);
   });
 
-  it('estimates the size from the output length', () => {
+  it('estimates the size from the output length and the frames kept', () => {
     expect(at(8_000_000).estimatedBytes).toBe(5_000_000);
-    expect(at(8_000_000, { speed: 2 }).estimatedBytes).toBe(2_500_000);
+    expect(at(8_000_000, { speed: 0.5 }).estimatedBytes).toBe(10_000_000);
+    // 加快一倍仍保留每一格，大小差不多；限制 30 fps 時只剩一半的格數。
+    expect(at(8_000_000, { speed: 2 }).estimatedBytes).toBe(5_000_000);
+    expect(at(8_000_000, { speed: 2, fps: 30 }).estimatedBytes).toBe(2_500_000);
     expect(at(8_000_000, { keepAudio: true })).toMatchObject({ audioBitsPerSecond: 192_000, estimatedBytes: 5_120_000 });
   });
 });

@@ -231,7 +231,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     keepAudio,
   };
   const compressionPlan = computeCompressionPlan({ ...planInput, targetPercent });
-  const sourcePlan = computeSourcePlan({ ...planInput, width: meta?.width ?? 0, height: meta?.height ?? 0 });
+  const sourcePlan = computeSourcePlan({ ...planInput, fps, width: meta?.width ?? 0, height: meta?.height ?? 0 });
 
   const estimatedGifFrames = useMemo(() => {
     if (!meta || trimRange.clipDurationSec <= 0) return 0;
@@ -524,8 +524,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </option>
         ))}
       </select>
-      {speed !== 1 && (
-        <span className="field__hint">變速要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
+      {speed !== 1 && !fastFormats.has(formatId) && (
+        <span className="field__hint">這個瀏覽器要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
       )}
     </div>
   );

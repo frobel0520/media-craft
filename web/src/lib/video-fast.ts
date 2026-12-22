@@ -4,6 +4,7 @@ import {
   canEncodeAudio,
   Conversion,
   ConversionCanceledError,
+  type AudioSample,
   type ConversionAudioOptions,
   Input,
   MATROSKA,
@@ -20,6 +21,7 @@ import {
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import type { VideoInfo } from './video-problem';
+import { MAX_FPS, retimeFrames, stretchAudio } from './video-speed';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
 const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
@@ -56,19 +58,42 @@ function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
 }
 
-async function audioOptions(input: Input, extension: 'mp4' | 'webm' | 'mkv', bitrate: number): Promise<ConversionAudioOptions> {
-  const codec = extension === 'mp4' ? 'aac' : 'opus';
-  if (await canEncodeAudio(codec, { bitrate })) {
-    const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 0;
-    return {
-      codec,
-      quality: new Quality({ bitrate }),
-      process: (sample) => splitIntoPackets(sample, codec),
-      ...(channels > MAX_CHANNELS && { numberOfChannels: MAX_CHANNELS }),
-    };
-  }
-  // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。
-  return {};
+async function audioOptions(
+  input: Input,
+  extension: 'mp4' | 'webm' | 'mkv',
+  bitrate: number,
+  stretch?: (sample: AudioSample) => AudioSample[],
+): Promise<ConversionAudioOptions> {
+  const preferred = extension === 'mp4' ? 'aac' : 'opus';
+  const canEncode = await canEncodeAudio(preferred, { bitrate });
+  // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。變速一定要重新編碼，不能複製。
+  if (!canEncode && !stretch) return {};
+  const codec = canEncode ? preferred : 'opus';
+  const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 0;
+  return {
+    codec,
+    quality: new Quality({ bitrate }),
+    process: (sample) => (stretch ? stretch(sample) : [sample]).flatMap((piece) => {
+      const packets = splitIntoPackets(piece, codec);
+      if (piece !== sample) piece.close();
+      return packets;
+    }),
+    ...(channels > MAX_CHANNELS && { numberOfChannels: MAX_CHANNELS }),
+  };
+}
+
+/** 變速：畫面改時間、聲音改長度。時間都從輸出的開頭算起。 */
+async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: number, trim: { start?: number; end?: number }) {
+  const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
+  const tracks = [video, req.keepAudio ? audio : null].filter((track) => track !== null);
+  const start = trim.start ?? Math.max(0, await input.getFirstTimestamp(tracks));
+  const audioEnd = Math.min((await audio?.computeDuration()) ?? 0, trim.end ?? Infinity);
+  return {
+    // 維持原畫質時保留每一格，播起來最順。以檔案大小為目標時照原影格率，
+    // 不然有些編碼器會依格數多給位元，檔案比目標大。
+    retime: retimeFrames(req.speed, sourceFps, req.fps || (req.keepQuality ? MAX_FPS : sourceFps)),
+    stretch: stretchAudio(req.speed, audioEnd - start),
+  };
 }
 
 /** 有影像或聲音沒辦法照要求處理時，回傳原因。 */
@@ -103,15 +128,16 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     );
     const duration = await input.computeDuration();
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
+    const trimOptions = {
+      ...(trim.startSec > 0 ? { start: trim.startSec } : {}),
+      ...(trim.endSec < duration - 0.02 ? { end: trim.endSec } : {}),
+    };
     const target = new BufferTarget();
     const shared = {
       input,
       output: new Output({ format: createFormat(spec.extension), target }),
       tracks: 'primary',
-      trim: {
-        ...(trim.startSec > 0 ? { start: trim.startSec } : {}),
-        ...(trim.endSec < duration - 0.02 ? { end: trim.endSec } : {}),
-      },
+      trim: trimOptions,
       // 手機影片的描述資料可能含拍攝地點，不帶到輸出檔。
       tags: {},
       showWarnings: false,
@@ -119,7 +145,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV) {
+    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -133,6 +159,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     if (!conversion) {
       // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
       const { averagePacketRate } = await track.computePacketStats(120);
+      const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, trimOptions);
       conversion = await Conversion.init({
         ...shared,
         video: {
@@ -145,9 +172,9 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           // 直接轉好畫面，不靠播放器解讀旋轉標記。
           allowTransformationMetadata: false,
           forceTranscode: true,
-          ...(req.fps > 0 && averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
+          ...(change ? { process: change.retime } : req.fps > 0 && averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
         },
-        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond) : { discard: true },
+        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, change?.stretch) : { discard: true },
       });
     }
     if (cancelled) return null;
