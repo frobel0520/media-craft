@@ -20,6 +20,7 @@ describe('buildOfflineManifest', () => {
     put('_headers', '/*');
     put('assets/index-a.js', 'app');
     put('assets/model-a.onnx', Buffer.alloc(3 * 1024 * 1024));
+    put('assets/UniCNS-a.bcmap', 'characters');
     put('wasm/media_wasm.wasm', 'core');
     put('licenses/index.html', 'license');
   });
@@ -28,7 +29,7 @@ describe('buildOfflineManifest', () => {
   it('separates large files and uses the versioned address of the core', () => {
     const manifest = buildOfflineManifest(dir, 'worker', 'abc');
     expect(manifest.precache).toEqual(['./', 'assets/index-a.js', 'wasm/media_wasm.wasm?v=abc']);
-    expect(manifest.onDemand).toEqual(['assets/model-a.onnx']);
+    expect(manifest.onDemand).toEqual(['assets/UniCNS-a.bcmap', 'assets/model-a.onnx']);
   });
 
   it('changes version with any file or the worker, and only then', () => {

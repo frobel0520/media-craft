@@ -1855,6 +1855,104 @@ input[type='range']::-moz-range-thumb {
   padding-inline-start: 1.5rem;
 }
 
+.pdf-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pdf-page {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.pdf-page--dragged {
+  opacity: 0.45;
+}
+
+/* 拖曳時標示會插入的位置。 */
+.pdf-page--before::before,
+.pdf-page--after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.pdf-page--after::after {
+  left: auto;
+  right: -8px;
+}
+
+.pdf-page__thumb {
+  aspect-ratio: 1;
+  cursor: grab;
+}
+
+.pdf-page__sheet {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: 100%;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.pdf-page__sheet img {
+  max-width: 100%;
+  max-height: 100%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.pdf-page__label {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pdf-page__name {
+  display: grid;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.pdf-page__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-page__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pdf-page .btn {
+  padding-inline: 0;
+}
+
+.pdf-page .field__input {
+  padding-inline: 4px;
+  text-align: center;
+}
+
 .pdf-page-size {
   max-width: 320px;
 }

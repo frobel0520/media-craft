@@ -6,9 +6,14 @@ export const PDF_IMAGES_TOTAL_PIXELS = 40_000_000;
 export const PDF_IMAGE_MAX_SIDE = 8192;
 
 export type PdfInput = { file: File; range: string };
+/** 順時針轉的角度。 */
+export type PdfTurn = 0 | 90 | 180 | 270;
+/** 輸出的一頁：第幾份檔案的第幾頁（從 0 起算），再多轉幾度。 */
+export type PdfPageEdit = { file: number; page: number; turn: PdfTurn };
 export type PdfImageSize = 'a4' | 'original';
 export type PdfRequest =
   | { type: 'pages'; inputs: PdfInput[] }
+  | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
   | { type: 'images'; files: File[]; size: PdfImageSize; wasmUrl: string };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
