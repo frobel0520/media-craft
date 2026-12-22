@@ -12,7 +12,7 @@ import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import { useOfflineReady } from './lib/offline';
-import { buildWasmUrl } from './lib/wasm-url';
+import { currentWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
   CropRatio,
@@ -114,7 +114,7 @@ function ModuleIcon({ id }: { id: ModuleId }) {
   }
 }
 
-const WASM_URL = buildWasmUrl(import.meta.env.BASE_URL, window.location.href, __WASM_VERSION__);
+const WASM_URL = currentWasmUrl();
 
 type ThemePreference = 'system' | 'light' | 'dark';
 

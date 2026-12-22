@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildWasmUrl } from './wasm-url';
 
@@ -12,5 +14,13 @@ describe('buildWasmUrl', () => {
   it('keeps relative base paths next to the current page', () => {
     expect(buildWasmUrl('./', 'https://example.com/tools/index.html', 'abc'))
       .toBe('https://example.com/tools/wasm/media_wasm.wasm?v=abc');
+  });
+
+  it('is the only place that spells out the core path, so no tool can skip the version and break offline use', () => {
+    const src = join(import.meta.dirname, '..');
+    const offenders = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith('vite-env.d.ts'))
+      .filter((file) => readFileSync(join(src, file), 'utf8').includes('media_wasm.wasm'));
+    expect(offenders).toEqual([join('lib', 'wasm-url.ts')]);
   });
 });
