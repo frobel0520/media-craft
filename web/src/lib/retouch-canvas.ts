@@ -1,5 +1,6 @@
 import { clonePixels, pushPixels, type Point } from './retouch';
 import { MediaWasmEngine } from './wasm-client';
+import { currentWasmUrl } from './wasm-url';
 
 export const RETOUCH_MAX_SIDE = 2048;
 export const RETOUCH_MAX_BYTES = 20 * 1024 * 1024;
@@ -8,8 +9,7 @@ let engine: Promise<MediaWasmEngine> | undefined;
 
 export async function decodeRetouchImage(file: File) {
   if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選擇 20 MiB 以內的圖片');
-  const wasmUrl = new URL(import.meta.env.BASE_URL + 'wasm/media_wasm.wasm', window.location.href);
-  engine ??= MediaWasmEngine.load(wasmUrl.href).catch((error) => {
+  engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
     engine = undefined;
     throw error;
   });

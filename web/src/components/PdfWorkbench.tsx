@@ -3,6 +3,7 @@ import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
 } from '../lib/pdf-limits';
+import { currentWasmUrl } from '../lib/wasm-url';
 
 type Entry = PdfInput & { id: number };
 type Mode = PdfRequest['type'];
@@ -94,7 +95,7 @@ export function PdfWorkbench() {
             type: 'images',
             files: entries.map(({ file }) => file),
             size,
-            wasmUrl: new URL(`${import.meta.env.BASE_URL}wasm/media_wasm.wasm`, window.location.href).href,
+            wasmUrl: currentWasmUrl(),
           }
         : { type: 'pages', inputs: entries.map(({ file, range }) => ({ file, range })) };
       worker.postMessage(request);

@@ -4,3 +4,8 @@ export function buildWasmUrl(baseUrl: string, pageUrl: string, version: string):
   url.searchParams.set('v', version);
   return url.href;
 }
+
+/** 目前這一版核心的網址。所有工具都要用這個，離線快取只存有版本的網址。 */
+export function currentWasmUrl(): string {
+  return buildWasmUrl(import.meta.env.BASE_URL, window.location.href, __WASM_VERSION__);
+}
