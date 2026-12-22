@@ -15,6 +15,7 @@ import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
 import { formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
+import { describeTags } from './lib/metadata-labels';
 import { useOfflineReady } from './lib/offline';
 import { isSvgFile, rasterizeSvg } from './lib/rasterize-svg';
 import { describeTarget } from './lib/target-size';
@@ -186,6 +187,8 @@ export function App() {
     fileNameTemplate: '{name}-craft',
   });
 
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const batchCancelRef = useRef(false);
   const nextImageRequest = useRef(0);
@@ -267,7 +270,12 @@ export function App() {
       if (e.key === 'Escape') setMobileNavOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const sidebar = sidebarRef.current;
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      // 側欄收起後看不見，焦點還在裡面的話要還給開啟它的按鈕。
+      if (sidebar?.contains(document.activeElement)) menuButtonRef.current?.focus();
+    };
   }, [mobileNavOpen]);
 
   const failImageTask = useCallback((id: string, error: string, onlyIdle = false) => {
@@ -299,8 +307,8 @@ export function App() {
       }
     };
     worker.addEventListener('error', () => {
-      failPendingImages('圖片處理 Worker 發生錯誤，請重試');
-      failPendingGifs('GIF 處理 Worker 發生錯誤，請重試');
+      failPendingImages('圖片處理時發生錯誤，請重試');
+      failPendingGifs('GIF 處理時發生錯誤，請重試');
     });
     worker.addEventListener('messageerror', () => {
       failPendingImages('無法讀取圖片處理結果，請重試');
@@ -453,7 +461,7 @@ export function App() {
   const encodeWavViaWorker = useCallback(
     (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number): Promise<ArrayBuffer> => {
       const worker = workerRef.current;
-      if (!worker) return Promise.reject(new Error('WASM Worker 尚未就緒'));
+      if (!worker) return Promise.reject(new Error('工具還在載入，請稍候再試'));
       const id = `wav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       return new Promise<ArrayBuffer>((resolve, reject) => {
         wavPendingRef.current.set(id, { resolve, reject });
@@ -512,7 +520,7 @@ export function App() {
   const cleanSvgViaWorker = useCallback(
     (buffer: ArrayBuffer, settings: SvgSettings): Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }> => {
       const worker = workerRef.current;
-      if (!worker) return Promise.reject(new Error('WASM Worker 尚未就緒'));
+      if (!worker) return Promise.reject(new Error('工具還在載入，請稍候再試'));
       const id = `svg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       return new Promise((resolve, reject) => {
         svgPendingRef.current.set(id, { resolve, reject });
@@ -526,7 +534,7 @@ export function App() {
   const zipViaWorker = useCallback(
     (files: Array<{ name: string; buffer: ArrayBuffer }>): Promise<ArrayBuffer> => {
       const worker = workerRef.current;
-      if (!worker) return Promise.reject(new Error('WASM Worker 尚未就緒'));
+      if (!worker) return Promise.reject(new Error('工具還在載入，請稍候再試'));
       const id = `zip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       return new Promise((resolve, reject) => {
         zipPendingRef.current.set(id, { resolve, reject });
@@ -745,9 +753,9 @@ export function App() {
   const imageWorkbench = (
     <>
       <section className="hero">
-        <h1 className="hero__title">圖片壓縮、格式轉換與無損去 EXIF</h1>
+        <h1 className="hero__title">圖片壓縮與轉檔</h1>
         <p className="hero__desc">
-          由純 Rust 編譯的 WebAssembly 核心在瀏覽器背景執行，支援自動剝離 GPS 座標與相機資訊、批次轉為 WebP／JPEG／PNG 與一鍵打包 ZIP，所有檔案全程留在您的裝置內。
+          縮小檔案、轉換格式、裁切與旋轉，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張，檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -762,13 +770,13 @@ export function App() {
             [
               {
                 id: 'compress',
-                title: '壓縮與格式轉換',
-                desc: '調整品質、縮放尺寸、轉 WebP/JPEG/PNG 並自動清除 EXIF',
+                title: '壓縮與轉檔',
+                desc: '調整格式、檔案大小與尺寸，並清除隱私資訊',
               },
               {
                 id: 'lossless-strip',
-                title: '純無損去 EXIF',
-                desc: 'Rust 直接從二進位移除 GPS／相機／註解，0% 畫質損失',
+                title: '只清除隱私資訊',
+                desc: '移除拍攝地點、相機與註解，畫質不變（JPEG、PNG、WebP）',
               },
             ] as Array<{ id: ProcessMode; title: string; desc: string }>
           ).map((item) => (
@@ -800,12 +808,12 @@ export function App() {
                   setOptions((prev) => ({ ...prev, outputFormat: e.target.value as OutputFormat }))
                 }
               >
-                <option value="image/webp">WebP（體積最小，網頁首選）</option>
-                <option value="image/jpeg">JPEG（通用相容性最高）</option>
-                <option value="image/png">PNG（無損透明背景）</option>
-                <option value="image/avif">AVIF（次世代高壓縮，依瀏覽器支援）</option>
-                <option value="image/bmp">BMP（Rust 無壓縮 24-bit 位圖）</option>
-                <option value="image/x-icon">ICO（Rust 圖示封裝，自動 ≤ 256px）</option>
+                <option value="image/webp">WebP（檔案小，適合網頁）</option>
+                <option value="image/jpeg">JPEG（相容性最高）</option>
+                <option value="image/png">PNG（無損，保留透明）</option>
+                <option value="image/avif">AVIF（檔案更小，部分瀏覽器不支援）</option>
+                <option value="image/bmp">BMP（無壓縮）</option>
+                <option value="image/x-icon">ICO（圖示，最大 256 px）</option>
               </select>
             </div>
 
@@ -813,7 +821,7 @@ export function App() {
 
             <div className="field">
               <label htmlFor="crop-ratio" className="field__label">
-                智慧置中裁切比例
+                裁切比例（從中央裁切）
               </label>
               <select
                 id="crop-ratio"
@@ -900,7 +908,7 @@ export function App() {
 
             <div className="field">
               <label htmlFor="filename-template" className="field__label">
-                自訂檔名規則
+                檔名規則
               </label>
               <input
                 id="filename-template"
@@ -913,7 +921,7 @@ export function App() {
                 }
               />
               <span className="field__hint">
-                可用 {'{name}'} {'{width}'} {'{height}'} {'{index}'} · 預覽：
+                {'{name}'} 原檔名、{'{width}'} {'{height}'} 寬高、{'{index}'} 順序。預覽：
                 {formatOutputFileName(
                   'photo.jpg',
                   options.outputFormat === 'image/jpeg'
@@ -939,7 +947,7 @@ export function App() {
                 <span className="muted">
                   已完成 {summary.doneCount} 張 · {formatBytes(summary.totalBefore)} →{' '}
                   {formatBytes(summary.totalAfter)}（{summary.savings.label}）
-                  {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張隱私標籤`}
+                  {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張的隱私資訊`}
                 </span>
               )}
             </div>
@@ -966,7 +974,7 @@ export function App() {
                   disabled={zipping || batchProgress !== null}
                   onClick={() => void downloadBatchZip()}
                 >
-                  {zipping ? 'Rust 打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
+                  {zipping ? '打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
                 </button>
               )}
               <button
@@ -1027,18 +1035,15 @@ export function App() {
                     </div>
 
                     <div className="badges">
-                      {report && report.hasGps && (
-                        <span className="badge badge--warn">偵測到 GPS 座標</span>
-                      )}
                       {report && report.tagsFound.length > 0 && (
-                        <span className="badge badge--info">
-                          {task.status === 'done' ? '已清除' : '含中繼資料'}：
-                          {report.tagsFound.join(' / ')}
+                        <span className={`badge ${task.status !== 'done' && report.hasGps ? 'badge--warn' : 'badge--info'}`}>
+                          {task.status === 'done' ? '已清除' : '含有'}：
+                          {describeTags(report.tagsFound)}
                           {report.cameraModel ? `（${report.cameraModel}）` : ''}
                         </span>
                       )}
                       {report && report.format !== 'unknown' && !report.hasPrivacyRisk && (
-                        <span className="badge badge--ok">無 EXIF / GPS</span>
+                        <span className="badge badge--ok">沒有隱私資訊</span>
                       )}
                       {task.output && savings && (
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
@@ -1069,7 +1074,7 @@ export function App() {
                           className="btn btn--secondary"
                           onClick={() => setCompareId(task.id)}
                         >
-                          對比
+                          比較
                         </button>
                         <button
                           type="button"
@@ -1113,10 +1118,11 @@ export function App() {
         <div className="topbar__inner">
           <div className="topbar__left">
             <button
+              ref={menuButtonRef}
               type="button"
               className="icon-btn topbar__menu-mobile"
               onClick={() => setMobileNavOpen((open) => !open)}
-              aria-label={mobileNavOpen ? '關閉導覽側邊欄' : '開啟導覽側邊欄'}
+              aria-label={mobileNavOpen ? '關閉工具列表' : '開啟工具列表'}
               aria-expanded={mobileNavOpen}
               aria-controls="workbench-sidebar"
             >
@@ -1150,32 +1156,20 @@ export function App() {
               <span className="brand__name">media-craft</span>
               <span className="brand__sep" aria-hidden="true">/</span>
               <span className="brand__module">
-                {MODULES.find((mod) => mod.id === activeModule)?.title}
+                {MODULES.find((mod) => mod.id === activeModule)?.label}
               </span>
             </div>
           </div>
 
           <div className="topbar__right">
-            <span className="privacy-pill" title="瀏覽器 CSP 鎖定 connect-src 'self'，檔案絕不外傳">
+            <span className="privacy-pill" title="檔案只在瀏覽器裡處理，網站設定也禁止對外傳送">
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
-              <span className="privacy-pill__text">
-                {wasmReady ? 'Rust WASM 就緒 · 零上傳' : '載入 WASM 核心…'}
-              </span>
+              {wasmReady ? '檔案不會上傳' : '正在載入工具…'}
             </span>
-            <div className="theme-switch" role="radiogroup" aria-label="外觀主題">
-              {THEME_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={theme === opt.id}
-                  className={`theme-switch__btn ${theme === opt.id ? 'theme-switch__btn--active' : ''}`}
-                  onClick={() => setTheme(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <select className="field__input theme-select" aria-label="外觀主題" value={theme}
+              onChange={(event) => setTheme(event.target.value as ThemePreference)}>
+              {THEME_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+            </select>
           </div>
         </div>
       </header>
@@ -1190,9 +1184,10 @@ export function App() {
         )}
 
         <aside
+          ref={sidebarRef}
           id="workbench-sidebar"
           className={`sidebar ${sidebarCollapsed ? 'sidebar--collapsed' : ''} ${mobileNavOpen ? 'sidebar--mobile-open' : ''}`}
-          aria-label="多媒體模組導覽"
+          aria-label="工具列表"
         >
           <form
             className="sidebar__search"
@@ -1240,11 +1235,11 @@ export function App() {
           )}
 
           <div className="sidebar__foot">
-            <div className="sidebar-trust" title="所有檔案皆於瀏覽器本地處理，絕不上傳">
+            <div className="sidebar-trust" title="檔案只在瀏覽器裡處理，不會上傳">
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
               <div className="sidebar-trust__body">
-                <strong>100% 本地離線</strong>
-                <span>{offlineReady ? '沒有網路也能開啟' : 'CSP 鎖定零上傳'}</span>
+                <strong>檔案不離開裝置</strong>
+                <span>{offlineReady ? '沒有網路也能使用' : '全程在瀏覽器裡處理'}</span>
               </div>
             </div>
           </div>
@@ -1266,7 +1261,7 @@ export function App() {
 
           <footer className="footer">
             <p>
-              media-craft · 純 Rust WebAssembly 核心（<code>media-core</code> + <code>media-wasm</code>）· 100% 本機離線運算
+              media-craft · 以 Rust 與 WebAssembly 打造，檔案只在你的瀏覽器裡處理
             </p>
             <p>
               <a href={`${import.meta.env.BASE_URL}licenses/index.html`}>第三方授權聲明</a>

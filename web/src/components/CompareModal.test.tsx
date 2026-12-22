@@ -24,10 +24,10 @@ const task: ImageTask = {
 
 it('updates the comparison position when the slider moves', () => {
   render(<CompareModal task={task} onClose={vi.fn()} onDownload={vi.fn()} />);
-  expect(screen.getByRole('dialog', { name: '前後畫質與隱私對比' })).toBeTruthy();
-  const slider = screen.getByRole('slider', { name: '對比位置（50%）' });
+  expect(screen.getByRole('dialog', { name: '處理前後比較' })).toBeTruthy();
+  const slider = screen.getByRole('slider', { name: '比較位置（50%）' });
   fireEvent.change(slider, { target: { value: '73' } });
-  expect(screen.getByRole('slider', { name: '對比位置（73%）' })).toBeTruthy();
+  expect(screen.getByRole('slider', { name: '比較位置（73%）' })).toBeTruthy();
 });
 
 it('downloads the selected output and supports closing by Escape', () => {

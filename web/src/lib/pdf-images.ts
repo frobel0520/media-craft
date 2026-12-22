@@ -27,7 +27,7 @@ export function imagePdfLayout(width: number, height: number, size: PdfImageSize
 
 export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl: string) {
   if (!files.length || files.length > PDF_MAX_FILES || files.reduce((sum, file) => sum + file.size, 0) > PDF_MAX_BYTES) {
-    throw new Error('請選擇 1–20 張圖片，合計不得超過 32 MiB');
+    throw new Error('請選擇 1–20 張圖片，合計不得超過 32 MB');
   }
 
   const engine = await MediaWasmEngine.load(wasmUrl);

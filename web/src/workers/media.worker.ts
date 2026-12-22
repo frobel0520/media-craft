@@ -41,7 +41,7 @@ function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: numb
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('瀏覽器不支援 OffscreenCanvas 2D 繪圖環境');
+    throw new Error('這個瀏覽器無法在背景處理圖片，請更新瀏覽器');
   }
 
   // Fill white background when converting transparent images to JPEG or BMP.
@@ -92,7 +92,7 @@ async function compressAndConvert(
       if (canvas.width !== w || canvas.height !== h) canvas = draw(bitmap, plan, w, h, options).canvas;
       const blob = await canvas.convertToBlob({ type: mimeType, quality: mimeType === 'image/png' ? undefined : quality });
       if (mimeType === 'image/avif' && blob.type !== 'image/avif') {
-        throw new Error('目前瀏覽器不支援本地 AVIF 編碼，請改選 WebP 或 PNG');
+        throw new Error('這個瀏覽器無法輸出 AVIF，請改選 WebP 或 PNG');
       }
       return blob;
     };
@@ -139,7 +139,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
 
     if (!enginePromise) {
-      throw new Error('WASM 核心尚未初始化');
+      throw new Error('工具還在載入，請稍候再試');
     }
     const engine = await enginePromise;
 

@@ -12,7 +12,7 @@ export async function renderFaviconBundle(
   options: FaviconOptions,
 ): Promise<FaviconBundle> {
   if (!buffer.byteLength || buffer.byteLength > MAX_FILE_BYTES) {
-    throw new Error('請選擇 32 MiB 以內的圖片');
+    throw new Error('請選擇 32 MB 以內的圖片');
   }
   const info = engine.inspectImage(new Uint8Array(buffer));
   if (info.format === 'unknown' || info.format === 'svg') {

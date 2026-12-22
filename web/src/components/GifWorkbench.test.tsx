@@ -69,7 +69,7 @@ it('sends the target size and explains when it cannot be reached', async () => {
   });
   expect((await screen.findByRole('alert')).textContent).toContain('無法壓到指定大小');
   expect(screen.getByText(/32 × 24/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '下載最佳化 GIF' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '下載壓縮後的 GIF' })).toBeTruthy();
 });
 
 it('cancels a running job and ignores its result', async () => {
@@ -79,7 +79,7 @@ it('cancels a running job and ignores its result', async () => {
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   expect(compressing()!.terminated).toBe(true);
   expect(screen.getByRole('button', { name: '開始壓縮' })).toBeTruthy();
-  expect(screen.queryByAltText('最佳化後 GIF')).toBeNull();
+  expect(screen.queryByAltText('壓縮後 GIF')).toBeNull();
 });
 
 it('rejects an empty target size', async () => {

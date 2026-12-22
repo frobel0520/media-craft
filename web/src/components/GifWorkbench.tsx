@@ -149,7 +149,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
         applied: result.applied,
       });
     } catch (failure) {
-      if (current === generation.current) setError(failure instanceof Error ? failure.message : '無法最佳化 GIF');
+      if (current === generation.current) setError(failure instanceof Error ? failure.message : '無法壓縮 GIF');
     } finally {
       if (current === generation.current) setBusy(false);
     }
@@ -200,7 +200,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
   return (
     <>
       <section className="hero">
-        <h1 className="hero__title">GIF 最佳化</h1>
+        <h1 className="hero__title">GIF 壓縮</h1>
         <p className="hero__desc">
           可以不動畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度與循環設定不變。
         </p>
@@ -209,7 +209,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
       <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}
         disabled={!wasmReady || busy} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
 
-      <section className="panel gif-controls" aria-label="GIF 最佳化" aria-busy={busy}>
+      <section className="panel gif-controls" aria-label="GIF 壓縮" aria-busy={busy}>
         <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="壓縮方式">
           {MODES.map((item) => (
             <button
@@ -335,7 +335,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
           </div>
         )}
         <p role="status" className="gif-controls__status">
-          {busy && (attempt > 1 ? `正在最佳化…（第 ${attempt} 次嘗試）` : '正在最佳化…')}
+          {busy && (attempt > 1 ? `正在壓縮…（第 ${attempt} 次嘗試）` : '正在壓縮…')}
         </p>
         {error && (
           <p className="alert alert--error" role="alert">
@@ -356,10 +356,10 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
             </figure>
             {output && (
               <figure>
-                <img src={output.url} alt="最佳化後 GIF" />
+                <img src={output.url} alt="壓縮後 GIF" />
                 <figcaption>
                   <strong>
-                    最佳化後 {formatBytes(output.blob.size)}（{formatSavings(source.file.size, output.blob.size).label}）
+                    壓縮後 {formatBytes(output.blob.size)}（{formatSavings(source.file.size, output.blob.size).label}）
                   </strong>
                   {(output.info ?? source.info) && <span>{describe((output.info ?? source.info)!)}</span>}
                   {output.applied && <span>{output.applied.settings.colors} 色以內</span>}
@@ -376,7 +376,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
           <div className="gif-controls__actions">
             {output && smaller && (
               <button className="btn btn--primary" type="button" onClick={() => saveFile(output.url, output.fileName)}>
-                下載最佳化 GIF
+                下載壓縮後的 GIF
               </button>
             )}
             <button className="btn btn--secondary" type="button" onClick={() => saveFile(source.url, source.file.name)}>

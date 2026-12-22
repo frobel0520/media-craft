@@ -48,11 +48,11 @@ export function SvgPreviewModal({ fileName, original, cleanedUrl, cleanedBytes, 
         <header className="modal__head">
           <div>
             <h2 id="svg-preview-title" className="modal__title">
-              清理前後比對
+              清理前後比較
             </h2>
             <p className="modal__sub">{fileName}</p>
           </div>
-          <button ref={closeRef} type="button" className="btn btn--ghost modal__close" onClick={onClose} aria-label="關閉比對視窗">
+          <button ref={closeRef} type="button" className="btn btn--ghost modal__close" onClick={onClose} aria-label="關閉比較視窗">
             ✕
           </button>
         </header>

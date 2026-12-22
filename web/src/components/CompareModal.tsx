@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatBytes, formatSavings } from '../lib/format';
+import { describeTags } from '../lib/metadata-labels';
 import type { ImageTask } from '../types';
 
 interface CompareModalProps {
@@ -39,7 +40,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
         <header className="modal__head">
           <div>
             <h2 id="compare-modal-title" className="modal__title">
-              前後畫質與隱私對比
+              處理前後比較
             </h2>
             <p className="modal__sub">{output.fileName}</p>
           </div>
@@ -47,7 +48,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
             type="button"
             className="btn btn--ghost modal__close"
             onClick={onClose}
-            aria-label="關閉對比視窗"
+            aria-label="關閉比較視窗"
           >
             ✕
           </button>
@@ -70,7 +71,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
 
         <div className="compare-slider-row">
           <label htmlFor="compare-range" className="compare-slider-row__label">
-            對比位置（{split}%）
+            比較位置（{split}%）
           </label>
           <input
             id="compare-range"
@@ -90,16 +91,16 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
             </strong>
           </div>
           <div className="meta-box">
-            <span className="meta-box__label">隱私中繼資料</span>
+            <span className="meta-box__label">隱私資訊</span>
             <strong className="meta-box__val">
               {beforeReport && beforeReport.tagsFound.length > 0
-                ? `已清除：${beforeReport.tagsFound.join('、')}`
-                : '原圖無 EXIF / GPS'}
+                ? `已清除：${describeTags(beforeReport.tagsFound)}`
+                : '原圖沒有隱私資訊'}
             </strong>
           </div>
           <div className="meta-box">
-            <span className="meta-box__label">處理耗時</span>
-            <strong className="meta-box__val">{output.durationMs} ms（100% 本地）</strong>
+            <span className="meta-box__label">處理時間</span>
+            <strong className="meta-box__val">{output.durationMs} ms</strong>
           </div>
         </div>
 

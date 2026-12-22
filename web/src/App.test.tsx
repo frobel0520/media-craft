@@ -70,7 +70,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
   });
 
   fireEvent.change(filePicker, { target: { files } });
-  await screen.findByText(/Rust WASM 就緒/);
+  await screen.findByText(/檔案不會上傳/);
   fireEvent.click(screen.getByRole('button', { name: /全部處理/ }));
 
   if (failure === 'send') {
@@ -101,7 +101,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
 
 it.each([
   ['send', '無法送出 GIF，請重試'],
-  ['error', 'GIF 處理 Worker 發生錯誤，請重試'],
+  ['error', 'GIF 處理時發生錯誤，請重試'],
   ['messageerror', '無法讀取 GIF 處理結果，請重試'],
   ['timeout', 'GIF 處理逾時，請重試'],
 ] as const)('allows a GIF retry after a %s failure', async (failure, message) => {
@@ -132,9 +132,9 @@ it.each([
 
   vi.stubGlobal('Worker', GifWorker);
   render(<App />);
-  await screen.findByText(/Rust WASM 就緒/);
-  fireEvent.click(screen.getByRole('button', { name: 'GIF / 動圖最佳化' }));
-  const panel = screen.getByRole('region', { name: 'GIF 最佳化' });
+  await screen.findByText(/檔案不會上傳/);
+  fireEvent.click(screen.getByRole('button', { name: 'GIF 壓縮' }));
+  const panel = screen.getByRole('region', { name: 'GIF 壓縮' });
   const picker = panel.parentElement!.querySelector('input[type=file]')!;
   const file = Object.assign(new File(['test'], 'fixture.gif', { type: 'image/gif' }), {
     arrayBuffer: async () => new ArrayBuffer(4),
@@ -155,7 +155,7 @@ it.each([
   expect((await screen.findByRole('alert')).textContent).toBe(message);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '更換 GIF' }).disabled).toBe(false);
   fireEvent.change(picker, { target: { files: [file] } });
-  await screen.findByRole('button', { name: '下載最佳化 GIF' });
+  await screen.findByRole('button', { name: '下載壓縮後的 GIF' });
   expect(screen.queryByRole('alert')).toBeNull();
   expect(attempts).toBe(2);
 });
@@ -179,7 +179,7 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   fireEvent.change(search, { target: { value: 'mp3' } });
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
   fireEvent.submit(search.closest('form')!);
-  expect(screen.getByRole('heading', { name: '音訊片段剪輯' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '音訊剪輯' })).toBeTruthy();
   expect(window.location.hash).toBe('#audio');
   expect(screen.getByRole('button', { name: 'PDF 工具' })).toBeTruthy();
 
@@ -191,10 +191,10 @@ it('opens the tool named in the address and follows back navigation', () => {
   vi.stubGlobal('Worker', IdleWorker);
   window.history.replaceState(null, '', '/#svg');
   render(<App />);
-  expect(screen.getByRole('heading', { name: 'SVG 安全清理與最佳化' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'SVG 清理與壓縮' })).toBeTruthy();
   window.history.replaceState(null, '', '/');
   fireEvent(window, new HashChangeEvent('hashchange'));
-  expect(screen.queryByRole('heading', { name: 'SVG 安全清理與最佳化' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'SVG 清理與壓縮' })).toBeNull();
 });
 
 it('shows every tool after the sidebar is collapsed with a search still typed', () => {
@@ -224,4 +224,14 @@ it('keeps the chosen files and settings when switching to another tool and back'
   fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
   expect(screen.getByLabelText<HTMLInputElement>('第 1 份的頁碼').value).toBe('1-3');
   expect(screen.getByText('已加入 1 份 PDF')).toBeTruthy();
+});
+
+it('returns the focus to the menu button when the mobile tool list closes', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: '開啟工具列表' }));
+  const item = screen.getByRole('button', { name: '圖片去背' });
+  item.focus();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '開啟工具列表' }));
 });
