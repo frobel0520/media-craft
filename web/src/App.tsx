@@ -9,6 +9,7 @@ import { SvgWorkbench } from './components/SvgWorkbench';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
+import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import { buildWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
@@ -35,21 +36,6 @@ const MAX_WIDTH_PRESETS = [
   { label: '最大 1920 px', value: 1920 },
   { label: '最大 1280 px', value: 1280 },
   { label: '最大 800 px', value: 800 },
-];
-
-type ModuleId = 'image' | 'cutout' | 'retouch' | 'video' | 'svg' | 'favicon' | 'gif' | 'audio' | 'pdf' | 'watermark';
-
-const CORE_MODULES: Array<{ id: ModuleId; label: string; title: string }> = [
-  { id: 'image', label: '圖片壓縮與轉檔', title: '圖片工作台' },
-  { id: 'cutout', label: '圖片去背', title: '圖片去背' },
-  { id: 'retouch', label: '圖片修整', title: '圖片修整' },
-  { id: 'video', label: '影片壓縮與轉檔', title: '影片壓縮與轉檔' },
-  { id: 'svg', label: 'SVG 清理壓縮', title: 'SVG 清理' },
-  { id: 'watermark', label: '圖片浮水印', title: '圖片浮水印' },
-  { id: 'favicon', label: 'Favicon / PWA 圖示', title: 'Favicon 與 PWA 圖示' },
-  { id: 'gif', label: 'GIF / 動圖最佳化', title: 'GIF 最佳化' },
-  { id: 'audio', label: '音訊剪輯與轉檔', title: '音訊剪輯' },
-  { id: 'pdf', label: 'PDF 工具', title: 'PDF 工具' },
 ];
 
 function ModuleIcon({ id }: { id: ModuleId }) {
@@ -161,10 +147,11 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export function App() {
-  const [activeModule, setActiveModule] = useState<ModuleId>('image');
+  const [activeModule, setActiveModule] = useState<ModuleId>(() => moduleFromHash(window.location.hash) ?? 'image');
   const [theme, setTheme] = useState<ThemePreference>(getInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [toolQuery, setToolQuery] = useState('');
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<ImageTask[]>([]);
@@ -236,6 +223,22 @@ export function App() {
       // Ignore storage restriction
     }
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    const followHash = () => setActiveModule(moduleFromHash(window.location.hash) ?? 'image');
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, []);
+
+  const openModule = useCallback((id: ModuleId) => {
+    setActiveModule(id);
+    setMobileNavOpen(false);
+    setToolQuery('');
+    if (moduleFromHash(window.location.hash) !== id) window.location.hash = id;
+  }, []);
+
+  // 桌面收合時看不到搜尋框，不套用還沒清掉的關鍵字，避免工具莫名消失。
+  const visibleGroups = filterModuleGroups(sidebarCollapsed && !mobileNavOpen ? '' : toolQuery);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -747,7 +750,7 @@ export function App() {
               <span className="brand__name">media-craft</span>
               <span className="brand__sep" aria-hidden="true">/</span>
               <span className="brand__module">
-                {CORE_MODULES.find((mod) => mod.id === activeModule)?.title}
+                {MODULES.find((mod) => mod.id === activeModule)?.title}
               </span>
             </div>
           </div>
@@ -791,27 +794,50 @@ export function App() {
           className={`sidebar ${sidebarCollapsed ? 'sidebar--collapsed' : ''} ${mobileNavOpen ? 'sidebar--mobile-open' : ''}`}
           aria-label="多媒體模組導覽"
         >
-          <div className="sidebar__section">
-            <div className="sidebar__label">核心工具</div>
-            {CORE_MODULES.map((mod) => (
-              <button
-                key={mod.id}
-                type="button"
-                className={`sidebar-item ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
-                aria-current={activeModule === mod.id ? 'page' : undefined}
-                title={mod.label}
-                onClick={() => {
-                  setActiveModule(mod.id);
-                  setMobileNavOpen(false);
-                }}
-              >
-                <span className="sidebar-item__icon">
-                  <ModuleIcon id={mod.id} />
-                </span>
-                <span className="sidebar-item__text">{mod.label}</span>
-              </button>
-            ))}
-          </div>
+          <form
+            className="sidebar__search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const first = visibleGroups[0]?.modules[0];
+              if (first) openModule(first.id);
+            }}
+          >
+            <input
+              type="search"
+              className="field__input"
+              placeholder="搜尋工具"
+              aria-label="搜尋工具"
+              value={toolQuery}
+              onChange={(event) => setToolQuery(event.target.value)}
+            />
+          </form>
+
+          {visibleGroups.map((group) => (
+            <div key={group.title} className="sidebar__section" role="group" aria-label={group.title}>
+              <div className="sidebar__label">{group.title}</div>
+              {group.modules.map((mod) => (
+                <button
+                  key={mod.id}
+                  type="button"
+                  className={`sidebar-item ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
+                  aria-current={activeModule === mod.id ? 'page' : undefined}
+                  title={mod.label}
+                  onClick={() => openModule(mod.id)}
+                >
+                  <span className="sidebar-item__icon">
+                    <ModuleIcon id={mod.id} />
+                  </span>
+                  <span className="sidebar-item__text">{mod.label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+          {visibleGroups.length === 0 && (
+            <p className="sidebar__empty" role="status">
+              找不到符合的工具
+            </p>
+          )}
 
           <div className="sidebar__foot">
             <div className="sidebar-trust" title="所有檔案皆於瀏覽器本地處理，絕不上傳">

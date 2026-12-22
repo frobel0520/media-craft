@@ -313,8 +313,20 @@ a:focus-visible {
   overflow: hidden;
 }
 
-.sidebar--collapsed .sidebar__label {
+.sidebar--collapsed .sidebar__label,
+.sidebar--collapsed .sidebar__search {
   display: none;
+}
+
+.sidebar__search {
+  margin: 0;
+}
+
+.sidebar__empty {
+  margin: 0;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .sidebar-item {
