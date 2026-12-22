@@ -152,3 +152,14 @@ it.each([
   expect(screen.queryByRole('alert')).toBeNull();
   expect(attempts).toBe(2);
 });
+
+it('links to the third-party license page from the footer', () => {
+  class IdleWorker extends EventTarget {
+    onmessage = null;
+    postMessage(): void {}
+    terminate(): void {}
+  }
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  expect(screen.getByRole('link', { name: '第三方授權聲明' }).getAttribute('href')).toMatch(/licenses\/index\.html$/);
+});

@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "licenses": "node scripts/third-party-notices.mjs",
+    "check:licenses": "node scripts/third-party-notices.mjs --check"
   },
   "dependencies": {
     "onnxruntime-web": "1.31.1",

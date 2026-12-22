@@ -872,6 +872,12 @@ input[type='range']::-moz-range-thumb {
   color: var(--text-muted);
 }
 
+.footer a {
+  display: inline-block;
+  padding: 8px 4px;
+  color: inherit;
+}
+
 /* Compare Modal */
 .modal-backdrop {
   position: fixed;
