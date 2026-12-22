@@ -1,4 +1,5 @@
 import { computeCropRect, formatOutputFileName } from '../lib/image-file';
+import { decodeImage } from '../lib/decode-image';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
 import type { OutputFormat, ProcessOptions, WorkerRequest, WorkerResponse } from '../types';
@@ -34,7 +35,7 @@ async function compressAndConvert(
   options: ProcessOptions,
 ): Promise<{ bytes: Uint8Array; width: number; height: number; mimeType: OutputFormat }> {
   const inputBlob = new Blob([inputBytes.slice().buffer], { type: inputMime || 'application/octet-stream' });
-  const bitmap = await createImageBitmap(inputBlob);
+  const bitmap = await decodeImage(inputBlob);
   try {
     const crop = computeCropRect(bitmap.width, bitmap.height, options.cropRatio);
     const rotated = options.rotate === 90 || options.rotate === 270;

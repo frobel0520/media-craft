@@ -1,3 +1,5 @@
+import { decodeImage } from './decode-image';
+
 export type WatermarkPosition =
   | 'top-left' | 'top' | 'top-right'
   | 'left' | 'center' | 'right'
@@ -146,7 +148,7 @@ export function drawWatermark(
 }
 
 export async function decodeWatermarkSource(file: File): Promise<ImageBitmap> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const bitmap = await decodeImage(file);
   if (bitmap.width > WATERMARK_MAX_SIDE || bitmap.height > WATERMARK_MAX_SIDE
     || bitmap.width * bitmap.height > WATERMARK_MAX_PIXELS) {
     bitmap.close();

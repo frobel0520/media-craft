@@ -9,11 +9,13 @@ import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { ToolPane } from './components/ToolPane';
 import { VideoWorkbench } from './components/VideoWorkbench';
+import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import { useOfflineReady } from './lib/offline';
+import { isSvgFile, rasterizeSvg } from './lib/rasterize-svg';
 import { currentWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
@@ -586,7 +588,9 @@ export function App() {
       pending.set(task.id, operation);
 
       try {
-        const buffer = await task.file.arrayBuffer();
+        const buffer = opts.mode === 'compress' && isSvgFile(task.file)
+          ? await rasterizeSvg(task.file)
+          : await task.file.arrayBuffer();
         if (pending.get(task.id) === operation) {
           const req: WorkerRequest = {
             type: 'process',
@@ -598,9 +602,9 @@ export function App() {
           };
           worker.postMessage(req, [buffer]);
         }
-      } catch {
+      } catch (failure) {
         if (pending.get(task.id) === operation) {
-          failImageTask(task.id, '無法讀取或送出圖片，請重試');
+          failImageTask(task.id, failure instanceof UnreadableImageError ? failure.message : '無法讀取或送出圖片，請重試');
           operation.finish();
         }
       }

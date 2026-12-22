@@ -1,5 +1,6 @@
 import type { MediaWasmEngine } from './wasm-client';
 import type { FaviconBundle } from '../types';
+import { decodeImage } from './decode-image';
 import { buildManifest, iconSpecs, type FaviconOptions } from './favicon-kit';
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
@@ -21,7 +22,7 @@ export async function renderFaviconBundle(
     throw new Error('圖片尺寸超過 3600 萬像素上限');
   }
 
-  const bitmap = await createImageBitmap(new Blob([buffer], { type: info.mimeType }));
+  const bitmap = await decodeImage(new Blob([buffer], { type: info.mimeType }));
   try {
     if (bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
       throw new Error('圖片尺寸超過 3600 萬像素上限');

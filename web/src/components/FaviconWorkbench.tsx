@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_FAVICON_OPTIONS, buildHtmlSnippet, normalizePath, type FaviconOptions } from '../lib/favicon-kit';
 import { formatBytes } from '../lib/format';
+import { isSvgFile, rasterizeSvg } from '../lib/rasterize-svg';
 import type { FaviconBundle } from '../types';
 import { FilePicker } from './FilePicker';
 
@@ -10,6 +11,7 @@ interface FaviconWorkbenchProps {
 }
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
+const LARGEST_ICON = 512;
 const REGENERATE_DELAY_MS = 300;
 
 const PADDING_CHOICES = [
@@ -68,7 +70,8 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
     setBusy(true);
     setError(null);
     try {
-      const result = await generate(await file.arrayBuffer(), nextOptions);
+      const input = isSvgFile(file) ? await rasterizeSvg(file, LARGEST_ICON) : await file.arrayBuffer();
+      const result = await generate(input, nextOptions);
       if (generation.current === current) setBundle(result);
     } catch (failure) {
       if (generation.current === current) {
@@ -110,8 +113,8 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
           用一張圖片產生網站需要的整組圖示、設定檔與 HTML，可以先看各平台的顯示效果。原圖等比例置中，網頁圖示保留透明。
         </p>
       </section>
-      <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,.ico,.avif"
-        formats="PNG、JPEG、WebP、AVIF、BMP、ICO、GIF" limits="最大 32 MB，建議用 512 × 512 以上的正方形" maxBytes={MAX_FILE_BYTES}
+      <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,image/svg+xml,.ico,.avif,.svg"
+        formats="SVG、PNG、JPEG、WebP、AVIF、BMP、ICO、GIF" limits="最大 32 MB，建議用 SVG，或 512 × 512 以上的正方形圖片" maxBytes={MAX_FILE_BYTES}
         disabled={!wasmReady || (busy && !bundle)} current={source?.name}
         onFiles={([file]) => {
           setSource(file);

@@ -1,4 +1,5 @@
 import { PageSizes, PDFDocument } from 'pdf-lib';
+import { decodeImage } from './decode-image';
 import {
   PDF_IMAGE_MAX_PIXELS, PDF_IMAGE_MAX_SIDE, PDF_IMAGES_TOTAL_PIXELS,
   PDF_MAX_BYTES, PDF_MAX_FILES, type PdfImageSize,
@@ -47,7 +48,7 @@ export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl
       if (totalPixels > PDF_IMAGES_TOTAL_PIXELS) throw new Error('合計不得超過 4,000 萬像素');
 
       const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: mime }), { imageOrientation: 'from-image' });
+      const bitmap = await decodeImage(new Blob([bytes], { type: mime }));
       try {
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext('2d');
