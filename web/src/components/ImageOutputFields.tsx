@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import type { ProcessOptions, SizeMode } from '../types';
+import { NumberField } from './NumberField';
 
 const KB = 1024;
 const DEFAULT_TARGET_BYTES = 500 * KB;
@@ -19,48 +19,6 @@ const COMMON_SIDES = [800, 1280, 1920, 2560];
 /** 指定大小只對能調整品質或尺寸的格式有效。 */
 export function supportsTarget(options: Pick<ProcessOptions, 'outputFormat'>): boolean {
   return !NO_TARGET_FORMATS.includes(options.outputFormat);
-}
-
-interface NumberFieldProps {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suggestions?: readonly number[];
-  hint?: string;
-  onChange: (value: number) => void;
-}
-
-function NumberField({ id, label, value, min, max, suggestions, hint, onChange }: NumberFieldProps) {
-  // 輸入途中可能是空白或超出範圍，離開欄位時才修正。
-  const [text, setText] = useState(String(value));
-  const parsed = text.trim() ? Math.round(Number(text)) : NaN;
-  const usable = parsed >= min && parsed <= max;
-  const commit = () => {
-    const next = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : value;
-    setText(String(next));
-    if (next !== value) onChange(next);
-  };
-  return (
-    <div className="field">
-      <label htmlFor={id} className="field__label">{label}</label>
-      <input id={id} className="field__input" type="number" inputMode="numeric" min={min} max={max} value={text}
-        aria-invalid={!usable} aria-describedby={hint ? `${id}-hint` : undefined} list={suggestions && `${id}-list`}
-        onChange={(event) => {
-          setText(event.target.value);
-          const next = Math.round(Number(event.target.value));
-          if (event.target.value.trim() && next >= min && next <= max) onChange(next);
-        }}
-        onBlur={commit} />
-      {suggestions && (
-        <datalist id={`${id}-list`}>
-          {suggestions.map((side) => <option key={side} value={side} />)}
-        </datalist>
-      )}
-      {hint && <span className="field__hint" id={`${id}-hint`}>{hint}</span>}
-    </div>
-  );
 }
 
 interface ImageOutputFieldsProps {

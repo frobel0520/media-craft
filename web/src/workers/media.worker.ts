@@ -1,9 +1,10 @@
 import { formatOutputFileName, planOutput, type OutputPlan } from '../lib/image-file';
 import { decodeImage } from '../lib/decode-image';
+import { drawPlan } from '../lib/draw-plan';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
 import { encodeToTarget } from '../lib/target-size';
-import type { OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
+import type { CropSelection, OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
 
 let enginePromise: Promise<MediaWasmEngine> | null = null;
 
@@ -50,14 +51,7 @@ function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: numb
     ctx.fillRect(0, 0, width, height);
   }
 
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.translate(width / 2, height / 2);
-  ctx.rotate((options.rotate * Math.PI) / 180);
-  ctx.scale(options.flipH ? -1 : 1, options.flipV ? -1 : 1);
-  const [drawW, drawH] = plan.rotated ? [height, width] : [width, height];
-  const { sx, sy, sw, sh } = plan.crop;
-  ctx.drawImage(bitmap, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+  drawPlan(ctx, bitmap, plan, options);
   return { canvas, ctx };
 }
 
@@ -66,12 +60,13 @@ async function compressAndConvert(
   inputBytes: Uint8Array,
   inputMime: string,
   options: ProcessOptions,
+  crop: CropSelection | null,
 ): Promise<Converted> {
   const { outputFormat: mimeType } = options;
   const inputBlob = new Blob([inputBytes.slice().buffer], { type: inputMime || 'application/octet-stream' });
   const bitmap = await decodeImage(inputBlob);
   try {
-    const plan = planOutput(bitmap.width, bitmap.height, options);
+    const plan = planOutput(bitmap.width, bitmap.height, options, { crop });
     const { width, height } = plan;
 
     if (mimeType === 'image/bmp') {
@@ -181,7 +176,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         return;
       }
 
-      const converted = await compressAndConvert(engine, inputBytes, beforeReport.mimeType, req.options);
+      const converted = await compressAndConvert(engine, inputBytes, beforeReport.mimeType, req.options, req.crop);
       // Verify output has 0 EXIF/metadata via Rust WASM; strip if browser added any ancillary chunk.
       let finalBytes = converted.bytes;
       let afterReport = engine.inspectImage(finalBytes);

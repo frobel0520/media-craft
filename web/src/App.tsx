@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
+import { CropDialog } from './components/CropDialog';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FilePicker } from './components/FilePicker';
 import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
@@ -23,6 +24,7 @@ import { currentWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
   CropRatio,
+  CropSelection,
   FaviconBundle,
   ImageTask,
   OutputFormat,
@@ -43,8 +45,12 @@ const IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
 
 /** 用同樣設定做過的圖片不必重做；檔名含流水號時，位置變了就要重做。 */
-function isUpToDate({ status, processedWith }: ImageTask, options: ProcessOptions, index: number): boolean {
-  return status === 'done' && processedWith?.options === options
+function isUpToDate({ status, processedWith, crop }: ImageTask, options: ProcessOptions, index: number): boolean {
+  if (status !== 'done' || !processedWith) return false;
+  const sameOptions = (Object.keys(options) as Array<keyof ProcessOptions>)
+    .every((key) => processedWith.options[key] === options[key]);
+  return sameOptions
+    && (options.mode !== 'compress' || processedWith.crop === crop)
     && (!options.fileNameTemplate.includes('{index}') || processedWith.index === index);
 }
 
@@ -170,6 +176,7 @@ export function App() {
   const [wasmError, setWasmError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<ImageTask[]>([]);
   const [compareId, setCompareId] = useState<string | null>(null);
+  const [cropId, setCropId] = useState<string | null>(null);
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
@@ -555,6 +562,7 @@ export function App() {
       previewUrl: URL.createObjectURL(file),
       status: 'idle',
       beforeReport: null,
+      crop: null,
       output: null,
       processedWith: null,
       error: null,
@@ -577,7 +585,7 @@ export function App() {
   }, [failImageTask]);
 
   const processTask = useCallback(
-    async (task: ImageTask, opts: ProcessOptions, index?: number) => {
+    async (task: ImageTask, opts: ProcessOptions, index: number) => {
       const worker = workerRef.current;
       if (!worker || !wasmReady) return;
       const pending = pendingImageTasks.current;
@@ -595,7 +603,7 @@ export function App() {
       const operation = {
         requestId,
         done,
-        processedWith: { options: opts, index },
+        processedWith: { options: opts, crop: task.crop, index },
         finish() {
           pending.delete(task.id);
           resolveDone();
@@ -606,7 +614,7 @@ export function App() {
       try {
         const buffer = opts.mode === 'compress' && isSvgFile(task.file)
           ? await rasterizeSvg(task.file, ({ width, height }) => {
-            const plan = planOutput(width, height, opts, true);
+            const plan = planOutput(width, height, opts, { crop: task.crop, enlarge: true });
             return plan.width / (plan.rotated ? plan.crop.sh : plan.crop.sw);
           })
           : await task.file.arrayBuffer();
@@ -617,6 +625,7 @@ export function App() {
             fileName: task.file.name,
             buffer,
             options: supportsTarget(opts) ? opts : { ...opts, targetBytes: null },
+            crop: task.crop,
             index,
           };
           worker.postMessage(req, [buffer]);
@@ -664,6 +673,11 @@ export function App() {
       return prev.filter((t) => t.id !== id);
     });
     setCompareId((curr) => (curr === id ? null : curr));
+  }, []);
+
+  const applyCrop = useCallback((ids: readonly string[], crop: CropSelection | null) => {
+    setTasks((prev) => prev.map((task) => (ids.includes(task.id) ? { ...task, crop } : task)));
+    setCropId(null);
   }, []);
 
   const clearAll = useCallback(() => {
@@ -735,6 +749,10 @@ export function App() {
     () => tasks.find((t) => t.id === compareId && t.output !== null) ?? null,
     [tasks, compareId],
   );
+
+  const cropTask = tasks.find((t) => t.id === cropId) ?? null;
+  const sameSizeIds = tasks.filter(({ id, beforeReport: report }) => id !== cropId && report?.width && report.height
+    && report.width === cropTask?.beforeReport?.width && report.height === cropTask.beforeReport.height).map(({ id }) => id);
 
   const waitingCount = tasks.filter((task, i) => !isUpToDate(task, options, i + 1)).length;
 
@@ -821,7 +839,7 @@ export function App() {
 
             <div className="field">
               <label htmlFor="crop-ratio" className="field__label">
-                裁切比例（從中央裁切）
+                整批裁切比例（從中央裁切）
               </label>
               <select
                 id="crop-ratio"
@@ -838,6 +856,7 @@ export function App() {
                 <option value="3:2">3:2（經典單眼相片）</option>
                 <option value="9:16">9:16（直式短影音封面）</option>
               </select>
+              <span className="field__hint">想自己選範圍，按圖片旁的「裁切」</span>
             </div>
 
             <div className="field">
@@ -1010,8 +1029,9 @@ export function App() {
           )}
 
           <ul className="task-list">
-            {tasks.map((task) => {
+            {tasks.map((task, i) => {
               const report = task.beforeReport;
+              const outdated = task.status === 'done' && !isUpToDate(task, options, i + 1);
               const savings = task.output
                 ? formatSavings(task.file.size, task.output.byteLength)
                 : null;
@@ -1052,6 +1072,8 @@ export function App() {
                           {!isSvgFile(task.file) && `（${savings.label}）`}
                         </span>
                       )}
+                      {task.crop && options.mode === 'compress' && <span className="badge badge--info">自選裁切範圍</span>}
+                      {outdated && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
                       {task.output?.target && (
                         <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
                           {describeTarget(task.output.target)}
@@ -1067,31 +1089,45 @@ export function App() {
                   </div>
 
                   <div className="task-card__actions">
-                    {task.status === 'done' && task.output ? (
+                    {options.mode === 'compress' && (
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        disabled={task.status === 'processing'}
+                        aria-label={`裁切 ${task.file.name}`}
+                        onClick={() => setCropId(task.id)}
+                      >
+                        裁切
+                      </button>
+                    )}
+                    {task.status === 'done' && task.output && (
                       <>
+                        {!outdated && (
+                          <button
+                            type="button"
+                            className="btn btn--secondary"
+                            onClick={() => setCompareId(task.id)}
+                          >
+                            比較
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="btn btn--secondary"
-                          onClick={() => setCompareId(task.id)}
-                        >
-                          比較
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--primary"
+                          className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}
                           onClick={() => downloadSingle(task)}
                         >
                           下載
                         </button>
                       </>
-                    ) : (
+                    )}
+                    {(task.status !== 'done' || outdated) && (
                       <button
                         type="button"
-                        className="btn btn--secondary"
+                        className={`btn ${outdated ? 'btn--primary' : 'btn--secondary'}`}
                         disabled={!wasmReady || task.status === 'processing'}
-                        onClick={() => void processTask(task, options)}
+                        onClick={() => void processTask(task, options, i + 1)}
                       >
-                        {task.status === 'processing' ? '處理中…' : '處理'}
+                        {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : '處理'}
                       </button>
                     )}
                     <button
@@ -1275,6 +1311,16 @@ export function App() {
           task={compareTask}
           onClose={() => setCompareId(null)}
           onDownload={downloadSingle}
+        />
+      )}
+      {cropTask && (
+        <CropDialog
+          key={cropTask.id}
+          task={cropTask}
+          options={options}
+          sameSizeCount={sameSizeIds.length}
+          onApply={(crop, toSameSize) => applyCrop(toSameSize ? [cropTask.id, ...sameSizeIds] : [cropTask.id], crop)}
+          onClose={() => setCropId(null)}
         />
       )}
     </div>

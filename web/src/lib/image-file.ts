@@ -1,4 +1,5 @@
-import type { CropRatio, ProcessOptions } from '../types';
+import type { CropRatio, CropSelection, ProcessOptions } from '../types';
+import { fromSelection, getCropPreset, reshapeBox, roundBox } from './crop-box';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(file.name);
@@ -68,12 +69,34 @@ function sizeScale(width: number, height: number, { sizeMode, sizeValue }: PlanO
   }
 }
 
-/** 依裁切、旋轉與尺寸設定算出輸出大小。點陣圖放大只會變模糊，所以預設不放大；向量圖才需要。 */
-export function planOutput(srcWidth: number, srcHeight: number, options: PlanOptions, enlarge = false): OutputPlan {
-  const crop = computeCropRect(srcWidth, srcHeight, options.cropRatio);
+function selectionRect(selection: CropSelection, width: number, height: number): CropRect {
+  const image = { width, height };
+  let box = fromSelection(selection, image);
+  const { output } = getCropPreset(selection.preset);
+  // 固定輸出尺寸時，範圍的比例要完全相同，人像才不會變形。
+  if (output) box = reshapeBox(box, output.width / output.height, image);
+  const { x, y, width: sw, height: sh } = roundBox(box, image);
+  return { sx: x, sy: y, sw, sh };
+}
+
+interface PlanExtras {
+  crop?: CropSelection | null;
+  /** 點陣圖放大只會變模糊，所以預設不放大；向量圖才需要。 */
+  enlarge?: boolean;
+}
+
+/** 依裁切、旋轉與尺寸設定算出輸出大小。自己選的範圍優先於整批的裁切比例。 */
+export function planOutput(
+  srcWidth: number, srcHeight: number, options: PlanOptions, { crop: selection = null, enlarge = false }: PlanExtras = {},
+): OutputPlan {
+  const crop = selection
+    ? selectionRect(selection, srcWidth, srcHeight)
+    : computeCropRect(srcWidth, srcHeight, options.cropRatio);
+  const fixed = selection && getCropPreset(selection.preset).output;
+  const upright = fixed ?? { width: crop.sw, height: crop.sh };
   const rotated = options.rotate === 90 || options.rotate === 270;
-  const [width, height] = rotated ? [crop.sh, crop.sw] : [crop.sw, crop.sh];
-  let scale = sizeScale(width, height, options);
+  const [width, height] = rotated ? [upright.height, upright.width] : [upright.width, upright.height];
+  let scale = fixed ? 1 : sizeScale(width, height, options);
   if (!enlarge) scale = Math.min(1, scale);
   if (options.outputFormat === 'image/x-icon') scale = Math.min(scale, ICO_MAX_SIDE / Math.max(width, height));
   return {

@@ -13,7 +13,21 @@ export type ProcessMode = 'compress' | 'lossless-strip';
 export type RotationDeg = 0 | 90 | 180 | 270;
 /** 縮小圖片的方式；original 是維持原尺寸。 */
 export type SizeMode = 'original' | 'longest' | 'width' | 'height' | 'percent';
+/** 整批套用的置中裁切。 */
 export type CropRatio = 'original' | '1:1' | '4:3' | '16:9' | '3:2' | '9:16';
+/** 單張裁切時可以固定的比例與證件照尺寸。 */
+export type CropPresetId =
+  | 'free' | 'source' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3' | '16:9' | '9:16'
+  | 'id-2in' | 'id-1in' | 'id-us';
+
+/** 自己選的裁切範圍，位置與寬高都是占原圖的比例（0..1）。 */
+export interface CropSelection {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  preset: CropPresetId;
+}
 
 export interface InspectReport {
   format: 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'svg' | 'ico' | 'unknown';
@@ -77,16 +91,26 @@ export interface ImageTask {
   previewUrl: string;
   status: 'idle' | 'processing' | 'done' | 'error';
   beforeReport: InspectReport | null;
+  /** 有值時取代整批設定的裁切比例。 */
+  crop: CropSelection | null;
   output: ProcessedOutput | null;
   /** 產生 output 時用的設定；和目前設定相同就不必重做。 */
-  processedWith: { options: ProcessOptions; index?: number } | null;
+  processedWith: { options: ProcessOptions; crop: CropSelection | null; index: number } | null;
   error: string | null;
 }
 
 export type WorkerRequest =
   | { type: 'init'; wasmUrl: string }
   | { type: 'inspect'; id: string; buffer: ArrayBuffer }
-  | { type: 'process'; id: string; fileName: string; buffer: ArrayBuffer; options: ProcessOptions; index?: number }
+  | {
+      type: 'process';
+      id: string;
+      fileName: string;
+      buffer: ArrayBuffer;
+      options: ProcessOptions;
+      crop: CropSelection | null;
+      index: number;
+    }
   | { type: 'zip'; id: string; files: Array<{ name: string; buffer: ArrayBuffer }> }
   | { type: 'encode-wav'; id: string; pcmBuffer: ArrayBuffer; sampleRate: number; channels: number }
   | { type: 'favicon-bundle'; id: string; buffer: ArrayBuffer; options: FaviconOptions }
