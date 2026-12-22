@@ -14,6 +14,7 @@ const report: InspectReport = {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s failure', async (failure) => {
@@ -153,13 +154,48 @@ it.each([
   expect(attempts).toBe(2);
 });
 
+class IdleWorker extends EventTarget {
+  onmessage = null;
+  postMessage(): void {}
+  terminate(): void {}
+}
+
 it('links to the third-party license page from the footer', () => {
-  class IdleWorker extends EventTarget {
-    onmessage = null;
-    postMessage(): void {}
-    terminate(): void {}
-  }
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
   expect(screen.getByRole('link', { name: '第三方授權聲明' }).getAttribute('href')).toMatch(/licenses\/index\.html$/);
+});
+
+it('finds a tool by keyword, opens it with Enter and restores the full list', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  const search = screen.getByRole('searchbox', { name: '搜尋工具' });
+  fireEvent.change(search, { target: { value: 'mp3' } });
+  expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
+  fireEvent.submit(search.closest('form')!);
+  expect(screen.getByRole('heading', { name: '音訊片段剪輯' })).toBeTruthy();
+  expect(window.location.hash).toBe('#audio');
+  expect(screen.getByRole('button', { name: 'PDF 工具' })).toBeTruthy();
+
+  fireEvent.change(search, { target: { value: '沒有這個' } });
+  expect(screen.getByText('找不到符合的工具')).toBeTruthy();
+});
+
+it('opens the tool named in the address and follows back navigation', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  window.history.replaceState(null, '', '/#svg');
+  render(<App />);
+  expect(screen.getByRole('heading', { name: 'SVG 安全清理與最佳化' })).toBeTruthy();
+  window.history.replaceState(null, '', '/');
+  fireEvent(window, new HashChangeEvent('hashchange'));
+  expect(screen.queryByRole('heading', { name: 'SVG 安全清理與最佳化' })).toBeNull();
+});
+
+it('shows every tool after the sidebar is collapsed with a search still typed', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜尋工具' }), { target: { value: 'pdf' } });
+  fireEvent.click(screen.getByRole('button', { name: '收合側邊欄' }));
+  expect(screen.getByRole('button', { name: '圖片去背' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '展開側邊欄' }));
 });

@@ -39,6 +39,8 @@
 - **上方欄（Top Application Bar，單層 `56px`）**：半透明毛玻璃背景（`backdrop-filter: saturate(180%) blur(16px)`），左側為側邊欄切換鈕＋多彩科技光圈 Icon＋`media-craft / 模組名`；右側為 WASM 零上傳狀態膠囊＋`系統 / 淺色 / 深色` 三段式主題切換（預設跟隨系統）。
 - **左側導覽欄（Collapsible Sidebar）**：
   - 桌面版（`>= 960px`）：支援展開（`232px`，圖示＋名稱＋狀態）與收合窄軌（`72px`，Canva / Photoshop 風格純圖示＋tooltip）一鍵切換，狀態持久化於 `localStorage`。
+  - 工具分為「圖片／影音／文件」三組，上方可用名稱或關鍵字搜尋，按 Enter 開啟第一個結果。清單與關鍵字集中在 `web/src/lib/modules.ts`，新增工具只改這裡。
+  - 每個工具有自己的網址（例如 `/#gif`），可加書籤或分享，上一頁會回到前一個工具。
   - 行動版（`< 960px`）：自動轉為滑出式抽屜（Drawer + 半透明遮罩 + `Escape` 關閉），確保 `375px` 零水平溢位。
 - **模式切換（Segmented Control）**：iOS 分段控制器槽底（`--surface-subtle`）配純白懸浮選中卡（`--surface` + 微陰影 + 主色指示）。
 - **拖放區（Dropzone）**：柔和虛線框、清楚單一步驟引導，拖入時切換為主色淡底高亮。
