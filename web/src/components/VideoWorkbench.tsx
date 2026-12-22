@@ -32,8 +32,16 @@ import {
 } from '../lib/video-runner';
 import type { OutputFormat } from '../types';
 import { FilePicker } from './FilePicker';
+import { useEntryMode } from './ToolPane';
 
 type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
+
+const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
+  { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式、剪片段與變速' },
+  { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
+  { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
+  { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
+];
 type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
 
 interface VideoWorkbenchProps {
@@ -107,6 +115,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoRunResult | null>(null);
+
+  function openMode(next: VideoMode) {
+    setMode(next);
+    setError(null);
+  }
+
+  useEntryMode(MODES, busy, openMode);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
@@ -336,24 +351,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
       <section className="panel controls" aria-label="影片處理設定">
         <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="影片處理模式">
-          {(
-            [
-              { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式、剪片段與變速' },
-              { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
-              { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
-              { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
-            ] as Array<{ id: VideoMode; title: string; desc: string }>
-          ).map((item) => (
+          {MODES.map((item) => (
             <button
               key={item.id}
               type="button"
               role="radio"
               aria-checked={mode === item.id}
               className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => {
-                setMode(item.id);
-                setError(null);
-              }}
+              onClick={() => openMode(item.id)}
             >
               <strong>{item.title}</strong>
               <span>{item.desc}</span>

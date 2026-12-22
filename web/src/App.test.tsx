@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { InspectReport, WorkerRequest, WorkerResponse } from './types';
@@ -10,6 +10,8 @@ const report: InspectReport = {
   hasPrivacyRisk: false, metadataBytes: 0, cameraMake: null, cameraModel: null,
   software: null, dateTime: null, tagsFound: [],
 };
+
+const openImageTool = () => window.history.replaceState(null, '', '/#image');
 
 afterEach(() => {
   cleanup();
@@ -55,6 +57,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
   }
 
   vi.stubGlobal('Worker', TestWorker);
+  openImageTool();
   const { container } = render(<App />);
   const filePicker = container.querySelector('#file-picker')!;
   const files = ['first.png', 'second.png'].map((name) => {
@@ -177,6 +180,7 @@ it('switches the output to JPEG when the browser cannot write WebP', async () =>
     terminate(): void {}
   }
   vi.stubGlobal('Worker', LimitedWorker);
+  openImageTool();
   render(<App />);
 
   expect(await screen.findByText('這個瀏覽器無法輸出 WebP、AVIF')).toBeTruthy();
@@ -200,7 +204,7 @@ it('links to the third-party license page from the footer', () => {
 it('finds a tool by keyword, opens it with Enter and restores the full list', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  const search = screen.getByRole('searchbox', { name: '搜尋工具' });
+  const search = screen.getByRole('searchbox', { name: '搜尋功能' });
   fireEvent.change(search, { target: { value: 'mp3' } });
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
   fireEvent.submit(search.closest('form')!);
@@ -209,7 +213,7 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   expect(screen.getByRole('button', { name: 'PDF 工具' })).toBeTruthy();
 
   fireEvent.change(search, { target: { value: '沒有這個' } });
-  expect(screen.getByText('找不到符合的工具')).toBeTruthy();
+  expect(screen.getByText('找不到符合的功能，換個說法試試')).toBeTruthy();
 });
 
 it('opens the tool named in the address and follows back navigation', () => {
@@ -225,7 +229,7 @@ it('opens the tool named in the address and follows back navigation', () => {
 it('shows every tool after the sidebar is collapsed with a search still typed', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  fireEvent.change(screen.getByRole('searchbox', { name: '搜尋工具' }), { target: { value: 'pdf' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜尋功能' }), { target: { value: 'pdf' } });
   fireEvent.click(screen.getByRole('button', { name: '收合側邊欄' }));
   expect(screen.getByRole('button', { name: '圖片去背' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '展開側邊欄' }));
@@ -259,4 +263,67 @@ it('returns the focus to the menu button when the mobile tool list closes', () =
   item.focus();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '開啟工具列表' }));
+});
+
+const home = () => screen.getByRole('heading', { name: '想做什麼？' }).closest<HTMLElement>('.tool')!;
+
+it('starts from the list of features and returns to it from the logo', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  expect(document.title).toBe('media-craft · 本地多媒體工作台');
+  fireEvent.click(within(home()).getAllByRole('link', { name: /^PDF 轉圖片/ })[0]);
+  expect(window.location.hash).toBe('#pdf/export');
+  expect(screen.getByRole('radio', { name: /^PDF 轉圖片/ }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  expect(window.location.hash).toBe('');
+  expect(home().hidden).toBe(false);
+});
+
+it('offers what a chosen file can do and hands the file to the right mode once', async () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  const photo = new File(['x'], 'trip.jpg', { type: 'image/jpeg' });
+  fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [photo] } });
+  expect(within(home()).getByText('可以對這個檔案做的事')).toBeTruthy();
+  expect(within(home()).queryByRole('link', { name: /^合併 PDF/ })).toBeNull();
+  fireEvent.click(within(home()).getByRole('link', { name: /^圖片轉 PDF/ }));
+
+  expect(screen.getByRole('radio', { name: /^圖片轉 PDF/ }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
+  // 換模式再換回來，不會重複加入。
+  fireEvent.click(screen.getByRole('radio', { name: /^合併 PDF/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /^圖片轉 PDF/ }));
+  expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  expect(within(home()).queryByText('可以對這個檔案做的事')).toBeNull();
+});
+
+it('explains when the chosen files cannot be handled together', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.pdf', { type: 'application/pdf' })];
+  fireEvent.drop(window, { dataTransfer: { types: ['Files'], files } });
+  expect(within(home()).getByText(/沒有功能可以同時處理/)).toBeTruthy();
+  fireEvent.click(within(home()).getByRole('button', { name: '看全部功能' }));
+  expect(within(home()).getByRole('heading', { name: '網站素材' })).toBeTruthy();
+});
+
+it('says where to do it when several features share one screen', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  fireEvent.click(within(home()).getByRole('link', { name: /^調整圖片尺寸/ }));
+  expect(screen.getByText(/^調整圖片尺寸：在「輸出尺寸」/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '圖片壓縮與轉檔' }));
+  expect(screen.queryByText(/^調整圖片尺寸：/)).toBeNull();
+});
+
+it('searches by what the user wants to do and opens the first match', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  const search = within(home()).getByRole('searchbox');
+  fireEvent.change(search, { target: { value: '照片去gps' } });
+  fireEvent.submit(search.closest('form')!);
+  expect(window.location.hash).toBe('#image/lossless-strip');
+  expect(screen.getByRole('radio', { name: /^只清除隱私資訊/ }).getAttribute('aria-checked')).toBe('true');
 });

@@ -4,6 +4,7 @@ import { CollageWorkbench } from './components/CollageWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { CropDialog } from './components/CropDialog';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
+import { FeatureHome } from './components/FeatureHome';
 import { FilePicker } from './components/FilePicker';
 import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
@@ -11,12 +12,14 @@ import { GifMaker } from './components/GifMaker';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
-import { ToolPane } from './components/ToolPane';
+import { ModuleIcon } from './components/ModuleIcon';
+import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
-import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
+import { searchFeatures } from './lib/features';
+import { MODULES, MODULE_GROUPS, hashOf, placeFromHash, type ModuleId, type Place } from './lib/modules';
 import { formatName } from './lib/image-encoders';
 import { formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { describeTags } from './lib/metadata-labels';
@@ -57,95 +60,6 @@ function isUpToDate({ status, processedWith, crop }: ImageTask, options: Process
     && (!options.fileNameTemplate.includes('{index}') || processedWith.index === index);
 }
 
-function ModuleIcon({ id }: { id: ModuleId }) {
-  switch (id) {
-    case 'image':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="3" />
-          <circle cx="8.5" cy="9.5" r="1.5" />
-          <path d="m21 15-4.5-4.5L9 18" />
-        </svg>
-      );
-    case 'cutout':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="4" strokeDasharray="4 2" />
-          <circle cx="12" cy="12" r="5" />
-        </svg>
-      );
-    case 'retouch':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m3 21 4-1 13-13a2.1 2.1 0 0 0-3-3L4 17zM14 7l3 3M3 21h8" />
-        </svg>
-      );
-    case 'video':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2.5" y="5" width="14" height="14" rx="2.5" />
-          <path d="m16.5 10 5-3v10l-5-3v-4Z" />
-        </svg>
-      );
-    case 'svg':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3 4 9l8 6 8-6-8-6Z" />
-          <path d="m4 15 8 6 8-6" />
-        </svg>
-      );
-    case 'watermark':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="3" />
-          <path d="M8 15h8M12 8v7" />
-        </svg>
-      );
-    case 'collage':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="3" />
-          <path d="M11 3v18M11 13h10" />
-        </svg>
-      );
-    case 'favicon':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="4" y="4" width="7" height="7" rx="1.5" />
-          <rect x="13" y="4" width="7" height="7" rx="1.5" />
-          <rect x="4" y="13" width="7" height="7" rx="1.5" />
-          <rect x="13" y="13" width="7" height="7" rx="1.5" />
-        </svg>
-      );
-    case 'gif':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="3" />
-          <path d="m10 9 5 3-5 3V9Z" />
-        </svg>
-      );
-    case 'gif-maker':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="8" width="13" height="12" rx="2.5" />
-          <path d="M7 4.5h11A2.5 2.5 0 0 1 20.5 7v9M8 11.5l4 2.5-4 2.5v-5Z" />
-        </svg>
-      );
-    case 'pdf':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" />
-        </svg>
-      );
-    case 'audio':
-      return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 12v2M8 8v8M12 5v14M16 9v6M20 11v2" />
-        </svg>
-      );
-  }
-}
-
 const WASM_URL = currentWasmUrl();
 
 type ThemePreference = 'system' | 'light' | 'dark';
@@ -180,10 +94,15 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export function App() {
-  const [activeModule, setActiveModule] = useState<ModuleId>(() => moduleFromHash(window.location.hash) ?? 'image');
+  const [initialPlace] = useState(() => placeFromHash(window.location.hash));
+  /** null 是首頁。 */
+  const [activeModule, setActiveModule] = useState<ModuleId | null>(initialPlace?.tool ?? null);
   // 用過的工具留在頁面上，切回來時檔案、設定與結果都還在。
-  const [openedModules, setOpenedModules] = useState<readonly ModuleId[]>([activeModule]);
-  if (!openedModules.includes(activeModule)) setOpenedModules([...openedModules, activeModule]);
+  const [openedModules, setOpenedModules] = useState<readonly ModuleId[]>([]);
+  if (activeModule && !openedModules.includes(activeModule)) setOpenedModules([...openedModules, activeModule]);
+  const [entries, setEntries] = useState<Partial<Record<ModuleId, ToolEntry>>>(
+    () => (initialPlace ? { [initialPlace.tool]: { mode: initialPlace.mode } } : {}),
+  );
   const [theme, setTheme] = useState<ThemePreference>(getInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -199,7 +118,7 @@ export function App() {
   const [zipError, setZipError] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const [options, setOptions] = useState<ProcessOptions>({
-    mode: 'compress',
+    mode: initialPlace?.mode === 'lossless-strip' ? 'lossless-strip' : 'compress',
     outputFormat: 'image/webp',
     quality: 82,
     targetBytes: null,
@@ -267,27 +186,37 @@ export function App() {
     }
   }, [sidebarCollapsed]);
 
-  useEffect(() => {
-    const followHash = () => setActiveModule(moduleFromHash(window.location.hash) ?? 'image');
-    window.addEventListener('hashchange', followHash);
-    return () => window.removeEventListener('hashchange', followHash);
-  }, []);
-
-  useEffect(() => {
-    const label = MODULES.find((mod) => mod.id === activeModule)?.label;
-    document.title = activeModule === 'image' ? 'media-craft · 本地多媒體工作台' : `${label} · media-craft`;
-    document.documentElement.scrollTop = 0;
-  }, [activeModule]);
-
-  const openModule = useCallback((id: ModuleId) => {
-    setActiveModule(id);
+  /** 換到指定的工具與模式，並交給它已經選好的檔案；沒有指定就回首頁。 */
+  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint'>) | null, files?: File[]) => {
+    setActiveModule(place?.tool ?? null);
     setMobileNavOpen(false);
     setToolQuery('');
-    if (moduleFromHash(window.location.hash) !== id) window.location.hash = id;
+    if (!place) return;
+    setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, files } }));
+    if (place.mode === 'compress' || place.mode === 'lossless-strip') setOptions((previous) => ({ ...previous, mode: place.mode as ProcessMode }));
   }, []);
 
+  useEffect(() => {
+    const followHash = () => show(placeFromHash(window.location.hash));
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, [show]);
+
+  const activeLabel = MODULES.find(({ id }) => id === activeModule)?.label;
+  useEffect(() => {
+    document.title = activeLabel ? `${activeLabel} · media-craft` : 'media-craft · 本地多媒體工作台';
+    document.documentElement.scrollTop = 0;
+  }, [activeLabel]);
+
+  const open = useCallback((place: Parameters<typeof show>[0], files?: File[]) => {
+    show(place, files);
+    const hash = place ? hashOf(place) : '';
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
+  }, [show]);
+
   // 桌面收合時看不到搜尋框，不套用還沒清掉的關鍵字，避免工具莫名消失。
-  const visibleGroups = filterModuleGroups(sidebarCollapsed && !mobileNavOpen ? '' : toolQuery);
+  const searching = toolQuery.trim() !== '' && !(sidebarCollapsed && !mobileNavOpen);
+  const found = searching ? searchFeatures(toolQuery) : [];
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -1207,7 +1136,12 @@ export function App() {
               </svg>
             </button>
 
-            <div className="brand">
+            <a className="brand" href={import.meta.env.BASE_URL} aria-label={activeLabel ? `media-craft，回到全部功能（目前是${activeLabel}）` : 'media-craft'}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                open(null);
+              }}>
               <img
                 src={`${import.meta.env.BASE_URL}favicon.svg`}
                 alt=""
@@ -1216,11 +1150,9 @@ export function App() {
                 className="brand__icon"
               />
               <span className="brand__name">media-craft</span>
-              <span className="brand__sep" aria-hidden="true">/</span>
-              <span className="brand__module">
-                {MODULES.find((mod) => mod.id === activeModule)?.label}
-              </span>
-            </div>
+              {activeLabel && <span className="brand__sep" aria-hidden="true">/</span>}
+              {activeLabel && <span className="brand__module">{activeLabel}</span>}
+            </a>
           </div>
 
           <div className="topbar__right">
@@ -1256,44 +1188,61 @@ export function App() {
             role="search"
             onSubmit={(event) => {
               event.preventDefault();
-              const first = visibleGroups[0]?.modules[0];
-              if (first) openModule(first.id);
+              if (found[0]) open(found[0]);
             }}
           >
             <input
               type="search"
               className="field__input"
-              placeholder="搜尋工具"
-              aria-label="搜尋工具"
+              placeholder="搜尋功能"
+              aria-label="搜尋功能"
               value={toolQuery}
               onChange={(event) => setToolQuery(event.target.value)}
             />
           </form>
 
-          {visibleGroups.map((group) => (
-            <div key={group.title} className="sidebar__section" role="group" aria-label={group.title}>
-              <div className="sidebar__label">{group.title}</div>
-              {group.modules.map((mod) => (
-                <button
-                  key={mod.id}
-                  type="button"
-                  className={`sidebar-item ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
-                  aria-current={activeModule === mod.id ? 'page' : undefined}
-                  title={mod.label}
-                  onClick={() => openModule(mod.id)}
-                >
-                  <span className="sidebar-item__icon">
-                    <ModuleIcon id={mod.id} />
-                  </span>
-                  <span className="sidebar-item__text">{mod.label}</span>
+          {searching ? (
+            <div className="sidebar__section" role="group" aria-label="搜尋結果">
+              {found.map((feature) => (
+                <button key={feature.title} type="button" className="sidebar-item" onClick={() => open(feature)}>
+                  <span className="sidebar-item__icon"><ModuleIcon id={feature.tool} /></span>
+                  <span className="sidebar-item__text">{feature.title}</span>
                 </button>
               ))}
+              {found.length === 0 && <p className="sidebar__empty" role="status">找不到符合的功能，換個說法試試</p>}
             </div>
-          ))}
-          {visibleGroups.length === 0 && (
-            <p className="sidebar__empty" role="status">
-              找不到符合的工具
-            </p>
+          ) : (
+            <>
+              <button type="button" className={`sidebar-item ${activeModule ? '' : 'sidebar-item--active'}`} title="全部功能"
+                aria-current={activeModule ? undefined : 'page'} onClick={() => open(null)}>
+                <span className="sidebar-item__icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m3 11 9-8 9 8M5.5 9v11h13V9" />
+                  </svg>
+                </span>
+                <span className="sidebar-item__text">全部功能</span>
+              </button>
+              {MODULE_GROUPS.map((group) => (
+                <div key={group.title} className="sidebar__section" role="group" aria-label={group.title}>
+                  <div className="sidebar__label">{group.title}</div>
+                  {group.modules.map((mod) => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      className={`sidebar-item ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
+                      aria-current={activeModule === mod.id ? 'page' : undefined}
+                      title={mod.label}
+                      onClick={() => open({ tool: mod.id })}
+                    >
+                      <span className="sidebar-item__icon">
+                        <ModuleIcon id={mod.id} />
+                      </span>
+                      <span className="sidebar-item__text">{mod.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </>
           )}
 
           <div className="sidebar__foot">
@@ -1314,8 +1263,12 @@ export function App() {
                 {wasmError}
               </div>
             )}
+            <ToolPane active={activeModule === null}>
+              <FeatureHome onOpen={open} />
+            </ToolPane>
             {MODULES.filter(({ id }) => openedModules.includes(id)).map(({ id }) => (
-              <ToolPane key={id} active={id === activeModule}>
+              <ToolPane key={id} active={id === activeModule} entry={entries[id]}>
+                {entries[id]?.hint && <p className="tool-hint">{entries[id].hint}</p>}
                 {id === 'image' ? imageWorkbench : tools[id]}
               </ToolPane>
             ))}

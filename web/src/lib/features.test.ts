@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { FEATURES, featureGroups, featuresFor, searchFeatures } from './features';
+import { MODULES } from './modules';
+
+const find = (query: string) => searchFeatures(query).map(({ title }) => title);
+const first = (query: string) => find(query)[0];
+const file = (name: string, type = '') => new File(['x'], name, { type });
+const suggest = (...names: string[]) => featuresFor(names.map((name) => file(name))).map(({ title }) => title);
+
+describe('feature list', () => {
+  it('covers every tool and gives each feature its own name', () => {
+    expect(new Set(FEATURES.map(({ tool }) => tool))).toEqual(new Set(MODULES.map(({ id }) => id)));
+    expect(new Set(FEATURES.map(({ title }) => title)).size).toBe(FEATURES.length);
+  });
+
+  it('lists conversions under both kinds of file', () => {
+    const titles = Object.fromEntries(featureGroups.map(({ title, features }) => [title, features.map((feature) => feature.title)]));
+    expect(titles['圖片']).toEqual(expect.arrayContaining(['圖片轉 PDF', '圖片合成 GIF']));
+    expect(titles.PDF).toContain('圖片轉 PDF');
+    expect(titles['音訊']).toContain('取出影片的聲音');
+    expect(titles['影片與 GIF']).toEqual(expect.arrayContaining(['取出影片的聲音', '圖片合成 GIF', '影片轉 GIF']));
+  });
+});
+
+describe('searchFeatures', () => {
+  it('lists everything when nothing is typed', () => expect(find('  ')).toHaveLength(FEATURES.length));
+
+  it.each([
+    ['去背', '圖片去背'],
+    ['照片去背景', '圖片去背'],
+    ['合併pdf', '合併 PDF'],
+    ['PDF 合併', '合併 PDF'],
+    ['ｐｄｆ轉jpg', 'PDF 轉圖片'],
+    ['pdf分割', '擷取 PDF 頁面'],
+    ['照片轉pdf', '圖片轉 PDF'],
+    ['mp4轉gif', '影片轉 GIF'],
+    ['把影片變成gif', '影片轉 GIF'],
+    ['影片剪輯', '剪影片與變速'],
+    ['影片轉mp3', '取出影片的聲音'],
+    ['裁切照片', '裁切與旋轉圖片'],
+    ['證件照', '裁切與旋轉圖片'],
+    ['GPS', '清除照片隱私資訊'],
+    ['照片太大', '壓縮圖片'],
+    ['移除路人', '移除雜物與修圖'],
+    ['長截圖', '截圖接成長圖'],
+    ['對話截圖合併', '截圖接成長圖'],
+    ['前後對照', '拼貼與並排'],
+    ['logo', '加浮水印'],
+    ['鈴聲', '剪輯音訊'],
+    ['favicon', '產生網站圖示'],
+  ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
+
+  it('offers both meanings of an unclear phrase', () => {
+    expect(find('縮小圖片')).toEqual(expect.arrayContaining(['壓縮圖片', '調整圖片尺寸']));
+  });
+
+  it('keeps fuzzy results short and gives none for unrelated words', () => {
+    expect(find('照片去背景').length).toBeLessThanOrEqual(4);
+    expect(find('不存在的工具')).toEqual([]);
+    expect(find('試算表')).toEqual([]);
+    expect(find('xyz')).toEqual([]);
+  });
+});
+
+describe('featuresFor', () => {
+  it('offers only what every chosen file can do', () => {
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
+    expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
+    expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
+    expect(suggest('a.jpg', 'b.pdf')).toEqual([]);
+  });
+});

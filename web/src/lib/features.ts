@@ -1,0 +1,139 @@
+import { matchesAccept } from './file-accept';
+import { MODULE_GROUPS, type GroupTitle, type Place } from './modules';
+import { VIDEO_INPUT_ACCEPT } from './video-compress';
+
+/** 使用者想做的一件事。一個工具通常能做好幾件，所以和工具分開列。 */
+export interface Feature extends Place {
+  /** 用使用者會說的話，動詞開頭。 */
+  title: string;
+  desc: string;
+  /** 跨類型的功能兩邊都列，例如圖片轉 PDF。 */
+  groups: readonly GroupTitle[];
+  accept: string;
+  /** 幾個功能共用同一個畫面時，說明這件事在哪裡做。 */
+  hint?: string;
+  /** 使用者可能會輸入、但標題與說明裡沒有的說法。 */
+  keywords: string;
+}
+
+const PHOTO = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
+const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/vnd.microsoft.icon`;
+const SVG = '.svg,image/svg+xml';
+const GIF = '.gif,image/gif';
+const AUDIO = 'audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac';
+const PDF = '.pdf,application/pdf';
+
+export const FEATURES: readonly Feature[] = [
+  { title: '壓縮圖片', desc: '縮小檔案，可指定 KB 上限', tool: 'image', mode: 'compress', groups: ['圖片'], accept: STILL,
+    hint: '壓縮圖片：在「壓縮方式」選品質，或指定每張的 KB 上限。',
+    keywords: '照片 相片 變小 太大 容量 檔案大小 瘦身 批次 compress photo' },
+  { title: '圖片轉檔', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', groups: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
+    hint: '圖片轉檔：在「輸出格式」選要轉成的格式。',
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg convert format' },
+  { title: '調整圖片尺寸', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', groups: ['圖片'], accept: `${STILL},${SVG}`,
+    hint: '調整圖片尺寸：在「輸出尺寸」選最長邊、寬、高或百分比。',
+    keywords: '照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize' },
+  { title: '裁切與旋轉圖片', desc: '自由裁切、常用比例、證件照', tool: 'image', mode: 'compress', groups: ['圖片'], accept: `${STILL},${SVG}`,
+    hint: '裁切與旋轉：加入圖片後，按圖片旁的「裁切」自己選範圍；也能用下面的設定整批裁切或旋轉。',
+    keywords: '照片 剪裁 裁剪 大頭照 護照 身分證 翻轉 轉正 鏡像 頭像 crop rotate flip' },
+  { title: '清除照片隱私資訊', desc: '移除拍攝地點與相機，畫質不變', tool: 'image', mode: 'lossless-strip', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 個資 定位 位置 時間 gps exif metadata 中繼資料 刪除 去除' },
+  { title: '圖片去背', desc: '去掉背景，存成透明 PNG', tool: 'cutout', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 透明背景 移除背景 刪除背景 去除背景 白底 摳圖 商品照 background remove cutout' },
+  { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能液化', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
+  { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
+  { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 長截圖 聊天 對話 拼接 合併 接圖 捲動 直向 stitch screenshot' },
+  { title: '拼貼與並排', desc: '左右對照，或排成格子', tool: 'collage', mode: 'grid', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge' },
+
+  { title: '壓縮影片', desc: '依比例或位元率縮小檔案', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '壓縮影片：在「壓縮方式」選比例或位元率。',
+    keywords: '變小 太大 容量 檔案大小 瘦身 解析度 compress video' },
+  { title: '影片轉檔', desc: '轉成 MP4、WebM 或 MKV', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '影片轉檔：在「輸出格式」選要轉成的格式。',
+    keywords: '轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },
+  { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '剪影片與變速：在「播放速度」選倍率；加入影片後，下方會出現時間裁切與旋轉。',
+    keywords: '剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
+  { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
+  { title: '擷取影片畫面', desc: '把某一格存成圖片', tool: 'video', mode: 'snapshot', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '截圖 封面 縮圖 影格 影片轉圖片 snapshot thumbnail frame' },
+  { title: '壓縮 GIF', desc: '縮小動圖，可指定大小', tool: 'gif', groups: ['影片與 GIF'], accept: GIF,
+    keywords: '動畫 變小 太大 瘦身 最佳化 貼圖 compress optimize' },
+
+  { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO,
+    keywords: '聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
+  { title: '音訊轉檔', desc: '轉成 WAV、M4A 或 Opus', tool: 'audio', groups: ['音訊'], accept: AUDIO,
+    hint: '音訊轉檔：加入音訊後，在「輸出格式」選 WAV、M4A 或 Opus。',
+    keywords: '聲音 音樂 錄音 轉換 格式 mp3轉wav ogg flac aac convert audio' },
+  { title: '取出影片的聲音', desc: '存成無損 WAV', tool: 'video', mode: 'extract-wav', groups: ['音訊', '影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '影片轉音訊 影片轉mp3 mp4轉mp3 抽出 擷取 提取 音樂 音檔 extract audio' },
+
+  { title: '合併 PDF', desc: '把多份檔案接成一份', tool: 'pdf', mode: 'pages', groups: ['PDF'], accept: PDF,
+    hint: '合併 PDF：加入多份檔案，排好順序再按「產生 PDF」。',
+    keywords: '文件 結合 拼接 merge combine' },
+  { title: '擷取 PDF 頁面', desc: '只留下需要的頁', tool: 'pdf', mode: 'pages', groups: ['PDF'], accept: PDF,
+    hint: '擷取 PDF 頁面：加入檔案後，在「頁碼」輸入要留下的頁，例如 1,3-5。',
+    keywords: '文件 分割 拆分 拆開 抽頁 頁碼 split extract' },
+  { title: '旋轉與排序 PDF 頁面', desc: '看縮圖轉正、刪除、換順序', tool: 'pdf', mode: 'arrange', groups: ['PDF'], accept: PDF,
+    keywords: '文件 刪除頁面 刪頁 調整 重新排列 掃描 rotate reorder delete' },
+  { title: 'PDF 轉圖片', desc: '每頁存成 JPEG 或 PNG', tool: 'pdf', mode: 'export', groups: ['PDF'], accept: PDF,
+    keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png pdf to image' },
+  { title: '圖片轉 PDF', desc: '每張圖片做成一頁', tool: 'pdf', mode: 'images', groups: ['PDF', '圖片'], accept: '.jpg,.jpeg,.png,image/jpeg,image/png',
+    keywords: '照片 文件 掃描 轉檔 轉換 合併 jpg轉pdf image to pdf' },
+  { title: '圖片合成 GIF', desc: '多張圖片做成動圖', tool: 'gif-maker', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
+    keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif make animation slideshow' },
+
+  { title: '清理與壓縮 SVG', desc: '移除多餘內容與不安全的程式碼', tool: 'svg', groups: ['網站素材'], accept: SVG,
+    keywords: '向量圖 圖示 最佳化 變小 vector icon optimize' },
+  { title: '產生網站圖示', desc: '一張圖做出整組 Favicon', tool: 'favicon', groups: ['網站素材'], accept: `${STILL},${SVG},${GIF}`,
+    keywords: '主畫面 應用程式圖示 app pwa ico icon apple touch manifest' },
+];
+
+export const FEATURE_ACCEPT = [...new Set(FEATURES.flatMap(({ accept }) => accept.split(',')))].join(',');
+
+export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
+  title, features: FEATURES.filter(({ groups }) => groups.includes(title)),
+}));
+
+/** 每個檔案都能處理的功能；檔案種類不同時可能一個都沒有。 */
+export function featuresFor(files: readonly File[]): readonly Feature[] {
+  return FEATURES.filter(({ accept }) => files.every((file) => matchesAccept(file, accept)));
+}
+
+const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+
+/** 中文和英數分開，「pdf合併」與「合併 PDF」才會得到一樣的結果。 */
+const splitTerms = (query: string) => query.normalize('NFKC').toLowerCase().match(/[a-z0-9]+|[^\sa-z0-9]+/g) ?? [];
+
+/** 找不到完全相符時，每兩個字一組比對，讓「照片去背景」也找得到「圖片去背」。 */
+const splitPairs = (term: string) => (
+  /^[a-z0-9]/.test(term) || term.length < 3 ? [term] : Array.from({ length: term.length - 1 }, (_, at) => term.slice(at, at + 2))
+);
+
+const MIN_MATCH = 1 / 3;
+
+/** 沒有輸入時回傳全部；標題相符的排在前面。 */
+export function searchFeatures(query: string, features: readonly Feature[] = FEATURES): readonly Feature[] {
+  const terms = splitTerms(query);
+  if (terms.length === 0) return features;
+  const indexed = features.map((feature) => ({
+    feature, title: normalize(feature.title), text: normalize(`${feature.title}|${feature.desc}|${feature.keywords}`),
+  }));
+  const rank = (wanted: string[], least: number) => {
+    const scored = indexed.map(({ feature, title, text }) => {
+      const found = wanted.filter((term) => text.includes(term)).length / wanted.length;
+      return { feature, found, score: found + wanted.filter((term) => title.includes(term)).length / wanted.length };
+    }).filter(({ found }) => found >= least);
+    return scored.sort((a, b) => b.score - a.score);
+  };
+  const exact = rank(terms, 1);
+  if (exact.length > 0) return exact.map(({ feature }) => feature);
+  const close = rank([...new Set(terms.flatMap(splitPairs))], MIN_MATCH);
+  // 只留下最接近的幾個，不然模糊比對會列出一長串。
+  return close.filter(({ score }) => score >= close[0].score * 0.75).map(({ feature }) => feature);
+}

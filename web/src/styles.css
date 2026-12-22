@@ -169,6 +169,9 @@ a:focus-visible {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .brand__icon {
@@ -267,6 +270,15 @@ a:focus-visible {
   transition: width var(--transition), padding var(--transition);
 }
 
+.tool-hint {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+}
+
 .sidebar--collapsed {
   width: 72px;
   padding: 14px 10px;
@@ -322,6 +334,21 @@ a:focus-visible {
   cursor: pointer;
   white-space: nowrap;
   transition: background var(--transition), color var(--transition);
+}
+
+/* 用滑鼠的電腦可以矮一點，全部工具不必捲動就看得到。 */
+@media (min-width: 961px) and (pointer: fine) {
+  .sidebar {
+    gap: 12px;
+  }
+
+  .sidebar__section {
+    gap: 2px;
+  }
+
+  .sidebar-item {
+    min-height: 36px;
+  }
 }
 
 .sidebar-item__icon {
@@ -450,6 +477,109 @@ a:focus-visible {
   color: var(--text-muted);
   max-width: 72ch;
   font-size: 14.5px;
+}
+
+/* 首頁：全部功能 */
+.feature-search {
+  margin: 0;
+}
+
+.feature-search .field__input {
+  min-height: 52px;
+  padding: 10px 16px;
+  font-size: 16px;
+}
+
+.feature-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.feature-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.feature-heading .feature-title {
+  margin: 0;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.feature:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.feature__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
+.feature__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.feature__text strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.feature__text span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 手機一列放兩個，只留名稱，不必捲太多頁。 */
+@media (max-width: 640px) {
+  .features {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .feature {
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px 10px;
+  }
+
+  .feature__text strong {
+    font-size: 14px;
+  }
+
+  .feature__text span {
+    display: none;
+  }
 }
 
 /* Panels — iOS Grouped Cards */
@@ -1275,7 +1405,7 @@ input[type='range']::-moz-range-thumb {
   }
 
   .privacy-pill,
-  .brand__name,
+  .brand__name:not(:last-child),
   .brand__sep {
     display: none;
   }
