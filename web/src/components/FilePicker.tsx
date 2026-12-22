@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
-import { ToolActive } from './ToolPane';
+import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
   /** 畫面上的稱呼，例如「圖片」。 */
@@ -16,6 +16,8 @@ interface FilePickerProps {
   maxBytes?: number;
   /** 判斷規則比 accept 寬時才需要傳。 */
   accepts?: (file: File) => boolean;
+  /** 還沒有檔案時只用一列顯示這句話，把空間留給其他內容。 */
+  prompt?: string;
   /** 已加入的檔案說明；有值時縮成一列，把空間留給結果。 */
   current?: string;
   inputId?: string;
@@ -24,9 +26,10 @@ interface FilePickerProps {
 
 /** 所有工具共用的選檔區：按鈕、整頁拖放、貼上，並說明沒有加入的檔案。 */
 export function FilePicker({
-  what, accept, formats, limits, multiple = false, disabled = false, maxBytes, accepts, current, inputId, onFiles,
+  what, accept, formats, limits, multiple = false, disabled = false, maxBytes, accepts, prompt, current, inputId, onFiles,
 }: FilePickerProps) {
   const active = useContext(ToolActive);
+  const entry = useContext(CurrentEntry);
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
@@ -45,6 +48,14 @@ export function FilePicker({
 
   const receiveLatest = useRef(receive);
   receiveLatest.current = receive;
+
+  // 在首頁選好的檔案，等工具準備好就加入，而且只加入一次。
+  useEffect(() => {
+    const files = entry?.files;
+    if (!active || disabled || !entry || !files) return;
+    entry.files = undefined;
+    receiveLatest.current(files);
+  }, [active, disabled, entry]);
 
   // 監聽整個頁面：檔案掉在框外時，瀏覽器原本會離開網站去開那個檔案，未下載的成果就沒了。
   useEffect(() => {
@@ -100,7 +111,7 @@ export function FilePicker({
   return (
     <>
       <section
-        className={`dropzone ${current ? 'dropzone--compact' : ''} ${dragging && !disabled ? 'dropzone--active' : ''}`}
+        className={`dropzone ${current ?? prompt ? 'dropzone--compact' : ''} ${dragging && !disabled ? 'dropzone--active' : ''}`}
         aria-label={`選取${noun}`}
         onClick={(event) => {
           // 說明寫「點這裡」，所以整塊都能點；鍵盤操作用裡面的按鈕。
@@ -121,13 +132,13 @@ export function FilePicker({
             receive(files);
           }}
         />
-        <p className="dropzone__title">{current ?? `把${noun}${latin ? ' ' : ''}拖到這裡，或點這裡選取${multiple ? '（可多選）' : ''}`}</p>
-        {!current && (
+        <p className="dropzone__title">{current ?? prompt ?? `把${noun}${latin ? ' ' : ''}拖到這裡，或點這裡選取${multiple ? '（可多選）' : ''}`}</p>
+        {!current && !prompt && (
           <p className="dropzone__hint">
             支援 {formats}{limits ? `，${limits}` : ''}。檔案只在你的裝置上處理，不會上傳。
           </p>
         )}
-        <button type="button" className={`btn ${current ? 'btn--secondary' : 'btn--primary'}`} disabled={disabled}
+        <button type="button" className={`btn ${current ?? prompt ? 'btn--secondary' : 'btn--primary'}`} disabled={disabled}
           onClick={() => input.current?.click()}>
           {action}{noun}
         </button>

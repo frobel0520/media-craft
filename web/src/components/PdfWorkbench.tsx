@@ -8,7 +8,7 @@ import { currentWasmUrl } from '../lib/wasm-url';
 import { FilePicker } from './FilePicker';
 import { PdfPageGrid } from './PdfPageGrid';
 import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
-import { ToolActive, ToolPane } from './ToolPane';
+import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
@@ -25,6 +25,7 @@ const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
 
 export function PdfWorkbench(props: PdfToImagesProps) {
   const toolActive = useContext(ToolActive);
+  const entry = useContext(CurrentEntry);
   const [mode, setMode] = useState<Mode>('pages');
   const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [] });
   const arranged = usePdfPages();
@@ -40,6 +41,15 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   const arrange = mode === 'arrange';
   const exporting = mode === 'export';
   const entries = lists[mode];
+
+  function openMode(next: Mode) {
+    setMode(next);
+    setResult(null);
+    setError('');
+    setMessage('');
+  }
+
+  useEntryMode(MODES, busy, openMode);
 
   function stop() {
     const current = operation.current;
@@ -177,12 +187,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           {MODES.map((item) => (
             <button key={item.id} type="button" role="radio" aria-checked={mode === item.id} disabled={busy}
               className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => {
-                setMode(item.id);
-                setResult(null);
-                setError('');
-                setMessage('');
-              }}>
+              onClick={() => openMode(item.id)}>
               <strong>{item.title}</strong>
               <span>{item.desc}</span>
             </button>
@@ -274,7 +279,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
         )}
         {!arrange && alert}
       </section>
-      <ToolPane active={toolActive && exporting}><PdfToImages {...props} /></ToolPane>
+      <ToolPane active={toolActive && exporting} entry={entry}><PdfToImages {...props} /></ToolPane>
     </>
   );
 }

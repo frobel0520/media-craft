@@ -3,8 +3,15 @@ import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
 import { FilePicker } from './FilePicker';
+import { useEntryMode } from './ToolPane';
 
 type Tool = 'push' | 'clone' | 'remove';
+
+const TOOLS: ReadonlyArray<{ id: Tool; label: string }> = [
+  { id: 'push', label: '液化推移' },
+  { id: 'clone', label: '仿製筆刷' },
+  { id: 'remove', label: '物件清除' },
+];
 type Stroke =
   | { tool: 'remove'; pointer: number; last: Point }
   | { tool: 'push' | 'clone'; pointer: number; last: Point; before: ImageData; delta: Point; changed: boolean };
@@ -40,6 +47,14 @@ export default function RetouchWorkbench() {
   const [download, setDownload] = useState('');
   const [drawing, setDrawing] = useState(false);
   const locked = !!busy || drawing;
+
+  function openTool(next: Tool) {
+    setTool(next);
+    setSampling(false);
+    setError('');
+  }
+
+  useEntryMode(TOOLS, locked, openTool);
 
   function stopWorker() {
     const current = worker.current;
@@ -270,14 +285,8 @@ export default function RetouchWorkbench() {
           <div className="retouch-controls">
             <label className="field">
               <span className="field__label">修整工具</span>
-              <select className="field__input" value={tool} disabled={locked} onChange={(event) => {
-                setTool(event.currentTarget.value as Tool);
-                setSampling(false);
-                setError('');
-              }}>
-                <option value="push">液化推移</option>
-                <option value="clone">仿製筆刷</option>
-                <option value="remove">物件清除</option>
+              <select className="field__input" value={tool} disabled={locked} onChange={(event) => openTool(event.currentTarget.value as Tool)}>
+                {TOOLS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
             <label className="field">

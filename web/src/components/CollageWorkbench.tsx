@@ -9,6 +9,7 @@ import { findOverlap, trimOverlaps, type RowSignature } from '../lib/screenshot-
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { SortableCards } from './SortableCards';
+import { useEntryMode } from './ToolPane';
 
 const LAYOUTS: ReadonlyArray<{ id: CollageLayout; title: string; desc: string }> = [
   { id: 'column', title: '直向長圖', desc: '由上往下接，適合聊天與網頁截圖' },
@@ -93,6 +94,8 @@ export function CollageWorkbench() {
     setSettings((current) => ({ ...current, ...patch }));
     outdate();
   }
+
+  useEntryMode(LAYOUTS, busy, (next) => change({ layout: next }));
 
   function replaceItems(next: Item[], note = '') {
     const kept = new Set(next.map(({ id }) => id));
