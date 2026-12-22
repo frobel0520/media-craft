@@ -126,6 +126,8 @@ function ModuleIcon({ id }: { id: ModuleId }) {
   }
 }
 
+const WASM_URL = buildWasmUrl(import.meta.env.BASE_URL, window.location.href, __WASM_VERSION__);
+
 type ThemePreference = 'system' | 'light' | 'dark';
 
 const THEME_OPTIONS: Array<{ id: ThemePreference; label: string }> = [
@@ -257,7 +259,6 @@ export function App() {
     });
     workerRef.current = worker;
 
-    const wasmUrl = buildWasmUrl(import.meta.env.BASE_URL, window.location.href, __WASM_VERSION__);
     const pending = pendingImageTasks.current;
     const pendingGifs = gifPendingRef.current;
     const failPendingGifs = (message: string) => {
@@ -421,7 +422,7 @@ export function App() {
       }
     };
 
-    const initMsg: WorkerRequest = { type: 'init', wasmUrl };
+    const initMsg: WorkerRequest = { type: 'init', wasmUrl: WASM_URL };
     worker.postMessage(initMsg);
 
     return () => {
@@ -831,7 +832,7 @@ export function App() {
             ) : activeModule === 'favicon' ? (
               <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />
             ) : activeModule === 'gif' ? (
-              <GifWorkbench wasmReady={wasmReady} optimize={optimizeGif} />
+              <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />
             ) : activeModule === 'video' ? (
               <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
             ) : activeModule === 'audio' ? (
