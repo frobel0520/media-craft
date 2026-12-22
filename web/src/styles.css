@@ -1347,6 +1347,10 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+.mode-switch + .field-grid {
+  margin-top: 16px;
+}
+
 .mode-switch + .video-compress-box {
   margin-top: 14px;
 }
@@ -2144,6 +2148,66 @@ input[type='range']::-moz-range-thumb {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: repeating-conic-gradient(var(--border) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}
+
+/* 長圖在框內捲動，不會把下面的圖片清單推得很遠。 */
+.collage-preview {
+  display: grid;
+  justify-items: center;
+  max-height: 60vh;
+  margin: 0 0 16px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.collage-preview canvas {
+  display: block;
+  max-width: 100%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.collage-preview--column canvas {
+  width: 360px;
+}
+
+.collage-preview--row {
+  justify-items: start;
+}
+
+.collage-preview--row canvas {
+  max-width: none;
+  height: 240px;
+}
+
+.collage-preview--grid canvas {
+  max-height: calc(60vh - 26px);
+}
+
+.collage-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.collage-errors {
+  white-space: pre-line;
+}
+
+.collage-thumb {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.collage-thumb canvas {
+  max-width: 100%;
+  max-height: 116px;
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .cutout-panel { min-width: 0; }
