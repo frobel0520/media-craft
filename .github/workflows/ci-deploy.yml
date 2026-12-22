@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# GitHub 每個佇列只保留一個等待中的執行，後來的會取消先等的。
+# PR 各用自己的佇列（同一個 PR 有新 commit 時取消舊的），才不會互相取消，也不會擠掉等待中的部署。
+# main 與手動觸發共用部署佇列，一次只跑一個，不中斷執行中的部署。
 concurrency:
-  group: cloudflare-pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || 'cloudflare-pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
