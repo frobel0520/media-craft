@@ -1,3 +1,5 @@
+import type { SvgSettings } from './lib/svg-settings';
+
 export type OutputFormat =
   | 'image/webp'
   | 'image/jpeg'
@@ -71,7 +73,7 @@ export type WorkerRequest =
   | { type: 'encode-wav'; id: string; pcmBuffer: ArrayBuffer; sampleRate: number; channels: number }
   | { type: 'favicon-bundle'; id: string; buffer: ArrayBuffer }
   | { type: 'gif-optimize'; id: string; buffer: ArrayBuffer }
-  | { type: 'svg-clean'; id: string; buffer: ArrayBuffer; collapseWhitespace: boolean };
+  | { type: 'svg-clean'; id: string; buffer: ArrayBuffer; settings: SvgSettings };
 
 export type WorkerResponse =
   | { type: 'ready' }

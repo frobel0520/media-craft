@@ -14,6 +14,8 @@
 //! - DOCTYPE, processing instructions, comments and non-predefined entities are removed,
 //!   so entity expansion and external stylesheets never reach the output.
 
+use crate::svg_numbers::{extra_decimals, round_attribute};
+
 pub const MAX_SVG_BYTES: usize = 20 * 1024 * 1024;
 const MAX_DEPTH: usize = 256;
 pub const SVG_NS: &str = "http://www.w3.org/2000/svg";
@@ -45,11 +47,17 @@ impl SvgError {
 pub struct SvgCleanOptions {
     /// Drop whitespace-only text between elements (kept inside text content and `xml:space="preserve"`).
     pub collapse_whitespace: bool,
+    /// Drop the root `width`/`height` when a `viewBox` can size the image instead.
+    pub drop_root_size: bool,
+    /// Drop `<title>` and `<desc>`. Off by default because screen readers use them.
+    pub drop_descriptions: bool,
+    /// Round coordinates to this many decimals; `None` keeps every digit.
+    pub decimals: Option<u32>,
 }
 
 impl Default for SvgCleanOptions {
     fn default() -> Self {
-        SvgCleanOptions { collapse_whitespace: true }
+        SvgCleanOptions { collapse_whitespace: true, drop_root_size: false, drop_descriptions: false, decimals: None }
     }
 }
 
@@ -536,6 +544,23 @@ fn push_escaped_text(out: &mut String, value: &str) {
 struct Frame {
     name: String,
     preserve_space: bool,
+    /// Inside content measured in fractions of a bounding box, where 0.01 is a full percent.
+    fractional: bool,
+}
+
+fn uses_fractional_content(attrs: &[(&str, String)]) -> bool {
+    attrs.iter().any(|(name, value)| {
+        matches!(*name, "clipPathUnits" | "maskContentUnits" | "patternContentUnits") && value == "objectBoundingBox"
+    })
+}
+
+fn is_valid_view_box(value: &str) -> bool {
+    let numbers: Vec<f64> = value
+        .split(|c: char| is_xml_ws(c) || c == ',')
+        .filter(|part| !part.is_empty())
+        .map_while(|part| part.parse().ok())
+        .collect();
+    numbers.len() == 4 && numbers[2] > 0.0 && numbers[3] > 0.0
 }
 
 struct StyleBuffer {
@@ -599,6 +624,7 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
     let mut root_attr_insert_at: Option<usize> = None;
     let mut root_has_xlink = false;
     let mut uses_xlink = false;
+    let mut decimals = options.decimals;
 
     for event in parsed.events {
         match event {
@@ -632,9 +658,23 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
                         }
                         continue;
                     }
+                    if options.drop_descriptions && matches!(name, "title" | "desc") {
+                        count(&mut report, Removal::Metadata);
+                        if !self_closing {
+                            skip_depth = 1;
+                        }
+                        continue;
+                    }
                 } else if attrs.iter().any(|(n, v)| *n == "xmlns" && v != SVG_NS) {
                     return Err(SvgError::NotSvgRoot);
                 }
+
+                let view_box = attrs.iter().find(|(n, _)| is_root && *n == "viewBox").map(|(_, v)| v.as_str());
+                let drop_size = options.drop_root_size && view_box.is_some_and(is_valid_view_box);
+                if let Some(view_box) = view_box {
+                    decimals = decimals.map(|d| d + extra_decimals(view_box));
+                }
+                let fractional = frames.last().is_some_and(|f| f.fractional) || uses_fractional_content(&attrs);
 
                 let parent_preserve = frames.last().is_some_and(|f| f.preserve_space);
                 let mut preserve_space = parent_preserve;
@@ -666,6 +706,11 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
                     if is_root && *attr_name == "viewBox" {
                         report.has_view_box = true;
                     }
+                    if drop_size && matches!(*attr_name, "width" | "height") {
+                        continue;
+                    }
+                    let rounded = if fractional { None } else { decimals.and_then(|d| round_attribute(name, attr_name, value, d)) };
+                    let value = rounded.as_ref().unwrap_or(value);
                     let cleaned_value;
                     let value = if attr_name.eq_ignore_ascii_case("style") {
                         cleaned_value = strip_css_comments(value).trim().to_string();
@@ -693,7 +738,7 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
 
                 if name == "style" && !self_closing {
                     style = Some(StyleBuffer { tag, css: String::new(), poisoned: false });
-                    frames.push(Frame { name: name.to_string(), preserve_space });
+                    frames.push(Frame { name: name.to_string(), preserve_space, fractional });
                     continue;
                 }
 
@@ -706,7 +751,7 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
                     w.out.push_str("/>");
                 } else {
                     w.open_tag = true;
-                    frames.push(Frame { name: name.to_string(), preserve_space });
+                    frames.push(Frame { name: name.to_string(), preserve_space, fractional });
                 }
             }
             Event::End => {
@@ -916,7 +961,7 @@ mod tests {
     #[test]
     fn keeps_whitespace_when_collapse_is_disabled() {
         let src = "<svg viewBox=\"0 0 1 1\">\n  <g/>\n</svg>";
-        let out = clean_svg(src.as_bytes(), SvgCleanOptions { collapse_whitespace: false }).unwrap();
+        let out = clean_svg(src.as_bytes(), SvgCleanOptions { collapse_whitespace: false, ..SvgCleanOptions::default() }).unwrap();
         assert!(out.svg.contains("\n  <g/>\n"));
     }
 
@@ -927,6 +972,47 @@ mod tests {
         for kept in ["<title>星星</title>", "<text>a中文&amp;字</text>", "<desc>🎨</desc>"] {
             assert!(out.svg.contains(kept), "missing {kept} in {}", out.svg);
         }
+    }
+
+    #[test]
+    fn optional_steps_only_run_when_requested() {
+        let src = r##"<svg viewBox="0 0 24 24" width="48" height="48"><title>星星</title><desc>說明</desc><path d="M1.23456 2.34567l3.33333 0"/></svg>"##;
+        let untouched = clean(src).svg;
+        for kept in ["width=\"48\"", "<title>星星</title>", "<desc>", "M1.23456 2.34567l3.33333 0"] {
+            assert!(untouched.contains(kept), "missing {kept} in {untouched}");
+        }
+
+        let options = SvgCleanOptions { drop_root_size: true, drop_descriptions: true, decimals: Some(2), ..SvgCleanOptions::default() };
+        let out = clean_svg(src.as_bytes(), options).unwrap();
+        assert_eq!(
+            out.svg,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M1.23 2.35l3.34 0\"/></svg>\n"
+        );
+        assert_eq!(out.report.removed_metadata, 2);
+        assert_eq!(clean_svg(out.svg.as_bytes(), options).unwrap().svg, out.svg);
+    }
+
+    #[test]
+    fn root_size_stays_without_a_usable_view_box() {
+        let options = SvgCleanOptions { drop_root_size: true, ..SvgCleanOptions::default() };
+        for src in [r#"<svg width="10" height="5"/>"#, r#"<svg viewBox="0 0 0 0" width="10" height="5"/>"#] {
+            let out = clean_svg(src.as_bytes(), options).unwrap();
+            assert!(out.svg.contains("width=\"10\" height=\"5\""), "{}", out.svg);
+        }
+        let nested = r#"<svg viewBox="0 0 9 9" width="9" height="9"><svg width="4" height="4"/></svg>"#;
+        assert!(clean_svg(nested.as_bytes(), options).unwrap().svg.contains("<svg width=\"4\" height=\"4\"/>"));
+    }
+
+    #[test]
+    fn rounding_skips_bounding_box_fractions_and_scales_with_the_view_box() {
+        let options = SvgCleanOptions { decimals: Some(1), ..SvgCleanOptions::default() };
+        let src = r#"<svg viewBox="0 0 100 100"><clipPath id="c" clipPathUnits="objectBoundingBox"><circle cx="0.1234" cy="0.5" r="0.4321"/></clipPath><circle cx="12.3456" cy="5" r="4.4321"/></svg>"#;
+        let out = clean_svg(src.as_bytes(), options).unwrap().svg;
+        assert!(out.contains(r#"cx="0.1234""#) && out.contains(r#"r="0.4321""#), "{out}");
+        assert!(out.contains(r#"cx="12.3""#) && out.contains(r#"r="4.4""#), "{out}");
+
+        let tiny = r#"<svg viewBox="0 0 1 1"><circle cx="0.12345" cy="0.5" r="0.4"/></svg>"#;
+        assert!(clean_svg(tiny.as_bytes(), options).unwrap().svg.contains(r#"cx=".12""#));
     }
 
     #[test]

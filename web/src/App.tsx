@@ -10,6 +10,7 @@ import { VideoWorkbench } from './components/VideoWorkbench';
 import { formatBytes, formatSavings } from './lib/format';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import { buildWasmUrl } from './lib/wasm-url';
+import type { SvgSettings } from './lib/svg-settings';
 import type {
   CropRatio,
   FaviconBundle,
@@ -495,13 +496,13 @@ export function App() {
   }, []);
 
   const cleanSvgViaWorker = useCallback(
-    (buffer: ArrayBuffer, collapseWhitespace: boolean): Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }> => {
+    (buffer: ArrayBuffer, settings: SvgSettings): Promise<{ buffer: ArrayBuffer; report: SvgCleanReport }> => {
       const worker = workerRef.current;
       if (!worker) return Promise.reject(new Error('WASM Worker 尚未就緒'));
       const id = `svg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       return new Promise((resolve, reject) => {
         svgPendingRef.current.set(id, { resolve, reject });
-        const req: WorkerRequest = { type: 'svg-clean', id, buffer, collapseWhitespace };
+        const req: WorkerRequest = { type: 'svg-clean', id, buffer, settings };
         worker.postMessage(req, [buffer]);
       });
     },

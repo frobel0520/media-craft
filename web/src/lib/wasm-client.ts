@@ -1,4 +1,5 @@
 import type { InspectReport, SvgCleanReport } from '../types';
+import { encodeSvgFlags, type SvgSettings } from './svg-settings';
 
 interface MediaWasmExports {
   memory: WebAssembly.Memory;
@@ -177,13 +178,13 @@ export class MediaWasmEngine {
     }
   }
 
-  cleanSvg(bytes: Uint8Array, collapseWhitespace: boolean): { svg: Uint8Array; report: SvgCleanReport } {
+  cleanSvg(bytes: Uint8Array, settings: SvgSettings): { svg: Uint8Array; report: SvgCleanReport } {
     if (bytes.byteLength === 0) {
       throw new Error('SVG 檔案為空');
     }
     const { ptr, len } = this.writeBytes(bytes);
     try {
-      const outLen = this.exports.clean_svg_wasm(ptr, len, collapseWhitespace ? 1 : 0);
+      const outLen = this.exports.clean_svg_wasm(ptr, len, encodeSvgFlags(settings));
       if (outLen === 0) {
         const code = this.exports.svg_last_error();
         throw new Error(SVG_ERROR_MESSAGES[code] ?? 'Rust WASM 無法清理此 SVG');
