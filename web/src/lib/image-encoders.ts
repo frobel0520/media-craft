@@ -15,4 +15,6 @@ export async function findUnsupportedFormats(encode = encodeSample): Promise<Out
   return OPTIONAL_FORMATS.filter((type, index) => results[index] !== type);
 }
 
-export const formatName = (type: OutputFormat): string => (type === 'image/webp' ? 'WebP' : type.replace('image/', '').toUpperCase());
+const FORMAT_NAMES: Record<string, string> = { 'image/webp': 'WebP', 'image/x-icon': 'ICO' };
+
+export const formatName = (type: string): string => FORMAT_NAMES[type] ?? type.replace('image/', '').toUpperCase();
