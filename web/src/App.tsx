@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AudioWorkbench } from './components/AudioWorkbench';
+import { CollageWorkbench } from './components/CollageWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { CropDialog } from './components/CropDialog';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
@@ -98,6 +99,13 @@ function ModuleIcon({ id }: { id: ModuleId }) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="16" rx="3" />
           <path d="M8 15h8M12 8v7" />
+        </svg>
+      );
+    case 'collage':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M11 3v18M11 13h10" />
         </svg>
       );
     case 'favicon':
@@ -771,6 +779,7 @@ export function App() {
   const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
     watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
+    collage: <CollageWorkbench />,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
