@@ -51,4 +51,14 @@ describe('VideoWorkbench', () => {
     fireEvent.click(screen.getByRole('radio', { name: '指定位元率（Mbps）' }));
     expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
   });
+
+  it('takes snapshots as JPEG when the browser cannot write WebP', () => {
+    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} unsupported={['image/webp', 'image/avif']} />);
+    fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+
+    const select = screen.getByLabelText<HTMLSelectElement>('畫面輸出格式');
+    expect(select.value).toBe('image/jpeg');
+    expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp']);
+    expect(screen.getByText('這個瀏覽器無法輸出 WebP')).toBeTruthy();
+  });
 });

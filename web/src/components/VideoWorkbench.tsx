@@ -30,6 +30,7 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import type { OutputFormat } from '../types';
 import { FilePicker } from './FilePicker';
 
 type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -38,6 +39,8 @@ type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
 interface VideoWorkbenchProps {
   wasmReady: boolean;
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
+  /** 這個瀏覽器無法輸出的圖片格式。 */
+  unsupported?: readonly OutputFormat[];
 }
 
 const GIF_WIDTH_PRESETS = [
@@ -53,7 +56,9 @@ const GIF_FPS_PRESETS = [
   { label: '12 fps（高流暢）', value: 12 },
 ] as const;
 
-export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
+const NONE: readonly OutputFormat[] = [];
+
+export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: VideoWorkbenchProps) {
   const formatSupport = useMemo(() => {
     const map = new Map<VideoOutputFormatId, boolean>();
     for (const spec of VIDEO_OUTPUT_FORMATS) {
@@ -85,7 +90,8 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
 
   const [gifMaxWidth, setGifMaxWidth] = useState<number>(480);
   const [gifFps, setGifFps] = useState<number>(8);
-  const [snapshotFormat, setSnapshotFormat] = useState<SnapshotFormat>('image/webp');
+  const [snapshotChoice, setSnapshotFormat] = useState<SnapshotFormat>('image/webp');
+  const snapshotFormat = unsupported.includes(snapshotChoice) ? 'image/jpeg' : snapshotChoice;
 
   const [trimStart, setTrimStart] = useState<number>(0);
   const [trimEnd, setTrimEnd] = useState<number>(0);
@@ -611,10 +617,11 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
                 value={snapshotFormat}
                 onChange={(e) => setSnapshotFormat(e.target.value as SnapshotFormat)}
               >
-                <option value="image/webp">WebP（高畫質小體積）</option>
+                <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（高畫質小體積）</option>
                 <option value="image/png">PNG（無損畫質）</option>
                 <option value="image/jpeg">JPEG（通用相容）</option>
               </select>
+              {unsupported.includes('image/webp') && <span className="field__hint">這個瀏覽器無法輸出 WebP</span>}
             </div>
           </div>
         )}

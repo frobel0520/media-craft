@@ -442,13 +442,14 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
       req.format === 'image/png' ? undefined : 0.92,
     );
   });
-  const ext = req.format === 'image/png' ? 'png' : req.format === 'image/jpeg' ? 'jpg' : 'webp';
+  // 以實際編出來的格式命名：瀏覽器不支援指定格式時會改給 PNG。
+  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'webp';
 
   return {
     url: URL.createObjectURL(blob),
     fileName: `${req.baseName}-frame.${ext}`,
     byteLength: blob.size,
-    mimeType: req.format,
+    mimeType: blob.type,
     durationMs: Math.max(1, Math.round(performance.now() - startTime)),
     outputWidth: width,
     outputHeight: height,

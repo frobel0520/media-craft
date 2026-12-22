@@ -3,6 +3,7 @@ import { decodeImage } from '../lib/decode-image';
 import { drawPlan } from '../lib/draw-plan';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
+import { findUnsupportedFormats, formatName } from '../lib/image-encoders';
 import { encodeToTarget } from '../lib/target-size';
 import type { CropSelection, OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
 
@@ -86,9 +87,7 @@ async function compressAndConvert(
       const [w, h] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
       if (canvas.width !== w || canvas.height !== h) canvas = draw(bitmap, plan, w, h, options).canvas;
       const blob = await canvas.convertToBlob({ type: mimeType, quality: mimeType === 'image/png' ? undefined : quality });
-      if (mimeType === 'image/avif' && blob.type !== 'image/avif') {
-        throw new Error('這個瀏覽器無法輸出 AVIF，請改選 WebP 或 PNG');
-      }
+      if (blob.type !== mimeType) throw new Error(`這個瀏覽器無法輸出 ${formatName(mimeType)}，請改選 JPEG 或 PNG`);
       return blob;
     };
 
@@ -129,7 +128,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     if (req.type === 'init') {
       enginePromise = MediaWasmEngine.load(req.wasmUrl);
       await enginePromise;
-      post({ type: 'ready' });
+      post({ type: 'ready', unsupported: await findUnsupportedFormats() });
       return;
     }
 

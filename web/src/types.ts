@@ -118,7 +118,7 @@ export type WorkerRequest =
   | { type: 'svg-clean'; id: string; buffer: ArrayBuffer; settings: SvgSettings };
 
 export type WorkerResponse =
-  | { type: 'ready' }
+  | { type: 'ready'; unsupported: OutputFormat[] }
   | { type: 'inspected'; id: string; report: InspectReport }
   | {
       type: 'processed';

@@ -15,6 +15,7 @@ import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
+import { formatName } from './lib/image-encoders';
 import { formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { describeTags } from './lib/metadata-labels';
 import { useOfflineReady } from './lib/offline';
@@ -174,6 +175,7 @@ export function App() {
   const offlineReady = useOfflineReady();
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
+  const [unsupported, setUnsupported] = useState<readonly OutputFormat[]>([]);
   const [tasks, setTasks] = useState<ImageTask[]>([]);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [cropId, setCropId] = useState<string | null>(null);
@@ -326,6 +328,8 @@ export function App() {
       const msg = event.data;
       if (msg.type === 'ready') {
         initialized = true;
+        setUnsupported(msg.unsupported);
+        setOptions((prev) => (msg.unsupported.includes(prev.outputFormat) ? { ...prev, outputFormat: 'image/jpeg' } : prev));
         setWasmReady(true);
         setWasmError(null);
         return;
@@ -761,7 +765,7 @@ export function App() {
     watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
-    video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
+    video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} unsupported={unsupported} />,
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
     pdf: <PdfWorkbench />,
     cutout: <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>,
@@ -822,17 +826,21 @@ export function App() {
                 id="output-format"
                 className="field__input"
                 value={options.outputFormat}
+                aria-describedby={unsupported.length > 0 ? 'output-format-hint' : undefined}
                 onChange={(e) =>
                   setOptions((prev) => ({ ...prev, outputFormat: e.target.value as OutputFormat }))
                 }
               >
-                <option value="image/webp">WebP（檔案小，適合網頁）</option>
-                <option value="image/jpeg">JPEG（相容性最高）</option>
+                <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（檔案小，適合網頁）</option>
+                <option value="image/jpeg">JPEG（相容性最高，透明處會變白）</option>
                 <option value="image/png">PNG（無損，保留透明）</option>
-                <option value="image/avif">AVIF（檔案更小，部分瀏覽器不支援）</option>
+                <option value="image/avif" disabled={unsupported.includes('image/avif')}>AVIF（檔案更小，舊裝置可能打不開）</option>
                 <option value="image/bmp">BMP（無壓縮）</option>
                 <option value="image/x-icon">ICO（圖示，最大 256 px）</option>
               </select>
+              {unsupported.length > 0 && (
+                <span id="output-format-hint" className="field__hint">這個瀏覽器無法輸出 {unsupported.map(formatName).join('、')}</span>
+              )}
             </div>
 
             <ImageOutputFields options={options} onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
