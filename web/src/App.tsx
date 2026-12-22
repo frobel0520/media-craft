@@ -6,6 +6,7 @@ import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FilePicker } from './components/FilePicker';
 import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
+import { GifMaker } from './components/GifMaker';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
@@ -113,6 +114,13 @@ function ModuleIcon({ id }: { id: ModuleId }) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="5" width="18" height="14" rx="3" />
           <path d="m10 9 5 3-5 3V9Z" />
+        </svg>
+      );
+    case 'gif-maker':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="8" width="13" height="12" rx="2.5" />
+          <path d="M7 4.5h11A2.5 2.5 0 0 1 20.5 7v9M8 11.5l4 2.5-4 2.5v-5Z" />
         </svg>
       );
     case 'pdf':
@@ -765,6 +773,7 @@ export function App() {
     watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
+    'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
     video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} unsupported={unsupported} />,
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
     pdf: <PdfWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,

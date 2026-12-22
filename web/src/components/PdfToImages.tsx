@@ -5,7 +5,7 @@ import { pageImageName, type PageImage, type PageImageOptions } from '../lib/pdf
 import type { PdfPreview } from '../lib/pdf-preview';
 import { formatPdfPages, parsePdfPages } from '../lib/pdf-range';
 import { FilePicker } from './FilePicker';
-import { PageThumbnail } from './PdfPageGrid';
+import { LazyThumbnail } from './SortableCards';
 
 export interface PdfToImagesProps {
   wasmReady: boolean;
@@ -238,8 +238,8 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
                 <li key={page} className={`pdf-page ${selected.includes(page) ? 'pdf-page--picked' : ''}`}>
                   <label className="pdf-page__pick">
                     <span className="pdf-page__thumb">
-                      <PageThumbnail item={{ id: page, file: source.file, page, turn: 0 }}
-                        load={(item, isWanted) => source.preview.thumbnail(item.page, isWanted)} />
+                      <LazyThumbnail name={`${source.file.name} 第 ${page + 1} 頁`}
+                        load={(isWanted) => source.preview.thumbnail(page, isWanted)} />
                     </span>
                     <span>
                       <input type="checkbox" aria-label={`第 ${page + 1} 頁`} checked={selected.includes(page)} disabled={busy}

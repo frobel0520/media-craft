@@ -1,5 +1,6 @@
 import type { InspectReport, SvgCleanReport } from '../types';
 import { encodeSvgFlags, type SvgSettings } from './svg-settings';
+import type { GifBuildOptions } from './gif-build';
 import type { GifInfo, GifSettings } from './gif-target';
 
 interface MediaWasmExports {
@@ -26,6 +27,9 @@ interface MediaWasmExports {
     frameStep: number,
     tolerance: number,
   ): number;
+  gif_begin(width: number, height: number, transparent: number, dither: number, repeat: number): number;
+  gif_add_frame(ptr: number, len: number, delay: number): number;
+  gif_finish(): number;
   clean_svg_wasm(ptr: number, len: number, flags: number): number;
   svg_last_error(): number;
   svg_last_report(): number;
@@ -209,6 +213,28 @@ export class MediaWasmEngine {
     } finally {
       this.exports.dealloc(ptr, len);
     }
+  }
+
+  /** 依序呼叫 beginGif、addGifFrame（每張一次）、finishGif。 */
+  beginGif(width: number, height: number, { background, dither, repeat }: Pick<GifBuildOptions, 'background' | 'dither' | 'repeat'>): void {
+    if (this.exports.gif_begin(width, height, Number(background === null), Number(dither), Number(repeat)) === 0) {
+      throw new Error('GIF 尺寸太大');
+    }
+  }
+
+  /** `delay` 的單位是 1/100 秒。 */
+  addGifFrame(rgba: Uint8Array, delay: number): void {
+    const { ptr, len } = this.writeBytes(rgba);
+    try {
+      if (this.exports.gif_add_frame(ptr, len, delay) === 0) throw new Error('無法加入這張圖片');
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
+  }
+
+  finishGif(): Uint8Array {
+    if (this.exports.gif_finish() === 0) throw new Error('無法產生 GIF');
+    return this.readLastOutput();
   }
 
   cleanSvg(bytes: Uint8Array, settings: SvgSettings): { svg: Uint8Array; report: SvgCleanReport } {

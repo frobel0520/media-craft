@@ -11,3 +11,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# GIF colour matching runs more than twice as fast this way, for about 6 KB more to download.
+[profile.release.package.media-core]
+opt-level = 2

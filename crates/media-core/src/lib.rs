@@ -5,6 +5,7 @@ pub mod encode;
 pub mod exif;
 pub mod format;
 pub mod gif;
+pub mod gif_build;
 mod gif_codec;
 pub mod gif_compress;
 pub mod json;
