@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
@@ -7,22 +7,26 @@ import { toArrangement, turnPages, type PdfPageItem } from '../lib/pdf-page-list
 import { currentWasmUrl } from '../lib/wasm-url';
 import { FilePicker } from './FilePicker';
 import { PdfPageGrid } from './PdfPageGrid';
+import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
+import { ToolActive, ToolPane } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
-type Mode = PdfRequest['type'];
+type Mode = PdfRequest['type'] | 'export';
 type Result = { url: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'pages', title: '合併 PDF／擷取頁面', desc: '合併多份檔案，或只留下需要的頁' },
+  { id: 'pages', title: '合併 PDF／擷取頁面', desc: '合併檔案，或只留需要的頁' },
   { id: 'arrange', title: '調整頁面', desc: '看著縮圖旋轉、刪除或重新排序' },
   { id: 'images', title: '圖片轉 PDF', desc: '每張圖片做成一頁，可調整順序' },
+  { id: 'export', title: 'PDF 轉圖片', desc: '每頁存成一張 JPEG 或 PNG' },
 ];
 
-export function PdfWorkbench() {
+export function PdfWorkbench(props: PdfToImagesProps) {
+  const toolActive = useContext(ToolActive);
   const [mode, setMode] = useState<Mode>('pages');
-  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [] });
+  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [] });
   const arranged = usePdfPages();
   const [message, setMessage] = useState('');
   const [size, setSize] = useState<PdfImageSize>('a4');
@@ -34,6 +38,7 @@ export function PdfWorkbench() {
   const resultUrl = result?.url;
   const images = mode === 'images';
   const arrange = mode === 'arrange';
+  const exporting = mode === 'export';
   const entries = lists[mode];
 
   function stop() {
@@ -165,10 +170,10 @@ export function PdfWorkbench() {
     <>
       <section className="hero">
         <h1 className="hero__title">PDF 工具</h1>
-        <p className="hero__desc">在瀏覽器內合併 PDF、擷取頁面、逐頁旋轉與排序，或把圖片做成 PDF。</p>
+        <p className="hero__desc">在瀏覽器內合併 PDF、擷取頁面、逐頁旋轉與排序，或把圖片和 PDF 互相轉換。</p>
       </section>
       <section className="panel" aria-label="處理方式">
-        <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="處理方式">
+        <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="處理方式">
           {MODES.map((item) => (
             <button key={item.id} type="button" role="radio" aria-checked={mode === item.id} disabled={busy}
               className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
@@ -184,7 +189,7 @@ export function PdfWorkbench() {
           ))}
         </div>
       </section>
-      {images ? (
+      {exporting ? null : images ? (
         <FilePicker key="images" what="圖片" accept=".jpg,.jpeg,.png,image/jpeg,image/png" formats="JPEG、PNG" multiple
           limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素、任一邊最多 8,192 px，總計最多 4,000 萬像素`}
           disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
@@ -269,6 +274,7 @@ export function PdfWorkbench() {
         )}
         {!arrange && alert}
       </section>
+      <ToolPane active={toolActive && exporting}><PdfToImages {...props} /></ToolPane>
     </>
   );
 }

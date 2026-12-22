@@ -142,7 +142,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
         limits={`最多 ${WATERMARK_MAX_FILES} 張、合計 32 MB；單張最多 2,400 萬像素、任一邊最多 8,192 px`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       <section className="panel" aria-label="浮水印設定" aria-busy={busy}>
-        <div className="watermark-grid">
+        <div className="field-grid">
           <label className="field">
             <span className="field__label">浮水印文字</span>
             <input className="field__input" value={options.text} maxLength={WATERMARK_MAX_TEXT} disabled={busy}

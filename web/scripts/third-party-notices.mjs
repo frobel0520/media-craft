@@ -27,6 +27,7 @@ const LICENSE_FALLBACK = {
 const BUNDLED_LICENSES = {
   'pdfjs-dist': [
     'cmaps/LICENSE',
+    'standard_fonts/LICENSE_FOXIT',
     ...['JBIG2', 'OPENJPEG', 'QCMS'].flatMap((name) => [`wasm/LICENSE_PDFJS_${name}`, `wasm/LICENSE_${name}`]),
   ],
 };
