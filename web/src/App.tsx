@@ -7,6 +7,7 @@ import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { VideoWorkbench } from './components/VideoWorkbench';
+import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
 import { buildWasmUrl } from './lib/wasm-url';
@@ -451,13 +452,13 @@ export function App() {
     [],
   );
 
-  const generateFavicon = useCallback((buffer: ArrayBuffer): Promise<FaviconBundle> => {
+  const generateFavicon = useCallback((buffer: ArrayBuffer, options: FaviconOptions): Promise<FaviconBundle> => {
     const worker = workerRef.current;
     if (!worker) return Promise.reject(new Error('圖示工具尚未就緒'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       faviconPendingRef.current.set(id, { resolve, reject });
-      const request: WorkerRequest = { type: 'favicon-bundle', id, buffer };
+      const request: WorkerRequest = { type: 'favicon-bundle', id, buffer, options };
       worker.postMessage(request, [buffer]);
     });
   }, []);

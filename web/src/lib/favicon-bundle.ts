@@ -1,17 +1,14 @@
 import type { MediaWasmEngine } from './wasm-client';
 import type { FaviconBundle } from '../types';
+import { buildManifest, iconSpecs, type FaviconOptions } from './favicon-kit';
 
-const SIZES = [
-  { size: 32, name: 'favicon.ico', type: 'image/x-icon' },
-  { size: 192, name: 'icon-192.png', type: 'image/png' },
-  { size: 512, name: 'icon-512.png', type: 'image/png' },
-] as const;
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 36_000_000;
 
 export async function renderFaviconBundle(
   engine: MediaWasmEngine,
   buffer: ArrayBuffer,
+  options: FaviconOptions,
 ): Promise<FaviconBundle> {
   if (!buffer.byteLength || buffer.byteLength > MAX_FILE_BYTES) {
     throw new Error('請選擇 32 MiB 以內的圖片');
@@ -30,11 +27,15 @@ export async function renderFaviconBundle(
       throw new Error('圖片尺寸超過 3600 萬像素上限');
     }
     const files: FaviconBundle['files'] = [];
-    for (const icon of SIZES) {
+    for (const icon of iconSpecs(options)) {
       const canvas = new OffscreenCanvas(icon.size, icon.size);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('瀏覽器無法在背景繪製圖示');
-      const scale = icon.size / Math.max(bitmap.width, bitmap.height);
+      if (icon.filledContent !== null) {
+        context.fillStyle = options.background;
+        context.fillRect(0, 0, icon.size, icon.size);
+      }
+      const scale = (icon.size * (icon.filledContent ?? 1)) / Math.max(bitmap.width, bitmap.height);
       const width = Math.max(1, Math.round(bitmap.width * scale));
       const height = Math.max(1, Math.round(bitmap.height * scale));
       context.imageSmoothingQuality = 'high';
@@ -45,8 +46,12 @@ export async function renderFaviconBundle(
         : png;
       files.push({ name: icon.name, size: icon.size, type: icon.type, buffer: output });
     }
-    const zip = engine.buildZip(files.map(({ name, buffer }) => ({ name, bytes: new Uint8Array(buffer) })));
-    return { files, zip: zip.slice().buffer };
+    const manifest = buildManifest(options);
+    const zip = engine.buildZip([
+      ...files.map(({ name, buffer }) => ({ name, bytes: new Uint8Array(buffer) })),
+      { name: 'site.webmanifest', bytes: new TextEncoder().encode(manifest) },
+    ]);
+    return { files, manifest, zip: zip.slice().buffer };
   } finally {
     bitmap.close();
   }

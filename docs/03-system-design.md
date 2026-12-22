@@ -48,6 +48,13 @@
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
   - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，讓 WASM 體積壓在 ~50 KB 以內且無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
+### Favicon 圖示組
+
+- `web/src/lib/favicon-kit.ts` 是檔名、尺寸、`site.webmanifest` 與 HTML 片段的唯一來源，測試確認片段引用的檔案與實際產生的檔案一致。
+- 網頁圖示（`favicon.ico`、192、512）保留透明；`apple-touch-icon.png` 與 `icon-maskable-512.png` 鋪上使用者選的底色。maskable 圖案邊長最多 56%，正方形四角也落在直徑 80% 的安全圓內。
+- 貼進 HTML 的值只有經 `encodeURIComponent` 的路徑與 `#rrggbb` 底色；網站名稱只寫進 JSON。
+- 平台預覽是示意圖。檢查線上網站的圖示需要連外，不符合 `connect-src 'self'`，不提供。
+
 ## 3. 安全與效能基準
 
 - **CSP（`<meta http-equiv="Content-Security-Policy">`）**：
