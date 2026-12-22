@@ -23,9 +23,20 @@ const LICENSE_FALLBACK = {
   'guid-typescript': 'npm 套件未附授權檔；package.json 標示為 ISC，作者 nicolas。\n來源：https://github.com/NicolasDeveloper/guid-typescript',
 };
 
+/** 套件內另外授權、而且會進入輸出檔的元件。 */
+const BUNDLED_LICENSES = {
+  'pdfjs-dist': [
+    'cmaps/LICENSE',
+    ...['JBIG2', 'OPENJPEG', 'QCMS'].flatMap((name) => [`wasm/LICENSE_PDFJS_${name}`, `wasm/LICENSE_${name}`]),
+  ],
+};
+
 function readLicenseText(packageDir, name) {
   const files = existsSync(packageDir)
-    ? readdirSync(packageDir).filter((file) => /^(licen[cs]e|copying|notice)/i.test(file)).sort()
+    ? [
+        ...readdirSync(packageDir).filter((file) => /^(licen[cs]e|copying|notice)/i.test(file)).sort(),
+        ...(BUNDLED_LICENSES[name] ?? []),
+      ]
     : [];
   if (files.length > 0) {
     return files.map((file) => readFileSync(join(packageDir, file), 'utf8').replace(/\r\n/g, '\n').trim()).join('\n\n');

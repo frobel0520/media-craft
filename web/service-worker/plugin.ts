@@ -8,6 +8,9 @@ const LARGE_FILE_BYTES = 2 * 1024 * 1024;
 /** 不需要離線使用，或不能直接當成網頁資源讀取的檔案。 */
 const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|licenses\/.*)$/;
 
+/** 數量多但很少用到（PDF 沒有內嵌字型時的字元對照表），用到才下載。 */
+const RARELY_USED = /\.bcmap$/;
+
 export interface OfflineManifest {
   version: string;
   precache: string[];
@@ -32,7 +35,7 @@ export function buildOfflineManifest(outDir: string, workerSource: string, wasmV
     if (SKIPPED.test(path)) continue;
     // 主程式以帶版本的網址讀取核心，快取要用同一個網址才對得到。
     const url = path === 'wasm/media_wasm.wasm' ? `${path}?v=${wasmVersion}` : path;
-    (content.byteLength > LARGE_FILE_BYTES ? manifest.onDemand : manifest.precache).push(url);
+    (content.byteLength > LARGE_FILE_BYTES || RARELY_USED.test(path) ? manifest.onDemand : manifest.precache).push(url);
   }
   manifest.version = hash.digest('hex').slice(0, 12);
   return manifest;
