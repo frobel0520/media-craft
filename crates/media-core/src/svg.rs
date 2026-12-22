@@ -269,7 +269,7 @@ fn parse_events(src: &str) -> Result<Parsed<'_>, SvgError> {
             cur.pos += 9;
             let body = cur.until("]]>")?;
             events.push(Event::Text(body.to_string()));
-        } else if rest.len() >= 9 && rest[..9].eq_ignore_ascii_case("<!DOCTYPE") {
+        } else if rest.as_bytes().get(..9).is_some_and(|head| head.eq_ignore_ascii_case(b"<!DOCTYPE")) {
             if root_seen {
                 return Err(SvgError::Malformed);
             }
@@ -918,6 +918,15 @@ mod tests {
         let src = "<svg viewBox=\"0 0 1 1\">\n  <g/>\n</svg>";
         let out = clean_svg(src.as_bytes(), SvgCleanOptions { collapse_whitespace: false }).unwrap();
         assert!(out.svg.contains("\n  <g/>\n"));
+    }
+
+    #[test]
+    fn keeps_multibyte_text_after_short_tags() {
+        // The tokenizer looks at the first nine bytes of each tag; that used to split a character.
+        let out = clean("<svg><title>星星</title><g><text>a中文&amp;字</text></g><p>é</p><desc>🎨</desc></svg>");
+        for kept in ["<title>星星</title>", "<text>a中文&amp;字</text>", "<desc>🎨</desc>"] {
+            assert!(out.svg.contains(kept), "missing {kept} in {}", out.svg);
+        }
     }
 
     #[test]
