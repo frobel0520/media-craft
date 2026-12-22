@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { offlinePlugin } from './service-worker/plugin';
 
 /**
  * public/ 內的檔名不會被 Vite 加上雜湊，但 _headers 把 /wasm/* 設為一年 immutable。
@@ -14,11 +15,13 @@ function readWasmVersion(): string {
   return createHash('sha256').update(readFileSync(wasmPath)).digest('hex').slice(0, 12);
 }
 
+const wasmVersion = readWasmVersion();
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? './',
-  plugins: [react()],
+  plugins: [react(), offlinePlugin(wasmVersion)],
   define: {
-    __WASM_VERSION__: JSON.stringify(readWasmVersion()),
+    __WASM_VERSION__: JSON.stringify(wasmVersion),
   },
   worker: {
     format: 'es',

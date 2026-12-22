@@ -11,6 +11,7 @@ import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
 import { MODULES, filterModuleGroups, moduleFromHash, type ModuleId } from './lib/modules';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
+import { useOfflineReady } from './lib/offline';
 import { buildWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
@@ -152,6 +153,7 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
+  const offlineReady = useOfflineReady();
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<ImageTask[]>([]);
@@ -844,7 +846,7 @@ export function App() {
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
               <div className="sidebar-trust__body">
                 <strong>100% 本地離線</strong>
-                <span>CSP 鎖定零上傳</span>
+                <span>{offlineReady ? '沒有網路也能開啟' : 'CSP 鎖定零上傳'}</span>
               </div>
             </div>
           </div>
