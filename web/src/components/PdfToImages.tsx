@@ -126,6 +126,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     const failed: number[] = [];
     let bytes = 0;
     let stopped = '';
+    const problems: string[] = [];
     for (const [index, page] of selected.entries()) {
       setStatus(`正在轉換 ${index + 1}／${selected.length} 頁，切到別的分頁會暫停`);
       try {
@@ -141,11 +142,12 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
         failed.push(page);
       }
       if (bytes > PDF_TO_IMAGE_MAX_OUTPUT_BYTES && index + 1 < selected.length) {
-        setError(`圖片合計超過 ${formatBytes(PDF_TO_IMAGE_MAX_OUTPUT_BYTES)}，先停在第 ${page + 1} 頁。請下載後再轉其餘頁面，或降低解析度`);
+        problems.push(`圖片合計超過 ${formatBytes(PDF_TO_IMAGE_MAX_OUTPUT_BYTES)}，先停在第 ${page + 1} 頁。請下載後再轉其餘頁面，或降低解析度`);
         break;
       }
     }
-    if (failed.length) setError(`第 ${formatPdfPages(failed)} 頁無法轉換，請降低解析度再試`);
+    if (failed.length) problems.push(`第 ${formatPdfPages(failed)} 頁無法轉換，請降低解析度再試`);
+    setError(problems.join('。'));
     const reduced = [...done.values()].filter((output) => output.reduced).length;
     setStatus(`${stopped}完成 ${done.size} 頁，合計 ${formatBytes(bytes)}`
       + (reduced ? `。其中 ${reduced} 頁超過單張 1,600 萬像素，已縮小` : ''));

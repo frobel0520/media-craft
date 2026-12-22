@@ -36,6 +36,8 @@ export interface TranscodeRequest {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
+  /** 影片長度；播放器不知道長度時使用。 */
+  durationSec: number;
   rotation: VideoRotation;
   flipH: boolean;
   flipV: boolean;
@@ -51,6 +53,8 @@ export interface GifConvertRequest {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
+  /** 影片長度；播放器不知道長度時使用。 */
+  durationSec: number;
   rotation: VideoRotation;
   flipH: boolean;
   flipV: boolean;
@@ -190,7 +194,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     await loadVideoMetadata(hiddenVideo);
     if (cancelled) return null;
 
-    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : 0;
+    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : req.durationSec;
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
     const { width: targetW, height: targetH } = computeOutputDimensions(
       hiddenVideo.videoWidth,
@@ -336,7 +340,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     await loadVideoMetadata(hiddenVideo);
     if (cancelled) return null;
 
-    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : 0;
+    const duration = Number.isFinite(hiddenVideo.duration) ? hiddenVideo.duration : req.durationSec;
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
     if (trim.clipDurationSec <= 0) {
       throw new Error('無法讀取影片長度，請確認檔案可正常播放');

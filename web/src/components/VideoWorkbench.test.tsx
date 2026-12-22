@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VideoWorkbench } from './VideoWorkbench';
 
-const { inspectVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn() }));
+const { inspectVideo, runVideoToGif } = vi.hoisted(() => ({ inspectVideo: vi.fn(), runVideoToGif: vi.fn() }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif }));
 
 const pickVideo = (container: HTMLElement, name: string) => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${name}`, revokeObjectURL: () => undefined }));
@@ -166,5 +167,53 @@ describe('VideoWorkbench', () => {
     finish({ codec: 'hevc', decodable: false, hasAudio: true, width: 0, height: 0, durationSec: 5 });
     await Promise.resolve();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  const loadMetadata = (container: HTMLElement, duration: number) => {
+    const video = container.querySelector('video')!;
+    Object.defineProperties(video, { duration: { value: duration }, videoWidth: { value: 640 }, videoHeight: { value: 360 } });
+    fireEvent.loadedMetadata(video);
+  };
+
+  it('works out the length of recordings that do not state it', async () => {
+    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    inspectVideo.mockResolvedValue({ codec: 'vp9', decodable: true, hasAudio: true, width: 640, height: 360, durationSec: 6 });
+    pickVideo(container, 'recording.webm');
+    loadMetadata(container, Infinity);
+
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^開始/ });
+    expect(start().disabled).toBe(true);
+    await vi.waitFor(() => expect(start().disabled).toBe(false));
+    expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 6.0 秒');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ignores everything a stopped run reports afterwards', async () => {
+    type Job = { onProgress: (percent: number) => void; registerAbort: (stop: () => void) => void };
+    const jobs: Array<Job & { finish: (value: unknown) => void; fail: (error: Error) => void }> = [];
+    runVideoToGif.mockImplementation((job: Job) => new Promise((finish, fail) => {
+      jobs.push({ ...job, finish, fail });
+      job.registerAbort(() => undefined);
+    }));
+    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 5);
+    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    const start = () => fireEvent.click(screen.getByRole('button', { name: /^開始/ }));
+    const stop = () => fireEvent.click(screen.getByRole('button', { name: '中止' }));
+    start();
+    stop();
+    start();
+    await act(async () => {
+      jobs[0].onProgress(77);
+      jobs[0].fail(new Error('影片跳轉時間軸失敗'));
+    });
+    expect(screen.queryByText('影片跳轉時間軸失敗')).toBeNull();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
+    // 第二次仍在進行，還能中止。
+    stop();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    await act(async () => jobs[1].finish({ url: 'blob:late', fileName: 'late.gif', byteLength: 1, mimeType: 'image/gif', durationMs: 1 }));
+    expect(screen.queryByText(/late\.gif/)).toBeNull();
   });
 });

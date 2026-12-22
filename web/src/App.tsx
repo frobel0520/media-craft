@@ -17,7 +17,7 @@ import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
-import { formatBytes, formatSavings } from './lib/format';
+import { formatBytes, formatSavings, uniqueNames } from './lib/format';
 import { searchFeatures } from './lib/features';
 import { MODULES, MODULE_GROUPS, hashOf, placeFromHash, type ModuleId, type Place } from './lib/modules';
 import { formatName } from './lib/image-encoders';
@@ -647,25 +647,17 @@ export function App() {
   }, []);
 
   const downloadBatchZip = useCallback(async () => {
-    const readyItems = tasks.filter((t) => t.status === 'done' && t.output);
-    if (readyItems.length === 0) return;
+    const ready = tasks.flatMap(({ status, output }) => (status === 'done' && output ? [output] : []));
+    if (ready.length === 0) return;
 
     setZipping(true);
     setZipError(null);
-    const usedNames = new Set<string>();
+    const names = uniqueNames(ready.map(({ fileName }) => fileName));
     const files: Array<{ name: string; buffer: ArrayBuffer }> = [];
 
     try {
-      for (const item of readyItems) {
-        if (!item.output) continue;
-        let name = item.output.fileName;
-        let counter = 2;
-        while (usedNames.has(name)) {
-          name = item.output.fileName.replace(/(\.[^/.]+)$/, `-${counter}$1`);
-          counter += 1;
-        }
-        usedNames.add(name);
-        files.push({ name, buffer: await item.output.blob.arrayBuffer() });
+      for (const [index, { blob }] of ready.entries()) {
+        files.push({ name: names[index], buffer: await blob.arrayBuffer() });
       }
       const url = URL.createObjectURL(new Blob([await zipViaWorker(files)], { type: 'application/zip' }));
       const link = document.createElement('a');

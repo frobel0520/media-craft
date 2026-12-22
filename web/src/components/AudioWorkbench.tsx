@@ -159,8 +159,10 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             end={readSeconds(end, source.duration)}
             disabled={busy}
             onChange={(from, to) => {
-              setStart(from === 0 ? '0' : from.toFixed(3));
-              setEnd(to >= source.duration ? String(source.duration) : to.toFixed(3));
+              // 四捨五入可能超過音訊長度，超過時直接用原長度。
+              const text = (seconds: number) => (Number(seconds.toFixed(3)) >= source.duration ? String(source.duration) : seconds.toFixed(3));
+              setStart(from === 0 ? '0' : text(from));
+              setEnd(text(to));
               clearResult();
             }}
           />

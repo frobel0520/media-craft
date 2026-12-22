@@ -79,6 +79,18 @@ it('explains files that cannot be used and keeps the previous logo', async () =>
   expect(closed).toContain('logo.png');
 });
 
+it('waits for a replacement logo before applying', async () => {
+  pick(photos(), 'a.png');
+  useImage();
+  const input = screen.getByLabelText('圖片或商標檔案');
+  pick(input, 'logo.png');
+  await screen.findByText('logo.png · 400 × 100');
+  pick(input, 'logo2.png');
+  expect(apply().disabled).toBe(true);
+  await screen.findByText('logo2.png · 400 × 100');
+  expect(apply().disabled).toBe(false);
+});
+
 it('keeps text and logo settings when switching between them', async () => {
   pick(photos(), 'a.png');
   fireEvent.change(screen.getByLabelText('浮水印文字'), { target: { value: '測試' } });

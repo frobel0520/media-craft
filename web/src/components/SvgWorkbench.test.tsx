@@ -78,3 +78,17 @@ it('switches between the original and cleaned drawing and closes with Escape', a
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('gives files with the same name different names in the ZIP', async () => {
+  const cleanSvg = async () => ({ buffer: new ArrayBuffer(8), report: report(50) });
+  const buildZip = vi.fn(async (_files: Array<{ name: string }>) => new ArrayBuffer(1));
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  render(<SvgWorkbench wasmReady cleanSvg={cleanSvg} buildZip={buildZip} />);
+  addSvg();
+  addSvg();
+  await waitFor(() => expect(screen.getAllByText(/輸出 50 B/)).toHaveLength(2));
+  fireEvent.click(screen.getByRole('button', { name: /ZIP/ }));
+  await waitFor(() => expect(buildZip).toHaveBeenCalled());
+  const [first, second] = buildZip.mock.calls[0][0].map(({ name }) => name);
+  expect(second).toBe(first.replace('.svg', '-2.svg'));
+});

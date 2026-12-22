@@ -14,7 +14,7 @@
 //! - DOCTYPE, processing instructions, comments and non-predefined entities are removed,
 //!   so entity expansion and external stylesheets never reach the output.
 
-use crate::svg_numbers::{extra_decimals, round_attribute};
+use crate::svg_numbers::{PrecisionScan, round_attribute};
 
 pub const MAX_SVG_BYTES: usize = 20 * 1024 * 1024;
 const MAX_DEPTH: usize = 256;
@@ -624,7 +624,17 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
     let mut root_attr_insert_at: Option<usize> = None;
     let mut root_has_xlink = false;
     let mut uses_xlink = false;
-    let mut decimals = options.decimals;
+    let decimals = options.decimals.map(|decimals| {
+        let mut scan = PrecisionScan::default();
+        for event in &parsed.events {
+            match event {
+                Event::Start { name, attrs, self_closing } => scan.start(name, attrs, *self_closing),
+                Event::End => scan.end(),
+                _ => {}
+            }
+        }
+        decimals + scan.extra()
+    });
 
     for event in parsed.events {
         match event {
@@ -671,9 +681,6 @@ pub fn clean_svg(input: &[u8], options: SvgCleanOptions) -> Result<SvgCleanOutpu
 
                 let view_box = attrs.iter().find(|(n, _)| is_root && *n == "viewBox").map(|(_, v)| v.as_str());
                 let drop_size = options.drop_root_size && view_box.is_some_and(is_valid_view_box);
-                if let Some(view_box) = view_box {
-                    decimals = decimals.map(|d| d + extra_decimals(view_box));
-                }
                 let fractional = frames.last().is_some_and(|f| f.fractional) || uses_fractional_content(&attrs);
 
                 let parent_preserve = frames.last().is_some_and(|f| f.preserve_space);
@@ -1013,6 +1020,22 @@ mod tests {
 
         let tiny = r#"<svg viewBox="0 0 1 1"><circle cx="0.12345" cy="0.5" r="0.4"/></svg>"#;
         assert!(clean_svg(tiny.as_bytes(), options).unwrap().svg.contains(r#"cx=".12""#));
+    }
+
+    #[test]
+    fn rounding_keeps_shapes_that_are_drawn_enlarged() {
+        let options = SvgCleanOptions { decimals: Some(1), ..SvgCleanOptions::default() };
+        for (body, kept) in [
+            (r#"<symbol id="s" viewBox="0 0 1 1"><circle cx="0.4567" cy="0" r="1"/></symbol>"#, r#"cx=".46""#),
+            (r#"<g transform="scale(10)"><g transform="scale(10)"><circle cx="0.04567" cy="0" r="1"/></g></g>"#, r#"cx=".046""#),
+            (r##"<circle id="c" cx="0.04567" cy="0" r="1"/><use href="#c" transform="matrix(100 0 0 100 0 0)"/>"##, r#"cx=".046""#),
+            (r#"<g transform="scale(1.33)"><circle cx="0.4567" cy="0" r="1"/></g>"#, r#"cx=".5""#),
+        ] {
+            let src = format!(r#"<svg viewBox="0 0 100 100">{body}</svg>"#);
+            let out = clean_svg(src.as_bytes(), options).unwrap().svg;
+            assert!(out.contains(kept), "missing {kept} in {out}");
+            assert_eq!(clean_svg(out.as_bytes(), options).unwrap().svg, out);
+        }
     }
 
     #[test]

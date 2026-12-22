@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sortFiles, matchesAccept } from '../lib/file-accept';
-import { formatBytes } from '../lib/format';
+import { formatBytes, uniqueNames } from '../lib/format';
 import { isSvgFile } from '../lib/rasterize-svg';
 import {
   LOGO_ACCEPT, LOGO_MAX_BYTES, WATERMARK_MAX_FILES, WATERMARK_MAX_TEXT,
-  decodeLogo, decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, uniqueNames, validateWatermarkFiles,
+  decodeLogo, decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, validateWatermarkFiles,
   type WatermarkOptions, type WatermarkOutput, type WatermarkPosition,
 } from '../lib/watermark';
 import { ColorField } from './ColorField';
@@ -293,7 +293,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             ))}
           </ol>
           <div className="pdf-file-actions">
-            <button type="button" className="btn btn--primary" disabled={busy || !options} onClick={() => void apply()}>
+            <button type="button" className="btn btn--primary" disabled={busy || !options || (settings.kind === 'image' && logoLoading)} onClick={() => void apply()}>
               套用到 {entries.length} 張
             </button>
             {busy && <button type="button" className="btn btn--secondary" onClick={() => {

@@ -28,8 +28,9 @@ pub struct InspectReport {
 
 pub fn inspect_image(data: &[u8]) -> InspectReport {
     let format = detect_format(data);
-    let dims = parse_dimensions(data, format);
     let metadata = inspect_metadata(data, format);
+    // Report the size people see. Browsers ignore the tag in WebP files, so those keep the stored size.
+    let dims = parse_dimensions(data, format).map(|(w, h)| if metadata.sideways { (h, w) } else { (w, h) });
     InspectReport {
         format,
         byte_length: data.len(),
@@ -195,6 +196,10 @@ mod tests {
         out
     }
 
+    fn riff_chunk(name: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        [name.as_slice(), &(payload.len() as u32).to_le_bytes(), payload].concat()
+    }
+
     fn contains(haystack: &[u8], needle: &[u8]) -> bool {
         haystack.windows(needle.len()).any(|window| window == needle)
     }
@@ -239,6 +244,34 @@ mod tests {
     }
 
     #[test]
+    fn reports_the_size_people_see() {
+        let frame = [8, 0, 20, 0, 40, 1, 1, 0x11, 0];
+        for (orientation, expected) in [(1, (40, 20)), (3, (40, 20)), (5, (20, 40)), (6, (20, 40)), (8, (20, 40))] {
+            let mut jpeg = vec![0xFF, 0xD8];
+            jpeg.extend(jpeg_segment(0xE1, &[b"Exif\0\0".as_slice(), &phone_tiff(orientation)].concat()));
+            jpeg.extend(jpeg_segment(0xC0, &frame));
+            jpeg.extend_from_slice(&[0xFF, 0xD9]);
+            let stripped = strip_metadata(&jpeg).expect("strip jpeg").bytes;
+
+            let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+            png.extend(make_png_chunk(b"IHDR", &[0, 0, 0, 40, 0, 0, 0, 20, 8, 2, 0, 0, 0]));
+            png.extend(make_png_chunk(b"eXIf", &phone_tiff(orientation)));
+            for image in [&jpeg, &stripped, &png] {
+                let report = inspect_image(image);
+                assert_eq!((report.width, report.height), (Some(expected.0), Some(expected.1)), "orientation {orientation}");
+            }
+        }
+
+        let mut webp = b"RIFF\0\0\0\0WEBP".to_vec();
+        webp.extend(riff_chunk(b"VP8X", &[8, 0, 0, 0, 39, 0, 0, 19, 0, 0]));
+        webp.extend(riff_chunk(b"EXIF", &phone_tiff(6)));
+        let size = (webp.len() - 8) as u32;
+        webp[4..8].copy_from_slice(&size.to_le_bytes());
+        let report = inspect_image(&webp);
+        assert_eq!((report.width, report.height), (Some(40), Some(20)));
+    }
+
+    #[test]
     fn stripping_a_jpeg_drops_files_appended_after_the_picture() {
         // Progressive layout: two scans with a table in between, a restart marker, and an escaped 0xFF.
         let mut picture = vec![0xFF, 0xD8];
@@ -268,12 +301,6 @@ mod tests {
         assert!(contains(&stripped, &make_png_chunk(b"eXIf", &crate::exif::orientation_only_tiff(8))));
         assert!(!inspect_image(&stripped).metadata.has_privacy_risk());
 
-        let riff_chunk = |name: &[u8; 4], payload: &[u8]| {
-            let mut out = name.to_vec();
-            out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-            out.extend_from_slice(payload);
-            out
-        };
         let body = [
             riff_chunk(b"VP8X", &[0x2C, 0, 0, 0, 3, 0, 0, 2, 0, 0]),
             riff_chunk(b"ICCP", b"p3p3"),

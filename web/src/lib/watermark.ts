@@ -122,15 +122,6 @@ export function watermarkOutputName(name: string, type: string): string {
   return `${base}-watermark.${extension}`;
 }
 
-export function uniqueNames(names: string[]): string[] {
-  const seen = new Map<string, number>();
-  return names.map((name) => {
-    const count = seen.get(name) ?? 0;
-    seen.set(name, count + 1);
-    return count ? name.replace(/(\.[^.]+)?$/, (extension) => `-${count + 1}${extension}`) : name;
-  });
-}
-
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export function drawWatermark(
