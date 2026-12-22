@@ -2124,6 +2124,18 @@ input[type='range']::-moz-range-thumb {
   margin-top: 16px;
 }
 
+.watermark-logo .btn {
+  justify-content: center;
+}
+
+.watermark-tip {
+  margin-top: 12px;
+}
+
+.watermark-tip a {
+  color: inherit;
+}
+
 .watermark-preview {
   display: block;
   max-width: 100%;

@@ -15,7 +15,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: string; modules: readonly Too
       { id: 'image', label: '圖片壓縮與轉檔', keywords: '照片 相片 縮小 尺寸 旋轉 裁切 格式 exif gps 隱私 webp jpg jpeg png avif bmp ico compress resize convert' },
       { id: 'cutout', label: '圖片去背', keywords: '照片 背景 透明 移除背景 background remove cutout' },
       { id: 'retouch', label: '圖片修整', keywords: '照片 修圖 液化 仿製 筆刷 移除物件 清除 retouch clone' },
-      { id: 'watermark', label: '圖片浮水印', keywords: '照片 文字 水印 版權 watermark' },
+      { id: 'watermark', label: '圖片浮水印', keywords: '照片 文字 水印 版權 商標 標誌 watermark logo' },
       { id: 'svg', label: 'SVG 清理與壓縮', keywords: '向量 圖示 最佳化 vector icon optimize' },
       { id: 'favicon', label: '網站圖示 Favicon', keywords: '主畫面 pwa ico icon apple touch manifest' },
     ],

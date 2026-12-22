@@ -1,4 +1,5 @@
 import { decodeImage } from './decode-image';
+import { isSvgFile, rasterizeSvg } from './rasterize-svg';
 
 export type WatermarkPosition =
   | 'top-left' | 'top' | 'top-right'
@@ -6,14 +7,25 @@ export type WatermarkPosition =
   | 'bottom-left' | 'bottom' | 'bottom-right'
   | 'tile';
 
+export type WatermarkMark =
+  /** `scale` is the font size as a percentage of the photo's shorter side. */
+  | { kind: 'text'; text: string; color: string; scale: number }
+  /** `scale` is the longer side of the logo as a percentage of the photo's shorter side. */
+  | { kind: 'image'; image: ImageBitmap; scale: number };
+
 export interface WatermarkOptions {
-  text: string;
-  color: string;
+  mark: WatermarkMark;
   /** 0–100 */
   opacity: number;
-  /** Font size as a percentage of the image's shorter side. */
-  scale: number;
   position: WatermarkPosition;
+}
+
+/** Size of one copy, the space between tiled copies and the distance from the edges, in photo pixels. */
+export interface MarkBox {
+  width: number;
+  height: number;
+  gap: number;
+  margin: number;
 }
 
 export interface WatermarkOutput {
@@ -28,16 +40,12 @@ export const WATERMARK_MAX_PIXELS = 24_000_000;
 export const WATERMARK_MAX_SIDE = 8192;
 export const WATERMARK_MAX_TEXT = 80;
 export const WATERMARK_TILE_ANGLE = -Math.PI / 6;
+export const LOGO_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml';
+export const LOGO_MAX_BYTES = 20 * 1024 * 1024;
+/** Vector logos are drawn at this size so they stay sharp on large photos. */
+const LOGO_SVG_SIDE = 2048;
 const MAX_TILES = 400;
 const ACCEPTED = /\.(jpe?g|png|webp)$/i;
-
-export const DEFAULT_WATERMARK: WatermarkOptions = {
-  text: '© media-craft',
-  color: '#ffffff',
-  opacity: 60,
-  scale: 5,
-  position: 'bottom-right',
-};
 
 export function validateWatermarkFiles(files: File[]): string | null {
   if (!files.length) return null;
@@ -56,40 +64,50 @@ export function watermarkFontSize(width: number, height: number, scale: number):
   return Math.max(8, Math.round(Math.min(width, height) * clamped / 100));
 }
 
+export function textBox(textWidth: number, fontSize: number): MarkBox {
+  return { width: textWidth, height: fontSize, gap: fontSize * 3, margin: Math.round(fontSize * 0.8) };
+}
+
+export function logoBox(
+  photo: { width: number; height: number }, logo: { width: number; height: number }, scale: number,
+): MarkBox {
+  const shorter = Math.min(photo.width, photo.height);
+  const longest = Math.max(1, shorter * Math.min(80, Math.max(1, scale)) / 100);
+  const ratio = longest / Math.max(logo.width, logo.height);
+  return { width: logo.width * ratio, height: logo.height * ratio, gap: longest * 0.6, margin: Math.round(shorter * 0.03) };
+}
+
 /**
- * Returns the center point of every text copy, in image pixels.
- * Tile copies are drawn rotated by WATERMARK_TILE_ANGLE around each point.
+ * Returns the center point of every copy, in photo pixels.
+ * Tiled copies sit on a grid turned by WATERMARK_TILE_ANGLE, the same angle they are drawn at, so they never overlap.
  */
 export function watermarkAnchors(
-  width: number,
-  height: number,
-  textWidth: number,
-  fontSize: number,
-  position: WatermarkPosition,
+  width: number, height: number, box: MarkBox, position: WatermarkPosition,
 ): Array<{ x: number; y: number }> {
   if (position === 'tile') {
-    const stepX = Math.max(textWidth + fontSize * 3, fontSize * 4);
-    const stepY = Math.max(fontSize * 4, 1);
-    // Cover the rotated canvas's diagonal so corners are not left blank.
+    const stepX = box.width + box.gap;
+    const stepY = box.height + box.gap;
+    // Cover the turned canvas's diagonal so corners are not left blank.
     const reach = Math.hypot(width, height) / 2;
     const columns = Math.ceil(reach / stepX);
     const rows = Math.ceil(reach / stepY);
     if ((columns * 2 + 1) * (rows * 2 + 1) > MAX_TILES) {
-      return watermarkAnchors(width, height, textWidth, fontSize * 2, position);
+      return watermarkAnchors(width, height, { ...box, gap: box.gap * 1.5 }, position);
     }
+    const [cos, sin] = [Math.cos(WATERMARK_TILE_ANGLE), Math.sin(WATERMARK_TILE_ANGLE)];
     const anchors: Array<{ x: number; y: number }> = [];
     for (let row = -rows; row <= rows; row++) {
-      const offset = row % 2 ? stepX / 2 : 0;
       for (let column = -columns; column <= columns; column++) {
-        anchors.push({ x: width / 2 + column * stepX + offset, y: height / 2 + row * stepY });
+        const [along, across] = [(column + (row % 2 ? 0.5 : 0)) * stepX, row * stepY];
+        anchors.push({ x: width / 2 + along * cos - across * sin, y: height / 2 + along * sin + across * cos });
       }
     }
     return anchors;
   }
 
-  const margin = Math.round(fontSize * 0.8);
-  const halfWidth = textWidth / 2;
-  const halfHeight = fontSize / 2;
+  const { margin } = box;
+  const halfWidth = box.width / 2;
+  const halfHeight = box.height / 2;
   const column = position.endsWith('left') || position === 'left'
     ? 0 : position.endsWith('right') || position === 'right' ? 2 : 1;
   const row = position.startsWith('top') ? 0 : position.startsWith('bottom') ? 2 : 1;
@@ -116,38 +134,50 @@ export function uniqueNames(names: string[]): string[] {
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export function drawWatermark(
-  context: Context2D,
-  width: number,
-  height: number,
-  options: WatermarkOptions,
+  context: Context2D, width: number, height: number, { mark, opacity, position }: WatermarkOptions,
 ): void {
-  const text = normalizeWatermarkText(options.text);
-  if (!text) return;
-  const fontSize = watermarkFontSize(width, height, options.scale);
   context.save();
-  context.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.globalAlpha = Math.min(100, Math.max(0, options.opacity)) / 100;
-  context.fillStyle = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#ffffff';
-  context.shadowColor = 'rgba(0, 0, 0, 0.35)';
-  context.shadowBlur = Math.max(1, fontSize / 12);
-  const textWidth = context.measureText(text).width;
-  for (const { x, y } of watermarkAnchors(width, height, textWidth, fontSize, options.position)) {
-    if (options.position === 'tile') {
-      context.save();
-      context.translate(x, y);
-      context.rotate(WATERMARK_TILE_ANGLE);
-      context.fillText(text, 0, 0);
-      context.restore();
-    } else {
-      context.fillText(text, x, y);
-    }
+  context.globalAlpha = Math.min(100, Math.max(0, opacity)) / 100;
+  const { box, draw } = mark.kind === 'text'
+    ? prepareText(context, watermarkFontSize(width, height, mark.scale), mark)
+    : prepareLogo(context, logoBox({ width, height }, mark.image, mark.scale), mark.image);
+  for (const { x, y } of watermarkAnchors(width, height, box, position)) {
+    context.save();
+    context.translate(x, y);
+    if (position === 'tile') context.rotate(WATERMARK_TILE_ANGLE);
+    draw();
+    context.restore();
   }
   context.restore();
 }
 
-export async function decodeWatermarkSource(file: File): Promise<ImageBitmap> {
+/** `draw` paints one copy centred on the origin. */
+type Prepared = { box: MarkBox; draw: () => void };
+
+function prepareText(context: Context2D, fontSize: number, { text, color }: { text: string; color: string }): Prepared {
+  const content = normalizeWatermarkText(text);
+  context.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
+  context.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  context.shadowBlur = Math.max(1, fontSize / 12);
+  return { box: textBox(context.measureText(content).width, fontSize), draw: () => context.fillText(content, 0, 0) };
+}
+
+function prepareLogo(context: Context2D, box: MarkBox, image: ImageBitmap): Prepared {
+  context.imageSmoothingQuality = 'high';
+  return { box, draw: () => context.drawImage(image, -box.width / 2, -box.height / 2, box.width, box.height) };
+}
+
+/** Reads a PNG, JPEG, WebP or SVG logo. */
+export async function decodeLogo(file: File): Promise<ImageBitmap> {
+  if (!isSvgFile(file)) return decodeWatermarkSource(file);
+  const png = await rasterizeSvg(file, ({ width, height }) => LOGO_SVG_SIDE / Math.max(width, height));
+  return decodeWatermarkSource(new Blob([png], { type: 'image/png' }));
+}
+
+export async function decodeWatermarkSource(file: Blob): Promise<ImageBitmap> {
   const bitmap = await decodeImage(file);
   if (bitmap.width > WATERMARK_MAX_SIDE || bitmap.height > WATERMARK_MAX_SIDE
     || bitmap.width * bitmap.height > WATERMARK_MAX_PIXELS) {
