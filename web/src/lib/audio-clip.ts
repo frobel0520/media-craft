@@ -1,10 +1,12 @@
-const MAX_PCM_BYTES = 96 * 1024 * 1024;
+const MAX_WAV_BYTES = 96 * 1024 * 1024;
 
+/** 剪輯後的音訊。需要時才算出 PCM，長錄音不必一次放進記憶體。 */
 export interface AudioClip {
-  pcm: ArrayBuffer;
   sampleRate: number;
   channels: number;
   frames: number;
+  /** 16-bit 交錯 PCM。 */
+  read: (from: number, count: number) => Int16Array<ArrayBuffer>;
 }
 
 export interface AudioEffects {
@@ -37,15 +39,12 @@ export function createAudioClip(
   const channels = source.numberOfChannels;
   if (frames < 1) throw new Error('選取的區間太短');
   if (channels < 1 || channels > 8) throw new Error('僅支援 1 至 8 聲道音訊');
-  if (frames * channels * 2 > MAX_PCM_BYTES) throw new Error('輸出太大，請縮短選取區間');
 
   const fadeIn = Math.round(effects.fadeInSeconds * source.sampleRate);
   const fadeOut = Math.round(effects.fadeOutSeconds * source.sampleRate);
   if (!(fadeIn >= 0) || !(fadeOut >= 0)) throw new Error('淡入與淡出秒數不能是負數');
   if (fadeIn + fadeOut > frames) throw new Error('淡入加淡出的時間比選取區間長');
 
-  const pcm = new ArrayBuffer(frames * channels * 2);
-  const view = new DataView(pcm);
   const channelSamples = Array.from({ length: channels }, (_, channel) => source.getChannelData(channel));
   const sourceIndex = (frame: number) => (effects.reverse ? last - 1 - frame : first + frame);
   const fadeGain = (frame: number) =>
@@ -61,14 +60,27 @@ export function createAudioClip(
     }
     if (peak > 0) volume = NORMALIZED_PEAK / peak;
   }
-  for (let frame = 0; frame < frames; frame++) {
-    const at = sourceIndex(frame);
-    const gain = volume * fadeGain(frame);
-    for (let channel = 0; channel < channels; channel++) {
-      const value = Math.max(-1, Math.min(1, channelSamples[channel][at] * gain));
-      const sample = Math.round(value < 0 ? value * 32768 : value * 32767);
-      view.setInt16((frame * channels + channel) * 2, sample, true);
+  const read = (from: number, count: number) => {
+    const end = Math.min(frames, from + count);
+    const pcm = new Int16Array((end - from) * channels);
+    let next = 0;
+    for (let frame = from; frame < end; frame++) {
+      const at = sourceIndex(frame);
+      const gain = volume * fadeGain(frame);
+      for (const samples of channelSamples) {
+        const value = Math.max(-1, Math.min(1, samples[at] * gain));
+        pcm[next++] = Math.round(value < 0 ? value * 32768 : value * 32767);
+      }
     }
+    return pcm;
+  };
+  return { sampleRate: source.sampleRate, channels, frames, read };
+}
+
+/** WAV 沒有壓縮，整段要一次放進記憶體，所以限制大小。 */
+export function readWavPcm(clip: AudioClip): ArrayBuffer {
+  if (clip.frames * clip.channels * 2 > MAX_WAV_BYTES) {
+    throw new Error('WAV 沒有壓縮，這段太長了。請縮短選取區間，或改用 M4A、Opus');
   }
-  return { pcm, sampleRate: source.sampleRate, channels, frames };
+  return clip.read(0, clip.frames).buffer;
 }

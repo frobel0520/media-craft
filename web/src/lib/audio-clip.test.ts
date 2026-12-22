@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_AUDIO_EFFECTS, createAudioClip } from './audio-clip';
+import { NO_AUDIO_EFFECTS, createAudioClip, readWavPcm, type AudioClip } from './audio-clip';
 
 const RATE = 100;
 
@@ -13,8 +13,8 @@ function source(...channels: number[][]): AudioBuffer {
   } as unknown as AudioBuffer;
 }
 
-function samples(clip: { pcm: ArrayBuffer }): number[] {
-  return Array.from(new Int16Array(clip.pcm), (value) => value / 32767);
+function samples(clip: AudioClip): number[] {
+  return Array.from(clip.read(0, clip.frames), (value) => value / 32767);
 }
 
 const flat = Array.from({ length: 100 }, () => 0.5);
@@ -68,4 +68,18 @@ describe('createAudioClip', () => {
     const effects = { ...NO_AUDIO_EFFECTS, fadeInSeconds: 0.3, fadeOutSeconds: 0.3 };
     expect(() => createAudioClip(source(flat), '0', '0.5', effects)).toThrow('淡入加淡出的時間比選取區間長');
   });
+});
+
+it('gives the same samples in pieces as in one go', () => {
+  const effects = { fadeInSeconds: 0.2, fadeOutSeconds: 0.2, normalize: true, reverse: true };
+  const clip = createAudioClip(source(ramp, flat), '0.1', '0.95', effects);
+  const pieces = [0, 30, 60].flatMap((from) => [...clip.read(from, 30)]);
+  expect(pieces).toEqual([...clip.read(0, clip.frames)]);
+  expect(pieces).toHaveLength(85 * 2);
+});
+
+it('limits only WAV, which has to fit in memory at once', () => {
+  const read = (_: number, count: number) => new Int16Array(count);
+  expect(readWavPcm({ sampleRate: RATE, channels: 1, frames: 10, read }).byteLength).toBe(20);
+  expect(() => readWavPcm({ sampleRate: RATE, channels: 2, frames: 25 * 1024 * 1024, read })).toThrow('改用 M4A');
 });

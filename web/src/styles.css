@@ -1106,6 +1106,14 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface);
 }
 
+.audio-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+}
+
 /* 裁切 */
 .crop-stage {
   display: grid;
