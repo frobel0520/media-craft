@@ -291,7 +291,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
   expect(screen.getByRole('radio', { name: /^圖片轉 PDF/ }).getAttribute('aria-checked')).toBe('true');
   expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
   // 換模式再換回來，不會重複加入。
-  fireEvent.click(screen.getByRole('radio', { name: /^合併 PDF/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /^合併／擷取頁面/ }));
   fireEvent.click(screen.getByRole('radio', { name: /^圖片轉 PDF/ }));
   expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
 
@@ -326,4 +326,15 @@ it('searches by what the user wants to do and opens the first match', () => {
   fireEvent.submit(search.closest('form')!);
   expect(window.location.hash).toBe('#image/lossless-strip');
   expect(screen.getByRole('radio', { name: /^只清除隱私資訊/ }).getAttribute('aria-checked')).toBe('true');
+});
+
+it('unfolds the video settings when the chosen feature is inside them', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('details')!;
+  fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
+  expect(more().open).toBe(true);
+  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
+  expect(more().open).toBe(false);
 });

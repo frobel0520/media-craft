@@ -87,7 +87,8 @@ select {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1471,9 +1472,19 @@ input[type='range']::-moz-range-thumb {
 }
 
 @media (max-width: 640px) {
-  .mode-switch--three,
-  .mode-switch--four {
+  .mode-switch--three {
     grid-template-columns: 1fr;
+  }
+
+  /* 四種模式排成兩列，只留名稱，設定才不會被推到太下面。 */
+  .mode-switch--four .mode-card {
+    justify-content: center;
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+
+  .mode-switch--four .mode-card span {
+    display: none;
   }
 }
 
@@ -1556,24 +1567,73 @@ input[type='range']::-moz-range-thumb {
   background: #000000;
 }
 
-.video-edit-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
+/* 直拍的影片很高，手機上縮小一點，下面的按鈕才不會太遠。 */
+@media (max-width: 640px) {
+  .video-player {
+    max-height: 38vh;
+  }
 }
 
-.video-edit-panel__head {
+.fold {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.controls-grid + .fold {
+  margin-top: 14px;
+}
+
+.fold__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 12px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold__head::-webkit-details-marker {
+  display: none;
+}
+
+.fold__head strong {
+  flex: none;
+}
+
+.fold__head .muted {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.fold__head::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid var(--text-muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.fold[open] > .fold__head::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.fold__body {
+  padding: 4px 14px 14px;
+}
+
+.fold__body > .controls-grid {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .video-trim-row {
