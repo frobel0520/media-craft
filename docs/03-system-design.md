@@ -29,6 +29,12 @@
     - `strip_webp()`：解析 RIFF 容器，移除 `EXIF` 與 `XMP ` chunk，更新 `VP8X` 旗標位元（清除 bit 3 EXIF 與 bit 2 XMP）並重算 RIFF 總長度。
   - `zip.rs`：純 Rust ZIP（Store method + IEEE 802.3 CRC-32）封裝器，無壓縮負擔（圖片本身已壓縮）且相容 macOS / Windows / Linux 內建解壓工具。
   - `json.rs`：輕量 JSON 序列化器，將 `InspectReport` 安全轉成 JSON 字串回傳給 JS Worker。
+  - `gif_codec.rs`／`gif_compress.rs`：GIF 有損壓縮。
+    - 解碼端處理 LZW、交錯、處置方式與透明；資料損壞時保留已解出的部分。畫布與單一影格都限制在 1,000 萬像素。
+    - 播放兩遍：第一遍統計顏色並確認是否有像素會重新變透明，第二遍以共用調色盤輸出，記憶體只需要幾張畫布。
+    - 沒有內容消失時只存變動區域，否則每格存完整內容並清除；重複影格合併成較長的顯示時間，總時間不變。
+    - 「合併相近顏色」允許像素沿用左邊或上一格的顏色，誤差以原始顏色計算，不會逐格累積。
+    - 指定大小由 `web/src/lib/gif-target.ts` 先降畫質、再縮尺寸，最多壓縮 8 次。工作放在獨立的 `gif.worker.ts`，取消時直接終止，不影響其他工具。
   - `svg.rs`：SVG 安全清理與最佳化（嚴格 XML tokenizer → 白名單清理 → 序列化，輸出前再以同一 tokenizer 重新解析確認合法）。
     - 移除整個子樹：`script`、`foreignObject`、`iframe`／`embed`／`object`、`metadata`、帶命名空間前綴（Inkscape／Sodipodi 等）與白名單外的元素；`use`／`image`／`feImage` 的 href 被移除後一併刪除。
     - 移除屬性：`on*` 事件、含 `javascript:`／`vbscript:` 的值、`xml:base`、非 `xlink`／`xml` 的命名空間屬性；`attributeName` 指向 `href`／`on*`／`style` 的動畫元素整個移除。

@@ -16,6 +16,7 @@
   - SVG 安全清理與最佳化（移除腳本、事件屬性、外部引用、DOCTYPE／實體、註解與編輯器資料，保留 viewBox；可另選移除固定寬高、標題說明與減少座標小數位數）。
   - GIF 容器無損最佳化（移除註解延伸區塊、壓縮子區塊框架，影格資料維持原本的 LZW 編碼）。
   - ICO 封裝（由 PNG 產生 `favicon.ico`）與 16-bit PCM WAV 編碼。
+  - GIF 重新壓縮（減色、縮小、丟影格、只存變動區域），可指定檔案大小上限。
 - **`crates/media-wasm`**：
   - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-13 release 建置實測 95,497 bytes，約 93 KiB）供瀏覽器直接載入。
 - **`web/`**（Vite + React + TypeScript）：

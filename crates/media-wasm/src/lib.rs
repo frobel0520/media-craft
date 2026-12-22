@@ -273,6 +273,54 @@ pub unsafe extern "C" fn optimize_gif_wasm(ptr: *const u8, len: usize) -> usize 
     }
 }
 
+/// Plays a GIF once and returns the JSON length of its size, frame count and duration (0 on failure).
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inspect_gif_wasm(ptr: *const u8, len: usize) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let input = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let json = media_core::gif_compress::inspect_gif(input).map(|info| {
+        format!(
+            "{{\"width\":{},\"height\":{},\"frames\":{},\"durationMs\":{}}}",
+            info.width,
+            info.height,
+            info.frames,
+            u64::from(info.duration) * 10
+        )
+    });
+    set_output(json.unwrap_or_default().into_bytes())
+}
+
+/// Recompresses a GIF with fewer colours, frames or pixels. Returns the new byte length (0 on failure).
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn compress_gif_wasm(
+    ptr: *const u8,
+    len: usize,
+    max_width: u32,
+    colors: u32,
+    frame_step: u32,
+    tolerance: u32,
+) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let input = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let options = media_core::gif_compress::GifCompressOptions {
+        max_width: max_width as usize,
+        colors: colors as usize,
+        frame_step,
+        tolerance: tolerance.min(255) as u8,
+    };
+    set_output(media_core::gif_compress::compress_gif(input, options).unwrap_or_default())
+}
+
 /// Error code of the last `clean_svg_wasm` call (0 = success).
 #[unsafe(no_mangle)]
 pub extern "C" fn svg_last_error() -> u32 {

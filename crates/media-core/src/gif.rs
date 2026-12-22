@@ -3,22 +3,22 @@
 const MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_SUB_BLOCK_LEN: usize = 255;
 
-struct Reader<'a> {
-    remaining: &'a [u8],
+pub(crate) struct Reader<'a> {
+    pub(crate) remaining: &'a [u8],
 }
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, size: usize) -> Option<&'a [u8]> {
+    pub(crate) fn take(&mut self, size: usize) -> Option<&'a [u8]> {
         let (data, rest) = self.remaining.split_at_checked(size)?;
         self.remaining = rest;
         Some(data)
     }
 
-    fn byte(&mut self) -> Option<u8> {
+    pub(crate) fn byte(&mut self) -> Option<u8> {
         Some(self.take(1)?[0])
     }
 
-    fn table(&mut self, packed: u8) -> Option<&'a [u8]> {
+    pub(crate) fn table(&mut self, packed: u8) -> Option<&'a [u8]> {
         let color_table_len = if packed & 0x80 != 0 {
             3usize << ((packed & 7) + 1)
         } else {
@@ -27,7 +27,7 @@ impl<'a> Reader<'a> {
         self.take(color_table_len)
     }
 
-    fn sub_blocks(&mut self) -> Option<&'a [u8]> {
+    pub(crate) fn sub_blocks(&mut self) -> Option<&'a [u8]> {
         let start = self.remaining;
         loop {
             let size = self.byte()? as usize;

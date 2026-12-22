@@ -1,5 +1,6 @@
 import type { InspectReport, SvgCleanReport } from '../types';
 import { encodeSvgFlags, type SvgSettings } from './svg-settings';
+import type { GifInfo, GifSettings } from './gif-target';
 
 interface MediaWasmExports {
   memory: WebAssembly.Memory;
@@ -16,6 +17,15 @@ interface MediaWasmExports {
   encode_ico_wasm(ptr: number, len: number, width: number, height: number): number;
   encode_wav_wasm(ptr: number, len: number, sampleRate: number, channels: number): number;
   optimize_gif_wasm(ptr: number, len: number): number;
+  inspect_gif_wasm(ptr: number, len: number): number;
+  compress_gif_wasm(
+    ptr: number,
+    len: number,
+    maxWidth: number,
+    colors: number,
+    frameStep: number,
+    tolerance: number,
+  ): number;
   clean_svg_wasm(ptr: number, len: number, flags: number): number;
   svg_last_error(): number;
   svg_last_report(): number;
@@ -172,6 +182,29 @@ export class MediaWasmEngine {
     const { ptr, len } = this.writeBytes(bytes);
     try {
       if (!this.exports.optimize_gif_wasm(ptr, len)) throw new Error('GIF 格式不完整或超過處理上限');
+      return this.readLastOutput();
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
+  }
+
+  inspectGif(bytes: Uint8Array): GifInfo {
+    const { ptr, len } = this.writeBytes(bytes);
+    try {
+      if (this.exports.inspect_gif_wasm(ptr, len) === 0) throw new Error('GIF 格式不正確，或畫面超過 1,000 萬像素');
+      return JSON.parse(textDecoder.decode(this.readLastOutput())) as GifInfo;
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
+  }
+
+  compressGif(bytes: Uint8Array, settings: GifSettings): Uint8Array {
+    const { ptr, len } = this.writeBytes(bytes);
+    try {
+      const { maxWidth, colors, frameStep, tolerance } = settings;
+      if (this.exports.compress_gif_wasm(ptr, len, maxWidth, colors, frameStep, tolerance) === 0) {
+        throw new Error('無法壓縮這個 GIF');
+      }
       return this.readLastOutput();
     } finally {
       this.exports.dealloc(ptr, len);
