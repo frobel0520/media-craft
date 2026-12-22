@@ -9,6 +9,7 @@ import { SvgWorkbench } from './components/SvgWorkbench';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { formatBytes, formatSavings } from './lib/format';
 import { formatOutputFileName, isAcceptedImageFile } from './lib/image-file';
+import { buildWasmUrl } from './lib/wasm-url';
 import type {
   CropRatio,
   FaviconBundle,
@@ -255,7 +256,7 @@ export function App() {
     });
     workerRef.current = worker;
 
-    const wasmUrl = new URL(`${import.meta.env.BASE_URL}wasm/media_wasm.wasm`, window.location.href).href;
+    const wasmUrl = buildWasmUrl(import.meta.env.BASE_URL, window.location.href, __WASM_VERSION__);
     const pending = pendingImageTasks.current;
     const pendingGifs = gifPendingRef.current;
     const failPendingGifs = (message: string) => {

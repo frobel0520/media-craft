@@ -70,6 +70,8 @@ jobs:
         run: |
           test -f web/dist/_headers
           test -f web/dist/wasm/media_wasm.wasm
+          version=$(sha256sum web/dist/wasm/media_wasm.wasm | cut -c1-12)
+          grep -rqF "$version" web/dist/assets --include='index-*.js'
 
       - name: Upload dist artifact
         if: github.event_name != 'pull_request'
