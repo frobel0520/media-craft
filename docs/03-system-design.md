@@ -75,6 +75,11 @@
 - `web/src/lib/waveform.ts` 把整段音訊縮成 600 個峰值並畫成 SVG 路徑，顏色跟著主題變數走，切換深淺色不必重畫。
 - 選取區間可拖曳、點擊或用鍵盤調整（方向鍵 0.1 秒、加 Shift 為 1 秒），與秒數欄位雙向同步。手機上左右拖曳是選取，上下仍可捲動頁面。
 - 效果順序固定為倒轉 → 淡入淡出 → 調整音量，全部在寫入 16-bit PCM 時逐格計算，不另外複製音訊。
+- 輸出格式：WAV 由 Rust 核心產生；M4A（AAC）與 Opus（Ogg）由 `audio-encode.ts` 以 WebCodecs 編碼、Mediabunny 封裝，按下產生才載入。
+  - 以 `AudioEncoder.isConfigSupported` 實際詢問瀏覽器，不支援的格式不能選並說明原因。2026-12-22 查 MDN 資料：Chrome 與 Edge 94、Firefox 130（電腦版）、Safari 26 起有這個介面，Firefox 手機版沒有；AAC 還要看作業系統，例如 Linux 沒有。
+  - 剪輯結果分段讀取、分段編碼，長錄音不必一次放進記憶體；只有 WAV 限制在 96 MB。
+  - 超過雙聲道時混成立體聲；編碼器不收原本的取樣率時轉成 48 kHz。
+  - 不提供 MP3：常用編碼器 LAME 是 LGPL 授權。
 
 ### 離線使用
 
