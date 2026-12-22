@@ -31,6 +31,7 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { OutputFormat } from '../types';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
@@ -146,6 +147,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ width: number; height: number; duration: number } | null>(null);
 
+  /** 播放器顯示不出畫面的原因，以及還能做什麼。 */
+  const [problem, setProblem] = useState<VideoProblem | null>(null);
+  const fileRef = useRef<File | null>(null);
+
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -183,14 +188,30 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setResult(null);
     setError(null);
     setMeta(null);
+    setProblem(null);
     setProgress(0);
     setTrimStart(0);
     setTrimEnd(0);
     setRotation(0);
     setFlipH(false);
     setFlipV(false);
+    fileRef.current = selected;
     setFile(selected);
     setVideoUrl(URL.createObjectURL(selected));
+  };
+
+  const applyMeta = (width: number, height: number, duration: number) => {
+    setMeta({ width, height, duration });
+    setTrimStart(0);
+    setTrimEnd(Number(duration.toFixed(2)));
+  };
+
+  /** 播放器沒有畫面：讀檔案找出原因，順便補上播放器給不了的長度與尺寸。 */
+  const explainNoPicture = async (selected: File) => {
+    const info = await import('../lib/video-fast').then(({ inspectVideo }) => inspectVideo(selected)).catch(() => null);
+    if (fileRef.current !== selected) return;
+    if (info) applyMeta(info.width, info.height, info.durationSec);
+    setProblem(describeVideoProblem(info));
   };
 
   const baseName = file ? file.name.replace(/\.[^/.]+$/, '') : 'video';
@@ -217,6 +238,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     const outputSec = Math.max(0.2, trimRange.clipDurationSec / speed);
     return Math.min(MAX_GIF_FRAMES, Math.max(1, Math.round(outputSec * gifFps)));
   }, [meta, trimRange.clipDurationSec, speed, gifFps]);
+
+  /** 這個模式要用到畫面，但瀏覽器解不開。 */
+  const noPicture = problem !== null && mode !== 'extract-wav' && !(problem.canTranscode && (mode === 'transcode' || mode === 'edit'));
 
   const hasTransform = rotation !== 0 || flipH || flipV;
   const previewTransform = useMemo(() => {
@@ -703,6 +727,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         )}
       </section>
 
+      {problem && (
+        <div className="alert alert--error" role="alert">
+          {problem.message}
+        </div>
+      )}
+
       {error && (
         <div className="alert alert--error" role="alert">
           {error}
@@ -711,7 +741,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
       {file && videoUrl && (
         <section className="panel video-stage" aria-label="影片預覽與執行">
-          <div className="video-player-wrap">
+          <div className="video-player-wrap" hidden={problem !== null && mode !== 'extract-wav'}>
             <video
               ref={videoRef}
               src={videoUrl}
@@ -721,15 +751,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               style={previewTransform ? { transform: previewTransform } : undefined}
               onLoadedMetadata={(e) => {
                 const v = e.currentTarget;
-                const dur = Number.isFinite(v.duration) ? v.duration : 0;
-                setMeta({ width: v.videoWidth, height: v.videoHeight, duration: dur });
-                setTrimStart(0);
-                setTrimEnd(Number(dur.toFixed(2)));
+                if (v.videoWidth === 0) return void explainNoPicture(file);
+                applyMeta(v.videoWidth, v.videoHeight, Number.isFinite(v.duration) ? v.duration : 0);
               }}
+              onError={() => void explainNoPicture(file)}
             />
           </div>
 
-          {meta && mode !== 'snapshot' && (
+          {meta && mode !== 'snapshot' && !noPicture && (
             <Fold title="時間裁切" value={trimSummary} open={mode !== 'transcode'}>
               <div className="video-trim-row">
                 <div className="video-trim-field">
@@ -804,7 +833,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
-          {meta && mode !== 'extract-wav' && (
+          {meta && mode !== 'extract-wav' && !noPicture && (
             <Fold title="旋轉與翻轉" value={transformSummary} open={mode === 'edit'}>
               <div className="transform-toolbar">
                 <button
@@ -859,7 +888,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               <strong>{file.name}</strong>
               <span className="muted">
                 {formatBytes(file.size)}
-                {meta ? ` · ${meta.width}×${meta.height} · ${formatDuration(meta.duration)}` : ''}
+                {meta && meta.width > 0 ? ` · ${meta.width}×${meta.height}` : ''}
+                {meta ? ` · ${formatDuration(meta.duration)}` : ''}
               </span>
             </div>
 
@@ -869,7 +899,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   <button
                     type="button"
                     className="btn btn--primary"
-                    disabled={busy}
+                    disabled={busy || noPicture}
                     onClick={() => void handleTranscode()}
                   >
                     {busy
@@ -895,7 +925,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   <button
                     type="button"
                     className="btn btn--primary"
-                    disabled={busy}
+                    disabled={busy || noPicture}
                     onClick={() => void handleToGif()}
                   >
                     {busy ? `產生 GIF 中 ${progress}%…` : '開始轉為 GIF 動圖'}
@@ -927,7 +957,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 <button
                   type="button"
                   className="btn btn--primary"
-                  disabled={busy}
+                  disabled={busy || noPicture}
                   onClick={() => void handleSnapshot()}
                 >
                   擷取目前畫面

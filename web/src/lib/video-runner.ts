@@ -79,8 +79,10 @@ export interface SnapshotRequest {
 
 function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
   return new Promise((resolve, reject) => {
-    video.onloadedmetadata = () => resolve();
-    video.onerror = () => reject(new Error('無法解碼此影片檔案，瀏覽器可能不支援此容器或編碼格式'));
+    const fail = () => reject(new Error('這個瀏覽器無法解碼這部影片的畫面'));
+    // 聲音能播、影像解不開時不會觸發錯誤，只會沒有尺寸；繼續做下去會得到全黑的影片。
+    video.onloadedmetadata = () => (video.videoWidth > 0 ? resolve() : fail());
+    video.onerror = fail;
   });
 }
 
@@ -139,6 +141,12 @@ export async function transcodeVideo(
     req.onProgress(0);
     return engines.realtime(req);
   }
+}
+
+/** 聲音沒有啟動時，錄出來的影片會沒有聲音，或整個檔案沒有內容。 */
+async function startAudio(audioContext: AudioContext): Promise<boolean> {
+  await Promise.race([audioContext.resume().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 1000))]);
+  return audioContext.state === 'running';
 }
 
 export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRunResult | null> {
@@ -207,8 +215,11 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
 
     const stream = canvas.captureStream(req.fps || 60);
     if (req.keepAudio) {
+      audioCtx = new AudioContext();
+      const started = await startAudio(audioCtx);
+      if (cancelled) return null;
+      if (!started) throw new Error('瀏覽器無法啟動聲音（可能沒有接喇叭或耳機），所以錄不到聲音。請接上後再試，或取消「保留聲音」');
       try {
-        audioCtx = new AudioContext();
         const source = audioCtx.createMediaElementSource(hiddenVideo);
         const dest = audioCtx.createMediaStreamDestination();
         source.connect(dest);
@@ -278,8 +289,19 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     const outBlob = await donePromise;
     if (cancelled) return null;
 
+    const url = URL.createObjectURL(outBlob);
+    // 錄製器可能不回報錯誤，只給一個沒有內容的檔案；有的瀏覽器讀這種檔案時也不會回應，所以要限時。
+    const recorded = await Promise.race([
+      loadVideoMetadata(Object.assign(document.createElement('video'), { src: url })).then(() => true, () => false),
+      new Promise<boolean>((resolve) => setTimeout(resolve, 5000, false)),
+    ]);
+    if (!recorded) {
+      URL.revokeObjectURL(url);
+      throw new Error('這個瀏覽器沒有錄到畫面，請換一種輸出格式，或改用其他瀏覽器');
+    }
+
     return {
-      url: URL.createObjectURL(outBlob),
+      url,
       fileName: `${req.baseName}-craft.${spec.extension}`,
       byteLength: outBlob.size,
       mimeType: spec.blobMime,
@@ -387,7 +409,9 @@ export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunRes
     req.onProgress(20);
     const arrayBuf = await req.file.arrayBuffer();
     req.onProgress(45);
-    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf).catch(() => {
+      throw new Error('這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
+    });
     const channels = Math.min(2, audioBuf.numberOfChannels);
     const channelData = Array.from({ length: channels }, (_, ch) => audioBuf.getChannelData(ch));
 

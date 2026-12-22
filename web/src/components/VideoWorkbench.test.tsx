@@ -3,9 +3,18 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VideoWorkbench } from './VideoWorkbench';
 
+const { inspectVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn() }));
+vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+
+const pickVideo = (container: HTMLElement, name: string) => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${name}`, revokeObjectURL: () => undefined }));
+  fireEvent.change(container.querySelector('#video-file-picker')!, { target: { files: [new File(['x'], name, { type: 'video/mp4' })] } });
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  inspectVideo.mockReset();
 });
 
 describe('VideoWorkbench', () => {
@@ -126,5 +135,36 @@ describe('VideoWorkbench', () => {
     expect(fold('時間裁切').open).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
     expect(fold('時間裁切').open).toBe(true);
+  });
+
+  it('explains a video without a decodable picture and only leaves audio available', async () => {
+    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    inspectVideo.mockResolvedValue({ codec: 'hevc', decodable: false, hasAudio: true, width: 1920, height: 1080, durationSec: 5 });
+    pickVideo(container, 'iphone.mov');
+    fireEvent.loadedMetadata(container.querySelector('video')!);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('HEVC');
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(開始|擷取目前|取出音訊)/ });
+    for (const name of [/壓縮與轉檔/, /剪輯與變速/, /影片轉 GIF/, /擷取畫面/]) {
+      fireEvent.click(screen.getByRole('radio', { name }));
+      expect(start().disabled).toBe(true);
+    }
+    fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+    expect(start().disabled).toBe(false);
+    expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 5.0 秒');
+  });
+
+  it('ignores the explanation of a file that has already been replaced', async () => {
+    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    let finish!: (info: unknown) => void;
+    inspectVideo.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    pickVideo(container, 'broken.avi');
+    fireEvent.error(container.querySelector('video')!);
+    await vi.waitFor(() => expect(inspectVideo).toHaveBeenCalled());
+
+    pickVideo(container, 'good.mp4');
+    finish({ codec: 'hevc', decodable: false, hasAudio: true, width: 0, height: 0, durationSec: 5 });
+    await Promise.resolve();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -19,6 +19,7 @@ import {
 } from 'mediabunny';
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
+import type { VideoInfo } from './video-problem';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
 const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
@@ -29,6 +30,26 @@ const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
   'mkv-h264': 'avc',
   'mkv-vp9': 'vp9',
 };
+
+const openVideo = (file: File) => new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] });
+
+/** 播放器顯示不出畫面時，直接讀檔案找原因；連檔案都讀不懂時丟出錯誤。 */
+export async function inspectVideo(file: File): Promise<VideoInfo> {
+  const input = openVideo(file);
+  try {
+    const [video, audio, durationSec] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack(), input.computeDuration()]);
+    return {
+      codec: video ? await video.getCodec() : undefined,
+      decodable: (await video?.canDecode()) ?? false,
+      hasAudio: audio !== null,
+      width: (await video?.getDisplayWidth()) ?? 0,
+      height: (await video?.getDisplayHeight()) ?? 0,
+      durationSec,
+    };
+  } finally {
+    input.dispose();
+  }
+}
 
 function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   if (extension === 'mp4') return new Mp4OutputFormat({ fastStart: 'in-memory' });
@@ -70,7 +91,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     void conversion?.cancel();
   });
 
-  const input = new Input({ source: new BlobSource(req.file), formats: [MP4, QTFF, WEBM, MATROSKA] });
+  const input = openVideo(req.file);
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('檔案裡沒有影像');
