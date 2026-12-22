@@ -1,0 +1,139 @@
+import { useContext, useEffect, useRef, useState } from 'react';
+import { matchesAccept, sortFiles } from '../lib/file-accept';
+import { ToolActive } from './ToolPane';
+
+interface FilePickerProps {
+  /** 畫面上的稱呼，例如「圖片」。 */
+  what: string;
+  accept: string;
+  /** 給使用者看的格式說明，例如「JPEG、PNG、WebP」。 */
+  formats: string;
+  /** 大小、數量等其他限制。 */
+  limits?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+  /** 單一檔案的大小上限。 */
+  maxBytes?: number;
+  /** 判斷規則比 accept 寬時才需要傳。 */
+  accepts?: (file: File) => boolean;
+  /** 已加入的檔案說明；有值時縮成一列，把空間留給結果。 */
+  current?: string;
+  inputId?: string;
+  onFiles: (files: File[]) => void;
+}
+
+/** 所有工具共用的選檔區：按鈕、整頁拖放、貼上，並說明沒有加入的檔案。 */
+export function FilePicker({
+  what, accept, formats, limits, multiple = false, disabled = false, maxBytes, accepts, current, inputId, onFiles,
+}: FilePickerProps) {
+  const active = useContext(ToolActive);
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  function receive(files: File[]) {
+    if (disabled || files.length === 0) return;
+    const sorted = sortFiles(files, {
+      accepts: accepts ?? ((file) => matchesAccept(file, accept)),
+      formats,
+      multiple,
+      maxBytes,
+    });
+    setNotice(sorted.notice);
+    if (sorted.accepted.length > 0) onFiles(sorted.accepted);
+  }
+
+  const receiveLatest = useRef(receive);
+  receiveLatest.current = receive;
+
+  // 監聽整個頁面：檔案掉在框外時，瀏覽器原本會離開網站去開那個檔案，未下載的成果就沒了。
+  useEffect(() => {
+    if (!active) return;
+    let fromPage = false;
+    const hasFiles = (event: DragEvent) => !fromPage && Boolean(event.dataTransfer?.types.includes('Files'));
+    const onDragStart = () => { fromPage = true; };
+    const onDragEnd = () => { fromPage = false; };
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setDragging(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      setDragging(false);
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      receiveLatest.current(Array.from(event.dataTransfer!.files));
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, select')) return;
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (files.length === 0) return;
+      event.preventDefault();
+      receiveLatest.current(files);
+    };
+    window.addEventListener('dragstart', onDragStart);
+    window.addEventListener('dragend', onDragEnd);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      setDragging(false);
+      window.removeEventListener('dragstart', onDragStart);
+      window.removeEventListener('dragend', onDragEnd);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [active]);
+
+  // 英文名稱（PDF、GIF）和中文之間留空格。
+  const latin = /^[A-Za-z]/.test(what);
+  const noun = latin ? ` ${what}` : what;
+  const action = current ? (multiple ? '再加入' : '更換') : '選取';
+
+  return (
+    <>
+      <section
+        className={`dropzone ${current ? 'dropzone--compact' : ''} ${dragging && !disabled ? 'dropzone--active' : ''}`}
+        aria-label={`選取${noun}`}
+        onClick={(event) => {
+          // 說明寫「點這裡」，所以整塊都能點；鍵盤操作用裡面的按鈕。
+          if (!disabled && !(event.target as HTMLElement).closest('button, input')) input.current?.click();
+        }}
+      >
+        <input
+          ref={input}
+          id={inputId}
+          type="file"
+          hidden
+          accept={accept}
+          multiple={multiple}
+          disabled={disabled}
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = '';
+            receive(files);
+          }}
+        />
+        <p className="dropzone__title">{current ?? `把${noun}${latin ? ' ' : ''}拖到這裡，或點這裡選取${multiple ? '（可多選）' : ''}`}</p>
+        {!current && (
+          <p className="dropzone__hint">
+            支援 {formats}{limits ? `，${limits}` : ''}。檔案只在你的裝置上處理，不會上傳。
+          </p>
+        )}
+        <button type="button" className={`btn ${current ? 'btn--secondary' : 'btn--primary'}`} disabled={disabled}
+          onClick={() => input.current?.click()}>
+          {action}{noun}
+        </button>
+      </section>
+      {notice && <p className="alert alert--error dropzone-notice" role="alert">{notice}</p>}
+      {dragging && !disabled && <div className="drop-overlay" aria-hidden="true">放開就會加入{noun}</div>}
+    </>
+  );
+}

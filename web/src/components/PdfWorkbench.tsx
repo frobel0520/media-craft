@@ -4,11 +4,17 @@ import {
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
 } from '../lib/pdf-limits';
 import { currentWasmUrl } from '../lib/wasm-url';
+import { FilePicker } from './FilePicker';
 
 type Entry = PdfInput & { id: number };
 type Mode = PdfRequest['type'];
 type Result = { url: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
+
+const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
+  { id: 'pages', title: '合併 PDF／擷取頁面', desc: '合併多份檔案，或只留下需要的頁' },
+  { id: 'images', title: '圖片轉 PDF', desc: '每張圖片做成一頁，可調整順序' },
+];
 
 export function PdfWorkbench() {
   const [mode, setMode] = useState<Mode>('pages');
@@ -51,7 +57,7 @@ export function PdfWorkbench() {
       return;
     }
     if (total.length > PDF_MAX_FILES || total.reduce((sum, file) => sum + file.size, 0) > PDF_MAX_BYTES) {
-      setError('最多 20 個檔案，合計不得超過 32 MiB');
+      setError('最多 20 個檔案，合計不得超過 32 MB');
       return;
     }
     update([...entries, ...files.map((file) => ({ file, range: '', id: ++nextId.current }))]);
@@ -110,29 +116,35 @@ export function PdfWorkbench() {
         <h1 className="hero__title">PDF 工具</h1>
         <p className="hero__desc">在瀏覽器內合併 PDF、擷取頁面，或把圖片做成 PDF。</p>
       </section>
-      <section className="panel" aria-label="PDF 工作台">
-        <label className="field">
-          <span className="field__label">處理方式</span>
-          <select className="field__input" value={mode} disabled={busy} onChange={(event) => {
-            setMode(event.currentTarget.value === 'images' ? 'images' : 'pages');
-            setResult(null);
-            setError('');
-          }}>
-            <option value="pages">合併 PDF／擷取頁面</option>
-            <option value="images">圖片轉 PDF</option>
-          </select>
-        </label>
-        <label className="field">
-          <span className="field__label">{images ? '選取 JPEG／PNG' : '選取 PDF'}</span>
-          <input key={mode} type="file" accept={images ? '.jpg,.jpeg,.png,image/jpeg,image/png' : '.pdf,application/pdf'} multiple disabled={busy} onChange={(event) => {
-            addFiles(Array.from(event.currentTarget.files ?? []));
-            event.currentTarget.value = '';
-          }} />
-        </label>
-        {images ? (
+      <section className="panel" aria-label="處理方式">
+        <div className="mode-switch" role="radiogroup" aria-label="處理方式">
+          {MODES.map((item) => (
+            <button key={item.id} type="button" role="radio" aria-checked={mode === item.id} disabled={busy}
+              className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
+              onClick={() => {
+                setMode(item.id);
+                setResult(null);
+                setError('');
+              }}>
+              <strong>{item.title}</strong>
+              <span>{item.desc}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+      {images ? (
+        <FilePicker key="images" what="圖片" accept=".jpg,.jpeg,.png,image/jpeg,image/png" formats="JPEG、PNG" multiple
+          limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素、任一邊最多 8,192 px，總計最多 4,000 萬像素`}
+          disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
+      ) : (
+        <FilePicker key="pages" what="PDF" accept=".pdf,application/pdf" formats="PDF" multiple
+          limits={`最多 ${PDF_MAX_FILES} 份、合計 32 MB，輸出最多 ${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案與互動表單`}
+          disabled={busy} current={entries.length ? `已加入 ${entries.length} 份 PDF` : undefined} onFiles={addFiles} />
+      )}
+      <section className="panel" aria-label="PDF 工作台" hidden={entries.length === 0 && !error}>
+        {entries.length > 0 && (
           <>
-            <p className="muted">最多 {PDF_MAX_FILES} 張、合計 32 MiB。單張最多 1,600 萬像素、任一邊最多 8,192 px，總計最多 4,000 萬像素。</p>
-            <label className="field">
+            {images && <label className="field pdf-page-size">
               <span className="field__label">頁面尺寸</span>
               <select className="field__input" value={size} disabled={busy} onChange={(event) => {
                 setSize(event.currentTarget.value === 'original' ? 'original' : 'a4');
@@ -142,13 +154,7 @@ export function PdfWorkbench() {
                 <option value="a4">A4 直式</option>
                 <option value="original">依原圖尺寸（96 dpi）</option>
               </select>
-            </label>
-          </>
-        ) : (
-          <p className="muted">最多 {PDF_MAX_FILES} 份、合計 32 MiB，輸出最多 {PDF_MAX_OUTPUT_PAGES} 頁。加密檔案與互動表單不支援。</p>
-        )}
-        {entries.length > 0 && (
-          <>
+            </label>}
             <ol className="pdf-file-list" aria-label="PDF 檔案順序">
               {entries.map(({ id, file, range }, index) => (
                 <li key={id}>

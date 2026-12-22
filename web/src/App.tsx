@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CompareModal } from './components/CompareModal';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
+import { FilePicker } from './components/FilePicker';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
+import { ToolPane } from './components/ToolPane';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings } from './lib/format';
@@ -28,8 +30,12 @@ import type {
 } from './types';
 
 const GIF_WORKER_TIMEOUT_MS = 30_000;
+const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
+
+const IMAGE_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
 
 const MAX_WIDTH_PRESETS = [
   { label: '維持原尺寸', value: 0 },
@@ -149,6 +155,9 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 
 export function App() {
   const [activeModule, setActiveModule] = useState<ModuleId>(() => moduleFromHash(window.location.hash) ?? 'image');
+  // 用過的工具留在頁面上，切回來時檔案、設定與結果都還在。
+  const [openedModules, setOpenedModules] = useState<readonly ModuleId[]>([activeModule]);
+  if (!openedModules.includes(activeModule)) setOpenedModules([...openedModules, activeModule]);
   const [theme, setTheme] = useState<ThemePreference>(getInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -157,9 +166,9 @@ export function App() {
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<ImageTask[]>([]);
-  const [dragActive, setDragActive] = useState(false);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [zipping, setZipping] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const [options, setOptions] = useState<ProcessOptions>({
     mode: 'compress',
@@ -174,7 +183,6 @@ export function App() {
   });
 
   const workerRef = useRef<Worker | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const batchCancelRef = useRef(false);
   const nextImageRequest = useRef(0);
   const pendingImageTasks = useRef(new Map<string, {
@@ -231,6 +239,12 @@ export function App() {
     window.addEventListener('hashchange', followHash);
     return () => window.removeEventListener('hashchange', followHash);
   }, []);
+
+  useEffect(() => {
+    const label = MODULES.find((mod) => mod.id === activeModule)?.label;
+    document.title = activeModule === 'image' ? 'media-craft · 本地多媒體工作台' : `${label} · media-craft`;
+    document.documentElement.scrollTop = 0;
+  }, [activeModule]);
 
   const openModule = useCallback((id: ModuleId) => {
     setActiveModule(id);
@@ -344,19 +358,8 @@ export function App() {
       }
       if (msg.type === 'zipped') {
         const zipPending = zipPendingRef.current.get(msg.id);
-        if (zipPending) {
-          zipPendingRef.current.delete(msg.id);
-          zipPending.resolve(msg.buffer);
-          return;
-        }
-        setZipping(false);
-        const zipBlob = new Blob([msg.buffer], { type: 'application/zip' });
-        const url = URL.createObjectURL(zipBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'media-craft-batch.zip';
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+        zipPendingRef.current.delete(msg.id);
+        zipPending?.resolve(msg.buffer);
         return;
       }
       if (msg.type === 'wav-encoded') {
@@ -380,10 +383,6 @@ export function App() {
       if (msg.type === 'error') {
         if (msg.id === 'init') {
           setWasmError(msg.message);
-          return;
-        }
-        if (msg.id === 'zip-batch') {
-          setZipping(false);
           return;
         }
         const faviconPending = faviconPendingRef.current.get(msg.id);
@@ -533,11 +532,8 @@ export function App() {
     [],
   );
 
-  const addFiles = useCallback(async (fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList).filter(isAcceptedImageFile);
-    if (incoming.length === 0) return;
-
-    const created: ImageTask[] = incoming.map((file) => ({
+  const addFiles = useCallback(async (files: File[]) => {
+    const created: ImageTask[] = files.map((file) => ({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       file,
       previewUrl: URL.createObjectURL(file),
@@ -663,32 +659,38 @@ export function App() {
   }, []);
 
   const downloadBatchZip = useCallback(async () => {
-    const worker = workerRef.current;
     const readyItems = tasks.filter((t) => t.status === 'done' && t.output);
-    if (!worker || readyItems.length === 0) return;
+    if (readyItems.length === 0) return;
 
     setZipping(true);
+    setZipError(null);
     const usedNames = new Set<string>();
     const files: Array<{ name: string; buffer: ArrayBuffer }> = [];
-    const transfers: Transferable[] = [];
 
-    for (const item of readyItems) {
-      if (!item.output) continue;
-      let name = item.output.fileName;
-      let counter = 2;
-      while (usedNames.has(name)) {
-        name = item.output.fileName.replace(/(\.[^/.]+)$/, `-${counter}$1`);
-        counter += 1;
+    try {
+      for (const item of readyItems) {
+        if (!item.output) continue;
+        let name = item.output.fileName;
+        let counter = 2;
+        while (usedNames.has(name)) {
+          name = item.output.fileName.replace(/(\.[^/.]+)$/, `-${counter}$1`);
+          counter += 1;
+        }
+        usedNames.add(name);
+        files.push({ name, buffer: await item.output.blob.arrayBuffer() });
       }
-      usedNames.add(name);
-      const buffer = await item.output.blob.arrayBuffer();
-      files.push({ name, buffer });
-      transfers.push(buffer);
+      const url = URL.createObjectURL(new Blob([await zipViaWorker(files)], { type: 'application/zip' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'media-craft-batch.zip';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch {
+      setZipError('無法打包 ZIP，請減少張數再試，或改為逐張下載');
+    } finally {
+      setZipping(false);
     }
-
-    const req: WorkerRequest = { type: 'zip', id: 'zip-batch', files };
-    worker.postMessage(req, transfers);
-  }, [tasks]);
+  }, [tasks, zipViaWorker]);
 
   const summary = useMemo(() => {
     const done = tasks.filter((t) => t.status === 'done' && t.output);
@@ -707,6 +709,418 @@ export function App() {
   const compareTask = useMemo(
     () => tasks.find((t) => t.id === compareId && t.output !== null) ?? null,
     [tasks, compareId],
+  );
+
+  const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
+    svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
+    watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
+    favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
+    gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
+    video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
+    audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
+    pdf: <PdfWorkbench />,
+    cutout: <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>,
+    retouch: <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>,
+  };
+
+  const imageWorkbench = (
+    <>
+      <section className="hero">
+        <h1 className="hero__title">圖片壓縮、格式轉換與無損去 EXIF</h1>
+        <p className="hero__desc">
+          由純 Rust 編譯的 WebAssembly 核心在瀏覽器背景執行，支援自動剝離 GPS 座標與相機資訊、批次轉為 WebP／JPEG／PNG 與一鍵打包 ZIP，所有檔案全程留在您的裝置內。
+        </p>
+      </section>
+
+      <FilePicker what="圖片" accept={IMAGE_ACCEPT} accepts={isAcceptedImageFile} multiple
+        formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
+        inputId="file-picker" current={tasks.length ? `已加入 ${tasks.length} 張圖片` : undefined}
+        onFiles={(files) => void addFiles(files)} />
+
+      <section className="panel controls" aria-label="處理設定">
+        <div className="mode-switch" role="radiogroup" aria-label="處理模式">
+          {(
+            [
+              {
+                id: 'compress',
+                title: '壓縮與格式轉換',
+                desc: '調整品質、縮放尺寸、轉 WebP/JPEG/PNG 並自動清除 EXIF',
+              },
+              {
+                id: 'lossless-strip',
+                title: '純無損去 EXIF',
+                desc: 'Rust 直接從二進位移除 GPS／相機／註解，0% 畫質損失',
+              },
+            ] as Array<{ id: ProcessMode; title: string; desc: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={options.mode === item.id}
+              className={`mode-card ${options.mode === item.id ? 'mode-card--active' : ''}`}
+              onClick={() => setOptions((prev) => ({ ...prev, mode: item.id }))}
+            >
+              <strong>{item.title}</strong>
+              <span>{item.desc}</span>
+            </button>
+          ))}
+        </div>
+
+        {options.mode === 'compress' && (
+          <div className="controls-grid">
+            <div className="field">
+              <label htmlFor="output-format" className="field__label">
+                輸出格式
+              </label>
+              <select
+                id="output-format"
+                className="field__input"
+                value={options.outputFormat}
+                onChange={(e) =>
+                  setOptions((prev) => ({ ...prev, outputFormat: e.target.value as OutputFormat }))
+                }
+              >
+                <option value="image/webp">WebP（體積最小，網頁首選）</option>
+                <option value="image/jpeg">JPEG（通用相容性最高）</option>
+                <option value="image/png">PNG（無損透明背景）</option>
+                <option value="image/avif">AVIF（次世代高壓縮，依瀏覽器支援）</option>
+                <option value="image/bmp">BMP（Rust 無壓縮 24-bit 位圖）</option>
+                <option value="image/x-icon">ICO（Rust 圖示封裝，自動 ≤ 256px）</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="quality-range" className="field__label">
+                壓縮品質：
+                {options.outputFormat === 'image/png' ||
+                options.outputFormat === 'image/bmp' ||
+                options.outputFormat === 'image/x-icon'
+                  ? '無損'
+                  : `${options.quality}%`}
+              </label>
+              <input
+                id="quality-range"
+                type="range"
+                min={10}
+                max={100}
+                step={1}
+                disabled={
+                  options.outputFormat === 'image/png' ||
+                  options.outputFormat === 'image/bmp' ||
+                  options.outputFormat === 'image/x-icon'
+                }
+                value={options.quality}
+                onChange={(e) => setOptions((prev) => ({ ...prev, quality: Number(e.target.value) }))}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="max-width" className="field__label">
+                尺寸限制（不放大）
+              </label>
+              <select
+                id="max-width"
+                className="field__input"
+                value={options.maxWidth}
+                onChange={(e) => setOptions((prev) => ({ ...prev, maxWidth: Number(e.target.value) }))}
+              >
+                {MAX_WIDTH_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="crop-ratio" className="field__label">
+                智慧置中裁切比例
+              </label>
+              <select
+                id="crop-ratio"
+                className="field__input"
+                value={options.cropRatio}
+                onChange={(e) =>
+                  setOptions((prev) => ({ ...prev, cropRatio: e.target.value as CropRatio }))
+                }
+              >
+                <option value="original">維持原比例</option>
+                <option value="1:1">1:1（正方形頭像／IG）</option>
+                <option value="4:3">4:3（標準簡報／相片）</option>
+                <option value="16:9">16:9（寬螢幕封面）</option>
+                <option value="3:2">3:2（經典單眼相片）</option>
+                <option value="9:16">9:16（直式短影音封面）</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <span className="field__label">
+                旋轉與翻轉
+                {options.rotate !== 0 || options.flipH || options.flipV
+                  ? `（${options.rotate}°${options.flipH ? ' · 水平翻轉' : ''}${options.flipV ? ' · 垂直翻轉' : ''}）`
+                  : ''}
+              </span>
+              <div className="transform-toolbar" role="group" aria-label="旋轉與翻轉">
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  onClick={() =>
+                    setOptions((prev) => ({
+                      ...prev,
+                      rotate: (((prev.rotate + 270) % 360) as RotationDeg),
+                    }))
+                  }
+                  title="逆時針旋轉 90°"
+                >
+                  ↺ 90°
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  onClick={() =>
+                    setOptions((prev) => ({
+                      ...prev,
+                      rotate: (((prev.rotate + 90) % 360) as RotationDeg),
+                    }))
+                  }
+                  title="順時針旋轉 90°"
+                >
+                  ↻ 90°
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--secondary btn--compact ${options.flipH ? 'btn--active' : ''}`}
+                  aria-pressed={options.flipH}
+                  onClick={() => setOptions((prev) => ({ ...prev, flipH: !prev.flipH }))}
+                  title="水平翻轉"
+                >
+                  ⇄ 水平
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--secondary btn--compact ${options.flipV ? 'btn--active' : ''}`}
+                  aria-pressed={options.flipV}
+                  onClick={() => setOptions((prev) => ({ ...prev, flipV: !prev.flipV }))}
+                  title="垂直翻轉"
+                >
+                  ⇅ 垂直
+                </button>
+                {(options.rotate !== 0 || options.flipH || options.flipV) && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact"
+                    onClick={() =>
+                      setOptions((prev) => ({ ...prev, rotate: 0, flipH: false, flipV: false }))
+                    }
+                  >
+                    重設
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="filename-template" className="field__label">
+                自訂檔名規則
+              </label>
+              <input
+                id="filename-template"
+                type="text"
+                className="field__input"
+                value={options.fileNameTemplate}
+                placeholder="{name}-craft"
+                onChange={(e) =>
+                  setOptions((prev) => ({ ...prev, fileNameTemplate: e.target.value }))
+                }
+              />
+              <span className="field__hint">
+                可用 {'{name}'} {'{width}'} {'{height}'} {'{index}'} · 預覽：
+                {formatOutputFileName(
+                  'photo.jpg',
+                  options.outputFormat === 'image/jpeg'
+                    ? 'jpg'
+                    : options.outputFormat === 'image/x-icon'
+                      ? 'ico'
+                      : options.outputFormat.replace('image/', ''),
+                  options.fileNameTemplate,
+                  { width: 1280, height: 720, index: 1 },
+                )}
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {tasks.length > 0 && (
+        <section className="panel queue" aria-label="處理佇列">
+          <div className="queue__bar">
+            <div className="queue__stats" aria-live="polite">
+              <strong>共 {tasks.length} 張圖片</strong>
+              {summary.doneCount > 0 && (
+                <span className="muted">
+                  已完成 {summary.doneCount} 張 · {formatBytes(summary.totalBefore)} →{' '}
+                  {formatBytes(summary.totalAfter)}（{summary.savings.label}）
+                  {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張隱私標籤`}
+                </span>
+              )}
+            </div>
+            <div className="queue__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={!wasmReady || batchProgress !== null}
+                onClick={() => void processAll()}
+              >
+                {batchProgress
+                  ? `處理中 ${batchProgress.done}/${batchProgress.total}…`
+                  : `全部處理（${tasks.length}）`}
+              </button>
+              {batchProgress && (
+                <button type="button" className="btn btn--ghost" onClick={cancelBatch}>
+                  中止
+                </button>
+              )}
+              {summary.doneCount >= 2 && (
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={zipping || batchProgress !== null}
+                  onClick={() => void downloadBatchZip()}
+                >
+                  {zipping ? 'Rust 打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--ghost"
+                disabled={batchProgress !== null}
+                onClick={clearAll}
+              >
+                清空
+              </button>
+            </div>
+          </div>
+
+          {zipError && (
+            <p className="alert alert--error" role="alert">
+              {zipError}
+            </p>
+          )}
+
+          {batchProgress && (
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuenow={Math.round((batchProgress.done / batchProgress.total) * 100)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="progress-track__fill"
+                style={{ width: `${Math.round((batchProgress.done / batchProgress.total) * 100)}%` }}
+              />
+            </div>
+          )}
+
+          <ul className="task-list">
+            {tasks.map((task) => {
+              const report = task.beforeReport;
+              const savings = task.output
+                ? formatSavings(task.file.size, task.output.byteLength)
+                : null;
+              return (
+                <li key={task.id} className="task-card">
+                  <img
+                    src={task.output?.url ?? task.previewUrl}
+                    alt={task.file.name}
+                    className="task-card__thumb"
+                  />
+                  <div className="task-card__body">
+                    <div className="task-card__top">
+                      <strong className="task-card__name">{task.file.name}</strong>
+                      <span className="task-card__dims">
+                        {report?.width && report?.height
+                          ? `${report.width}×${report.height}`
+                          : report ? '尺寸不明' : '讀取中…'}
+                        {' · '}
+                        {formatBytes(task.file.size)}
+                      </span>
+                    </div>
+
+                    <div className="badges">
+                      {report && report.hasGps && (
+                        <span className="badge badge--warn">偵測到 GPS 座標</span>
+                      )}
+                      {report && report.tagsFound.length > 0 && (
+                        <span className="badge badge--info">
+                          {task.status === 'done' ? '已清除' : '含中繼資料'}：
+                          {report.tagsFound.join(' / ')}
+                          {report.cameraModel ? `（${report.cameraModel}）` : ''}
+                        </span>
+                      )}
+                      {report && report.format !== 'unknown' && !report.hasPrivacyRisk && (
+                        <span className="badge badge--ok">無 EXIF / GPS</span>
+                      )}
+                      {task.output && savings && (
+                        <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
+                          輸出 {formatBytes(task.output.byteLength)}（{savings.label}）·{' '}
+                          {task.output.durationMs}ms
+                        </span>
+                      )}
+                    </div>
+
+                    {task.error && (
+                      <p className="task-card__error" role="alert">
+                        {task.error}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="task-card__actions">
+                    {task.status === 'done' && task.output ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn--secondary"
+                          onClick={() => setCompareId(task.id)}
+                        >
+                          對比
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => downloadSingle(task)}
+                        >
+                          下載
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        disabled={!wasmReady || task.status === 'processing'}
+                        onClick={() => void processTask(task, options)}
+                      >
+                        {task.status === 'processing' ? '處理中…' : '處理'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      onClick={() => removeTask(task.id)}
+                      aria-label={`移除 ${task.file.name}`}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </>
   );
 
   return (
@@ -854,467 +1268,16 @@ export function App() {
 
         <div className="workspace">
           <main className="main">
-            {activeModule === 'svg' ? (
-              <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />
-            ) : activeModule === 'watermark' ? (
-              <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />
-            ) : activeModule === 'favicon' ? (
-              <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />
-            ) : activeModule === 'gif' ? (
-              <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />
-            ) : activeModule === 'video' ? (
-              <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
-            ) : activeModule === 'audio' ? (
-              <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />
-            ) : activeModule === 'pdf' ? (
-              <PdfWorkbench />
-            ) : activeModule === 'cutout' ? (
-              <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>
-            ) : activeModule === 'retouch' ? (
-              <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>
-            ) : (
-              <>
-        <section className="hero">
-          <h1 className="hero__title">圖片壓縮、格式轉換與無損去 EXIF</h1>
-          <p className="hero__desc">
-            由純 Rust 編譯的 WebAssembly 核心在瀏覽器背景執行，支援自動剝離 GPS 座標與相機資訊、批次轉為 WebP／JPEG／PNG 與一鍵打包 ZIP，所有檔案全程留在您的裝置內。
-          </p>
-          <button
-            type="button"
-            className="btn btn--primary image-picker--mobile"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            選取圖片檔案
-          </button>
-        </section>
-
-        {wasmError && (
-          <div className="alert alert--error" role="alert">
-            {wasmError}
-          </div>
-        )}
-
-        <section className="panel controls" aria-label="處理設定">
-          <div className="mode-switch" role="radiogroup" aria-label="處理模式">
-            {(
-              [
-                {
-                  id: 'compress',
-                  title: '壓縮與格式轉換',
-                  desc: '調整品質、縮放尺寸、轉 WebP/JPEG/PNG 並自動清除 EXIF',
-                },
-                {
-                  id: 'lossless-strip',
-                  title: '純無損去 EXIF',
-                  desc: 'Rust 直接從二進位移除 GPS／相機／註解，0% 畫質損失',
-                },
-              ] as Array<{ id: ProcessMode; title: string; desc: string }>
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={options.mode === item.id}
-                className={`mode-card ${options.mode === item.id ? 'mode-card--active' : ''}`}
-                onClick={() => setOptions((prev) => ({ ...prev, mode: item.id }))}
-              >
-                <strong>{item.title}</strong>
-                <span>{item.desc}</span>
-              </button>
+            {wasmError && (
+              <div className="alert alert--error" role="alert">
+                {wasmError}
+              </div>
+            )}
+            {MODULES.filter(({ id }) => openedModules.includes(id)).map(({ id }) => (
+              <ToolPane key={id} active={id === activeModule}>
+                {id === 'image' ? imageWorkbench : tools[id]}
+              </ToolPane>
             ))}
-          </div>
-
-          {options.mode === 'compress' && (
-            <div className="controls-grid">
-              <div className="field">
-                <label htmlFor="output-format" className="field__label">
-                  輸出格式
-                </label>
-                <select
-                  id="output-format"
-                  className="field__input"
-                  value={options.outputFormat}
-                  onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, outputFormat: e.target.value as OutputFormat }))
-                  }
-                >
-                  <option value="image/webp">WebP（體積最小，網頁首選）</option>
-                  <option value="image/jpeg">JPEG（通用相容性最高）</option>
-                  <option value="image/png">PNG（無損透明背景）</option>
-                  <option value="image/avif">AVIF（次世代高壓縮，依瀏覽器支援）</option>
-                  <option value="image/bmp">BMP（Rust 無壓縮 24-bit 位圖）</option>
-                  <option value="image/x-icon">ICO（Rust 圖示封裝，自動 ≤ 256px）</option>
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="quality-range" className="field__label">
-                  壓縮品質：
-                  {options.outputFormat === 'image/png' ||
-                  options.outputFormat === 'image/bmp' ||
-                  options.outputFormat === 'image/x-icon'
-                    ? '無損'
-                    : `${options.quality}%`}
-                </label>
-                <input
-                  id="quality-range"
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={1}
-                  disabled={
-                    options.outputFormat === 'image/png' ||
-                    options.outputFormat === 'image/bmp' ||
-                    options.outputFormat === 'image/x-icon'
-                  }
-                  value={options.quality}
-                  onChange={(e) => setOptions((prev) => ({ ...prev, quality: Number(e.target.value) }))}
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="max-width" className="field__label">
-                  尺寸限制（不放大）
-                </label>
-                <select
-                  id="max-width"
-                  className="field__input"
-                  value={options.maxWidth}
-                  onChange={(e) => setOptions((prev) => ({ ...prev, maxWidth: Number(e.target.value) }))}
-                >
-                  {MAX_WIDTH_PRESETS.map((preset) => (
-                    <option key={preset.value} value={preset.value}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="crop-ratio" className="field__label">
-                  智慧置中裁切比例
-                </label>
-                <select
-                  id="crop-ratio"
-                  className="field__input"
-                  value={options.cropRatio}
-                  onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, cropRatio: e.target.value as CropRatio }))
-                  }
-                >
-                  <option value="original">維持原比例</option>
-                  <option value="1:1">1:1（正方形頭像／IG）</option>
-                  <option value="4:3">4:3（標準簡報／相片）</option>
-                  <option value="16:9">16:9（寬螢幕封面）</option>
-                  <option value="3:2">3:2（經典單眼相片）</option>
-                  <option value="9:16">9:16（直式短影音封面）</option>
-                </select>
-              </div>
-
-              <div className="field">
-                <span className="field__label">
-                  旋轉與翻轉
-                  {options.rotate !== 0 || options.flipH || options.flipV
-                    ? `（${options.rotate}°${options.flipH ? ' · 水平翻轉' : ''}${options.flipV ? ' · 垂直翻轉' : ''}）`
-                    : ''}
-                </span>
-                <div className="transform-toolbar" role="group" aria-label="旋轉與翻轉">
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--compact"
-                    onClick={() =>
-                      setOptions((prev) => ({
-                        ...prev,
-                        rotate: (((prev.rotate + 270) % 360) as RotationDeg),
-                      }))
-                    }
-                    title="逆時針旋轉 90°"
-                  >
-                    ↺ 90°
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--compact"
-                    onClick={() =>
-                      setOptions((prev) => ({
-                        ...prev,
-                        rotate: (((prev.rotate + 90) % 360) as RotationDeg),
-                      }))
-                    }
-                    title="順時針旋轉 90°"
-                  >
-                    ↻ 90°
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn--secondary btn--compact ${options.flipH ? 'btn--active' : ''}`}
-                    aria-pressed={options.flipH}
-                    onClick={() => setOptions((prev) => ({ ...prev, flipH: !prev.flipH }))}
-                    title="水平翻轉"
-                  >
-                    ⇄ 水平
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn--secondary btn--compact ${options.flipV ? 'btn--active' : ''}`}
-                    aria-pressed={options.flipV}
-                    onClick={() => setOptions((prev) => ({ ...prev, flipV: !prev.flipV }))}
-                    title="垂直翻轉"
-                  >
-                    ⇅ 垂直
-                  </button>
-                  {(options.rotate !== 0 || options.flipH || options.flipV) && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--compact"
-                      onClick={() =>
-                        setOptions((prev) => ({ ...prev, rotate: 0, flipH: false, flipV: false }))
-                      }
-                    >
-                      重設
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="filename-template" className="field__label">
-                  自訂檔名規則
-                </label>
-                <input
-                  id="filename-template"
-                  type="text"
-                  className="field__input"
-                  value={options.fileNameTemplate}
-                  placeholder="{name}-craft"
-                  onChange={(e) =>
-                    setOptions((prev) => ({ ...prev, fileNameTemplate: e.target.value }))
-                  }
-                />
-                <span className="field__hint">
-                  可用 {'{name}'} {'{width}'} {'{height}'} {'{index}'} · 預覽：
-                  {formatOutputFileName(
-                    'photo.jpg',
-                    options.outputFormat === 'image/jpeg'
-                      ? 'jpg'
-                      : options.outputFormat === 'image/x-icon'
-                        ? 'ico'
-                        : options.outputFormat.replace('image/', ''),
-                    options.fileNameTemplate,
-                    { width: 1280, height: 720, index: 1 },
-                  )}
-                </span>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section
-          className={`dropzone ${dragActive ? 'dropzone--active' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragActive(true);
-          }}
-          onDragLeave={() => setDragActive(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragActive(false);
-            if (e.dataTransfer.files?.length) {
-              void addFiles(e.dataTransfer.files);
-            }
-          }}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico"
-            multiple
-            className="sr-only"
-            id="file-picker"
-            onChange={(e) => {
-              if (e.target.files?.length) {
-                void addFiles(e.target.files);
-                e.target.value = '';
-              }
-            }}
-          />
-          <p className="dropzone__title">拖放圖片到這裡，或點擊選取多個檔案</p>
-          <p className="dropzone__hint">
-            支援 JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO · 單檔上限 100 MB · 不會上傳至任何伺服器
-          </p>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            選取圖片檔案
-          </button>
-        </section>
-
-        {tasks.length > 0 && (
-          <section className="panel queue" aria-label="處理佇列">
-            <div className="queue__bar">
-              <div className="queue__stats" aria-live="polite">
-                <strong>共 {tasks.length} 張圖片</strong>
-                {summary.doneCount > 0 && (
-                  <span className="muted">
-                    已完成 {summary.doneCount} 張 · {formatBytes(summary.totalBefore)} →{' '}
-                    {formatBytes(summary.totalAfter)}（{summary.savings.label}）
-                    {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張隱私標籤`}
-                  </span>
-                )}
-              </div>
-              <div className="queue__actions">
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={!wasmReady || batchProgress !== null}
-                  onClick={() => void processAll()}
-                >
-                  {batchProgress
-                    ? `處理中 ${batchProgress.done}/${batchProgress.total}…`
-                    : `全部處理（${tasks.length}）`}
-                </button>
-                {batchProgress && (
-                  <button type="button" className="btn btn--ghost" onClick={cancelBatch}>
-                    中止
-                  </button>
-                )}
-                {summary.doneCount >= 2 && (
-                  <button
-                    type="button"
-                    className="btn btn--secondary"
-                    disabled={zipping || batchProgress !== null}
-                    onClick={() => void downloadBatchZip()}
-                  >
-                    {zipping ? 'Rust 打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  disabled={batchProgress !== null}
-                  onClick={clearAll}
-                >
-                  清空
-                </button>
-              </div>
-            </div>
-
-            {batchProgress && (
-              <div
-                className="progress-track"
-                role="progressbar"
-                aria-valuenow={Math.round((batchProgress.done / batchProgress.total) * 100)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div
-                  className="progress-track__fill"
-                  style={{ width: `${Math.round((batchProgress.done / batchProgress.total) * 100)}%` }}
-                />
-              </div>
-            )}
-
-            <ul className="task-list">
-              {tasks.map((task) => {
-                const report = task.beforeReport;
-                const savings = task.output
-                  ? formatSavings(task.file.size, task.output.byteLength)
-                  : null;
-                return (
-                  <li key={task.id} className="task-card">
-                    <img
-                      src={task.output?.url ?? task.previewUrl}
-                      alt={task.file.name}
-                      className="task-card__thumb"
-                    />
-                    <div className="task-card__body">
-                      <div className="task-card__top">
-                        <strong className="task-card__name">{task.file.name}</strong>
-                        <span className="task-card__dims">
-                          {report?.width && report?.height
-                            ? `${report.width}×${report.height}`
-                            : '解析中…'}
-                          {' · '}
-                          {formatBytes(task.file.size)}
-                        </span>
-                      </div>
-
-                      <div className="badges">
-                        {report && report.hasGps && (
-                          <span className="badge badge--warn">偵測到 GPS 座標</span>
-                        )}
-                        {report && report.tagsFound.length > 0 && (
-                          <span className="badge badge--info">
-                            {task.status === 'done' ? '已清除' : '含中繼資料'}：
-                            {report.tagsFound.join(' / ')}
-                            {report.cameraModel ? `（${report.cameraModel}）` : ''}
-                          </span>
-                        )}
-                        {report && !report.hasPrivacyRisk && (
-                          <span className="badge badge--ok">無 EXIF / GPS</span>
-                        )}
-                        {task.output && savings && (
-                          <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                            輸出 {formatBytes(task.output.byteLength)}（{savings.label}）·{' '}
-                            {task.output.durationMs}ms
-                          </span>
-                        )}
-                      </div>
-
-                      {task.error && (
-                        <p className="task-card__error" role="alert">
-                          {task.error}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="task-card__actions">
-                      {task.status === 'done' && task.output ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn--secondary"
-                            onClick={() => setCompareId(task.id)}
-                          >
-                            對比
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--primary"
-                            onClick={() => downloadSingle(task)}
-                          >
-                            下載
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn--secondary"
-                          disabled={!wasmReady || task.status === 'processing'}
-                          onClick={() => void processTask(task, options)}
-                        >
-                          {task.status === 'processing' ? '處理中…' : '處理'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn--ghost"
-                        onClick={() => removeTask(task.id)}
-                        aria-label={`移除 ${task.file.name}`}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-              </>
-            )}
           </main>
 
           <footer className="footer">

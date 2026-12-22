@@ -129,7 +129,7 @@ it.each([
   await screen.findByText(/Rust WASM 就緒/);
   fireEvent.click(screen.getByRole('button', { name: 'GIF / 動圖最佳化' }));
   const panel = screen.getByRole('region', { name: 'GIF 最佳化' });
-  const picker = panel.querySelector('input')!;
+  const picker = panel.parentElement!.querySelector('input[type=file]')!;
   const file = Object.assign(new File(['test'], 'fixture.gif', { type: 'image/gif' }), {
     arrayBuffer: async () => new ArrayBuffer(4),
   });
@@ -147,7 +147,7 @@ it.each([
   }
 
   expect((await screen.findByRole('alert')).textContent).toBe(message);
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '選擇 GIF' }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '更換 GIF' }).disabled).toBe(false);
   fireEvent.change(picker, { target: { files: [file] } });
   await screen.findByRole('button', { name: '下載最佳化 GIF' });
   expect(screen.queryByRole('alert')).toBeNull();
@@ -198,4 +198,24 @@ it('shows every tool after the sidebar is collapsed with a search still typed', 
   fireEvent.click(screen.getByRole('button', { name: '收合側邊欄' }));
   expect(screen.getByRole('button', { name: '圖片去背' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '展開側邊欄' }));
+});
+
+it('keeps the chosen files and settings when switching to another tool and back', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
+  const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' });
+  fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
+  fireEvent.change(screen.getByLabelText('第 1 份的頁碼'), { target: { value: '1-3' } });
+  expect(document.title).toBe('PDF 工具 · media-craft');
+
+  fireEvent.click(screen.getByRole('button', { name: '圖片浮水印' }));
+  expect(screen.queryByText('report.pdf')?.closest('[hidden]')).toBeTruthy();
+  // 切走的 PDF 工具不應該再接收檔案。
+  fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
+  expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP。');
+
+  fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
+  expect(screen.getByLabelText<HTMLInputElement>('第 1 份的頁碼').value).toBe('1-3');
+  expect(screen.getByText('已加入 1 份 PDF')).toBeTruthy();
 });

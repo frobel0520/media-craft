@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_FAVICON_OPTIONS, buildHtmlSnippet, normalizePath, type FaviconOptions } from '../lib/favicon-kit';
 import { formatBytes } from '../lib/format';
 import type { FaviconBundle } from '../types';
+import { FilePicker } from './FilePicker';
 
 interface FaviconWorkbenchProps {
   wasmReady: boolean;
   generate: (buffer: ArrayBuffer, options: FaviconOptions) => Promise<FaviconBundle>;
 }
 
+const MAX_FILE_BYTES = 32 * 1024 * 1024;
 const REGENERATE_DELAY_MS = 300;
 
 const PADDING_CHOICES = [
@@ -39,7 +41,6 @@ function useIconUrls(bundle: FaviconBundle | null): Record<string, string> {
 }
 
 export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps) {
-  const input = useRef<HTMLInputElement>(null);
   const snippetRef = useRef<HTMLTextAreaElement>(null);
   const generation = useRef(0);
   const timer = useRef<number | undefined>(undefined);
@@ -109,23 +110,17 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
           用一張圖片產生網站需要的整組圖示、設定檔與 HTML，可以先看各平台的顯示效果。原圖等比例置中，網頁圖示保留透明。
         </p>
       </section>
-      <section className="panel" aria-label="選擇圖示來源" aria-busy={busy}>
-        <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (!file) return;
-            setSource(file);
-            setBundle(null);
-            void build(file, options);
-          }}
-        />
-        <button className="btn btn--primary" type="button" disabled={!wasmReady || (busy && !bundle)}
-          onClick={() => input.current?.click()}>
-          選擇圖片
-        </button>
-        <p role="status">{busy ? '正在產生圖示…' : (source?.name ?? (!wasmReady ? '正在載入工具…' : ''))}</p>
-        {error && <p className="alert alert--error" role="alert">{error}</p>}
+      <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,.ico,.avif"
+        formats="PNG、JPEG、WebP、AVIF、BMP、ICO、GIF" limits="最大 32 MB，建議用 512 × 512 以上的正方形" maxBytes={MAX_FILE_BYTES}
+        disabled={!wasmReady || (busy && !bundle)} current={source?.name}
+        onFiles={([file]) => {
+          setSource(file);
+          setBundle(null);
+          void build(file, options);
+        }} />
+      {(busy || !wasmReady) && <p role="status">{busy ? '正在產生圖示…' : '正在載入工具…'}</p>}
+      {error && <p className="alert alert--error" role="alert">{error}</p>}
+      <section className="panel" aria-label="圖示設定" aria-busy={busy}>
         <div className="controls-grid">
           <div className="field">
             <label className="field__label" htmlFor="favicon-name">網站名稱</label>

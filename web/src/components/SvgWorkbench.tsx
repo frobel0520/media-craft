@@ -3,6 +3,7 @@ import { formatBytes, formatSavings } from '../lib/format';
 import { measureGzipSize } from '../lib/gzip-size';
 import { DEFAULT_SVG_SETTINGS, SVG_DECIMAL_CHOICES, type SvgSettings } from '../lib/svg-settings';
 import type { SvgCleanReport } from '../types';
+import { FilePicker } from './FilePicker';
 import { SvgPreviewModal } from './SvgPreviewModal';
 
 interface SvgWorkbenchProps {
@@ -28,9 +29,7 @@ interface SvgTask {
   error: string | null;
 }
 
-function isSvgFile(file: File): boolean {
-  return file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
-}
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 function cleanFileName(name: string): string {
   return `${name.replace(/\.svg$/i, '')}-clean.svg`;
@@ -47,10 +46,8 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
   const [settings, setSettings] = useState<SvgSettings>(DEFAULT_SVG_SETTINGS);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<SvgTask[]>([]);
-  const [dragActive, setDragActive] = useState(false);
   const [zipping, setZipping] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const tasksRef = useRef<SvgTask[]>([]);
   tasksRef.current = tasks;
   // 連續切換選項時，只採用最後一次設定的結果。
@@ -98,12 +95,9 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
     }
   };
 
-  const addFiles = (fileList: FileList | File[]) => {
-    const all = Array.from(fileList);
-    const incoming = all.filter(isSvgFile);
-    setNotice(incoming.length < all.length ? `已略過 ${all.length - incoming.length} 個非 SVG 檔案` : null);
-    if (incoming.length === 0) return;
-    const created: SvgTask[] = incoming.map((file) => ({
+  const addFiles = (files: File[]) => {
+    setNotice(null);
+    const created: SvgTask[] = files.map((file) => ({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       file,
       status: 'processing',
@@ -163,6 +157,10 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
         </p>
       </section>
 
+      <FilePicker what="SVG" accept="image/svg+xml,.svg" formats="SVG" limits="單檔最大 20 MB" maxBytes={MAX_FILE_BYTES} multiple
+        inputId="svg-file-picker" disabled={!wasmReady} current={tasks.length ? `已加入 ${tasks.length} 個 SVG` : undefined}
+        onFiles={addFiles} />
+
       <section className="panel controls" aria-label="SVG 清理設定">
         <div className="svg-options">
           <label className="checkbox-row">
@@ -211,43 +209,6 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
         <p className="muted svg-policy">
           一律移除：&lt;script&gt;、&lt;foreignObject&gt;、on* 事件、javascript: 連結、外部圖片與樣式（含 @import）、DOCTYPE／實體、註解、&lt;metadata&gt; 與 Inkscape／Sodipodi 等編輯器資料。只保留文件內的 #id 引用與內嵌 PNG／JPEG／GIF／WebP／AVIF 圖片。
         </p>
-      </section>
-
-      <section
-        className={`dropzone ${dragActive ? 'dropzone--active' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/svg+xml,.svg"
-          multiple
-          className="sr-only"
-          id="svg-file-picker"
-          onChange={(e) => {
-            if (e.target.files?.length) addFiles(e.target.files);
-            e.target.value = '';
-          }}
-        />
-        <p className="dropzone__title">拖放 SVG 到這裡，或點擊選取檔案（可多選）</p>
-        <p className="dropzone__hint">單檔上限 20 MiB · 100% 本機處理，不會上傳至任何伺服器</p>
-        <button
-          type="button"
-          className="btn btn--primary"
-          disabled={!wasmReady}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {wasmReady ? '選取 SVG 檔案' : '載入 WASM 核心…'}
-        </button>
       </section>
 
       {notice && (
