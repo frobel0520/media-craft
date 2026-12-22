@@ -30,6 +30,7 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { FilePicker } from './FilePicker';
 
 type VideoMode = 'transcode' | 'to-gif' | 'extract-wav' | 'snapshot';
 type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
@@ -95,14 +96,12 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
   const [file, setFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ width: number; height: number; duration: number } | null>(null);
-  const [dragActive, setDragActive] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoRunResult | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
 
@@ -118,8 +117,7 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
     };
   }, [result]);
 
-  const handleSelectFile = (selected: File | null) => {
-    if (!selected) return;
+  const handleSelectFile = (selected: File) => {
     if (abortRef.current) {
       abortRef.current();
       abortRef.current = null;
@@ -325,6 +323,10 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
           100% 瀏覽器本地處理與 Rust WebAssembly 封裝，支援自訂壓縮比例（%）、MP4 / WebM（VP9・VP8・AV1）/ MKV 轉檔、片段裁切、變速、旋轉翻轉、影片轉 GIF 與無損 WAV 音訊抽離，檔案全程不離開您的裝置。
         </p>
       </section>
+
+      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、OGV、3GP、M4V、AVI"
+        limits="實際能開啟的格式依瀏覽器而定" inputId="video-file-picker" disabled={busy} current={file?.name}
+        onFiles={([selected]) => handleSelectFile(selected)} />
 
       <section className="panel controls" aria-label="影片處理設定">
         <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="影片處理模式">
@@ -616,49 +618,6 @@ export function VideoWorkbench({ wasmReady, encodeWav }: VideoWorkbenchProps) {
             </div>
           </div>
         )}
-      </section>
-
-      <section
-        className={`dropzone ${dragActive ? 'dropzone--active' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          if (e.dataTransfer.files?.[0]) {
-            handleSelectFile(e.dataTransfer.files[0]);
-          }
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={VIDEO_INPUT_ACCEPT}
-          className="sr-only"
-          id="video-file-picker"
-          onChange={(e) => {
-            if (e.target.files?.[0]) {
-              handleSelectFile(e.target.files[0]);
-              e.target.value = '';
-            }
-          }}
-        />
-        <p className="dropzone__title">
-          {file ? `已選取：${file.name}` : '拖放影片到這裡，或點擊選取檔案'}
-        </p>
-        <p className="dropzone__hint">
-          支援 MP4、MOV、WebM、MKV、OGV、3GP、M4V（依瀏覽器解碼支援）· 100% 本機處理，不會上傳至任何伺服器
-        </p>
-        <button
-          type="button"
-          className="btn btn--primary"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {file ? '更換影片檔案' : '選取影片檔案'}
-        </button>
       </section>
 
       {error && (

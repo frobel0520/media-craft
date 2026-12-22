@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
+import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
+import { FilePicker } from './FilePicker';
 
 type Tool = 'push' | 'clone' | 'remove';
 type Stroke =
@@ -261,16 +262,10 @@ export default function RetouchWorkbench() {
         <h1 className="hero__title">圖片修整</h1>
         <p className="hero__desc">局部推移、仿製像素或塗選清除物件。圖片在瀏覽器內處理。</p>
       </section>
-      <section className="panel retouch-panel" aria-label="圖片修整工作台">
-        <label className="field">
-          <span className="field__label">選取圖片</span>
-          <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={locked} onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void load(file);
-          }} />
-        </label>
-        <p className="muted">支援 JPEG、PNG、WebP，檔案上限 20 MiB。較大的圖片會等比例縮至最長邊 2,048 px。</p>
+      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
+        limits="每張最多 20 MB；較大的圖片會縮到最長邊 2,048 px" maxBytes={RETOUCH_MAX_BYTES}
+        disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
+      <section className="panel retouch-panel" aria-label="圖片修整工作台" hidden={!photo && !busy && !error}>
         {photo && <>
           <div className="retouch-controls">
             <label className="field">

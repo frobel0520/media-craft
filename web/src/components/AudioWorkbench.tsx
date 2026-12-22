@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, type AudioEffects } from '../lib/audio-clip';
+import { FilePicker } from './FilePicker';
 import { WaveformSelector } from './WaveformSelector';
 
 interface AudioWorkbenchProps {
@@ -12,6 +13,8 @@ interface Preview {
   name: string;
   seconds: number;
 }
+
+const MAX_FILE_BYTES = 32 * 1024 * 1024;
 
 const FADE_CHOICES = [
   { value: 0, label: '無' },
@@ -28,7 +31,6 @@ function readSeconds(text: string, fallback: number): number {
 }
 
 export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
-  const input = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
   const [source, setSource] = useState<AudioBuffer | null>(null);
   const [sourceName, setSourceName] = useState('');
@@ -51,7 +53,6 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     setBusy(true);
     let context: AudioContext | undefined;
     try {
-      if (!file.size || file.size > 32 * 1024 * 1024) throw new Error('請選擇 32 MiB 以內的音訊');
       context = new AudioContext();
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
       if (revision.current === current) {
@@ -59,11 +60,8 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         setStart('0');
         setEnd(String(decoded.duration));
       }
-    } catch (failure) {
-      if (revision.current === current) {
-        setError(failure instanceof Error && failure.message.includes('32 MiB')
-          ? failure.message : '無法解碼，請選擇瀏覽器支援的音訊格式');
-      }
+    } catch {
+      if (revision.current === current) setError('無法讀取這個音訊，檔案可能損壞，或這個瀏覽器不支援它的格式');
     } finally {
       if (context) await context.close();
       if (revision.current === current) setBusy(false);
@@ -109,17 +107,11 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         <h1 className="hero__title">音訊片段剪輯</h1>
         <p className="hero__desc">在波形上拖曳選取區間，可加淡入淡出、調整音量或倒轉，試聽後匯出 WAV。</p>
       </section>
-      <section className="panel" aria-label="音訊來源" aria-busy={busy}>
-        <input ref={input} type="file" hidden accept="audio/*,.wav,.ogg,.m4a" onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void decode(file);
-        }} />
-        <button className="btn btn--primary" type="button" disabled={busy}
-          onClick={() => input.current?.click()}>選擇音訊</button>
-        <p role="status">{busy ? '正在處理…' : sourceName}</p>
-        {error && <p role="alert" className="alert alert--error">{error}</p>}
-      </section>
+      <FilePicker what="音訊" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
+        limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
+        onFiles={([file]) => void decode(file)} />
+      {busy && <p role="status">正在處理…</p>}
+      {error && <p role="alert" className="alert alert--error">{error}</p>}
       {source && (
         <section className="panel controls" aria-label="選取音訊區間">
           <WaveformSelector

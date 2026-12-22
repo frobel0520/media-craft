@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { MODEL_SIDE, type CutoutResponse } from '../lib/cutout';
-import { brushPoint, dabMask, decodeRetouchImage, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
+import { brushPoint, dabMask, decodeRetouchImage, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { Point } from '../lib/retouch';
+import { FilePicker } from './FilePicker';
 
 function surface(width: number, height: number) {
   const canvas = document.createElement('canvas');
@@ -198,16 +199,10 @@ export default function CutoutWorkbench() {
       <h1 className="hero__title">圖片去背</h1>
       <p className="hero__desc">自動分離主體，用筆刷微調邊緣，再下載透明 PNG。照片留在瀏覽器。</p>
     </section>
-    <section className="panel cutout-panel" aria-label="去背工作台">
-      <label className="field">
-        <span className="field__label">選取圖片</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={locked} onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void load(file);
-        }} />
-      </label>
-      <p className="muted">JPEG、PNG、WebP，每張最多 20 MiB。輸出最長邊 2,048 px。首次去背需從本站載入約 20 MB。</p>
+    <FilePicker what="圖片" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" formats="JPEG、PNG、WebP"
+      limits="每張最多 20 MB；輸出最長邊 2,048 px，第一次去背要下載約 20 MB" maxBytes={RETOUCH_MAX_BYTES}
+      disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
+    <section className="panel cutout-panel" aria-label="去背工作台" hidden={!photo && !busy && !error}>
       {photo && <div className="retouch-actions">
         <button type="button" className="btn btn--primary" disabled={locked} onClick={cutout}>{ready ? '重新去背' : '自動去背'}</button>
         {running && <button type="button" className="btn btn--secondary" onClick={() => { stop(); setRunning(false); setBusy(''); }}>取消去背</button>}

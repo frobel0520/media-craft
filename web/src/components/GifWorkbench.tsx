@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatBytes, formatSavings } from '../lib/format';
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import type { GifInfo, GifSettings } from '../lib/gif-target';
+import { FilePicker } from './FilePicker';
 
 interface GifWorkbenchProps {
   wasmReady: boolean;
@@ -60,7 +61,6 @@ function describe(info: GifInfo): string {
 }
 
 export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps) {
-  const input = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const compressJob = useRef<GifJob | null>(null);
   const inspectJob = useRef<GifJob | null>(null);
@@ -160,12 +160,6 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
     inspectJob.current?.cancel();
     releaseUrl(source?.url);
     replaceOutput(null);
-    if (!file.size || file.size > MAX_FILE_BYTES) {
-      setSource(null);
-      setBusy(false);
-      setError('請選擇 32 MiB 以內的 GIF');
-      return;
-    }
     const opened: Source = { file, url: createUrl(file), info: null };
     setSource(opened);
     if (mode === 'lossless') {
@@ -211,6 +205,9 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
           可以不動畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度與循環設定不變。
         </p>
       </section>
+
+      <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}
+        disabled={!wasmReady || busy} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
 
       <section className="panel gif-controls" aria-label="GIF 最佳化" aria-busy={busy}>
         <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="壓縮方式">
@@ -324,39 +321,21 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
           </div>
         )}
 
-        <input
-          ref={input}
-          type="file"
-          hidden
-          accept="image/gif,.gif"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void openFile(file);
-          }}
-        />
-        <div className="gif-controls__actions">
-          <button
-            className={`btn ${mode === 'lossless' || !source ? 'btn--primary' : 'btn--secondary'}`}
-            type="button"
-            disabled={!wasmReady || busy}
-            onClick={() => input.current?.click()}
-          >
-            選擇 GIF
-          </button>
-          {mode !== 'lossless' && source && !busy && (
-            <button className="btn btn--primary" type="button" disabled={!wasmReady} onClick={() => void run(source, mode)}>
-              開始壓縮
-            </button>
-          )}
-          {mode !== 'lossless' && busy && (
-            <button className="btn btn--secondary" type="button" onClick={cancel}>
-              取消
-            </button>
-          )}
-        </div>
-        <p role="status">
-          {busy ? (attempt > 1 ? `正在最佳化…（第 ${attempt} 次嘗試）` : '正在最佳化…') : source?.file.name}
+        {mode !== 'lossless' && source && (
+          <div className="gif-controls__actions">
+            {busy ? (
+              <button className="btn btn--secondary" type="button" onClick={cancel}>
+                取消
+              </button>
+            ) : (
+              <button className="btn btn--primary" type="button" disabled={!wasmReady} onClick={() => void run(source, mode)}>
+                開始壓縮
+              </button>
+            )}
+          </div>
+        )}
+        <p role="status" className="gif-controls__status">
+          {busy && (attempt > 1 ? `正在最佳化…（第 ${attempt} 次嘗試）` : '正在最佳化…')}
         </p>
         {error && (
           <p className="alert alert--error" role="alert">

@@ -5,6 +5,7 @@ import {
   decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, uniqueNames, validateWatermarkFiles,
   type WatermarkOptions, type WatermarkOutput, type WatermarkPosition,
 } from '../lib/watermark';
+import { FilePicker } from './FilePicker';
 
 interface WatermarkWorkbenchProps {
   wasmReady: boolean;
@@ -135,16 +136,10 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
         <h1 className="hero__title">圖片浮水印</h1>
         <p className="hero__desc">批次替 JPEG、PNG、WebP 加上文字浮水印。圖片只在瀏覽器內處理，輸出會移除原始 EXIF 與 GPS。</p>
       </section>
+      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
+        limits={`最多 ${WATERMARK_MAX_FILES} 張、合計 32 MB；單張最多 2,400 萬像素、任一邊最多 8,192 px`}
+        disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       <section className="panel" aria-label="浮水印設定" aria-busy={busy}>
-        <label className="field">
-          <span className="field__label">選取圖片</span>
-          <input type="file" multiple disabled={busy} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              addFiles(Array.from(event.currentTarget.files ?? []));
-              event.currentTarget.value = '';
-            }} />
-        </label>
-        <p className="muted">最多 {WATERMARK_MAX_FILES} 張、合計 32 MiB；單張最多 2,400 萬像素、任一邊最多 8,192 px。</p>
         <div className="watermark-grid">
           <label className="field">
             <span className="field__label">浮水印文字</span>
