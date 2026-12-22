@@ -1,8 +1,9 @@
-import { computeCropRect, formatOutputFileName } from '../lib/image-file';
+import { formatOutputFileName, planOutput, type OutputPlan } from '../lib/image-file';
 import { decodeImage } from '../lib/decode-image';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
-import type { OutputFormat, ProcessOptions, WorkerRequest, WorkerResponse } from '../types';
+import { encodeToTarget } from '../lib/target-size';
+import type { OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
 
 let enginePromise: Promise<MediaWasmEngine> | null = null;
 
@@ -28,90 +29,94 @@ function buildOutputFileName(originalName: string, ext: string, suffix: string):
   return `${base}${suffix}.${ext}`;
 }
 
+interface Converted {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+  mimeType: OutputFormat;
+  target: TargetOutcome | null;
+}
+
+function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: number, options: ProcessOptions) {
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('瀏覽器不支援 OffscreenCanvas 2D 繪圖環境');
+  }
+
+  // Fill white background when converting transparent images to JPEG or BMP.
+  if (options.outputFormat === 'image/jpeg' || options.outputFormat === 'image/bmp') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate((options.rotate * Math.PI) / 180);
+  ctx.scale(options.flipH ? -1 : 1, options.flipV ? -1 : 1);
+  const [drawW, drawH] = plan.rotated ? [height, width] : [width, height];
+  const { sx, sy, sw, sh } = plan.crop;
+  ctx.drawImage(bitmap, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+  return { canvas, ctx };
+}
+
 async function compressAndConvert(
   engine: MediaWasmEngine,
   inputBytes: Uint8Array,
   inputMime: string,
   options: ProcessOptions,
-): Promise<{ bytes: Uint8Array; width: number; height: number; mimeType: OutputFormat }> {
+): Promise<Converted> {
+  const { outputFormat: mimeType } = options;
   const inputBlob = new Blob([inputBytes.slice().buffer], { type: inputMime || 'application/octet-stream' });
   const bitmap = await decodeImage(inputBlob);
   try {
-    const crop = computeCropRect(bitmap.width, bitmap.height, options.cropRatio);
-    const rotated = options.rotate === 90 || options.rotate === 270;
-    let targetWidth = rotated ? crop.sh : crop.sw;
-    let targetHeight = rotated ? crop.sw : crop.sh;
+    const plan = planOutput(bitmap.width, bitmap.height, options);
+    const { width, height } = plan;
 
-    if (options.maxWidth > 0 && targetWidth > options.maxWidth) {
-      const scale = options.maxWidth / targetWidth;
-      targetWidth = Math.max(1, Math.round(targetWidth * scale));
-      targetHeight = Math.max(1, Math.round(targetHeight * scale));
+    if (mimeType === 'image/bmp') {
+      const { data } = draw(bitmap, plan, width, height, options).ctx.getImageData(0, 0, width, height);
+      const bytes = engine.encodeBmp(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), width, height);
+      return { bytes, width, height, mimeType, target: null };
     }
 
-    // Standard ICO container supports up to 256x256.
-    if (options.outputFormat === 'image/x-icon' && (targetWidth > 256 || targetHeight > 256)) {
-      const scale = Math.min(256 / targetWidth, 256 / targetHeight);
-      targetWidth = Math.max(1, Math.round(targetWidth * scale));
-      targetHeight = Math.max(1, Math.round(targetHeight * scale));
+    if (mimeType === 'image/x-icon') {
+      const png = await draw(bitmap, plan, width, height, options).canvas.convertToBlob({ type: 'image/png' });
+      const bytes = engine.encodeIco(new Uint8Array(await png.arrayBuffer()), width, height);
+      return { bytes, width, height, mimeType, target: null };
     }
 
-    const canvas = new OffscreenCanvas(targetWidth, targetHeight);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('瀏覽器不支援 OffscreenCanvas 2D 繪圖環境');
-    }
+    let canvas = draw(bitmap, plan, width, height, options).canvas;
+    const encode = async (scale: number, quality: number): Promise<Blob> => {
+      const [w, h] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
+      if (canvas.width !== w || canvas.height !== h) canvas = draw(bitmap, plan, w, h, options).canvas;
+      const blob = await canvas.convertToBlob({ type: mimeType, quality: mimeType === 'image/png' ? undefined : quality });
+      if (mimeType === 'image/avif' && blob.type !== 'image/avif') {
+        throw new Error('目前瀏覽器不支援本地 AVIF 編碼，請改選 WebP 或 PNG');
+      }
+      return blob;
+    };
 
-    // Fill white background when converting transparent images to JPEG or BMP.
-    if (options.outputFormat === 'image/jpeg' || options.outputFormat === 'image/bmp') {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, targetWidth, targetHeight);
+    let blob: Blob;
+    let target: TargetOutcome | null = null;
+    let scale = 1;
+    if (options.targetBytes === null) {
+      blob = await encode(1, Math.min(1, Math.max(0.1, options.quality / 100)));
+    } else {
+      const lossy = mimeType !== 'image/png';
+      const result = await encodeToTarget({
+        targetBytes: options.targetBytes, lossy, longestSide: Math.max(width, height), encode,
+      });
+      blob = result.output;
+      scale = result.scale;
+      target = { reached: result.reached, quality: lossy ? result.quality : null, scale };
     }
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
-    ctx.save();
-    ctx.translate(targetWidth / 2, targetHeight / 2);
-    if (options.rotate !== 0) {
-      ctx.rotate((options.rotate * Math.PI) / 180);
-    }
-    ctx.scale(options.flipH ? -1 : 1, options.flipV ? -1 : 1);
-    const drawW = rotated ? targetHeight : targetWidth;
-    const drawH = rotated ? targetWidth : targetHeight;
-    ctx.drawImage(bitmap, crop.sx, crop.sy, crop.sw, crop.sh, -drawW / 2, -drawH / 2, drawW, drawH);
-    ctx.restore();
-
-    if (options.outputFormat === 'image/bmp') {
-      const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
-      const bmpBytes = engine.encodeBmp(
-        new Uint8Array(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength),
-        targetWidth,
-        targetHeight,
-      );
-      return { bytes: bmpBytes, width: targetWidth, height: targetHeight, mimeType: 'image/bmp' };
-    }
-
-    if (options.outputFormat === 'image/x-icon') {
-      const pngBlob = await canvas.convertToBlob({ type: 'image/png' });
-      const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
-      const icoBytes = engine.encodeIco(pngBytes, targetWidth, targetHeight);
-      return { bytes: icoBytes, width: targetWidth, height: targetHeight, mimeType: 'image/x-icon' };
-    }
-
-    const quality = Math.min(1, Math.max(0.1, options.quality / 100));
-    const blob = await canvas.convertToBlob({
-      type: options.outputFormat,
-      quality: options.outputFormat === 'image/png' ? undefined : quality,
-    });
-    if (options.outputFormat === 'image/avif' && blob.type !== 'image/avif') {
-      throw new Error('目前瀏覽器不支援本地 AVIF 編碼，請改選 WebP 或 PNG');
-    }
-    const outBytes = new Uint8Array(await blob.arrayBuffer());
     return {
-      bytes: outBytes,
-      width: targetWidth,
-      height: targetHeight,
-      mimeType: options.outputFormat,
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      mimeType,
+      target,
     };
   } finally {
     bitmap.close();
@@ -168,6 +173,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
             height: afterReport.height ?? beforeReport.height ?? 0,
             beforeReport,
             afterReport,
+            target: null,
             durationMs,
           },
           [outBuffer],
@@ -204,6 +210,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           height: converted.height,
           beforeReport,
           afterReport,
+          target: converted.target,
           durationMs,
         },
         [outBuffer],

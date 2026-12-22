@@ -70,7 +70,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
     setBusy(true);
     setError(null);
     try {
-      const input = isSvgFile(file) ? await rasterizeSvg(file, LARGEST_ICON) : await file.arrayBuffer();
+      const input = isSvgFile(file) ? await rasterizeSvg(file, ({ width, height }) => LARGEST_ICON / Math.max(width, height)) : await file.arrayBuffer();
       const result = await generate(input, nextOptions);
       if (generation.current === current) setBundle(result);
     } catch (failure) {

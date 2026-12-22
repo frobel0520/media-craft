@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCropRect, formatOutputFileName, isAcceptedImageFile } from './image-file';
+import { computeCropRect, formatOutputFileName, isAcceptedImageFile, planOutput } from './image-file';
 
 describe('image workbench file selection', () => {
   it('accepts image MIME types reported by the browser', () => {
@@ -28,6 +28,33 @@ describe('computeCropRect', () => {
 
   it('crops vertically centered for 16:9 from square image', () => {
     expect(computeCropRect(1600, 1600, '16:9')).toEqual({ sx: 0, sy: 350, sw: 1600, sh: 900 });
+  });
+});
+
+describe('planOutput', () => {
+  const base = { cropRatio: 'original', rotate: 0, sizeMode: 'original', sizeValue: 0, outputFormat: 'image/webp' } as const;
+  const size = (options: Partial<Parameters<typeof planOutput>[2]>, enlarge?: boolean) => {
+    const { width, height } = planOutput(4000, 3000, { ...base, ...options }, enlarge);
+    return [width, height];
+  };
+
+  it.each([
+    [{}, [4000, 3000]],
+    [{ sizeMode: 'longest', sizeValue: 2000 }, [2000, 1500]],
+    [{ sizeMode: 'width', sizeValue: 1000 }, [1000, 750]],
+    [{ sizeMode: 'height', sizeValue: 600 }, [800, 600]],
+    [{ sizeMode: 'percent', sizeValue: 25 }, [1000, 750]],
+    [{ sizeMode: 'width', sizeValue: 9000 }, [4000, 3000]],
+  ] as const)('%j', (options, expected) => expect(size(options)).toEqual(expected));
+
+  it('measures the rotated and cropped picture', () => {
+    expect(size({ rotate: 90, sizeMode: 'width', sizeValue: 1500 })).toEqual([1500, 2000]);
+    expect(size({ cropRatio: '1:1', sizeMode: 'longest', sizeValue: 500 })).toEqual([500, 500]);
+  });
+
+  it('enlarges only when asked and keeps icons within 256 px', () => {
+    expect(size({ sizeMode: 'width', sizeValue: 8000 }, true)).toEqual([8000, 6000]);
+    expect(size({ outputFormat: 'image/x-icon' })).toEqual([256, 192]);
   });
 });
 
