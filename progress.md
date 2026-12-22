@@ -6,11 +6,12 @@
 
 - **第二輪功能（2026-12-22 起）**：依[後續功能候選](docs/05-roadmap.md#2-後續功能候選)依序進行。
   - 圖片自由裁切：每張可以自己選範圍，提供常用比例與證件照尺寸，也能套用到相同尺寸的圖片。
-  - 音訊可輸出 M4A 或 Opus，並預估檔案大小；長錄音分段處理。M4A 編碼待在 Windows 或 Mac 的瀏覽器實測。
+  - 音訊可輸出 M4A 或 Opus，並預估檔案大小；長錄音分段處理。
   - PDF 可看著縮圖逐頁旋轉、刪除與排序，也能混合多份檔案。縮圖使用新增的 PDF.js（Apache-2.0）。
   - 改設定後，卡片會標示下載的是先前的結果，並提供「重新處理」。
+  - 在 WebKit（Safari 核心）與 Firefox 測試所有工具，修正 WebP 輸出、M4A 與影片音軌的時間問題，見[跨瀏覽器驗收](docs/evidence/cross-browser-20261222.md)。
 
-- **第一輪介面與功能改善（2026-12-22）**：[功能盤點與後續候選](docs/05-roadmap.md)。Chromium 實測通過，尚未在 Safari、Firefox 與實體手機驗證。
+- **第一輪介面與功能改善（2026-12-22）**：[功能盤點與後續候選](docs/05-roadmap.md)。Chromium、Firefox 與 WebKit 核心測試通過，尚未在 Safari 與實體手機驗證。
   - 圖片可指定每張上限 KB，或指定最長邊、寬、高、百分比。
   - 檔案可拖到頁面任何位置或直接貼上；切換工具不會清掉檔案與結果；不能加入的檔案會說明原因。
   - 介面改用一般用語，補齊文字對比、44 px 觸控高度與手機版面。
@@ -56,7 +57,7 @@
 ## 待辦
 
 - [x] 【Owner 決定】2026-12-22 決定保留所有權利：新增 [`LICENSE`](LICENSE)，並移除 `Cargo.toml` 的 MIT 標示。
-- [ ] 【中】12/22 的七項功能在實體手機（iOS Safari、Android Chrome）與桌面 Safari、Firefox 複驗一次；正式站 Chromium 已通過。
+- [ ] 【中】12/22 的功能在實體手機（iOS Safari、Android Chrome）與桌面 Safari 複驗一次；Chromium、Firefox 與 WebKit 核心已通過。
 - [x] 【中】正式網址（`https://media-craft.pages.dev`）實測效能與安全標頭核對（已完成，見 [`docs/evidence/live-audit-20261120.md`](docs/evidence/live-audit-20261120.md)）。
 - [x] 【中】UI 視覺定調與工作台骨架（GCP × iOS 設計系統、系統預設主題、多彩科技光圈 Icon、Canva × Photoshop 單層頂欄與可收合側邊欄）。
 - [x] 【中】圖片轉檔格式擴充（8 輸入 × 6 輸出）與影片轉檔工作台方案 A（MP4/WebM/MOV/OGV → WebM/MP4/WAV/封面圖）。
