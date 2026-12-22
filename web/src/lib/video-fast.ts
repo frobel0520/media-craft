@@ -17,6 +17,7 @@ import {
   WEBM,
   WebMOutputFormat,
 } from 'mediabunny';
+import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
@@ -34,9 +35,17 @@ function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
 }
 
-async function audioOptions(extension: 'mp4' | 'webm' | 'mkv', bitrate: number): Promise<ConversionAudioOptions> {
+async function audioOptions(input: Input, extension: 'mp4' | 'webm' | 'mkv', bitrate: number): Promise<ConversionAudioOptions> {
   const codec = extension === 'mp4' ? 'aac' : 'opus';
-  if (await canEncodeAudio(codec, { bitrate })) return { codec, quality: new Quality({ bitrate }) };
+  if (await canEncodeAudio(codec, { bitrate })) {
+    const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 0;
+    return {
+      codec,
+      quality: new Quality({ bitrate }),
+      process: (sample) => splitIntoPackets(sample, codec),
+      ...(channels > MAX_CHANNELS && { numberOfChannels: MAX_CHANNELS }),
+    };
+  }
   // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。
   return {};
 }
@@ -91,7 +100,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
         forceTranscode: true,
         ...(averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
       },
-      audio: req.keepAudio ? await audioOptions(spec.extension, req.audioBitsPerSecond) : { discard: true },
+      audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond) : { discard: true },
       // 手機影片的描述資料可能含拍攝地點，不帶到輸出檔。
       tags: {},
       showWarnings: false,

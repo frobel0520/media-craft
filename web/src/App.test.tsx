@@ -26,7 +26,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
     onmessage: ((message: MessageEvent<WorkerResponse>) => void) | null = null;
 
     postMessage(request: WorkerRequest): void {
-      if (request.type === 'init') this.reply({ type: 'ready' });
+      if (request.type === 'init') this.reply({ type: 'ready', unsupported: [] });
       if (request.type !== 'process') return;
 
       dispatched.push(request.fileName);
@@ -117,7 +117,7 @@ it.each([
     onmessage: ((message: MessageEvent<WorkerResponse>) => void) | null = null;
 
     postMessage(request: WorkerRequest): void {
-      if (request.type === 'init') this.reply({ type: 'ready' });
+      if (request.type === 'init') this.reply({ type: 'ready', unsupported: [] });
       if (request.type !== 'gif-optimize') return;
 
       if (++attempts === 1) {
@@ -164,6 +164,25 @@ it.each([
   await screen.findByRole('button', { name: '下載壓縮後的 GIF' });
   expect(screen.queryByRole('alert')).toBeNull();
   expect(attempts).toBe(2);
+});
+
+it('switches the output to JPEG when the browser cannot write WebP', async () => {
+  class LimitedWorker extends EventTarget {
+    onmessage: ((message: MessageEvent<WorkerResponse>) => void) | null = null;
+    postMessage(request: WorkerRequest): void {
+      if (request.type !== 'init') return;
+      const data: WorkerResponse = { type: 'ready', unsupported: ['image/webp', 'image/avif'] };
+      queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data })));
+    }
+    terminate(): void {}
+  }
+  vi.stubGlobal('Worker', LimitedWorker);
+  render(<App />);
+
+  expect(await screen.findByText('這個瀏覽器無法輸出 WebP、AVIF')).toBeTruthy();
+  const select = screen.getByLabelText<HTMLSelectElement>('輸出格式', { selector: '#output-format' });
+  expect(select.value).toBe('image/jpeg');
+  expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp', 'image/avif']);
 });
 
 class IdleWorker extends EventTarget {
