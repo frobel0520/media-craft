@@ -30,6 +30,8 @@ export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
     extension: 'mp4',
     blobMime: 'video/mp4',
     candidates: [
+      // Level 5.1。寫成 3.0（42E01E）時，WebKit 錄 720p 以上會得到沒有內容的檔案。
+      'video/mp4;codecs=avc1.42E033,mp4a.40.2',
       'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
       'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
       'video/mp4;codecs=h264,aac',
