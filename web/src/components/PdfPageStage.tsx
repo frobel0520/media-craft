@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import type { Size } from '../lib/crop-box';
 import type { PdfPreview } from '../lib/pdf-preview';
 
+/** 頁面圖片的像素大小；`scale` 是一點（1/72 吋）幾個像素。 */
+export interface PageOnStage extends Size { scale: number }
+
 interface PdfPageStageProps {
   preview: PdfPreview;
   page: number;
@@ -9,10 +12,10 @@ interface PdfPageStageProps {
   /** 頁面圖片外層的元素，蓋上去的東西以它為準定位。 */
   stage?: Ref<HTMLDivElement>;
   onPage: (page: number) => void;
-  /** 蓋在頁面上的內容；`size` 是頁面圖片的像素大小。 */
-  children: (size: Size) => ReactNode;
+  /** 蓋在頁面上的內容。 */
+  children: (page: PageOnStage) => ReactNode;
 }
-type Shown = Size & { preview: PdfPreview; page: number; url: string };
+type Shown = PageOnStage & { preview: PdfPreview; page: number; url: string };
 
 const DPI = 144;
 
@@ -29,10 +32,10 @@ export function PdfPageStage({ preview, page, disabled = false, stage, onPage, c
     let url = '';
     setFailed(false);
     preview.image(page, { type: 'image/png', dpi: DPI, quality: 1 }, controller.signal)
-      .then(({ blob, width, height }) => {
+      .then(({ blob, width, height, scale }) => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
-        setShown({ preview, page, url, width, height });
+        setShown({ preview, page, url, width, height, scale });
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => {

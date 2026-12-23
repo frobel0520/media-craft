@@ -1,3 +1,4 @@
+import type { PdfMark } from './pdf-marks';
 import type { PdfStamp } from './pdf-stamp';
 
 export const PDF_MAX_FILES = 20;
@@ -30,8 +31,11 @@ export type PdfCompressResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number; signed: boolean }
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
-/** 把 PNG 蓋到頁面上。 */
-export type PdfStampRequest = { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] };
+/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。 */
+export type PdfEditRequest =
+  | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
+  | { type: 'mark'; file: File; mark: PdfMark };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
   | { ok: false; error: string };
+export type PdfEditResponse = PdfResponse | { ok: null; done: number; total: number };

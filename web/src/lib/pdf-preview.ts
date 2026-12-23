@@ -109,13 +109,12 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
       image(page, { type, dpi, quality }, signal) {
         return enqueue(async () => {
           signal.throwIfAborted();
-          let reduced = false;
+          let fitted = { scale: 1, reduced: false };
           const painted = await paint(page, (width, height) => {
-            const fitted = pageImageScale(width, height, dpi);
-            reduced = fitted.reduced;
+            fitted = pageImageScale(width, height, dpi);
             return fitted.scale;
           }, { type, quality, signal });
-          return { ...painted, reduced };
+          return { ...painted, ...fitted };
         });
       },
       close() {

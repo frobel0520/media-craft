@@ -9,7 +9,7 @@ export type WatermarkPosition =
 
 export type WatermarkMark =
   /** `scale` is the font size as a percentage of the photo's shorter side. */
-  | { kind: 'text'; text: string; color: string; scale: number }
+  | { kind: 'text'; text: string; color: string; scale: number; /** 照片深淺不一，加陰影才看得清楚；預設要加。 */ shadow?: boolean }
   /** `scale` is the longer side of the logo as a percentage of the photo's shorter side. */
   | { kind: 'image'; image: ImageBitmap; scale: number };
 
@@ -124,41 +124,71 @@ export function watermarkOutputName(name: string, type: string): string {
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export function drawWatermark(
-  context: Context2D, width: number, height: number, { mark, opacity, position }: WatermarkOptions,
-): void {
-  context.save();
-  context.globalAlpha = Math.min(100, Math.max(0, opacity)) / 100;
-  const { box, draw } = mark.kind === 'text'
-    ? prepareText(context, watermarkFontSize(width, height, mark.scale), mark)
-    : prepareLogo(context, logoBox({ width, height }, mark.image, mark.scale), mark.image);
-  for (const { x, y } of watermarkAnchors(width, height, box, position)) {
+export function drawWatermark(context: Context2D, width: number, height: number, options: WatermarkOptions): void {
+  const { anchors, angle, draw } = layoutWatermark(context, width, height, options);
+  for (const { x, y } of anchors) {
     context.save();
     context.translate(x, y);
-    if (position === 'tile') context.rotate(WATERMARK_TILE_ANGLE);
-    draw();
+    context.rotate(angle);
+    draw(context);
     context.restore();
   }
-  context.restore();
+}
+
+/** Where every copy goes, and how to paint one copy centred on the origin. `context` is only used to measure text. */
+export function layoutWatermark(context: Context2D, width: number, height: number, { mark, opacity, position }: WatermarkOptions) {
+  const { box, draw } = mark.kind === 'text'
+    ? prepareText(context, watermarkFontSize(width, height, mark.scale), mark)
+    : prepareLogo(logoBox({ width, height }, mark.image, mark.scale), mark.image);
+  return {
+    box,
+    anchors: watermarkAnchors(width, height, box, position),
+    angle: position === 'tile' ? WATERMARK_TILE_ANGLE : 0,
+    draw(target: Context2D) {
+      target.save();
+      target.globalAlpha = Math.min(100, Math.max(0, opacity)) / 100;
+      draw(target);
+      target.restore();
+    },
+  };
 }
 
 /** `draw` paints one copy centred on the origin. */
-type Prepared = { box: MarkBox; draw: () => void };
+type Prepared = { box: MarkBox; draw: (target: Context2D) => void };
 
-function prepareText(context: Context2D, fontSize: number, { text, color }: { text: string; color: string }): Prepared {
+function prepareText(
+  context: Context2D, fontSize: number, { text, color, shadow = true }: { text: string; color: string; shadow?: boolean },
+): Prepared {
   const content = normalizeWatermarkText(text);
-  context.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
-  context.shadowColor = 'rgba(0, 0, 0, 0.35)';
-  context.shadowBlur = Math.max(1, fontSize / 12);
-  return { box: textBox(context.measureText(content).width, fontSize), draw: () => context.fillText(content, 0, 0) };
+  const font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
+  context.save();
+  context.font = font;
+  const { width } = context.measureText(content);
+  context.restore();
+  return {
+    box: textBox(width, fontSize),
+    draw(target) {
+      target.font = font;
+      target.textAlign = 'center';
+      target.textBaseline = 'middle';
+      target.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
+      if (shadow) {
+        target.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        target.shadowBlur = Math.max(1, fontSize / 12);
+      }
+      target.fillText(content, 0, 0);
+    },
+  };
 }
 
-function prepareLogo(context: Context2D, box: MarkBox, image: ImageBitmap): Prepared {
-  context.imageSmoothingQuality = 'high';
-  return { box, draw: () => context.drawImage(image, -box.width / 2, -box.height / 2, box.width, box.height) };
+function prepareLogo(box: MarkBox, image: ImageBitmap): Prepared {
+  return {
+    box,
+    draw(target) {
+      target.imageSmoothingQuality = 'high';
+      target.drawImage(image, -box.width / 2, -box.height / 2, box.width, box.height);
+    },
+  };
 }
 
 /** Reads a PNG, JPEG, WebP or SVG logo. */
