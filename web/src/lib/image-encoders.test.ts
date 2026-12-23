@@ -12,5 +12,5 @@ it('treats a failed encode as unsupported', async () => {
 });
 
 it('names formats the way the menu does', () => {
-  expect((['image/webp', 'image/avif'] as const).map(formatName)).toEqual(['WebP', 'AVIF']);
+  expect(['image/webp', 'image/avif', 'image/jpeg', 'image/x-icon'].map(formatName)).toEqual(['WebP', 'AVIF', 'JPEG', 'ICO']);
 });

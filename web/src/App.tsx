@@ -1014,7 +1014,7 @@ export function App() {
                       )}
                       {task.output && savings && (
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                          輸出 {task.output.width}×{task.output.height} · {formatBytes(task.output.byteLength)}
+                          輸出 {formatName(task.output.blob.type)} · {task.output.width}×{task.output.height} · {formatBytes(task.output.byteLength)}
                           {/* 向量圖轉點陣圖一定變大，比例沒有參考價值。 */}
                           {!isSvgFile(task.file) && `（${savings.label}）`}
                         </span>
@@ -1063,7 +1063,7 @@ export function App() {
                           className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}
                           onClick={() => downloadSingle(task)}
                         >
-                          下載
+                          下載 {formatName(task.output.blob.type)}
                         </button>
                       </>
                     )}
