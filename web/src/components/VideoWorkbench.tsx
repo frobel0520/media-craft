@@ -7,6 +7,7 @@ import {
   MAX_GIF_FRAMES,
   MAX_TARGET_PERCENT,
   MIN_TARGET_PERCENT,
+  TARGET_MB_PRESETS,
   VIDEO_FPS_PRESETS,
   VIDEO_INPUT_ACCEPT,
   VIDEO_OUTPUT_FORMATS,
@@ -16,6 +17,7 @@ import {
   type VideoOutputFormatId,
   type VideoRotation,
   computeCompressionPlan,
+  computeOutputDimensions,
   computeSourcePlan,
   detectFastFormats,
   formatDuration,
@@ -34,11 +36,13 @@ import {
 } from '../lib/video-runner';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
+import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
+import { NumberField } from './NumberField';
 import { useEntryMode } from './ToolPane';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -54,6 +58,7 @@ const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
 interface EncodeSettings {
   compressionMode: CompressionMode;
   targetPercent: number;
+  targetMb: number;
   bitrate: number;
   maxWidth: number;
   /** 0 是維持原影格率。 */
@@ -62,15 +67,22 @@ interface EncodeSettings {
 
 /** 壓縮要變小，剪輯要維持原樣，所以各有自己的預設值，也各自記住使用者改過的設定。 */
 const ENCODE_DEFAULTS: Record<'transcode' | 'edit', EncodeSettings> = {
-  transcode: { compressionMode: 'percent', targetPercent: 60, bitrate: 3_000_000, maxWidth: 1280, fps: 30 },
-  edit: { compressionMode: 'source', targetPercent: 60, bitrate: 3_000_000, maxWidth: 0, fps: 0 },
+  transcode: { compressionMode: 'percent', targetPercent: 60, targetMb: 25, bitrate: 3_000_000, maxWidth: 1280, fps: 30 },
+  edit: { compressionMode: 'source', targetPercent: 60, targetMb: 25, bitrate: 3_000_000, maxWidth: 0, fps: 0 },
 };
 
 const COMPRESSION_MODES: ReadonlyArray<{ id: CompressionMode; label: string }> = [
   { id: 'source', label: '原畫質' },
   { id: 'percent', label: '依原檔比例' },
+  { id: 'size', label: '指定大小' },
   { id: 'bitrate', label: '指定位元率' },
 ];
+
+const STAGE_LABELS: Record<SizeStage, string> = {
+  sampling: '試壓幾個片段，決定畫質…',
+  encoding: '處理中',
+  retrying: '超過上限，降低畫質重做',
+};
 
 type SnapshotFormat = 'image/webp' | 'image/png' | 'image/jpeg';
 
@@ -120,18 +132,20 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [formatId, setFormatId] = useState<VideoOutputFormatId>(() => getDefaultSupportedFormat());
   const [encode, setEncode] = useState(ENCODE_DEFAULTS);
   const purpose = mode === 'edit' ? 'edit' : 'transcode';
-  const { compressionMode, targetPercent, bitrate, maxWidth, fps } = encode[purpose];
+  const { compressionMode, targetPercent, targetMb, bitrate, maxWidth, fps } = encode[purpose];
   const setEncodeSettings = (patch: Partial<EncodeSettings>) =>
     setEncode((previous) => ({ ...previous, [purpose]: { ...previous[purpose], ...patch } }));
-  /** 原畫質要連解析度與影格率一起保留；改選其他方式時，再換回這個模式的預設值。 */
+  /** 原畫質要連解析度與影格率一起保留。其他方式只在使用者沒改過時，才換成該方式的預設值。 */
   const chooseCompression = (next: CompressionMode) => {
-    const defaults = ENCODE_DEFAULTS[purpose];
-    const leavingSource = compressionMode === 'source' && maxWidth === 0 && fps === 0;
-    setEncodeSettings({
-      compressionMode: next,
-      ...(next === 'source' && { maxWidth: 0, fps: 0 }),
-      ...(next !== 'source' && leavingSource && { maxWidth: defaults.maxWidth, fps: defaults.fps }),
-    });
+    // 指定大小時解析度會自動決定，所以不先設上限。
+    const defaultsFor = (mode: CompressionMode) => {
+      if (mode === 'source') return { maxWidth: 0, fps: 0 };
+      if (mode === 'size') return { maxWidth: 0, fps: 30 };
+      return { maxWidth: ENCODE_DEFAULTS[purpose].maxWidth, fps: ENCODE_DEFAULTS[purpose].fps };
+    };
+    const before = defaultsFor(compressionMode);
+    const untouched = maxWidth === before.maxWidth && fps === before.fps;
+    setEncodeSettings({ compressionMode: next, ...((next === 'source' || untouched) && defaultsFor(next)) });
   };
   const [speed, setSpeed] = useState<number>(1);
   const [keepAudio, setKeepAudio] = useState<boolean>(true);
@@ -151,12 +165,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ width: number; height: number; duration: number } | null>(null);
 
+  /** 影片本身沒有聲音。只在指定大小時檢查。 */
+  const [silent, setSilent] = useState(false);
+
   /** 播放器顯示不出畫面的原因，以及還能做什麼。 */
   const [problem, setProblem] = useState<VideoProblem | null>(null);
   const fileRef = useRef<File | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState<SizeStage>('encoding');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoRunResult | null>(null);
   /** 產生結果時的設定；之後改過設定，就要提醒下載的是先前的結果。 */
@@ -227,6 +245,19 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setProblem(describeVideoProblem(info));
   };
 
+  // 指定大小時要知道有沒有聲音，才能把空間都用在畫面上。
+  useEffect(() => {
+    setSilent(false);
+    if (!file || compressionMode !== 'size') return;
+    let active = true;
+    void inspect(file).then((info) => {
+      if (active) setSilent(info?.hasAudio === false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [file, compressionMode]);
+
   const baseName = file ? file.name.replace(/\.[^/.]+$/, '') : 'video';
   const currentSpec = getVideoFormatSpec(formatId);
 
@@ -245,6 +276,27 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
   const compressionPlan = computeCompressionPlan({ ...planInput, targetPercent });
   const sourcePlan = computeSourcePlan({ ...planInput, fps, width: meta?.width ?? 0, height: meta?.height ?? 0 });
+
+  const targetBytes = Math.round(targetMb * MB);
+  const sourceBps = file && meta?.duration ? (file.size * 8) / meta.duration : 0;
+  const outputSec = trimRange.clipDurationSec / speed;
+  const hasAudio = keepAudio && !silent;
+  const sizePlanFor = () => planForSize({
+    targetBytes,
+    seconds: outputSec,
+    ...computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, maxWidth, rotation),
+    fps,
+    hasAudio,
+    formatId,
+    maxVideoBitsPerSecond: sourcePlan.videoBitsPerSecond,
+    source: { bitsPerSecond: sourceBps, width: meta?.width ?? 0, height: meta?.height ?? 0 },
+  });
+  const sizePlan = compressionMode === 'size' && meta ? sizePlanFor() : null;
+  const minimumBytes = minimumTargetBytes(outputSec, hasAudio, sourceBps);
+  const clipBytes = (sourceBps * trimRange.clipDurationSec) / 8;
+  const sizeProblem = sizePlan && (mode === 'transcode' || mode === 'edit') && targetBytes < Math.min(minimumBytes, clipBytes)
+    ? `${minimumBytes < clipBytes ? `這段影片至少要 ${(Math.ceil((minimumBytes / MB) * 10) / 10).toFixed(1)} MB 才看得清楚` : `這段影片本來就只有約 ${formatBytes(clipBytes)}，很難再縮小`}。請提高檔案大小上限${hasAudio ? '、剪短片段，或取消「保留聲音」' : '或剪短片段'}。`
+    : null;
 
   const estimatedGifFrames = useMemo(() => {
     if (!meta || trimRange.clipDurationSec <= 0) return 0;
@@ -284,6 +336,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     const id = ++runRef.current;
     const isCurrent = () => runRef.current === id;
     setBusy(true);
+    setStage('encoding');
     clearPreviousResult();
     try {
       const output = await work({
@@ -317,9 +370,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     const { videoBitsPerSecond, audioBitsPerSecond } = {
       source: sourcePlan,
       percent: compressionPlan,
+      size: sizePlanFor(),
       bitrate: { videoBitsPerSecond: bitrate, audioBitsPerSecond: keepAudio ? 128_000 : 0 },
     }[compressionMode];
-    void run((job) => transcodeVideo({
+    const request = {
       file,
       videoUrl,
       baseName,
@@ -337,8 +391,17 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       flipH,
       flipV,
       durationSec: meta?.duration ?? 0,
-      ...job,
-    }, fastFormats), '無法處理這部影片，請重試或改選其他輸出格式');
+    };
+    void run((job) => {
+      if (compressionMode !== 'size') return transcodeVideo({ ...request, ...job }, fastFormats);
+      return transcodeToSize({
+        request: { ...request, ...job },
+        targetBytes,
+        plan: sizePlan ?? sizePlanFor(),
+        onStage: setStage,
+        transcode: (next) => transcodeVideo(next, fastFormats),
+      });
+    }, '無法處理這部影片，請重試或改選其他輸出格式');
   };
 
   const handleToGif = () => {
@@ -401,9 +464,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   // 收合時顯示在標題旁，讓使用者不展開也知道會怎麼處理。
   const speedLabel = speed === 1 ? '原速' : `${speed}x`;
-  const maxWidthLabel = VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/（.*/, '');
+  const maxWidthLabel = compressionMode === 'size' && maxWidth === 0 ? '自動解析度' : VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/（.*/, '');
   const fpsLabel = fps ? `${fps} fps` : '原影格率';
-  const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
+  const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, size: `${targetMb} MB 以內`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
   // 每個模式只列收在裡面的設定。
   const moreSummary = [mode === 'edit' && compressionLabel, maxWidthLabel, fpsLabel, mode !== 'edit' && speedLabel, !keepAudio && '靜音'].filter(Boolean).join(' · ');
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
@@ -414,8 +477,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const encodeAction = {
     label: compressionMode === 'percent'
       ? `壓縮到 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
+      : compressionMode === 'size' ? `壓縮到 ${targetMb} MB 以內（${currentSpec.shortLabel}）`
       : mode === 'edit' ? `輸出 ${currentSpec.shortLabel}` : `轉成 ${currentSpec.shortLabel}`,
-    blocked: noPicture || !meta,
+    blocked: noPicture || !meta || sizeProblem !== null,
     start: handleTranscode,
   };
   const action = {
@@ -496,6 +560,32 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               </button>
             ))}
           </div>
+        </div>
+      )}
+      {compressionMode === 'size' && (
+        <div className="video-percent-control">
+          <NumberField id="video-target-mb" label="檔案大小上限（MB）" value={targetMb} min={0.1} max={2000} decimals={1}
+            onChange={(next) => setEncodeSettings({ targetMb: next })} />
+          <div className="transform-toolbar" role="group" aria-label="常用的檔案大小">
+            {TARGET_MB_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                aria-pressed={targetMb === preset}
+                className={`btn btn--secondary btn--compact ${targetMb === preset ? 'btn--active' : ''}`}
+                onClick={() => setEncodeSettings({ targetMb: preset })}
+              >
+                {preset} MB
+              </button>
+            ))}
+          </div>
+          <p className="muted">
+            {!file || !sizePlan
+              ? '自動決定畫質與解析度，結果不會超過上限。'
+              : file.size <= targetBytes
+                ? `原檔 ${formatBytes(file.size)}，已經在上限內，不必再壓縮。`
+                : `預計輸出 ${sizePlan.width} × ${sizePlan.height}。畫面太複雜時會再縮小，讓檔案不超過上限。`}
+          </p>
         </div>
       )}
       {compressionMode === 'bitrate' && (
@@ -908,8 +998,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   {savings && result.mimeType.startsWith('video/') ? `（${savings.label}）` : ''}
                   {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth} × ${result.outputHeight}` : ''}
                 </span>
-                {mode === 'transcode' && compressionMode !== 'source' && savings?.larger && result.mimeType.startsWith('video/') && (
-                  <span className="muted">比原檔大：可以調低目標比例、降低解析度，或改選 WebM · VP9。</span>
+                {result.overTarget && (
+                  <span className="muted">已經用最低畫質，仍然超過上限：可以剪短片段、提高上限，或改選 WebM · VP9。</span>
+                )}
+                {mode === 'transcode' && compressionMode !== 'source' && !result.overTarget && savings?.larger && result.mimeType.startsWith('video/') && (
+                  <span className="muted">比原檔大：可以把目標調小、降低解析度，或改選 WebM · VP9。</span>
                 )}
               </div>
 
@@ -932,9 +1025,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       )}
 
       {file && (
-        <ActionBar error={error} progress={busy ? progress : null} status={
+        <ActionBar error={error ?? sizeProblem} progress={busy ? progress : null} status={
           <>
-            <strong>{busy ? `處理中 ${progress}%` : outdated ? '設定已改，下載的是先前的結果' : result ? '完成' : file.name}</strong>
+            <strong>{busy ? `${STAGE_LABELS[stage]}${stage === 'sampling' ? '' : ` ${progress}%`}` : outdated ? '設定已改，下載的是先前的結果' : result ? (result.overTarget ? '完成，但超過上限' : '完成') : file.name}</strong>
             <span className="muted">{busy ? file.name : result ? resultSummary : fileSummary}</span>
           </>
         }>

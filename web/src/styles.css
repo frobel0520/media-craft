@@ -1667,6 +1667,10 @@ input[type='range']::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 
+.video-percent-control > .muted {
+  margin: 0;
+}
+
 .checkbox-row {
   display: inline-flex;
   align-items: center;
