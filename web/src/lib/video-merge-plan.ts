@@ -25,9 +25,38 @@ export const MERGE_QUALITIES = [
 ] as const;
 export type MergeQuality = (typeof MERGE_QUALITIES)[number]['id'];
 
+/** 保留的範圍，以播放器顯示的時間為準。 */
+export interface ClipTrim {
+  startSec: number;
+  endSec: number;
+}
+
+/** 剪完至少要留這麼長。 */
+export const MIN_CLIP_SEC = 0.2;
+
 export interface MergeClip {
   bytes: number;
   info: VideoInfo;
+  /** null 是整部。 */
+  trim: ClipTrim | null;
+}
+
+export const clipSeconds = ({ info, trim }: Pick<MergeClip, 'info' | 'trim'>): number =>
+  (trim ? trim.endSec - trim.startSec : info.durationSec);
+
+/**
+ * 把一端設在某個時間。超過另一端時，另一端退回影片的開頭或結尾，
+ * 這樣先設哪一端都可以。
+ */
+export function setTrimEdge({ startSec, endSec }: ClipTrim, edge: 'start' | 'end', atSec: number, durationSec: number): ClipTrim {
+  const span = Math.min(MIN_CLIP_SEC, durationSec);
+  const round = (value: number) => Number(value.toFixed(2));
+  if (edge === 'start') {
+    const start = round(Math.min(Math.max(0, atSec), durationSec - span));
+    return { startSec: start, endSec: endSec - start < span ? durationSec : endSec };
+  }
+  const end = round(Math.max(Math.min(durationSec, atSec), span));
+  return { startSec: end - startSec < span ? 0 : startSec, endSec: end };
 }
 
 export interface MergePlan {
@@ -47,7 +76,7 @@ export function planMerge(clips: readonly MergeClip[], sizeId: MergeSize, qualit
   const { width, height } = size.width
     ? size
     : computeOutputDimensions(first?.width ?? 0, first?.height ?? 0, 0, 0);
-  const durationSec = clips.reduce((sum, { info }) => sum + info.durationSec, 0);
+  const durationSec = clips.reduce((sum, clip) => sum + clipSeconds(clip), 0);
   // 原檔位元率本來就低時，再加也不會變清楚，只會讓檔案變大。
   const sourceBps = Math.max(0, ...clips.map(({ bytes, info }) => (info.durationSec > 0 ? (bytes * 8) / info.durationSec : 0)));
   const videoBitsPerSecond = Math.round(Math.max(MIN_VIDEO_BPS, Math.min(width * height * 30 * quality.bitsPerPixel, sourceBps * 1.5)));

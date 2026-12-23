@@ -4,13 +4,15 @@ import {
 } from 'mediabunny';
 import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import { packetFrames } from './audio-packets';
+import type { ClipTrim } from './video-merge-plan';
 import { getVideoFormatSpec, type VideoOutputFormatId } from './video-compress';
 import { CODECS, createFormat, openVideo } from './video-fast';
 import { MAX_FPS, retimeFrames } from './video-speed';
 import type { VideoRunResult } from './video-runner';
 
 export interface MergeRequest {
-  files: readonly File[];
+  /** `trim` 是 null 時用整部。 */
+  clips: ReadonlyArray<{ file: File; trim: ClipTrim | null }>;
   formatId: VideoOutputFormatId;
   width: number;
   height: number;
@@ -29,20 +31,22 @@ const THUMBNAIL_WIDTH = 320;
 let queue: Promise<unknown> = Promise.resolve();
 
 /** 產生縮圖網址，用完要自行釋放。輪到時已經不需要就回傳 null。 */
-export function videoThumbnail(file: File, isWanted: () => boolean): Promise<string | null> {
-  const job = queue.then(() => (isWanted() ? drawThumbnail(file) : null));
+export function videoThumbnail(file: File, trim: ClipTrim | null, isWanted: () => boolean): Promise<string | null> {
+  const job = queue.then(() => (isWanted() ? drawThumbnail(file, trim) : null));
   queue = job.catch(() => undefined);
   return job;
 }
 
 /** 開頭常是全黑，所以取稍後一點的畫面。 */
-async function drawThumbnail(file: File): Promise<string> {
+async function drawThumbnail(file: File, trim: ClipTrim | null): Promise<string> {
   const input = openVideo(file);
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('檔案裡沒有影像');
-    const [start, end] = await Promise.all([track.getFirstTimestamp(), track.computeDuration()]);
-    const frame = await new CanvasSink(track, { width: THUMBNAIL_WIDTH }).getCanvas(start + Math.min(1, (end - start) / 10));
+    const [first, last] = await Promise.all([track.getFirstTimestamp(), track.computeDuration()]);
+    const start = Math.max(first, trim?.startSec ?? 0);
+    const end = Math.min(last, trim?.endSec ?? last);
+    const frame = await new CanvasSink(track, { width: THUMBNAIL_WIDTH }).getCanvas(start + Math.max(0, Math.min(1, (end - start) / 10)));
     if (!frame) throw new Error('讀不到畫面');
     const { canvas } = frame;
     const blob = 'convertToBlob' in canvas
@@ -55,15 +59,43 @@ async function drawThumbnail(file: File): Promise<string> {
   }
 }
 
-async function readClip(input: Input, wantsAudio: boolean) {
+const FILM_CELL_WIDTH = 80;
+
+/** 在畫布上由左到右畫出影片各個時間的畫面，畫一格顯示一格。 */
+export async function drawFilmstrip(file: File, canvas: HTMLCanvasElement, durationSec: number, signal: AbortSignal): Promise<void> {
+  const scale = window.devicePixelRatio || 1;
+  const count = Math.max(4, Math.round(canvas.clientWidth / FILM_CELL_WIDTH));
+  const width = Math.max(1, Math.round((canvas.clientWidth * scale) / count));
+  const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+  canvas.width = width * count;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  const input = openVideo(file);
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return;
+    const times = Array.from({ length: count }, (_, index) => ((index + 0.5) / count) * durationSec);
+    let index = 0;
+    for await (const frame of new CanvasSink(track, { width, height, fit: 'cover', poolSize: 1 }).canvasesAtTimestamps(times)) {
+      if (signal.aborted) return;
+      if (frame) context.drawImage(frame.canvas, index * width, 0);
+      index++;
+    }
+  } finally {
+    input.dispose();
+  }
+}
+
+async function readClip(input: Input, trim: ClipTrim | null, wantsAudio: boolean) {
   const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
   if (!video) throw new Error('檔案裡沒有影像');
   const sound = wantsAudio && audio && (await audio.canDecode()) ? audio : null;
   const tracks = sound ? [video, sound] : [video];
-  const start = Math.max(0, await input.getFirstTimestamp(tracks));
+  const start = Math.max(trim?.startSec ?? 0, await input.getFirstTimestamp(tracks));
   const ends = await Promise.all(tracks.map((track) => track.computeDuration()));
   const { averagePacketRate } = await video.computePacketStats(120);
-  return { video, sound, start, length: Math.max(0.01, Math.max(...ends) - start), fps: averagePacketRate };
+  const end = Math.max(start + 0.01, Math.min(trim?.endSec ?? Infinity, Math.max(...ends)));
+  return { video, sound, start, end, length: end - start, fps: averagePacketRate };
 }
 
 /**
@@ -73,7 +105,7 @@ async function readClip(input: Input, wantsAudio: boolean) {
 export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | null> {
   const startTime = performance.now();
   const spec = getVideoFormatSpec(req.formatId);
-  const inputs = req.files.map(openVideo);
+  const inputs = req.clips.map(({ file }) => openVideo(file));
   let output: Output | null = null;
   let stopped = false;
   let cancelled = false;
@@ -83,7 +115,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
   });
 
   try {
-    const clips = await Promise.all(inputs.map((input) => readClip(input, req.audioBitsPerSecond > 0)));
+    const clips = await Promise.all(inputs.map((input, index) => readClip(input, req.clips[index]!.trim, req.audioBitsPerSecond > 0)));
     const total = clips.reduce((sum, { length }) => sum + length, 0);
     const averageFps = Math.max(1, clips.reduce((sum, { fps, length }) => sum + Math.min(fps, MAX_FPS) * length, 0) / total);
     const codec = CODECS[req.formatId];
@@ -136,12 +168,12 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     };
 
     let offset = 0;
-    for (const { video, sound, start, length, fps } of clips) {
+    for (const { video, sound, start, end, length, fps } of clips) {
       const clipOffset = offset;
       const addFrames = async () => {
         const limitFps = retimeFrames(1, fps, MAX_FPS);
         let isFirst = true;
-        for await (const sample of new VideoSampleSink(video).samples(start)) {
+        for await (const sample of new VideoSampleSink(video).samples(start, end)) {
           try {
             if (stopped) break;
             // 不變速時，留下的就是原本那一格，或是一格都不留。
@@ -162,7 +194,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
         if (!audioSource) return;
         joiner.begin(length);
         if (sound) {
-          for await (const sample of new AudioSampleSink(sound).samples(start)) {
+          for await (const sample of new AudioSampleSink(sound).samples(start, end)) {
             const planes = Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
               const plane = new Float32Array(sample.numberOfFrames);
               sample.copyTo(plane, { planeIndex, format: 'f32-planar' });
@@ -198,7 +230,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     const blob = new Blob([target.buffer], { type: spec.blobMime });
     return {
       url: URL.createObjectURL(blob),
-      fileName: `${req.files[0]!.name.replace(/\.[^.]+$/, '') || 'video'}-merged.${spec.extension}`,
+      fileName: `${req.clips[0]!.file.name.replace(/\.[^.]+$/, '') || 'video'}-merged.${spec.extension}`,
       byteLength: blob.size,
       mimeType: spec.blobMime,
       durationMs: Math.max(1, Math.round(performance.now() - startTime)),

@@ -11,7 +11,7 @@ const { detectFastFormats, inspectVideo, mergeVideos, revoke } = vi.hoisted(() =
 }));
 vi.mock('../lib/video-compress', async (original) => ({ ...(await original<object>()), detectFastFormats }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
-vi.mock('../lib/video-merge', () => ({ mergeVideos, videoThumbnail: vi.fn() }));
+vi.mock('../lib/video-merge', () => ({ mergeVideos, videoThumbnail: vi.fn(), drawFilmstrip: vi.fn() }));
 
 const info: VideoInfo = { codec: 'avc', decodable: true, hasAudio: true, audioDecodable: true, width: 1280, height: 720, durationSec: 60 };
 const merged: VideoRunResult = {
@@ -55,7 +55,7 @@ it('needs two videos, then merges them in the chosen order and offers the downlo
   fireEvent.click(button('合併影片'));
   const link = await screen.findByRole<HTMLAnchorElement>('link', { name: '下載 MP4' });
   expect(link.download).toBe('a-merged.mp4');
-  expect(request().files.map(({ name }) => name)).toEqual(['b.mp4', 'a.mp4']);
+  expect(request().clips.map(({ file }) => file.name)).toEqual(['b.mp4', 'a.mp4']);
   expect(request()).toMatchObject({ width: 1280, height: 720, fit: 'contain', formatId: 'mp4-h264' });
   expect(request().audioBitsPerSecond).toBeGreaterThan(0);
 });
@@ -73,6 +73,41 @@ it('drops the finished video when a setting changes, and passes the new settings
   fireEvent.click(button('合併影片'));
   await screen.findByRole('link', { name: '下載 WebM' });
   expect(request()).toMatchObject({ width: 1080, height: 1920, fit: 'cover', formatId: 'webm-vp9', audioBitsPerSecond: 0 });
+});
+
+it('merges only the kept part of a trimmed video, and can go back to the whole one', async () => {
+  await open('a.mp4', 'b.mp4');
+  fireEvent.click(button('合併影片'));
+  await screen.findByRole('link', { name: '下載 MP4' });
+  const trimSecond = () => fireEvent.click(button('剪第 2 部的頭尾'));
+  const type = (label: string, value: string) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.blur(screen.getByLabelText(label));
+  };
+
+  // 沒有改就不用重做。
+  trimSecond();
+  fireEvent.click(button('套用'));
+  expect(screen.getByRole('link', { name: '下載 MP4' })).toBeTruthy();
+
+  trimSecond();
+  type('開始秒數', '10.5');
+  type('結束秒數', '25');
+  fireEvent.click(button('套用'));
+  expect(screen.queryByRole('link', { name: /下載/ })).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('第 2 部剪成 14.5 秒');
+  expect(screen.getByText('0:10.5 – 0:25.0')).toBeTruthy();
+  expect(screen.getByText('2 部影片，共 1:14')).toBeTruthy();
+
+  // 換了順序，剪的範圍要跟著那部影片。
+  fireEvent.click(button('把第 2 部往前移'));
+  fireEvent.click(button('合併影片'));
+  await screen.findByRole('link', { name: '下載 MP4' });
+  expect(request().clips.map(({ file, trim }) => [file.name, trim])).toEqual([['b.mp4', { startSec: 10.5, endSec: 25 }], ['a.mp4', null]]);
+
+  fireEvent.click(button('剪第 1 部的頭尾'));
+  fireEvent.click(button('恢復整部'));
+  expect(screen.getByText('2 部影片，共 2:00')).toBeTruthy();
 });
 
 it('adds the readable videos and names the ones it could not add', async () => {
