@@ -1,10 +1,11 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useState } from 'react';
 import {
   CROP_PRESETS, fromSelection, getCropPreset, initialPreset, isWholeImage, largestBox, minHeight, minWidth, moveBox,
-  presetRatio, reshapeBox, resizeBox, roundBox, toSelection, type Box, type Handle, type Size,
+  presetRatio, reshapeBox, roundBox, toSelection, type Box, type Size,
 } from '../lib/crop-box';
 import { useDrawableUrl } from '../lib/drawable-url';
 import type { CropPresetId, CropSelection, ImageTask, ProcessOptions } from '../types';
+import { AdjustableBox, boxStyle, CORNERS, EDGES } from './AdjustableBox';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
 
@@ -17,29 +18,6 @@ interface CropDialogProps {
   onClose: () => void;
 }
 
-const CORNERS: readonly Handle[] = [{ dx: -1, dy: -1 }, { dx: 1, dy: -1 }, { dx: -1, dy: 1 }, { dx: 1, dy: 1 }];
-const EDGES: readonly Handle[] = [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }];
-
-const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
-};
-
-/** 拖曳開始時的狀態；移動量一律從起點算，途中的誤差不會累積。 */
-interface Drag {
-  handle: Handle | null;
-  from: Box;
-  startX: number;
-  startY: number;
-}
-
-const percent = (value: number, total: number) => `${(value / total) * 100}%`;
-
-function cursorFor({ dx, dy }: Handle): string {
-  if (!dx) return 'ns-resize';
-  if (!dy) return 'ew-resize';
-  return dx === dy ? 'nwse-resize' : 'nesw-resize';
-}
-
 export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: CropDialogProps) {
   const { url, error } = useDrawableUrl(task.file, task.previewUrl);
   const [failed, setFailed] = useState(false);
@@ -47,8 +25,6 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
   const [preset, setPreset] = useState<CropPresetId>(() => initialPreset(task.crop, options.cropRatio));
   const [box, setBox] = useState<Box>({ x: 0, y: 0, width: 1, height: 1 });
   const [toSameSize, setToSameSize] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag | null>(null);
   const problem = error ?? (failed ? '這個瀏覽器無法顯示這張圖片，不能裁切' : null);
 
   function start(size: Size) {
@@ -66,7 +42,7 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
       {problem && <p className="alert alert--error" role="alert">{problem}</p>}
       {url && !problem && (
         <div className="crop-stage">
-          <div className="crop-stage__image" ref={stage}>
+          <div className="crop-stage__image">
             <img src={url} alt={task.file.name} draggable={false} onError={() => setFailed(true)}
               onLoad={({ currentTarget: img }) => start({ width: img.naturalWidth, height: img.naturalHeight })} />
             {image && renderBox(image)}
@@ -88,54 +64,11 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
 
   function renderBox(size: Size) {
     const ratio = presetRatio(preset, size);
-    const place: CSSProperties = {
-      left: percent(box.x, size.width),
-      top: percent(box.y, size.height),
-      width: percent(box.width, size.width),
-      height: percent(box.height, size.height),
-    };
-
-    const begin = (event: PointerEvent, handle: Handle | null) => {
-      if (event.button !== 0) return;
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = { handle, from: box, startX: event.clientX, startY: event.clientY };
-    };
-    const follow = (event: PointerEvent) => {
-      if (!drag.current) return;
-      const { handle, from, startX, startY } = drag.current;
-      const shown = stage.current!.getBoundingClientRect();
-      const moveX = ((event.clientX - startX) / shown.width) * size.width;
-      const moveY = ((event.clientY - startY) / shown.height) * size.height;
-      if (!handle) {
-        setBox(moveBox(from, from.x + moveX, from.y + moveY, size));
-        return;
-      }
-      const cornerX = handle.dx < 0 ? from.x : from.x + from.width;
-      const cornerY = handle.dy < 0 ? from.y : from.y + from.height;
-      setBox(resizeBox(from, handle, cornerX + moveX, cornerY + moveY, size, ratio));
-    };
-    const end = () => { drag.current = null; };
-    const nudge = (event: KeyboardEvent) => {
-      const arrow = ARROWS[event.key];
-      if (!arrow) return;
-      event.preventDefault();
-      const step = Math.max(1, Math.round(Math.max(size.width, size.height) * (event.shiftKey ? 0.1 : 0.01)));
-      setBox(moveBox(box, box.x + arrow[0] * step, box.y + arrow[1] * step, size));
-    };
-
     return (
       <>
-        <div className="crop-shade" aria-hidden="true"><div style={place} /></div>
-        <div className="crop-box" style={place} role="group" tabIndex={0} aria-label="裁切範圍，可用方向鍵移動"
-          onPointerDown={(event) => begin(event, null)} onPointerMove={follow} onPointerUp={end} onPointerCancel={end}
-          onKeyDown={nudge}>
-          {(ratio ? CORNERS : [...EDGES, ...CORNERS]).map((handle) => (
-            <span key={`${handle.dx}${handle.dy}`} className="crop-handle" aria-hidden="true"
-              style={{ left: `${(handle.dx + 1) * 50}%`, top: `${(handle.dy + 1) * 50}%`, cursor: cursorFor(handle) }}
-              onPointerDown={(event) => begin(event, handle)} />
-          ))}
-        </div>
+        <div className="crop-shade" aria-hidden="true"><div style={boxStyle(box, size)} /></div>
+        <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={box} image={size} ratio={ratio}
+          handles={ratio ? CORNERS : [...EDGES, ...CORNERS]} onChange={setBox} />
       </>
     );
   }

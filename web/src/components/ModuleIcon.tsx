@@ -23,6 +23,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m3 21 4-1 13-13a2.1 2.1 0 0 0-3-3L4 17zM14 7l3 3M3 21h8" />
         </svg>
       );
+    case 'redact':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M8 8.5h4v3.5h4v3.5h-4V12H8Z" fill="currentColor" stroke="none" />
+          <path d="M8 8.5h8v7H8Z" />
+        </svg>
+      );
     case 'video':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

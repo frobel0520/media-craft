@@ -8,7 +8,8 @@ export const RETOUCH_MAX_BYTES = 20 * 1024 * 1024;
 
 let engine: Promise<MediaWasmEngine> | undefined;
 
-export async function decodeRetouchImage(file: File) {
+/** 檢查實際格式與大小後解碼；`type` 依檔案內容判斷，不看副檔名。 */
+export async function readPhoto(file: File): Promise<{ bitmap: ImageBitmap; type: string }> {
   if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選取 20 MB 以內的圖片');
   engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
     engine = undefined;
@@ -22,8 +23,11 @@ export async function decodeRetouchImage(file: File) {
   if (width * height > 24_000_000 || Math.max(width, height) > 8192) {
     throw new Error('原圖最多 2,400 萬像素，任一邊不得超過 8,192 px');
   }
-  return decodeImage(new Blob([bytes], { type: 'image/' + format }));
+  const type = 'image/' + format;
+  return { bitmap: await decodeImage(new Blob([bytes], { type })), type };
 }
+
+export const decodeRetouchImage = async (file: File) => (await readPhoto(file)).bitmap;
 
 export function brushPoint(canvas: HTMLCanvasElement, position: Point): Point {
   const rect = canvas.getBoundingClientRect();
