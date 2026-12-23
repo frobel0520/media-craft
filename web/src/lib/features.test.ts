@@ -32,6 +32,8 @@ describe('searchFeatures', () => {
     ['PDF 合併', '合併 PDF'],
     ['ｐｄｆ轉jpg', 'PDF 轉圖片'],
     ['pdf分割', '擷取 PDF 頁面'],
+    ['pdf太大', '壓縮 PDF'],
+    ['縮小pdf', '壓縮 PDF'],
     ['照片轉pdf', '圖片轉 PDF'],
     ['mp4轉gif', '影片轉 GIF'],
     ['把影片變成gif', '影片轉 GIF'],
@@ -64,7 +66,7 @@ describe('searchFeatures', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');

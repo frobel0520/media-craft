@@ -14,7 +14,7 @@ function copyPages(output: PDFDocument, source: PDFDocument, indices: number[]):
   return output.copyPages(source, indices);
 }
 
-function describeFailure(file: File, error: unknown): Error {
+export function describePdfFailure(file: File, error: unknown): Error {
   const message = error instanceof EncryptedPDFError
     ? '不支援加密 PDF'
     : error instanceof Error && /^(頁碼|輸出頁數)/.test(error.message)
@@ -37,7 +37,7 @@ export async function composePdf(inputs: PdfInput[]) {
       const indices = parsePdfPages(range, source.getPageCount(), PDF_MAX_OUTPUT_PAGES - output.getPageCount());
       for (const page of await copyPages(output, source, indices)) output.addPage(page);
     } catch (error) {
-      throw describeFailure(file, error);
+      throw describePdfFailure(file, error);
     }
   }
   return finish(output);
@@ -56,7 +56,7 @@ export async function arrangePdf(files: File[], pages: PdfPageEdit[]) {
       const copied = await copyPages(output, await openSource(file), wanted.map(({ page }) => page));
       wanted.forEach((edit, at) => copies.set(edit, copied[at]));
     } catch (error) {
-      throw describeFailure(file, error);
+      throw describePdfFailure(file, error);
     }
   }
   for (const edit of pages) {

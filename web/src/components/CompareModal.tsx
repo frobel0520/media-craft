@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { drawPlan } from '../lib/draw-plan';
 import { useDrawableUrl } from '../lib/drawable-url';
 import { formatBytes, formatSavings } from '../lib/format';
@@ -7,6 +7,7 @@ import { planOutput } from '../lib/image-file';
 import { describeTags } from '../lib/metadata-labels';
 import type { ImageTask } from '../types';
 import { Modal } from './Modal';
+import { SplitCompare } from './SplitCompare';
 
 interface CompareModalProps {
   task: ImageTask;
@@ -45,42 +46,18 @@ function BeforeImage({ task }: { task: ImageTask }) {
 }
 
 export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
-  const [split, setSplit] = useState(50);
-
   if (!task.output) return null;
   const { output, beforeReport } = task;
   const savings = formatSavings(task.file.size, output.byteLength);
 
   return (
     <Modal title="處理前後比較" subtitle={output.fileName} closeLabel="關閉比較視窗" onClose={onClose}>
-      <div className="compare-stage">
-        <img src={output.url} alt="處理後圖片" className="compare-stage__img" />
-        <div
-          className="compare-stage__before"
-          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
-        >
-          <BeforeImage task={task} />
-        </div>
-        <div className="compare-stage__divider" style={{ left: `${split}%` }} aria-hidden="true" />
-        <span className="compare-pill compare-pill--left">原圖 · {formatBytes(task.file.size)}</span>
-        <span className="compare-pill compare-pill--right">
-          處理後 · {formatBytes(output.byteLength)} （{savings.label}）
-        </span>
-      </div>
-
-      <div className="compare-slider-row">
-        <label htmlFor="compare-range" className="compare-slider-row__label">
-          比較位置（{split}%）
-        </label>
-        <input
-          id="compare-range"
-          type="range"
-          min={0}
-          max={100}
-          value={split}
-          onChange={(e) => setSplit(Number(e.target.value))}
-        />
-      </div>
+      <SplitCompare
+        before={<BeforeImage task={task} />}
+        after={<img src={output.url} alt="處理後圖片" className="compare-stage__img" />}
+        beforeLabel={`原圖 · ${formatBytes(task.file.size)}`}
+        afterLabel={`處理後 · ${formatBytes(output.byteLength)}（${savings.label}）`}
+      />
 
       <div className="compare-meta-grid">
         <div className="meta-box">

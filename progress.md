@@ -4,6 +4,8 @@
 
 ## 現況
 
+- **第三輪功能（2026-12-23 起）**：依[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項。
+  - 壓縮 PDF：只縮小裡面的圖片，文字、連結、書籤與表單都保留；三種壓縮程度，可逐頁比較。Chromium 驗收通過，見[驗收](docs/evidence/pdf-compress-20261223.md)；Safari、Firefox 與手機待驗。
 - **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。
