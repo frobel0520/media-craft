@@ -1,5 +1,8 @@
 export const MODEL_SIDE = 320;
-export type CutoutResponse = { alpha: Uint8ClampedArray<ArrayBuffer> } | { error: string };
+/** `input` 是縮成模型大小的照片，`photo` 是原本大小的像素。 */
+export type CutoutRequest = { input: Uint8ClampedArray<ArrayBuffer>; photo: { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number } };
+/** `alpha` 和照片一樣大；`colors` 是邊緣去掉舊背景色之後的照片。 */
+export type CutoutResponse = { alpha: Uint8ClampedArray<ArrayBuffer>; colors: Uint8ClampedArray<ArrayBuffer> } | { error: string };
 
 export function prepareInput(rgba: Uint8ClampedArray) {
   const count = rgba.length / 4;

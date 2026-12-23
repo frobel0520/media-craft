@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'retouch' | 'redact' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-maker' | 'audio' | 'pdf' | 'watermark' | 'collage';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'retouch' | 'redact' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-maker' | 'audio' | 'pdf' | 'watermark' | 'collage';
 
 export interface ToolModule {
   id: ModuleId;
@@ -15,6 +15,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     modules: [
       { id: 'image', label: '圖片壓縮與轉檔' },
       { id: 'cutout', label: '圖片去背' },
+      { id: 'id-photo', label: '證件照' },
       { id: 'retouch', label: '圖片修整' },
       { id: 'redact', label: '圖片打碼' },
       { id: 'watermark', label: '圖片浮水印' },
