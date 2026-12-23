@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WatermarkWorkbench } from './WatermarkWorkbench';
 
 const drawn: Array<[source: unknown, ...numbers: number[]]> = [];
@@ -76,7 +76,8 @@ it('explains files that cannot be used and keeps the previous logo', async () =>
   expect(apply().disabled).toBe(false);
   pick(input, 'logo2.png');
   await screen.findByText('logo2.png · 400 × 100');
-  expect(closed).toContain('logo.png');
+  // 畫面更新之後才會釋放舊圖。
+  await waitFor(() => expect(closed).toContain('logo.png'));
 });
 
 it('waits for a replacement logo before applying', async () => {
