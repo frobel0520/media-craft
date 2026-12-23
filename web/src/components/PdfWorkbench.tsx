@@ -1,20 +1,26 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
 } from '../lib/pdf-limits';
 import { toArrangement, turnPages, type PdfPageItem } from '../lib/pdf-page-list';
 import { currentWasmUrl } from '../lib/wasm-url';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { ModeSwitch } from './ModeSwitch';
 import { PdfPageGrid } from './PdfPageGrid';
 import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
+import { ListTools, sortByName } from './SortableCards';
 import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
 type Mode = PdfRequest['type'] | 'export';
-type Result = { url: string; pageCount: number };
+type Result = { url: string; name: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
+/** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
+const SUFFIXES: Record<PdfRequest['type'], string> = { pages: 'pages', arrange: 'arranged', images: 'images' };
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'pages', title: '合併／擷取頁面', desc: '合併檔案，或只留需要的頁' },
@@ -85,7 +91,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
     try {
       await arranged.add(files);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '無法讀取 PDF，請重試');
+      setError(errorMessage(failure, '無法讀取 PDF，請重試'));
     } finally {
       setBusy(false);
     }
@@ -96,7 +102,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
     const total = [...entries.map(({ file }) => file), ...files];
     const extension = images ? /\.(jpe?g|png)$/i : /\.pdf$/i;
     if (files.some((file) => !file.size || !extension.test(file.name))) {
-      setError(images ? '請選取非空白的 JPEG 或 PNG 圖片' : '請選取非空白的 .pdf 檔案');
+      setError(images ? '請選取 JPEG 或 PNG 圖片，而且檔案不能是空的' : '請選取 PDF，而且檔案不能是空的');
       return;
     }
     if (arrange) {
@@ -131,7 +137,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       const worker = new Worker(new URL('../workers/pdf.worker.ts', import.meta.url), { type: 'module' });
       operation.current = {
         worker,
-        timer: window.setTimeout(() => fail('處理逾時，請嘗試減少檔案或頁數'), TIMEOUT_MS),
+        timer: window.setTimeout(() => fail('處理太久已停止，請減少檔案或頁數再試'), TIMEOUT_MS),
       };
       worker.onmessage = ({ data }: MessageEvent<PdfResponse>) => {
         stop();
@@ -141,9 +147,10 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           return;
         }
         const url = URL.createObjectURL(new Blob([data.buffer], { type: 'application/pdf' }));
-        setResult({ url, pageCount: data.pageCount });
+        const first = arrange ? arranged.pages[0].file : entries[0].file;
+        setResult({ url, name: `${first.name.replace(/\.[^.]+$/, '')}-${request.type === 'pages' && entries.length > 1 ? 'merged' : SUFFIXES[request.type]}.pdf`, pageCount: data.pageCount });
       };
-      worker.onerror = worker.onmessageerror = () => fail('PDF 工作程序無法完成，請重試');
+      worker.onerror = worker.onmessageerror = () => fail('無法產生 PDF，請重試');
       const request: PdfRequest = images
         ? {
             type: 'images',
@@ -156,47 +163,29 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           : { type: 'pages', inputs: entries.map(({ file, range }) => ({ file, range })) };
       worker.postMessage(request);
     } catch {
-      fail('無法啟動 PDF 工作程序，請重試');
+      fail('無法產生 PDF，請重新整理頁面後再試');
     }
   }
 
   const empty = arrange ? !arranged.pages.length : !entries.length;
+  const count = arrange ? `${arranged.pages.length} 頁` : `${entries.length} ${images ? '張圖片' : '份 PDF'}`;
   const status = busy
     ? (operation.current ? '正在處理 PDF…' : '正在讀取 PDF…')
-    : result ? `完成，共 ${result.pageCount} 頁` : message || (arrange && !empty ? '拖曳縮圖可以調整順序，也可以直接輸入頁次。' : '');
-  const alert = error && <p role="alert" className="alert alert--error">{error}</p>;
-  const exportActions = (
-    <>
-      <button type="button" className="btn btn--primary" disabled={busy || empty} onClick={exportPdf}>產生 PDF</button>
-      {busy && operation.current && <button type="button" className="btn btn--secondary" onClick={() => {
-        stop();
-        setBusy(false);
-      }}>中止</button>}
-      {result && <a className="btn btn--secondary" href={result.url} download="media-craft.pdf">下載 PDF</a>}
-    </>
-  );
+    : result ? `完成，共 ${result.pageCount} 頁` : message || count;
+  const unit = images ? '張' : '份';
 
   return (
     <>
       <section className="hero">
         <h1 className="hero__title">PDF 工具</h1>
-        <p className="hero__desc">在瀏覽器內合併 PDF、擷取頁面、逐頁旋轉與排序，或把圖片和 PDF 互相轉換。</p>
+        <p className="hero__desc">合併 PDF、擷取頁面、逐頁旋轉與排序，或把圖片和 PDF 互相轉換。檔案不會離開你的裝置。</p>
       </section>
       <section className="panel" aria-label="處理方式">
-        <div className="mode-switch mode-switch--four" role="radiogroup" aria-label="處理方式">
-          {MODES.map((item) => (
-            <button key={item.id} type="button" role="radio" aria-checked={mode === item.id} disabled={busy}
-              className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => openMode(item.id)}>
-              <strong>{item.title}</strong>
-              <span>{item.desc}</span>
-            </button>
-          ))}
-        </div>
+        <ModeSwitch label="處理方式" modes={MODES} value={mode} disabled={busy} onChange={openMode} />
       </section>
       {exporting ? null : images ? (
         <FilePicker key="images" what="圖片" accept=".jpg,.jpeg,.png,image/jpeg,image/png" formats="JPEG、PNG" multiple
-          limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素、任一邊最多 8,192 px，總計最多 4,000 萬像素`}
+          limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素，任一邊最多 8,192 px，全部合計最多 4,000 萬像素`}
           disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       ) : arrange ? (
         <FilePicker key="arrange" what="PDF" accept=".pdf,application/pdf" formats="PDF" multiple
@@ -208,12 +197,16 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           disabled={busy} current={entries.length ? `已加入 ${entries.length} 份 PDF` : undefined} onFiles={addFiles} />
       )}
       <section className="panel" aria-label="PDF 工作台"
-        hidden={!error && (arrange ? !busy && !arranged.pages.length && !arranged.canUndo : entries.length === 0)}>
+        hidden={arrange ? !arranged.pages.length && !arranged.canUndo : entries.length === 0}>
         {arrange && (
           <>
             {(arranged.pages.length > 0 || arranged.canUndo) && (
-              <div className="pdf-file-actions">
-                {exportActions}
+              <ListTools count={count} disabled={busy} onClear={() => {
+                arranged.clear();
+                setResult(null);
+                setError('');
+                setMessage('');
+              }}>
                 <button type="button" className="btn btn--secondary" disabled={busy || !arranged.pages.length}
                   onClick={() => changePages(turnPages(arranged.pages), '全部頁面已向右轉 90 度')}>全部旋轉</button>
                 <button type="button" className="btn btn--secondary" disabled={busy || !arranged.canUndo}
@@ -223,16 +216,9 @@ export function PdfWorkbench(props: PdfToImagesProps) {
                     setResult(null);
                     setMessage('已復原上一個動作');
                   }}>復原</button>
-                <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => {
-                  arranged.clear();
-                  setResult(null);
-                  setError('');
-                  setMessage('');
-                }}>清空</button>
-              </div>
+              </ListTools>
             )}
-            <p role="status">{status}</p>
-            {alert}
+            {arranged.pages.length > 1 && <p className="field__hint">拖曳縮圖可以調整順序，也可以直接輸入頁次。</p>}
             {arranged.pages.length > 0 && (
               <PdfPageGrid pages={arranged.pages} disabled={busy} loadThumbnail={arranged.thumbnail} onChange={changePages} />
             )}
@@ -248,37 +234,47 @@ export function PdfWorkbench(props: PdfToImagesProps) {
                 setResult(null);
               }}>
                 <option value="a4">A4 直式</option>
-                <option value="original">依原圖尺寸（96 dpi）</option>
+                <option value="original">和圖片一樣大</option>
               </select>
             </label>}
-            <ol className="pdf-file-list" aria-label="PDF 檔案順序">
+            <ListTools count={count} disabled={busy} onSort={entries.length > 1 ? () => update(sortByName(entries)) : undefined} onClear={() => update([])} />
+            <ol className="pdf-file-list" aria-label={images ? '圖片順序' : 'PDF 順序'}>
               {entries.map(({ id, file, range }, index) => (
                 <li key={id}>
                   <strong>{file.name}</strong>
                   {!images && <label className="field">
-                    <span className="field__label">第 {index + 1} 份的頁碼</span>
-                    <input className="field__input" value={range} placeholder="全部頁面（例如 1,3-5）"
+                    <span className="field__label">要保留的頁碼</span>
+                    <input className="field__input" value={range} placeholder="留白就是全部，或輸入 1,3-5" aria-label={`第 ${index + 1} 份要保留的頁碼`}
                       maxLength={4096} disabled={busy}
                       onChange={(event) => update(entries.map((entry) => entry.id === id
                         ? { ...entry, range: event.target.value } : entry))} />
                   </label>}
                   <div className="pdf-file-actions">
                     <button type="button" className="btn btn--secondary" disabled={busy || index === 0}
-                      aria-label={`上移第 ${index + 1} 份`} onClick={() => move(index, -1)}>上移</button>
+                      aria-label={`上移第 ${index + 1} ${unit}`} onClick={() => move(index, -1)}>上移</button>
                     <button type="button" className="btn btn--secondary" disabled={busy || index === entries.length - 1}
-                      aria-label={`下移第 ${index + 1} 份`} onClick={() => move(index, 1)}>下移</button>
+                      aria-label={`下移第 ${index + 1} ${unit}`} onClick={() => move(index, 1)}>下移</button>
                     <button type="button" className="btn btn--ghost" disabled={busy}
-                      aria-label={`移除第 ${index + 1} 份`} onClick={() => update(entries.filter((entry) => entry.id !== id))}>移除</button>
+                      aria-label={`移除第 ${index + 1} ${unit}`} onClick={() => update(entries.filter((entry) => entry.id !== id))}>移除</button>
                   </div>
                 </li>
               ))}
             </ol>
-            <div className="pdf-file-actions">{exportActions}</div>
-            <p role="status">{status}</p>
           </>
         )}
-        {!arrange && alert}
       </section>
+      {!exporting && (empty && !busy && !(arrange && arranged.canUndo)
+        ? error && <p role="alert" className="alert alert--error">{error}</p>
+        : (
+          <ActionBar error={error} status={status}>
+            <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || empty} onClick={exportPdf}>產生 PDF</button>
+            {busy && operation.current && <button type="button" className="btn btn--secondary" onClick={() => {
+              stop();
+              setBusy(false);
+            }}>取消</button>}
+            {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 PDF</a>}
+          </ActionBar>
+        ))}
       <ToolPane active={toolActive && exporting} entry={entry}><PdfToImages {...props} /></ToolPane>
     </>
   );

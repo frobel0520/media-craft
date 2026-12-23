@@ -52,7 +52,7 @@ it('puts the logo on every photo at the chosen size and position', async () => {
   expect(screen.getByText('請選取圖片或商標')).toBeTruthy();
   pick(screen.getByLabelText('圖片或商標檔案'), 'logo.png');
   await screen.findByText('logo.png · 400 × 100');
-  fireEvent.change(screen.getByLabelText(/^大小/), { target: { value: '50' } });
+  fireEvent.change(screen.getByLabelText(/^圖片大小/), { target: { value: '50' } });
   fireEvent.click(apply());
   await screen.findByText('完成 2 張');
   // 短邊 800 的 50% 是 400，長寬比維持 4:1，並以中心點為準繪製。

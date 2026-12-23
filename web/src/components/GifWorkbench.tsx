@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import type { GifInfo, GifSettings } from '../lib/gif-target';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { ModeSwitch } from './ModeSwitch';
 
 interface GifWorkbenchProps {
   wasmReady: boolean;
@@ -31,7 +34,7 @@ const MAX_FILE_BYTES = 32 * 1024 * 1024;
 const MIB = 1024 * 1024;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'lossless', title: '無損精簡', desc: '只整理資料區塊與註解，畫面完全不變' },
+  { id: 'lossless', title: '無損精簡', desc: '移除多餘的資料，畫面完全不變' },
   { id: 'target', title: '指定大小', desc: '輸入上限，自動調整畫質與尺寸' },
   { id: 'custom', title: '自訂設定', desc: '自己選寬度、顏色數、影格與強度' },
 ];
@@ -149,7 +152,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
         applied: result.applied,
       });
     } catch (failure) {
-      if (current === generation.current) setError(failure instanceof Error ? failure.message : '無法壓縮 GIF');
+      if (current === generation.current) setError(errorMessage(failure, '無法壓縮 GIF'));
     } finally {
       if (current === generation.current) setBusy(false);
     }
@@ -183,16 +186,20 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
   const changeMode = (next: Mode) => {
     if (next === mode) return;
     setMode(next);
+    outdate();
+    if (next === 'lossless' && source) void run(source, next);
+  };
+
+  const outdate = () => {
     stopCompressing();
     replaceOutput(null);
     setError(null);
     setBusy(false);
-    if (next === 'lossless' && source) void run(source, next);
   };
 
-  const cancel = () => {
-    stopCompressing();
-    setBusy(false);
+  const changeSettings = (change: Partial<GifSettings>) => {
+    setSettings((prev) => ({ ...prev, ...change }));
+    outdate();
   };
 
   const smaller = Boolean(source && output && output.blob.size < source.file.size);
@@ -202,7 +209,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
       <section className="hero">
         <h1 className="hero__title">GIF 壓縮</h1>
         <p className="hero__desc">
-          可以不動畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度與循環設定不變。
+          可以維持原畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度不變，檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -210,21 +217,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
         disabled={!wasmReady || busy} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
 
       <section className="panel gif-controls" aria-label="GIF 壓縮" aria-busy={busy}>
-        <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="壓縮方式">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={mode === item.id}
-              className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => changeMode(item.id)}
-            >
-              <strong>{item.title}</strong>
-              <span>{item.desc}</span>
-            </button>
-          ))}
-        </div>
+        <ModeSwitch label="壓縮方式" modes={MODES} value={mode} onChange={changeMode} />
 
         {mode !== 'lossless' && (
           <div className="controls-grid gif-controls__grid">
@@ -242,7 +235,10 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                   max={32}
                   step={0.1}
                   value={targetMb}
-                  onChange={(event) => setTargetMb(event.target.value)}
+                  onChange={(event) => {
+                    setTargetMb(event.target.value);
+                    outdate();
+                  }}
                 />
               </div>
             )}
@@ -250,7 +246,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
               <>
                 <div className="field">
                   <label className="field__label" htmlFor="gif-width">
-                    最大寬度（像素，0 為不縮小）
+                    最大寬度（px，0 是不縮小）
                   </label>
                   <input
                     id="gif-width"
@@ -261,7 +257,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                     max={4096}
                     value={settings.maxWidth}
                     onChange={(event) =>
-                      setSettings((prev) => ({ ...prev, maxWidth: Math.max(0, Math.round(Number(event.target.value)) || 0) }))
+                      changeSettings({ maxWidth: Math.max(0, Math.round(Number(event.target.value)) || 0) })
                     }
                   />
                 </div>
@@ -273,7 +269,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                     id="gif-colors"
                     className="field__input"
                     value={settings.colors}
-                    onChange={(event) => setSettings((prev) => ({ ...prev, colors: Number(event.target.value) }))}
+                    onChange={(event) => changeSettings({ colors: Number(event.target.value) })}
                   >
                     {[256, 128, 64, 32, 16].map((count) => (
                       <option key={count} value={count}>
@@ -290,7 +286,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                     id="gif-strength"
                     className="field__input"
                     value={settings.tolerance}
-                    onChange={(event) => setSettings((prev) => ({ ...prev, tolerance: Number(event.target.value) }))}
+                    onChange={(event) => changeSettings({ tolerance: Number(event.target.value) })}
                   >
                     {STRENGTH_CHOICES.map(({ value, label }) => (
                       <option key={value} value={value}>
@@ -309,7 +305,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                 id="gif-frames"
                 className="field__input"
                 value={settings.frameStep}
-                onChange={(event) => setSettings((prev) => ({ ...prev, frameStep: Number(event.target.value) }))}
+                onChange={(event) => changeSettings({ frameStep: Number(event.target.value) })}
               >
                 {FRAME_CHOICES.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -321,27 +317,6 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
           </div>
         )}
 
-        {mode !== 'lossless' && source && (
-          <div className="gif-controls__actions">
-            {busy ? (
-              <button className="btn btn--secondary" type="button" onClick={cancel}>
-                取消
-              </button>
-            ) : (
-              <button className="btn btn--primary" type="button" disabled={!wasmReady} onClick={() => void run(source, mode)}>
-                開始壓縮
-              </button>
-            )}
-          </div>
-        )}
-        <p role="status" className="gif-controls__status">
-          {busy && (attempt > 1 ? `正在壓縮…（第 ${attempt} 次嘗試）` : '正在壓縮…')}
-        </p>
-        {error && (
-          <p className="alert alert--error" role="alert">
-            {error}
-          </p>
-        )}
       </section>
 
       {source && (
@@ -359,7 +334,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                 <img src={output.url} alt="壓縮後 GIF" />
                 <figcaption>
                   <strong>
-                    壓縮後 {formatBytes(output.blob.size)}（{formatSavings(source.file.size, output.blob.size).label}）
+                    壓縮後 {formatBytes(output.blob.size)}
                   </strong>
                   {(output.info ?? source.info) && <span>{describe((output.info ?? source.info)!)}</span>}
                   {output.applied && <span>{output.applied.settings.colors} 色以內</span>}
@@ -372,18 +347,29 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
               這個 GIF 無法壓到指定大小，這是能做到的最小版本。可以改選「每 2 張留 1 張」再試一次。
             </p>
           )}
-          {output && !smaller && <p>這次沒有變小，建議直接使用原檔。</p>}
-          <div className="gif-controls__actions">
-            {output && smaller && (
-              <button className="btn btn--primary" type="button" onClick={() => saveFile(output.url, output.fileName)}>
-                下載壓縮後的 GIF
-              </button>
-            )}
-            <button className="btn btn--secondary" type="button" onClick={() => saveFile(source.url, source.file.name)}>
-              下載原檔
-            </button>
-          </div>
         </section>
+      )}
+
+      {source && (
+        <ActionBar error={error} status={
+          <>
+            <strong>
+              {busy ? (attempt > 1 ? `正在壓縮…（第 ${attempt} 次嘗試）` : '正在壓縮…')
+                : output ? (smaller ? '完成' : '這次沒有變小，建議直接用原檔') : source.file.name}
+            </strong>
+            <span className="muted">
+              {output ? `${formatBytes(source.file.size)} → ${formatBytes(output.blob.size)}（${formatSavings(source.file.size, output.blob.size).label}）`
+                : formatBytes(source.file.size)}
+            </span>
+          </>
+        }>
+          {busy ? <button className="btn btn--secondary" type="button" onClick={outdate}>取消</button> : !output && (
+            <button className="btn btn--primary" type="button" disabled={!wasmReady} onClick={() => void run(source, mode)}>開始壓縮</button>
+          )}
+          {output && smaller && (
+            <button className="btn btn--primary" type="button" onClick={() => saveFile(output.url, output.fileName)}>下載 GIF</button>
+          )}
+        </ActionBar>
       )}
     </>
   );

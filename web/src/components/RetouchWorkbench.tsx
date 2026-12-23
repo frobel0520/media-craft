@@ -1,26 +1,31 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
 
 type Tool = 'push' | 'clone' | 'remove';
 
-const TOOLS: ReadonlyArray<{ id: Tool; label: string }> = [
-  { id: 'push', label: '液化推移' },
-  { id: 'clone', label: '仿製筆刷' },
-  { id: 'remove', label: '物件清除' },
+const TOOLS: ReadonlyArray<{ id: Tool; title: string; desc: string }> = [
+  { id: 'remove', title: '移除雜物', desc: '塗住不要的東西，自動補上背景' },
+  { id: 'clone', title: '複製修補', desc: '用另一處的畫面蓋過去' },
+  { id: 'push', title: '推移變形', desc: '按住拖曳，把局部推過去' },
 ];
 type Stroke =
   | { tool: 'remove'; pointer: number; last: Point }
   | { tool: 'push' | 'clone'; pointer: number; last: Point; before: ImageData; delta: Point; changed: boolean };
 
 const descriptions: Record<Tool, string> = {
-  push: '按住並拖曳，將筆刷內的像素往移動方向推。',
-  clone: '先點「選擇取樣點」，再點畫面取樣。之後塗抹要修整的位置。',
-  remove: '把物件整個塗住再按「清除選取區」。小物件與單純背景效果較好。',
+  push: '在圖片上按住並拖曳，筆刷範圍內的畫面會跟著移動。',
+  clone: '先在圖片上點一下要複製的來源，再塗抹要修補的地方。想換來源就按「重選來源」。',
+  remove: '把不要的東西整個塗住，再按「清除塗選處」。東西小、背景單純時效果較好。',
 };
+
+const BUSY_TEXT = { load: '正在開啟圖片…', fill: '正在清除…', export: '正在產生 PNG…' };
 
 export default function RetouchWorkbench() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -33,7 +38,7 @@ export default function RetouchWorkbench() {
   const history = useRef<{ undo: ImageData[]; redo: ImageData[] }>({ undo: [], redo: [] });
   const [counts, setCounts] = useState({ undo: 0, redo: 0 });
   const [photo, setPhoto] = useState<{ name: string; width: number; height: number }>();
-  const [tool, setTool] = useState<Tool>('push');
+  const [tool, setTool] = useState<Tool>('remove');
   const [radius, setRadius] = useState(24);
   const [strength, setStrength] = useState(0.65);
   const [zoom, setZoom] = useState('100');
@@ -44,7 +49,6 @@ export default function RetouchWorkbench() {
   const [hasMask, setHasMask] = useState(false);
   const [busy, setBusy] = useState<'load' | 'fill' | 'export'>();
   const [error, setError] = useState('');
-  const [download, setDownload] = useState('');
   const [drawing, setDrawing] = useState(false);
   const locked = !!busy || drawing;
 
@@ -68,9 +72,6 @@ export default function RetouchWorkbench() {
     revision.current++;
     stopWorker();
   }, []);
-  useEffect(() => () => {
-    if (download) URL.revokeObjectURL(download);
-  }, [download]);
 
   function imageContext() {
     return canvas.current!.getContext('2d', { willReadFrequently: true })!;
@@ -92,7 +93,6 @@ export default function RetouchWorkbench() {
     const limit = Math.max(1, Math.min(12, Math.floor(48 * 1024 * 1024 / before.data.byteLength)));
     if (undo.length > limit) undo.shift();
     syncHistory();
-    setDownload('');
   }
 
   function clearMask() {
@@ -107,7 +107,6 @@ export default function RetouchWorkbench() {
     history.current[direction === 'undo' ? 'redo' : 'undo'].push(snapshot());
     imageContext().putImageData(image, 0, 0);
     syncHistory();
-    setDownload('');
     clearMask();
   }
 
@@ -137,12 +136,11 @@ export default function RetouchWorkbench() {
         setPreviewing(false);
         setZoom('100');
         setPanning(false);
-        setDownload('');
       } finally {
         bitmap.close();
       }
     } catch (failure) {
-      if (ticket === revision.current) setError(failure instanceof Error ? failure.message : '無法開啟圖片');
+      if (ticket === revision.current) setError(errorMessage(failure, '無法開啟圖片'));
     } finally {
       if (ticket === revision.current) setBusy(undefined);
     }
@@ -237,7 +235,7 @@ export default function RetouchWorkbench() {
     }
     try {
       const instance = new Worker(new URL('../workers/retouch.worker.ts', import.meta.url), { type: 'module' });
-      worker.current = { instance, timer: window.setTimeout(() => fail('清除逾時，請縮小塗選範圍再試'), 15_000) };
+      worker.current = { instance, timer: window.setTimeout(() => fail('清除太久已停止，請縮小塗選範圍再試'), 15_000) };
       instance.onmessage = ({ data }: MessageEvent<FillResponse>) => {
         if (worker.current?.instance !== instance) return;
         if ('error' in data) {
@@ -255,19 +253,24 @@ export default function RetouchWorkbench() {
       };
       instance.postMessage(request, { transfer: [request.pixels.buffer, request.mask.buffer] });
     } catch {
-      fail('瀏覽器無法啟動物件清除');
+      fail('無法清除，請重新整理頁面後再試');
     }
   }
 
-  function exportImage() {
+  function downloadImage() {
     const ticket = revision.current;
     setBusy('export');
     setError('');
     canvas.current!.toBlob((blob) => {
       if (ticket !== revision.current) return;
       setBusy(undefined);
-      if (blob) setDownload(URL.createObjectURL(blob));
-      else setError('無法匯出 PNG');
+      if (!blob) return setError('無法輸出 PNG，請重試');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${photo!.name.replace(/\.[^.]+$/, '')}-retouched.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     }, 'image/png');
   }
 
@@ -275,51 +278,46 @@ export default function RetouchWorkbench() {
     <>
       <section className="hero">
         <h1 className="hero__title">圖片修整</h1>
-        <p className="hero__desc">局部推移、仿製像素或塗選清除物件。圖片在瀏覽器內處理。</p>
+        <p className="hero__desc">塗掉雜物、用別處的畫面修補，或推移調整形狀。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
-        limits="每張最多 20 MB；較大的圖片會縮到最長邊 2,048 px" maxBytes={RETOUCH_MAX_BYTES}
+        limits="最大 20 MB，較大的圖片會縮到最長邊 2,048 px" maxBytes={RETOUCH_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
-      <section className="panel retouch-panel" aria-label="圖片修整工作台" hidden={!photo && !busy && !error}>
+      <section className="panel retouch-panel" aria-label="圖片修整" hidden={!photo}>
         {photo && <>
+          <ModeSwitch label="修整方式" modes={TOOLS} value={tool} disabled={locked} onChange={openTool} />
+          <p className="muted" id="retouch-help">{descriptions[tool]}</p>
           <div className="retouch-controls">
             <label className="field">
-              <span className="field__label">修整工具</span>
-              <select className="field__input" value={tool} disabled={locked} onChange={(event) => openTool(event.currentTarget.value as Tool)}>
-                {TOOLS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">筆刷半徑 · {radius} px</span>
+              <span className="field__label">筆刷大小：{radius * 2} px</span>
               <input type="range" min={2} max={80} value={radius} disabled={locked} onChange={(event) => setRadius(event.currentTarget.valueAsNumber)} />
             </label>
             {tool === 'push' && <label className="field">
-              <span className="field__label">液化力道 · {Math.round(strength * 100)}%</span>
+              <span className="field__label">力道：{Math.round(strength * 100)}%</span>
               <input type="range" min={10} max={100} value={strength * 100} disabled={locked} onChange={(event) => setStrength(event.currentTarget.valueAsNumber / 100)} />
             </label>}
             <label className="field">
-              <span className="field__label">畫布縮放</span>
+              <span className="field__label">顯示比例</span>
               <select className="field__input" value={zoom} disabled={locked} onChange={(event) => {
                 setZoom(event.currentTarget.value);
                 setPanning(false);
               }}>
-                <option value="100">符合視窗</option>
+                <option value="100">完整顯示</option>
                 <option value="150">150%</option>
                 <option value="200">200%</option>
               </select>
             </label>
           </div>
-          <p className="muted" id="retouch-help">{descriptions[tool]}</p>
           <div className="retouch-actions">
             {zoom !== '100' && <button type="button" className="btn btn--secondary" disabled={locked} aria-pressed={panning}
-              onClick={() => setPanning(!panning)}>移動畫布</button>}
-            {tool === 'clone' && <button type="button" className="btn btn--secondary" disabled={locked || previewing} aria-pressed={sampling}
-              onClick={() => setSampling(!sampling)}>{sampling ? '取消取樣' : '選擇取樣點'}</button>}
+              onClick={() => setPanning(!panning)}>移動畫面</button>}
+            {tool === 'clone' && <button type="button" className="btn btn--secondary" disabled={locked || previewing || !sample} aria-pressed={sampling}
+              onClick={() => setSampling(!sampling)}>{sampling ? '取消' : '重選來源'}</button>}
             {tool === 'remove' && <>
-              <button type="button" className="btn btn--primary" disabled={!hasMask || locked || previewing} onClick={fill}>清除選取區</button>
-              <button type="button" className="btn btn--secondary" disabled={!hasMask || locked} onClick={clearMask}>清空遮罩</button>
+              <button type="button" className="btn btn--primary" disabled={!hasMask || locked || previewing} onClick={fill}>清除塗選處</button>
+              <button type="button" className="btn btn--secondary" disabled={!hasMask || locked} onClick={clearMask}>取消塗選</button>
             </>}
-            {busy === 'fill' && <button type="button" className="btn btn--secondary" onClick={() => { stopWorker(); setBusy(undefined); }}>停止清除</button>}
+            {busy === 'fill' && <button type="button" className="btn btn--secondary" onClick={() => { stopWorker(); setBusy(undefined); }}>取消</button>}
             <button type="button" className="btn btn--secondary" disabled={!counts.undo || locked} onClick={() => step('undo')}>復原</button>
             <button type="button" className="btn btn--secondary" disabled={!counts.redo || locked} onClick={() => step('redo')}>重做</button>
             <button type="button" className="btn btn--secondary" disabled={locked} aria-pressed={previewing} onClick={() => setPreviewing(!previewing)}>
@@ -339,16 +337,12 @@ export default function RetouchWorkbench() {
               <span className="retouch-source" aria-hidden="true" style={{ left: (100 * sample.x / photo.width) + '%', top: (100 * sample.y / photo.height) + '%' }}>+</span>}
           </div>
         </div>
-        {photo && <div className="retouch-actions">
-          <span className="retouch-dimensions">{photo.width} × {photo.height} px</span>
-          <button type="button" className="btn btn--primary" disabled={locked} onClick={exportImage}>產生 PNG</button>
-          {download && <a className="btn btn--secondary" href={download} download={photo.name.replace(/\.[^.]+$/, '') + '-retouched.png'}>下載 PNG</a>}
-        </div>}
-        {(busy || sampling) && <p role="status">
-          {busy === 'load' ? '正在開啟圖片…' : busy === 'fill' ? '正在清除物件…' : busy === 'export' ? '正在匯出…' : '請點選畫布上的取樣位置'}
-        </p>}
-        {error && <p role="alert" className="alert alert--error">{error}</p>}
       </section>
+      {photo || busy ? (
+        <ActionBar error={error} status={busy ? BUSY_TEXT[busy] : sampling || (tool === 'clone' && !sample) ? '請在圖片上點要複製的來源' : photo && `${photo.width} × ${photo.height} px`}>
+          <button type="button" className="btn btn--primary" disabled={locked || !photo} onClick={downloadImage}>下載 PNG</button>
+        </ActionBar>
+      ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
   );
 }

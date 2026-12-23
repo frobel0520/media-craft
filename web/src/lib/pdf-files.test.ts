@@ -56,7 +56,7 @@ describe('PDF page arrangement', () => {
     const broken = new File(['invalid'], 'broken.pdf');
     await expect(arrangePdf([a, broken], [{ file: 0, page: 0, turn: 0 }, { file: 1, page: 0, turn: 0 }]))
       .rejects.toThrow(/broken\.pdf：無法讀取/);
-    await expect(arrangePdf([a], [])).rejects.toThrow('沒有可匯出');
+    await expect(arrangePdf([a], [])).rejects.toThrow('沒有可以輸出');
     await expect(arrangePdf([a], Array.from({ length: 401 }, () => ({ file: 0, page: 0, turn: 0 as const }))))
       .rejects.toThrow('上限');
   });

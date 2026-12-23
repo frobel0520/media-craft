@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings, uniqueNames } from '../lib/format';
 import { measureGzipSize } from '../lib/gzip-size';
 import { DEFAULT_SVG_SETTINGS, SVG_DECIMAL_CHOICES, type SvgSettings } from '../lib/svg-settings';
 import type { SvgCleanReport } from '../types';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { SvgPreviewModal } from './SvgPreviewModal';
 
 interface SvgWorkbenchProps {
@@ -86,7 +89,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
       );
     } catch (err) {
       if (revision !== revisionRef.current) return;
-      const message = err instanceof Error ? err.message : '清理 SVG 時發生未知錯誤';
+      const message = errorMessage(err, '無法清理這個 SVG，請重試');
       setTasks((prev) => prev.map((item) => (item.id === task.id ? { ...item, status: 'error', error: message } : item)));
     }
   };
@@ -121,6 +124,12 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
     });
   };
 
+  const clearAll = () => {
+    for (const { result } of tasks) if (result) URL.revokeObjectURL(result.url);
+    setTasks([]);
+    setNotice(null);
+  };
+
   const done = tasks.filter((task) => task.status === 'done' && task.result);
   const totalIn = done.reduce((sum, task) => sum + (task.result?.report.inputBytes ?? 0), 0);
   const totalOut = done.reduce((sum, task) => sum + (task.result?.report.outputBytes ?? 0), 0);
@@ -139,11 +148,13 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
       triggerDownload(url, 'media-craft-svg.zip');
       window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'ZIP 打包失敗');
+      setNotice(errorMessage(err, '無法打包 ZIP，請逐一下載'));
     } finally {
       setZipping(false);
     }
   };
+
+  const failed = tasks.filter(({ status }) => status === 'error').length;
 
   return (
     <>
@@ -186,7 +197,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
           </label>
           <div className="field svg-options__decimals">
             <label className="field__label" htmlFor="svg-decimals">
-              座標精度
+              小數位數
             </label>
             <select
               id="svg-decimals"
@@ -200,43 +211,21 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                 </option>
               ))}
             </select>
-            <p className="field__hint">位數越少檔案越小。圖形若有放大變形，請按「比較」確認外觀。</p>
+            <p className="field__hint">位數越少檔案越小，太少圖形會變形，請按「比較」確認。</p>
           </div>
         </div>
-        <p className="muted svg-policy">
-          一律移除：&lt;script&gt;、&lt;foreignObject&gt;、on* 事件、javascript: 連結、外部圖片與樣式（含 @import）、DOCTYPE／實體、註解、&lt;metadata&gt; 與 Inkscape／Sodipodi 等編輯器資料。只保留文件內的 #id 引用與內嵌 PNG／JPEG／GIF／WebP／AVIF 圖片。
-        </p>
+        <Fold title="一律移除的內容" value="腳本、外部連結、註解與編輯器資料">
+          <p className="muted svg-policy">
+            &lt;script&gt;、&lt;foreignObject&gt;、on* 事件、javascript: 連結、外部圖片與樣式（含 @import）、DOCTYPE 與實體、註解、&lt;metadata&gt;，以及 Inkscape、Sodipodi 等編輯器的資料。檔案內的 #id 引用與內嵌圖片（PNG、JPEG、GIF、WebP、AVIF）會保留。
+          </p>
+        </Fold>
       </section>
 
-      {notice && (
-        <div className="alert alert--error" role="status">
-          {notice}
-        </div>
-      )}
-
       {tasks.length > 0 && (
-        <section className="panel queue" aria-label="SVG 清理結果">
+        <section className="panel queue" aria-label="SVG 清單">
           <div className="queue__bar">
-            <div className="queue__stats" aria-live="polite">
-              <strong>
-                已完成 {done.length} / {tasks.length} 個檔案
-              </strong>
-              {done.length > 0 && (
-                <span className="muted">
-                  {formatBytes(totalIn)} → {formatBytes(totalOut)}（{formatSavings(totalIn, totalOut).label}）
-                </span>
-              )}
-            </div>
-            <div className="queue__actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={done.length === 0 || zipping}
-                onClick={() => void downloadZip()}
-              >
-                {zipping ? '打包中…' : '全部下載 ZIP'}
-              </button>
-            </div>
+            <strong>共 {tasks.length} 個 SVG</strong>
+            <button type="button" className="btn btn--ghost" onClick={clearAll}>清空</button>
           </div>
 
           <ul className="task-list">
@@ -270,18 +259,18 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                           </span>
                         )}
                         {report.removedActive > 0 && (
-                          <span className="badge badge--warn">移除主動內容 {report.removedActive}</span>
+                          <span className="badge badge--warn">已移除腳本 {report.removedActive} 處</span>
                         )}
                         {report.removedExternal > 0 && (
-                          <span className="badge badge--warn">移除外部引用 {report.removedExternal}</span>
+                          <span className="badge badge--warn">已移除外部連結 {report.removedExternal} 處</span>
                         )}
                         {report.removedMetadata > 0 && (
-                          <span className="badge badge--info">移除中繼資料 {report.removedMetadata}</span>
+                          <span className="badge badge--info">已移除多餘資料 {report.removedMetadata} 處</span>
                         )}
                         {report.removedActive + report.removedExternal === 0 && (
-                          <span className="badge badge--ok">未發現主動內容或外部引用</span>
+                          <span className="badge badge--ok">沒有腳本或外部連結</span>
                         )}
-                        {!report.hasViewBox && <span className="badge badge--info">原檔沒有 viewBox</span>}
+                        {!report.hasViewBox && <span className="badge badge--info">沒有 viewBox，縮放時可能被裁切</span>}
                       </div>
                     )}
                     {task.status === 'processing' && <span className="muted">清理中…</span>}
@@ -308,7 +297,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                         className="btn btn--primary"
                         onClick={() => triggerDownload(task.result!.url, task.result!.fileName)}
                       >
-                        下載
+                        下載 SVG
                       </button>
                     )}
                     <button
@@ -325,6 +314,22 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
             })}
           </ul>
         </section>
+      )}
+
+      {tasks.length > 0 && (
+        <ActionBar error={notice} status={
+          <>
+            <strong>已完成 {done.length}／{tasks.length} 個{failed > 0 && `，${failed} 個無法處理`}</strong>
+            {done.length > 0 && (
+              <span className="muted">{formatBytes(totalIn)} → {formatBytes(totalOut)}（{formatSavings(totalIn, totalOut).label}）</span>
+            )}
+          </>
+        }>
+          {done.length > 0 && <button type="button" className="btn btn--primary" disabled={zipping}
+            onClick={() => (done.length === 1 ? triggerDownload(done[0].result!.url, done[0].result!.fileName) : void downloadZip())}>
+            {zipping ? '打包中…' : done.length > 1 ? '下載全部（ZIP）' : '下載 SVG'}
+          </button>}
+        </ActionBar>
       )}
 
       {previewTask?.result && (

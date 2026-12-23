@@ -30,9 +30,9 @@ describe('VideoWorkbench', () => {
     render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
 
     expect(screen.getByLabelText(/目標檔案大小/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: '40%（強壓縮）' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '40%（檔案較小）' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '40%（強壓縮）' }));
+    fireEvent.click(screen.getByRole('button', { name: '40%（檔案較小）' }));
     expect(screen.getByLabelText<HTMLInputElement>(/目標檔案大小/).value).toBe('40');
 
     const formatSelect = screen.getByLabelText<HTMLSelectElement>('輸出格式');
@@ -51,11 +51,11 @@ describe('VideoWorkbench', () => {
     render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
 
     fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
-    expect(screen.getByLabelText('GIF 尺寸上限')).toBeTruthy();
+    expect(screen.getByLabelText('GIF 最大寬度')).toBeTruthy();
     expect(screen.getByLabelText('GIF 影格率')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
-    expect(screen.getByLabelText('畫面輸出格式')).toBeTruthy();
+    expect(screen.getByLabelText('輸出格式')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
     fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
@@ -66,7 +66,7 @@ describe('VideoWorkbench', () => {
     render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} unsupported={['image/webp', 'image/avif']} />);
     fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
 
-    const select = screen.getByLabelText<HTMLSelectElement>('畫面輸出格式');
+    const select = screen.getByLabelText<HTMLSelectElement>('輸出格式');
     expect(select.value).toBe('image/jpeg');
     expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp']);
     expect(screen.getByText('這個瀏覽器無法輸出 WebP')).toBeTruthy();
@@ -145,7 +145,7 @@ describe('VideoWorkbench', () => {
     fireEvent.loadedMetadata(container.querySelector('video')!);
 
     expect((await screen.findByRole('alert')).textContent).toContain('HEVC');
-    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(開始|擷取目前|取出音訊)/ });
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(壓縮到|輸出 |轉成 |擷取目前|取出音訊（)/ });
     for (const name of [/壓縮與轉檔/, /剪輯與變速/, /影片轉 GIF/, /擷取畫面/]) {
       fireEvent.click(screen.getByRole('radio', { name }));
       expect(start().disabled).toBe(true);
@@ -181,7 +181,7 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'recording.webm');
     loadMetadata(container, Infinity);
 
-    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^開始/ });
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^壓縮到/ });
     expect(start().disabled).toBe(true);
     await vi.waitFor(() => expect(start().disabled).toBe(false));
     expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 6.0 秒');
@@ -199,18 +199,18 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 5);
     fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
-    const start = () => fireEvent.click(screen.getByRole('button', { name: /^開始/ }));
-    const stop = () => fireEvent.click(screen.getByRole('button', { name: '中止' }));
+    const start = () => fireEvent.click(screen.getByRole('button', { name: '轉成 GIF' }));
+    const stop = () => fireEvent.click(screen.getByRole('button', { name: '取消' }));
     start();
     stop();
     start();
     await act(async () => {
       jobs[0].onProgress(77);
-      jobs[0].fail(new Error('影片跳轉時間軸失敗'));
+      jobs[0].fail(new Error('無法讀取這部影片的部分畫面'));
     });
-    expect(screen.queryByText('影片跳轉時間軸失敗')).toBeNull();
+    expect(screen.queryByText('無法讀取這部影片的部分畫面')).toBeNull();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
-    // 第二次仍在進行，還能中止。
+    // 第二次仍在進行，還能取消。
     stop();
     expect(screen.queryByRole('progressbar')).toBeNull();
     await act(async () => jobs[1].finish({ url: 'blob:late', fileName: 'late.gif', byteLength: 1, mimeType: 'image/gif', durationMs: 1 }));

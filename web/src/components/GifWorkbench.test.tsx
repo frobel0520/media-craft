@@ -69,7 +69,7 @@ it('sends the target size and explains when it cannot be reached', async () => {
   });
   expect((await screen.findByRole('alert')).textContent).toContain('無法壓到指定大小');
   expect(screen.getByText(/32 × 24/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '下載壓縮後的 GIF' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '下載 GIF' })).toBeTruthy();
 });
 
 it('cancels a running job and ignores its result', async () => {

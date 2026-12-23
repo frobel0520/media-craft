@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { sortFiles, matchesAccept } from '../lib/file-accept';
 import { formatBytes, uniqueNames } from '../lib/format';
+import { formatName } from '../lib/image-encoders';
 import { isSvgFile } from '../lib/rasterize-svg';
 import {
   LOGO_ACCEPT, LOGO_MAX_BYTES, WATERMARK_MAX_FILES, WATERMARK_MAX_TEXT,
   decodeLogo, decodeWatermarkSource, drawWatermark, normalizeWatermarkText, renderWatermark, validateWatermarkFiles,
   type WatermarkOptions, type WatermarkOutput, type WatermarkPosition,
 } from '../lib/watermark';
+import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
+import { ModeSwitch } from './ModeSwitch';
+import { ListTools } from './SortableCards';
 
 interface WatermarkWorkbenchProps {
   wasmReady: boolean;
@@ -42,7 +47,7 @@ type Settings = {
 };
 
 const DEFAULT_SETTINGS: Settings = {
-  kind: 'text', text: '© media-craft', color: '#ffffff', textScale: 5, logoScale: 25, opacity: 60, position: 'bottom-right',
+  kind: 'text', text: '', color: '#ffffff', textScale: 5, logoScale: 25, opacity: 60, position: 'bottom-right',
 };
 
 function save(buffer: ArrayBuffer, type: string, name: string): void {
@@ -97,7 +102,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
         bitmap.close();
       }
     }).catch((failure: unknown) => {
-      if (!cancelled) setError(`${current.file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
+      if (!cancelled) setError(`${current.file.name}：${errorMessage(failure, '無法讀取圖片')}`);
     });
     return () => {
       cancelled = true;
@@ -132,7 +137,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
       setLogo({ name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
       setOutputs([]);
     } catch (failure) {
-      setLogoError(`${file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
+      setLogoError(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
     } finally {
       setLogoLoading(false);
     }
@@ -171,7 +176,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
         try {
           results.push(await renderWatermark(file, options));
         } catch (failure) {
-          throw new Error(`${file.name}：${failure instanceof Error ? failure.message : '無法加上浮水印'}`);
+          throw new Error(`${file.name}：${errorMessage(failure, '無法加上浮水印')}`);
         }
         setProgress({ done: results.length, total: entries.length });
       }
@@ -179,7 +184,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
       const names = uniqueNames(results.map(({ name }) => name));
       setOutputs(results.map((output, index) => ({ ...output, name: names[index] })));
     } catch (failure) {
-      if (run.current === token) setError(failure instanceof Error ? failure.message : '無法加上浮水印');
+      if (run.current === token) setError(errorMessage(failure, '無法加上浮水印'));
     } finally {
       if (run.current === token) setProgress(null);
     }
@@ -190,7 +195,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
       const zip = await buildZip(outputs.map(({ name, buffer }) => ({ name, buffer: buffer.slice(0) })));
       save(zip, 'application/zip', 'watermarked-images.zip');
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '無法打包 ZIP');
+      setError(errorMessage(failure, '無法打包 ZIP'));
     }
   }
 
@@ -198,27 +203,20 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
     <>
       <section className="hero">
         <h1 className="hero__title">圖片浮水印</h1>
-        <p className="hero__desc">批次替 JPEG、PNG、WebP 加上文字、圖片或商標浮水印。圖片只在瀏覽器內處理，輸出會移除原始 EXIF 與 GPS。</p>
+        <p className="hero__desc">一次替多張圖片加上文字、圖片或商標，並清除照片裡的拍攝地點與相機資訊。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
-        limits={`最多 ${WATERMARK_MAX_FILES} 張、合計 32 MB；單張最多 2,400 萬像素、任一邊最多 8,192 px`}
+        limits={`最多 ${WATERMARK_MAX_FILES} 張、合計 32 MB；單張最多 2,400 萬像素，任一邊最多 8,192 px`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       <section className="panel" aria-label="浮水印設定" aria-busy={busy}>
-        <div className="mode-switch" role="radiogroup" aria-label="浮水印類型">
-          {KINDS.map(({ id, title, desc }) => (
-            <button key={id} type="button" role="radio" aria-checked={settings.kind === id} disabled={busy}
-              className={`mode-card ${settings.kind === id ? 'mode-card--active' : ''}`} onClick={() => change({ kind: id })}>
-              <strong>{title}</strong>
-              <span>{desc}</span>
-            </button>
-          ))}
-        </div>
+        <ModeSwitch label="浮水印類型" modes={KINDS} value={settings.kind} disabled={busy} onChange={(kind) => change({ kind })} />
         <div className="field-grid">
           {settings.kind === 'text' ? (
             <>
               <label className="field">
                 <span className="field__label">浮水印文字</span>
                 <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={busy}
+                  placeholder="例如：© 你的名字"
                   onChange={(event) => change({ text: event.currentTarget.value })} />
               </label>
               <ColorField id="watermark-color" label="顏色" value={settings.color} disabled={busy} onChange={(color) => change({ color })} />
@@ -250,13 +248,13 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
           </label>
           {settings.kind === 'text' ? (
             <label className="field">
-              <span className="field__label">字級：短邊的 {settings.textScale}%</span>
+              <span className="field__label">文字大小：短邊的 {settings.textScale}%</span>
               <input type="range" min={1} max={20} value={settings.textScale} disabled={busy}
                 onChange={(event) => change({ textScale: Number(event.currentTarget.value) })} />
             </label>
           ) : (
             <label className="field">
-              <span className="field__label">大小：短邊的 {settings.logoScale}%</span>
+              <span className="field__label">圖片大小：短邊的 {settings.logoScale}%</span>
               <input type="range" min={5} max={80} value={settings.logoScale} disabled={busy}
                 onChange={(event) => change({ logoScale: Number(event.currentTarget.value) })} />
             </label>
@@ -273,12 +271,16 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             <p className="field__hint watermark-tip">商標有白色背景時，可以先用 <a href="#cutout">圖片去背</a> 處理。</p>
           </>
         )}
-        {error && <p role="alert" className="alert alert--error">{error}</p>}
       </section>
       {entries.length > 0 && (
         <section className="panel" aria-label="浮水印預覽與輸出">
           <canvas ref={preview} className="watermark-preview" role="img"
             aria-label={current ? `${current.file.name} 的浮水印預覽` : '浮水印預覽'} />
+          <ListTools count={`${entries.length} 張圖片`} disabled={busy} onClear={() => {
+            setEntries([]);
+            setOutputs([]);
+            setError('');
+          }} />
           <ol className="pdf-file-list" aria-label="圖片清單">
             {entries.map(({ id, file }, index) => (
               <li key={id}>
@@ -292,30 +294,33 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
               </li>
             ))}
           </ol>
-          <div className="pdf-file-actions">
-            <button type="button" className="btn btn--primary" disabled={busy || !options || (settings.kind === 'image' && logoLoading)} onClick={() => void apply()}>
-              套用到 {entries.length} 張
-            </button>
-            {busy && <button type="button" className="btn btn--secondary" onClick={() => {
-              run.current++;
-              setProgress(null);
-            }}>中止</button>}
-            {outputs.length > 1 && (
-              <button type="button" className="btn btn--secondary" disabled={!wasmReady} onClick={() => void downloadZip()}>
-                下載全部（ZIP）
-              </button>
-            )}
-          </div>
-          <p role="status">
-            {busy ? `處理中 ${progress.done}／${progress.total}` : outputs.length ? `完成 ${outputs.length} 張` : options ? '' : settings.kind === 'text' ? '請輸入浮水印文字' : '請選取圖片或商標'}
-          </p>
-          {outputs.length > 0 && (
+          {outputs.length > 1 && (
             <DownloadList label="浮水印輸出" files={outputs.map(({ name, type, buffer }) => ({
               name, detail: formatBytes(buffer.byteLength), onDownload: () => save(buffer, type, name),
             }))} />
           )}
         </section>
       )}
+      {entries.length > 0 ? (
+        <ActionBar error={error} progress={progress && Math.round((progress.done / progress.total) * 100)}
+          status={progress ? `處理中 ${progress.done}／${progress.total} 張` : outputs.length ? `完成 ${outputs.length} 張`
+            : options ? `${entries.length} 張圖片` : settings.kind === 'text' ? '請輸入浮水印文字' : '請選取圖片或商標'}>
+          <button type="button" className={`btn ${outputs.length ? 'btn--secondary' : 'btn--primary'}`}
+            disabled={busy || !options || (settings.kind === 'image' && logoLoading)} onClick={() => void apply()}>
+            套用到 {entries.length} 張
+          </button>
+          {busy && <button type="button" className="btn btn--secondary" onClick={() => {
+            run.current++;
+            setProgress(null);
+          }}>取消</button>}
+          {outputs.length > 0 && (
+            <button type="button" className="btn btn--primary" disabled={outputs.length > 1 && !wasmReady} onClick={() => {
+              if (outputs.length > 1) void downloadZip();
+              else save(outputs[0].buffer, outputs[0].type, outputs[0].name);
+            }}>{outputs.length > 1 ? '下載全部（ZIP）' : `下載 ${formatName(outputs[0].type)}`}</button>
+          )}
+        </ActionBar>
+      ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
   );
 }

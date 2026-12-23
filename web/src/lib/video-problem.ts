@@ -36,6 +36,6 @@ export function describeVideoProblem(info: VideoInfo | null): VideoProblem {
       : '請換一個瀏覽器試試，或先用其他軟體轉成 H.264。';
   return {
     canTranscode: false,
-    message: `${name ? `這部影片的影像是 ${name}，` : '這部影片的影像格式，'}這個瀏覽器無法解碼，所以不能處理畫面。${advice}${info.hasAudio ? '聲音仍可以用「取出音訊」取出。' : ''}`,
+    message: `${name ? `這部影片的影像是 ${name}，` : '這部影片的影像格式，'}這個瀏覽器不支援，所以不能處理畫面。${advice}${info.hasAudio ? '聲音仍可以用「取出音訊」取出。' : ''}`,
   };
 }

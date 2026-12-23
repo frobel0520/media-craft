@@ -143,7 +143,7 @@ export function encodeAnimatedGif(
   frames: readonly GifFrameInput[],
 ): Uint8Array {
   if (width <= 0 || height <= 0 || width > 4096 || height > 4096) {
-    throw new Error('GIF 尺寸無效');
+    throw new Error('GIF 的寬與高必須大於 0');
   }
   if (frames.length === 0) {
     throw new Error('至少需要一張影格才能產生 GIF');
@@ -176,7 +176,7 @@ export function encodeAnimatedGif(
 
   for (const frame of frames) {
     if (frame.rgba.length < pixelCount * 4) {
-      throw new Error('GIF 影格像素資料長度不足');
+      throw new Error('有一張影格的畫面不完整，請重試');
     }
     const delayCs = Math.max(2, Math.min(65535, Math.round(frame.delayCs)));
 

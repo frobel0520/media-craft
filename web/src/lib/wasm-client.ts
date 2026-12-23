@@ -36,11 +36,11 @@ interface MediaWasmExports {
 }
 
 const SVG_ERROR_MESSAGES: Record<number, string> = {
-  1: 'SVG 檔案超過 20 MB 上限',
-  2: 'SVG 不是有效的 UTF-8 文字檔',
-  3: 'SVG 格式錯誤（標籤未正確關閉或屬性重複），無法安全解析',
+  1: 'SVG 超過 20 MB，無法處理',
+  2: 'SVG 的文字編碼不是 UTF-8，無法處理',
+  3: 'SVG 格式有誤（標籤沒有關閉或屬性重複），無法處理',
   4: '這不是 SVG 檔案（最外層必須是 <svg>）',
-  5: 'SVG 巢狀層數超過 256 層上限',
+  5: 'SVG 的結構太複雜（超過 256 層），無法處理',
 };
 
 const textDecoder = new TextDecoder('utf-8');
@@ -56,7 +56,7 @@ export class MediaWasmEngine {
   static async load(wasmUrl: string): Promise<MediaWasmEngine> {
     const response = await fetch(wasmUrl);
     if (!response.ok) {
-      throw new Error(`無法載入 Rust WASM 核心（HTTP ${response.status}）`);
+      throw new Error('工具載入失敗，請檢查網路後重新整理頁面');
     }
     const bytes = await response.arrayBuffer();
     const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -84,7 +84,7 @@ export class MediaWasmEngine {
 
   inspectImage(bytes: Uint8Array): InspectReport {
     if (bytes.byteLength === 0) {
-      throw new Error('圖片檔案為空');
+      throw new Error('圖片檔案沒有內容');
     }
     const { ptr, len } = this.writeBytes(bytes);
     try {
@@ -101,7 +101,7 @@ export class MediaWasmEngine {
 
   stripMetadata(bytes: Uint8Array): Uint8Array {
     if (bytes.byteLength === 0) {
-      throw new Error('圖片檔案為空');
+      throw new Error('圖片檔案沒有內容');
     }
     const { ptr, len } = this.writeBytes(bytes);
     try {
@@ -129,7 +129,7 @@ export class MediaWasmEngine {
           dataAlloc.len,
         );
         if (ok !== 1) {
-          throw new Error(`加入 ZIP 失敗：${entry.name}`);
+          throw new Error(`無法把 ${entry.name} 加入 ZIP`);
         }
       } finally {
         this.exports.dealloc(nameAlloc.ptr, nameAlloc.len);
@@ -138,7 +138,7 @@ export class MediaWasmEngine {
     }
     const zipLen = this.exports.zip_finish();
     if (zipLen === 0) {
-      throw new Error('ZIP 打包失敗');
+      throw new Error('無法打包 ZIP');
     }
     return this.readLastOutput();
   }
@@ -185,7 +185,7 @@ export class MediaWasmEngine {
   optimizeGif(bytes: Uint8Array): Uint8Array {
     const { ptr, len } = this.writeBytes(bytes);
     try {
-      if (!this.exports.optimize_gif_wasm(ptr, len)) throw new Error('GIF 格式不完整或超過處理上限');
+      if (!this.exports.optimize_gif_wasm(ptr, len)) throw new Error('無法讀取這個 GIF，檔案可能損壞，或尺寸與影格數超過上限');
       return this.readLastOutput();
     } finally {
       this.exports.dealloc(ptr, len);
@@ -239,7 +239,7 @@ export class MediaWasmEngine {
 
   cleanSvg(bytes: Uint8Array, settings: SvgSettings): { svg: Uint8Array; report: SvgCleanReport } {
     if (bytes.byteLength === 0) {
-      throw new Error('SVG 檔案為空');
+      throw new Error('SVG 檔案沒有內容');
     }
     const { ptr, len } = this.writeBytes(bytes);
     try {

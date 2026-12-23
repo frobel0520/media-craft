@@ -18,13 +18,13 @@ function describeFailure(file: File, error: unknown): Error {
   const message = error instanceof EncryptedPDFError
     ? '不支援加密 PDF'
     : error instanceof Error && /^(頁碼|輸出頁數)/.test(error.message)
-      ? error.message : '無法讀取或複製 PDF，請檢查檔案是否完整';
+      ? error.message : '無法讀取 PDF，請檢查檔案是否完整';
   return new Error(`${file.name}：${message}`);
 }
 
 async function finish(output: PDFDocument) {
   const pageCount = output.getPageCount();
-  if (!pageCount) throw new Error('PDF 沒有可匯出的頁面');
+  if (!pageCount) throw new Error('沒有可以輸出的頁面');
   const buffer = new Uint8Array(await output.save()).buffer;
   return { buffer, pageCount };
 }

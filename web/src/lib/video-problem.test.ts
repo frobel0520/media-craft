@@ -12,8 +12,8 @@ describe('describeVideoProblem', () => {
   });
 
   it('names other codecs, and still makes sense when the codec is unknown', () => {
-    expect(describeVideoProblem(info({ codec: 'prores' })).message).toMatch(/^這部影片的影像是 ProRes，這個瀏覽器無法解碼/);
-    expect(describeVideoProblem(info({ codec: null })).message).toMatch(/^這部影片的影像格式，這個瀏覽器無法解碼/);
+    expect(describeVideoProblem(info({ codec: 'prores' })).message).toMatch(/^這部影片的影像是 ProRes，這個瀏覽器不支援/);
+    expect(describeVideoProblem(info({ codec: null })).message).toMatch(/^這部影片的影像格式，這個瀏覽器不支援/);
   });
 
   it('separates files without a picture from unreadable ones', () => {

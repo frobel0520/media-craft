@@ -72,9 +72,9 @@ it('offers the GIF until something changes', async () => {
   const link = await screen.findByRole('link', { name: '下載 GIF' });
   expect(link.getAttribute('download')).toBe('a-animation.gif');
   expect(screen.getByText(/640 × 480 · 2 張 · 3.0 秒/)).toBeTruthy();
-  fireEvent.click(button('刪除第 1 張'));
+  fireEvent.click(button('移除第 1 張'));
   expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
-  expect(screen.getByRole('status').textContent).toBe('已刪除第 1 張');
+  expect(screen.getByRole('status').textContent).toBe('已移除第 1 張');
 });
 
 it('stops when cancelled and shows why a picture failed', async () => {

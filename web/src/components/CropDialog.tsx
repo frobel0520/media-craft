@@ -76,8 +76,8 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
       {!url && !problem && <p role="status">正在讀取圖片…</p>}
       {image && renderFields(image)}
       <footer className="modal__foot">
-        {task.crop && <button type="button" className="btn btn--ghost" onClick={() => onApply(null, toSameSize)}>取消裁切</button>}
-        <button type="button" className="btn btn--secondary" onClick={onClose}>關閉</button>
+        {task.crop && <button type="button" className="btn btn--ghost" onClick={() => onApply(null, toSameSize)}>清除裁切</button>}
+        <button type="button" className="btn btn--secondary" onClick={onClose}>取消</button>
         {image && <button type="button" className="btn btn--primary" onClick={() => {
           const rounded = roundBox(box, image);
           onApply(isWholeImage(rounded, image, preset) ? null : toSelection(rounded, image, preset), toSameSize);
@@ -176,7 +176,7 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
             onChange={(next) => setBox(moveBox(box, box.x, next, size))} />
         </div>
         <div className="crop-notes">
-          {output && <p>輸出固定為 {output.width}×{output.height} px（300 dpi）。各單位的規定不同，送件前請再確認。</p>}
+          {output && <p>輸出固定為 {output.width} × {output.height} px（300 dpi）。各單位的規定不同，送件前請再確認。</p>}
           {output && width < output.width && (
             <p className="crop-notes__warn">選取的範圍比輸出小，放大後會模糊。請選大一點，或換解析度較高的照片。</p>
           )}

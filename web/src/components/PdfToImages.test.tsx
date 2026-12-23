@@ -45,7 +45,7 @@ async function openFile(name: string) {
   await screen.findByRole('list', { name: 'PDF 頁面' });
 }
 const range = () => screen.getByRole<HTMLInputElement>('textbox', { name: /要轉的頁碼/ });
-const convert = () => fireEvent.click(screen.getByRole('button', { name: '轉成圖片' }));
+const convert = () => fireEvent.click(screen.getByRole('button', { name: /^轉成/ }));
 const status = () => screen.getByRole('status').textContent;
 
 it('keeps the typed pages and the checked thumbnails in step, and converts exactly those', async () => {
@@ -66,15 +66,15 @@ it('keeps the typed pages and the checked thumbnails in step, and converts exact
   await waitFor(() => expect(saved).toEqual(['book12-images.zip']));
   expect(zipped).toEqual([['book12-p03.jpg', 'book12-p05.jpg', 'book12-p11.jpg']]);
   // 改設定後要重新轉換。
-  fireEvent.change(screen.getByRole('combobox', { name: /圖片格式/ }), { target: { value: 'image/png' } });
+  fireEvent.change(screen.getByRole('combobox', { name: /輸出格式/ }), { target: { value: 'image/png' } });
   expect(screen.queryByRole('button', { name: /下載/ })).toBeNull();
 });
 
 it('explains an unfinished page range instead of converting the wrong pages', async () => {
   await openFile('book3.pdf');
   fireEvent.change(range(), { target: { value: '1-9' } });
-  expect(screen.getByText('頁碼必須在 1–3 之間，且範圍須由小到大')).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '轉成圖片' }).disabled).toBe(true);
+  expect(screen.getByText('頁碼必須在 1–3 之間，而且要由小到大')).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: /^轉成/ }).disabled).toBe(true);
 });
 
 it('keeps finished pages when one fails, some shrink, or the user stops', async () => {
@@ -93,10 +93,10 @@ it('keeps finished pages when one fails, some shrink, or the user stops', async 
   });
   convert();
   await waitFor(() => expect(status()).toMatch(/2／3/));
-  fireEvent.click(screen.getByRole('button', { name: '中止' }));
-  await waitFor(() => expect(status()).toMatch(/^已中止，完成 1 頁/));
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  await waitFor(() => expect(status()).toMatch(/^已取消，完成 1 頁/));
   expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '下載圖片' }));
+  fireEvent.click(screen.getByRole('button', { name: '下載 JPEG' }));
   expect(saved).toEqual(['book3-p1.jpg']);
 });
 

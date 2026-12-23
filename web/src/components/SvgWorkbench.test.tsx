@@ -40,7 +40,7 @@ it('reprocesses files with the changed option and shows gzip sizes', async () =>
   await screen.findByText(/輸出 90 B/);
   expect(screen.getByText(/^gzip /)).toBeTruthy();
 
-  fireEvent.change(screen.getByLabelText('座標精度'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('小數位數'), { target: { value: '2' } });
   await screen.findByText(/輸出 40 B/);
   expect(cleanSvg.mock.lastCall?.[1]).toEqual({
     collapseWhitespace: true,
