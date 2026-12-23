@@ -41,7 +41,7 @@ it('applies typed numbers and arrow keys, also to pictures of the same size', ()
 it('locks the shape of ID photos and warns when the area is too small', () => {
   open();
   fireEvent.change(field('比例或證件照尺寸'), { target: { value: 'id-2in' } });
-  expect(screen.getByText(/413×531/)).toBeTruthy();
+  expect(screen.getByText(/413 × 531/)).toBeTruthy();
   type('高（px）', '100');
   expect(field('寬（px）').value).toBe('78');
   expect(screen.getByText(/放大後會模糊/)).toBeTruthy();
@@ -50,7 +50,7 @@ it('locks the shape of ID photos and warns when the area is too small', () => {
 it('treats the whole picture as no crop and can remove an earlier one', () => {
   const onApply = open({ x: 0.5, y: 0.5, width: 0.5, height: 0.5, preset: '1:1' });
   expect(field('左邊距離（px）').value).toBe('200');
-  fireEvent.click(screen.getByRole('button', { name: '取消裁切' }));
+  fireEvent.click(screen.getByRole('button', { name: '清除裁切' }));
   expect(onApply).toHaveBeenLastCalledWith(null, false);
   cleanup();
   const again = open();

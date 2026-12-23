@@ -30,6 +30,7 @@
   --radius-pill: 999px;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
+  --shadow-bar: 0 2px 20px rgba(15, 23, 42, 0.14);
   --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.22);
   --transition: 160ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -57,6 +58,7 @@
   --danger-soft: rgba(242, 139, 130, 0.16);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
+  --shadow-bar: 0 2px 20px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
@@ -64,6 +66,11 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* 用鍵盤移到的欄位不要被上方的標題列或下方的操作列蓋住。 */
+html {
+  scroll-padding: 72px 0 112px;
 }
 
 body {
@@ -612,6 +619,79 @@ summary:focus-visible {
   border-top: 0;
 }
 
+/* 操作列：內容比畫面長時固定在底部，捲到底才回到原本的位置。 */
+.action-bar {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-bar);
+}
+
+.action-bar .alert {
+  flex: 1 0 100%;
+  max-height: 30vh;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-line;
+}
+
+.action-bar__status {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.action-bar__status:empty {
+  display: none;
+}
+
+.action-bar__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 手機上按鈕排成滿版的一列，單手好按。 */
+@media (max-width: 640px) {
+  .action-bar__buttons:not(:empty) {
+    flex: 1 0 100%;
+  }
+
+  .action-bar__buttons .btn {
+    flex: 1 1 auto;
+  }
+}
+
+.waveform-play {
+  margin-top: 12px;
+}
+
+/* 清單上方：左邊數量，右邊排序與清空。 */
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.list-tools > strong {
+  margin-right: auto;
+}
+
 /* Mode Switch — iOS Segmented Control */
 .mode-switch {
   display: grid;
@@ -925,27 +1005,9 @@ input[type='range']::-moz-range-thumb {
   border-bottom: 1px solid var(--border);
 }
 
-.queue__stats {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.queue__stats strong {
-  font-size: 15.5px;
-}
-
 .muted {
   color: var(--text-muted);
   font-size: 13px;
-}
-
-.queue__actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .task-list {
@@ -1237,14 +1299,6 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface);
 }
 
-.audio-export {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 14px;
-}
-
 /* 裁切 */
 .crop-stage {
   display: grid;
@@ -1444,7 +1498,12 @@ input[type='range']::-moz-range-thumb {
 
   .task-card__actions {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .task-card__actions .btn {
+    padding-inline: 12px;
   }
 
   .crop-fields {
@@ -1480,23 +1539,19 @@ input[type='range']::-moz-range-thumb {
 }
 
 @media (max-width: 640px) {
-  .mode-switch--three {
-    grid-template-columns: 1fr;
-  }
-
-  /* 模式排成兩列，只留名稱，設定才不會被推到太下面。 */
-  :is(.mode-switch--four, .mode-switch--five) .mode-card {
+  /* 模式排成一兩列，只留名稱，設定才不會被推到太下面。 */
+  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five) .mode-card {
     justify-content: center;
     min-height: 48px;
     padding: 8px 12px;
   }
 
-  .mode-switch--five .mode-card {
+  :is(.mode-switch--three, .mode-switch--five) .mode-card {
     align-items: center;
     padding: 8px 4px;
   }
 
-  :is(.mode-switch--four, .mode-switch--five) .mode-card span {
+  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five) .mode-card span {
     display: none;
   }
 }
@@ -1598,7 +1653,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .controls-grid + .fold,
-.controls-grid + .field__hint + .fold {
+.field__hint + .fold {
   margin-top: 14px;
 }
 
@@ -1678,14 +1733,6 @@ input[type='range']::-moz-range-thumb {
 .video-trim-input-group .field__input {
   min-width: 0;
   flex: 1 1 80px;
-}
-
-.video-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
 }
 
 .progress-track {
@@ -2324,11 +2371,6 @@ input[type='range']::-moz-range-thumb {
   line-height: 1;
 }
 
-.retouch-dimensions {
-  margin-inline-end: auto;
-  font-variant-numeric: tabular-nums;
-}
-
 .field-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
@@ -2419,6 +2461,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .cutout-panel { min-width: 0; }
+.cutout-brush { margin-top: 12px; }
 .cutout-canvas:not([hidden]) {
   display: block;
   max-width: 100%;
@@ -2481,21 +2524,6 @@ fieldset.field-grid {
 
 .gif-controls__grid {
   margin-bottom: 18px;
-}
-
-.gif-controls__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.gif-controls__status {
-  margin: 12px 0 0;
-}
-
-.gif-controls__status:empty {
-  margin: 0;
 }
 
 .gif-compare {

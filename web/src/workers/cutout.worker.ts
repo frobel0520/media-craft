@@ -21,7 +21,7 @@ self.onmessage = async ({ data }: MessageEvent<Uint8ClampedArray>) => {
     self.postMessage({ alpha } satisfies CutoutResponse, { transfer: [alpha.buffer] });
   } catch (error) {
     const message = error instanceof Error && error.message.startsWith('無法辨識')
-      ? error.message : '去背引擎載入或執行失敗，請檢查網路，並更新瀏覽器後重試';
+      ? error.message : '無法去背，請檢查網路或更新瀏覽器後重試';
     self.postMessage({ error: message } satisfies CutoutResponse);
   }
 };

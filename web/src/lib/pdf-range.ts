@@ -7,11 +7,11 @@ export function parsePdfPages(range: string, count: number, limit: number): numb
   const pages = new Set<number>();
   for (const part of range.split(',')) {
     const match = /^(\d+)\s*(?:-\s*(\d+))?$/.exec(part.trim());
-    if (!match) throw new Error('頁碼格式不正確，請使用 1,3-5');
+    if (!match) throw new Error('頁碼格式不正確，請照「1,3-5」的寫法');
     const first = Number(match[1]);
     const last = Number(match[2] ?? match[1]);
     if (first < 1 || first > last || last > count) {
-      throw new Error(`頁碼必須在 1–${count} 之間，且範圍須由小到大`);
+      throw new Error(`頁碼必須在 1–${count} 之間，而且要由小到大`);
     }
     for (let page = first; page <= last; page++) {
       pages.add(page - 1);

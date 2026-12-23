@@ -16,22 +16,22 @@ export async function renderFaviconBundle(
   }
   const info = engine.inspectImage(new Uint8Array(buffer));
   if (info.format === 'unknown' || info.format === 'svg') {
-    throw new Error('請選擇瀏覽器可解碼的點陣圖片');
+    throw new Error('無法讀取這張圖片，請改用 PNG、JPEG、WebP 或 SVG');
   }
   if (info.width && info.height && info.width * info.height > MAX_IMAGE_PIXELS) {
-    throw new Error('圖片尺寸超過 3600 萬像素上限');
+    throw new Error('圖片太大，最多 3,600 萬像素');
   }
 
   const bitmap = await decodeImage(new Blob([buffer], { type: info.mimeType }));
   try {
     if (bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
-      throw new Error('圖片尺寸超過 3600 萬像素上限');
+      throw new Error('圖片太大，最多 3,600 萬像素');
     }
     const files: FaviconBundle['files'] = [];
     for (const icon of iconSpecs(options)) {
       const canvas = new OffscreenCanvas(icon.size, icon.size);
       const context = canvas.getContext('2d');
-      if (!context) throw new Error('瀏覽器無法在背景繪製圖示');
+      if (!context) throw new Error('瀏覽器無法產生圖示，請更新瀏覽器');
       if (icon.filledContent !== null) {
         context.fillStyle = options.background;
         context.fillRect(0, 0, icon.size, icon.size);

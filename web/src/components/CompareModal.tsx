@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { drawPlan } from '../lib/draw-plan';
 import { useDrawableUrl } from '../lib/drawable-url';
 import { formatBytes, formatSavings } from '../lib/format';
+import { formatName } from '../lib/image-encoders';
 import { planOutput } from '../lib/image-file';
 import { describeTags } from '../lib/metadata-labels';
 import type { ImageTask } from '../types';
@@ -63,7 +64,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
         <div className="compare-stage__divider" style={{ left: `${split}%` }} aria-hidden="true" />
         <span className="compare-pill compare-pill--left">原圖 · {formatBytes(task.file.size)}</span>
         <span className="compare-pill compare-pill--right">
-          處理後 · {formatBytes(output.byteLength)} ({savings.label})
+          處理後 · {formatBytes(output.byteLength)} （{savings.label}）
         </span>
       </div>
 
@@ -85,7 +86,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
         <div className="meta-box">
           <span className="meta-box__label">尺寸</span>
           <strong className="meta-box__val">
-            {beforeReport?.width ?? '?'}×{beforeReport?.height ?? '?'} → {output.width}×{output.height}
+            {beforeReport?.width ?? '?'} × {beforeReport?.height ?? '?'} → {output.width} × {output.height}
           </strong>
         </div>
         <div className="meta-box">
@@ -98,7 +99,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
         </div>
         <div className="meta-box">
           <span className="meta-box__label">處理時間</span>
-          <strong className="meta-box__val">{output.durationMs} ms</strong>
+          <strong className="meta-box__val">{(output.durationMs / 1000).toFixed(2)} 秒</strong>
         </div>
       </div>
 
@@ -107,7 +108,7 @@ export function CompareModal({ task, onClose, onDownload }: CompareModalProps) {
           關閉
         </button>
         <button type="button" className="btn btn--primary" onClick={() => onDownload(task)}>
-          下載處理後檔案
+          下載 {formatName(output.blob.type)}
         </button>
       </footer>
     </Modal>

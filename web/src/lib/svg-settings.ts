@@ -17,11 +17,11 @@ export const DEFAULT_SVG_SETTINGS: SvgSettings = {
 };
 
 export const SVG_DECIMAL_CHOICES: ReadonlyArray<{ value: number | null; label: string }> = [
-  { value: null, label: '保留原始精度' },
-  { value: 3, label: '小數 3 位（細節幾乎不變）' },
-  { value: 2, label: '小數 2 位（一般圖示）' },
-  { value: 1, label: '小數 1 位（較大的簡單圖形）' },
-  { value: 0, label: '整數（可能明顯變形）' },
+  { value: null, label: '保留原樣' },
+  { value: 3, label: '3 位（細節幾乎不變）' },
+  { value: 2, label: '2 位（適合一般圖示）' },
+  { value: 1, label: '1 位（適合大而簡單的圖形）' },
+  { value: 0, label: '不留小數（可能明顯變形）' },
 ];
 
 /** 對應 clean_svg_wasm 的 flags：位元 0–2 是開關，位元 8–11 是小數位數加一。 */

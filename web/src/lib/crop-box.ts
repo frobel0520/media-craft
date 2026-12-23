@@ -33,9 +33,9 @@ export const CROP_PRESETS: readonly CropPreset[] = [
   { id: '2:3', label: '2:3 直式', ratio: 2 / 3 },
   { id: '16:9', label: '16:9 寬螢幕', ratio: 16 / 9 },
   { id: '9:16', label: '9:16 直式', ratio: 9 / 16 },
-  idPhoto('id-2in', '2 吋證件照（3.5×4.5 公分）', 413, 531),
-  idPhoto('id-1in', '1 吋證件照（2.8×3.5 公分）', 331, 413),
-  idPhoto('id-us', '美國簽證（5×5 公分）', 600, 600),
+  idPhoto('id-2in', '2 吋證件照（3.5 × 4.5 公分）', 413, 531),
+  idPhoto('id-1in', '1 吋證件照（2.8 × 3.5 公分）', 331, 413),
+  idPhoto('id-us', '美國簽證（5 × 5 公分）', 600, 600),
 ];
 
 export function getCropPreset(id: CropPresetId): CropPreset {

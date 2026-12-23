@@ -40,7 +40,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 個資 定位 位置 時間 gps exif metadata 中繼資料 刪除 去除' },
   { title: '圖片去背', desc: '去掉背景，存成透明 PNG', tool: 'cutout', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 透明背景 移除背景 刪除背景 去除背景 白底 摳圖 商品照 background remove cutout' },
-  { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能液化', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
+  { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能推移變形', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
   { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },

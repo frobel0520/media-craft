@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import {
   GIF_BUILD_MAX_BYTES, GIF_BUILD_MAX_FILES, GIF_BUILD_MAX_SIDE, type GifBuildOptions,
@@ -6,10 +7,11 @@ import {
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import type { GifInfo } from '../lib/gif-target';
 import { createThumbnail } from '../lib/image-thumbnail';
+import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { NumberField } from './NumberField';
-import { LazyThumbnail, SortableCards } from './SortableCards';
+import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 
 interface GifMakerProps {
   wasmReady: boolean;
@@ -105,7 +107,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
         info: built.info,
       });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '無法產生 GIF');
+      setError(errorMessage(failure, '無法產生 GIF'));
     } finally {
       setDone(null);
     }
@@ -120,7 +122,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${GIF_BUILD_MAX_FILES} 張、合計 200 MB`} disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
-      <section className="panel" aria-label="GIF 設定" aria-busy={busy} hidden={!entries.length && !error}>
+      <section className="panel" aria-label="GIF 設定" aria-busy={busy} hidden={!entries.length}>
         {entries.length > 0 && (
           <>
             <fieldset className="field-grid" disabled={busy}>
@@ -128,8 +130,8 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
                 setSeconds(value ?? 1);
                 outdate();
               }} />
-              <NumberField id="gif-maker-side" label="最長邊（像素）" min={16} max={GIF_BUILD_MAX_SIDE} value={options.side}
-                suggestions={[320, 480, 640, 800, 1080]} hint="長寬比例以第一張為準，不放大" onChange={(side) => change({ side })} />
+              <NumberField id="gif-maker-side" label="最長邊（px）" min={16} max={GIF_BUILD_MAX_SIDE} value={options.side}
+                suggestions={[320, 480, 640, 800, 1080]} hint="比例以第一張為準，原圖較小時不放大" onChange={(side) => change({ side })} />
               <label className="field">
                 <span className="field__label">比例不同的圖片</span>
                 <select className="field__input" value={options.fit}
@@ -167,26 +169,8 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
                 </label>
               </div>
             </fieldset>
-            <div className="pdf-file-actions">
-              <button type="button" className="btn btn--primary" disabled={busy || !wasmReady || entries.length < 2}
-                onClick={() => void build()}>產生 GIF</button>
-              {busy && <button type="button" className="btn btn--secondary" onClick={() => {
-                job.current?.cancel();
-                setDone(null);
-                setMessage('已取消');
-              }}>取消</button>}
-              {result && <a className="btn btn--secondary" href={result.url} download={result.name}>下載 GIF</a>}
-              <button type="button" className="btn btn--secondary" disabled={busy || entries.length < 2} onClick={() => replaceEntries(
-                [...entries].sort((a, b) => a.file.name.localeCompare(b.file.name, 'zh-Hant', { numeric: true })), '已依檔名排序',
-              )}>依檔名排序</button>
-              <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => replaceEntries([])}>清空</button>
-            </div>
           </>
         )}
-        <p role="status">
-          {busy ? `正在處理 ${done}／${entries.length} 張…` : result ? '完成' : message || (entries.length === 1 ? '請再加入至少一張圖片' : '')}
-        </p>
-        {error && <p role="alert" className="alert alert--error">{error}</p>}
         {result && (
           <figure className={`gif-result ${options.background === null ? 'gif-result--clear' : ''}`}>
             <img src={result.url} alt="合成的 GIF" />
@@ -199,7 +183,9 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
             </figcaption>
           </figure>
         )}
-        {entries.length > 0 && (
+        {entries.length > 0 && <>
+          <ListTools count={`${entries.length} 張圖片`} disabled={busy}
+            onSort={entries.length > 1 ? () => replaceEntries(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replaceEntries([])} />
           <SortableCards items={entries} label="圖片順序" unit="張" disabled={busy} nameOf={({ file }) => file.name}
             onChange={replaceEntries}
             renderThumbnail={(entry) => <LazyThumbnail name={entry.file.name} load={(isWanted) => thumbnail(entry, isWanted)} />}
@@ -211,8 +197,22 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
                     entries.map((item) => (item.id === entry.id ? { ...item, seconds: value } : item)))} />
               </>
             )} />
-        )}
+        </>}
       </section>
+      {entries.length > 0 ? (
+        <ActionBar error={error} progress={busy ? Math.round((done / entries.length) * 100) : null}
+          status={busy ? `正在處理 ${done}／${entries.length} 張…`
+            : result ? `完成，${formatBytes(result.byteLength)}` : message || (entries.length === 1 ? '請再加入至少一張圖片' : `${entries.length} 張圖片`)}>
+          <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || !wasmReady || entries.length < 2}
+            onClick={() => void build()}>產生 GIF</button>
+          {busy && <button type="button" className="btn btn--secondary" onClick={() => {
+            job.current?.cancel();
+            setDone(null);
+            setMessage('已取消');
+          }}>取消</button>}
+          {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 GIF</a>}
+        </ActionBar>
+      ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
   );
 }

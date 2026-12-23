@@ -4,11 +4,15 @@ import {
 } from '../lib/collage';
 import { startCollageTask, type CollageTask } from '../lib/collage-job';
 import { drawPlacement, type CollageType, type LoadedImage } from '../lib/collage-render';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
+import { formatName } from '../lib/image-encoders';
 import { findOverlap, trimOverlaps, type RowSignature } from '../lib/screenshot-overlap';
+import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
-import { SortableCards } from './SortableCards';
+import { ModeSwitch } from './ModeSwitch';
+import { ListTools, SortableCards, sortByName } from './SortableCards';
 import { useEntryMode } from './ToolPane';
 
 const LAYOUTS: ReadonlyArray<{ id: CollageLayout; title: string; desc: string }> = [
@@ -26,7 +30,7 @@ const RATIOS = [
 ];
 
 type Item = LoadedImage & { id: number; file: File };
-type Result = { url: string; name: string; byteLength: number; width: number; height: number; reduced: boolean };
+type Result = { url: string; name: string; type: string; byteLength: number; width: number; height: number; reduced: boolean };
 type Settings = Omit<CollageOptions, 'gap' | 'size'> & {
   /** 每種排法各自記住尺寸（寬或高）與間距。 */
   sizes: Record<CollageLayout, number | null>;
@@ -124,7 +128,7 @@ export function CollageWorkbench() {
     try {
       await current.result;
     } catch (failure) {
-      problems.push(failure instanceof Error ? failure.message : '無法讀取圖片');
+      problems.push(errorMessage(failure, '無法讀取圖片'));
     }
     setError(problems.join('\n'));
     setProgress(null);
@@ -145,11 +149,11 @@ export function CollageWorkbench() {
       const { blob, ...size } = output;
       const base = items[0].file.name.replace(/\.[^.]+$/, '') || 'image';
       setResult({
-        ...size, url: URL.createObjectURL(blob), byteLength: blob.size,
+        ...size, url: URL.createObjectURL(blob), type: blob.type, byteLength: blob.size,
         name: `${base}-${layout === 'grid' ? 'collage' : 'joined'}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`,
       });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '無法產生圖片');
+      setError(errorMessage(failure, '無法產生圖片'));
     } finally {
       setProgress(null);
     }
@@ -165,18 +169,10 @@ export function CollageWorkbench() {
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${COLLAGE_MAX_FILES} 張、合計 200 MB`} disabled={busy}
         current={items.length ? `已加入 ${items.length} 張圖片` : undefined} onFiles={(files) => void addFiles(files)} />
-      <section className="panel" aria-label="拼貼設定" aria-busy={busy} hidden={!items.length && !error && !busy}>
+      <section className="panel" aria-label="拼貼設定" aria-busy={busy} hidden={!items.length}>
         {items.length > 0 && collage && (
           <>
-            <div className="mode-switch mode-switch--three" role="radiogroup" aria-label="排列方式">
-              {LAYOUTS.map(({ id, title, desc }) => (
-                <button key={id} type="button" role="radio" aria-checked={layout === id} disabled={busy}
-                  className={`mode-card ${layout === id ? 'mode-card--active' : ''}`} onClick={() => change({ layout: id })}>
-                  <strong>{title}</strong>
-                  <span>{desc}</span>
-                </button>
-              ))}
-            </div>
+            <ModeSwitch label="排列方式" modes={LAYOUTS} value={layout} disabled={busy} onChange={(next) => change({ layout: next })} />
             <fieldset className="field-grid" disabled={busy}>
               {layout === 'grid' && (
                 <>
@@ -231,7 +227,7 @@ export function CollageWorkbench() {
               </div>
               <ColorField id="collage-background" label="底色" value={settings.background} onChange={(background) => change({ background })} />
               <label className="field">
-                <span className="field__label">圖片格式</span>
+                <span className="field__label">輸出格式</span>
                 <select className="field__input" value={format} onChange={(event) => change({ format: event.currentTarget.value as CollageType })}>
                   <option value="image/jpeg">JPEG（照片，檔案較小）</option>
                   <option value="image/png">PNG（截圖文字最清楚）</option>
@@ -255,7 +251,7 @@ export function CollageWorkbench() {
                 {joinOverlaps && items.length > 1 && (
                   <span className="field__hint" role="status">
                     {joined ? `已接合 ${joined} 處，請在預覽確認內容連續`
-                      : reversed ? '這些截圖的順序好像相反' : '沒有找到重複的部分。截圖時每張留約四分之一畫面重疊最容易接上'}
+                      : reversed ? '這些截圖的順序好像相反' : '沒有找到重複的部分。截圖時每張重疊約四分之一畫面，最容易接上'}
                   </span>
                 )}
                 {reversed && (
@@ -264,30 +260,13 @@ export function CollageWorkbench() {
                 )}
               </div>
             )}
-            <div className="pdf-file-actions">
-              <button type="button" className="btn btn--primary" disabled={busy || items.length < 2} onClick={() => void render()}>產生圖片</button>
-              {progress?.action === '處理' && <button type="button" className="btn btn--secondary" onClick={() => {
-                task.current?.cancel();
-                setProgress(null);
-                setMessage('已取消');
-              }}>取消</button>}
-              {result && <a className="btn btn--secondary" href={result.url} download={result.name}>下載圖片</a>}
-              <button type="button" className="btn btn--secondary" disabled={busy || items.length < 2} onClick={() => replaceItems(
-                [...items].sort((a, b) => a.file.name.localeCompare(b.file.name, 'zh-Hant', { numeric: true })), '已依檔名排序',
-              )}>依檔名排序</button>
-              <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => replaceItems([])}>清空</button>
-            </div>
           </>
         )}
-        <p role="status">
-          {progress ? `正在${progress.action} ${progress.done}／${progress.total} 張…` : result
-            ? `完成：${result.width} × ${result.height}，${formatBytes(result.byteLength)}${result.reduced ? '（已縮小到可以處理的尺寸）' : ''}`
-            : message || (items.length === 1 ? '請再加入至少一張圖片' : '')}
-        </p>
-        {error && <p role="alert" className="alert alert--error collage-errors">{error}</p>}
         {items.length > 0 && collage && (
           <>
             <Preview items={items} collage={collage} layout={layout} background={settings.background} />
+            <ListTools count={`${items.length} 張圖片`} disabled={busy}
+              onSort={items.length > 1 ? () => replaceItems(sortByName(items), '已依檔名排序') : undefined} onClear={() => replaceItems([])} />
             <SortableCards items={items} label="圖片順序" unit="張" disabled={busy} nameOf={({ file }) => file.name}
               onChange={replaceItems}
               renderThumbnail={(item) => <Thumbnail source={item.preview} name={item.file.name} />}
@@ -295,6 +274,21 @@ export function CollageWorkbench() {
           </>
         )}
       </section>
+      {items.length > 0 || busy ? (
+        <ActionBar error={error} progress={progress && Math.round((progress.done / progress.total) * 100)}
+          status={progress ? `正在${progress.action} ${progress.done}／${progress.total} 張…` : result
+            ? `完成，${result.width} × ${result.height}，${formatBytes(result.byteLength)}${result.reduced ? '（已縮小到可以處理的尺寸）' : ''}`
+            : message || (items.length === 1 ? '請再加入至少一張圖片' : `${items.length} 張圖片`)}>
+          <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || items.length < 2}
+            onClick={() => void render()}>產生圖片</button>
+          {progress?.action === '處理' && <button type="button" className="btn btn--secondary" onClick={() => {
+            task.current?.cancel();
+            setProgress(null);
+            setMessage('已取消');
+          }}>取消</button>}
+          {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 {formatName(result.type)}</a>}
+        </ActionBar>
+      ) : error && <p role="alert" className="alert alert--error collage-errors">{error}</p>}
     </>
   );
 }

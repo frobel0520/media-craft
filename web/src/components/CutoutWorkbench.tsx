@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { MODEL_SIDE, type CutoutResponse } from '../lib/cutout';
+import { errorMessage } from '../lib/error-message';
 import { brushPoint, dabMask, decodeRetouchImage, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { Point } from '../lib/retouch';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { moveRadio } from './ModeSwitch';
 
 function surface(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('瀏覽器無法建立畫布');
+  if (!ctx) throw new Error('瀏覽器無法處理圖片，請重新整理頁面後再試');
   return ctx;
 }
 
@@ -18,6 +21,9 @@ type Photo = {
   mask: CanvasRenderingContext2D;
   name: string;
 };
+
+/** 檢視時不畫東西，手機才能在圖片上捲動頁面。 */
+const BRUSHES = [{ id: 'view', label: '檢視' }, { id: 'erase', label: '擦掉背景' }, { id: 'restore', label: '補回主體' }];
 
 function render(target: HTMLCanvasElement, photo: Photo, original: boolean) {
   const ctx = target.getContext('2d')!;
@@ -46,7 +52,6 @@ export default function CutoutWorkbench() {
   const [radius, setRadius] = useState(15);
   const [canUndo, setCanUndo] = useState(false);
   const [drawing, setDrawing] = useState(false);
-  const [url, setUrl] = useState('');
   const locked = !!busy || drawing;
 
   function stop() {
@@ -60,18 +65,17 @@ export default function CutoutWorkbench() {
     ticket.current++;
     stop();
   }, []);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   function resetEdits() {
     history.current = [];
     setCanUndo(false);
     setBrush('view');
     setCompare(false);
-    setUrl('');
   }
 
   async function load(file: File) {
     const id = ++ticket.current;
+    let opened: Photo | undefined;
     setBusy('正在讀取圖片…');
     setError('');
     try {
@@ -91,21 +95,23 @@ export default function CutoutWorkbench() {
         setPhoto(next);
         setReady(false);
         resetEdits();
+        opened = next;
       } finally {
         bitmap.close();
       }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '圖片讀取失敗');
+      setError(errorMessage(failure, '無法讀取圖片'));
     } finally {
       if (ticket.current === id) setBusy('');
     }
+    if (opened) cutout(opened);
   }
 
-  function cutout() {
-    if (!photo || pending.current) return;
+  function cutout(photo: Photo) {
+    if (pending.current) return;
     setError('');
     setRunning(true);
-    setBusy('正在載入模型並分離主體…');
+    setBusy('正在去背…第一次使用要先下載工具，請稍候');
     function fail(message: string) {
       stop();
       setRunning(false);
@@ -119,7 +125,7 @@ export default function CutoutWorkbench() {
       small.drawImage(photo.source.canvas, 0, 0, MODEL_SIDE, MODEL_SIDE);
       const input = small.getImageData(0, 0, MODEL_SIDE, MODEL_SIDE);
       const worker = new Worker(new URL('../workers/cutout.worker.ts', import.meta.url), { type: 'module' });
-      pending.current = { worker, timer: window.setTimeout(() => fail('去背逾時，請重試'), 90000) };
+      pending.current = { worker, timer: window.setTimeout(() => fail('去背太久已停止，請重試'), 90000) };
       worker.onmessage = ({ data }: MessageEvent<CutoutResponse>) => {
         if (pending.current?.worker !== worker) return;
         if ('error' in data) return fail(data.error);
@@ -138,11 +144,11 @@ export default function CutoutWorkbench() {
         setBusy('');
       };
       worker.onerror = worker.onmessageerror = () => {
-        if (pending.current?.worker === worker) fail('去背引擎啟動失敗，請重試');
+        if (pending.current?.worker === worker) fail('無法去背，請重試；第一次使用需要網路');
       };
       worker.postMessage(input.data, [input.data.buffer]);
     } catch {
-      fail('無法啟動去背，請重試');
+      fail('無法去背，請重新整理頁面後再試');
     }
   }
 
@@ -159,7 +165,6 @@ export default function CutoutWorkbench() {
       history.current.push(before);
       setDrawing(true);
       setCanUndo(true);
-      setUrl('');
     }
     if (stroke.current?.id !== event.pointerId) return;
     photo.mask.globalCompositeOperation = brush === 'restore' ? 'source-over' : 'destination-out';
@@ -180,62 +185,62 @@ export default function CutoutWorkbench() {
     photo.mask.putImageData(previous, 0, 0);
     render(canvas.current!, photo, false);
     setCanUndo(history.current.length > 0);
-    setUrl('');
   }
 
-  function exportPng() {
+  function downloadPng() {
     const id = ticket.current;
-    setBusy('正在匯出…');
+    setBusy('正在產生 PNG…');
     canvas.current!.toBlob(blob => {
       if (ticket.current !== id) return;
       setBusy('');
-      if (blob) setUrl(URL.createObjectURL(blob));
-      else setError('無法產生 PNG');
+      if (!blob) return setError('無法輸出 PNG，請重試');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${photo!.name.replace(/\.[^.]+$/, '')}-cutout.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     });
   }
 
   return <>
     <section className="hero">
       <h1 className="hero__title">圖片去背</h1>
-      <p className="hero__desc">自動分離主體，用筆刷微調邊緣，再下載透明 PNG。照片留在瀏覽器。</p>
+      <p className="hero__desc">選好照片就會自動去掉背景，可以用筆刷修正邊緣，再下載透明背景的 PNG。檔案不會離開你的裝置。</p>
     </section>
     <FilePicker what="圖片" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" formats="JPEG、PNG、WebP"
-      limits="每張最多 20 MB；輸出最長邊 2,048 px，第一次去背要下載約 20 MB" maxBytes={RETOUCH_MAX_BYTES}
+      limits="最大 20 MB，輸出最長邊 2,048 px；第一次使用會先下載約 20 MB 的工具" maxBytes={RETOUCH_MAX_BYTES}
       disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
-    <section className="panel cutout-panel" aria-label="去背工作台" hidden={!photo && !busy && !error}>
-      {photo && <div className="retouch-actions">
-        <button type="button" className="btn btn--primary" disabled={locked} onClick={cutout}>{ready ? '重新去背' : '自動去背'}</button>
-        {running && <button type="button" className="btn btn--secondary" onClick={() => { stop(); setRunning(false); setBusy(''); }}>取消去背</button>}
-        {ready && <>
-          <button type="button" className="btn btn--secondary" disabled={locked} onClick={() => {
+    <section className="panel cutout-panel" aria-label="去背結果" hidden={!photo}>
+      {ready && photo && <>
+        <div className="transform-toolbar">
+          <div className="transform-toolbar" role="radiogroup" aria-label="修正邊緣" onKeyDown={moveRadio}>
+            {BRUSHES.map(({ id, label }) => (
+              <button key={id} type="button" role="radio" aria-checked={brush === id} tabIndex={brush === id ? 0 : -1} disabled={locked || compare}
+                className={`btn btn--secondary ${brush === id ? 'btn--active' : ''}`} onClick={() => setBrush(id)}>{label}</button>
+            ))}
+          </div>
+          <button type="button" className="btn btn--secondary" disabled={locked || compare || !canUndo} onClick={undo}>復原</button>
+          <button type="button" className="btn btn--secondary" disabled={locked} aria-pressed={compare} onClick={() => {
             render(canvas.current!, photo, !compare);
             setCompare(!compare);
           }}>{compare ? '回到去背結果' : '顯示原圖'}</button>
-          <button type="button" className="btn btn--secondary" disabled={locked || compare || !canUndo} onClick={undo}>復原筆畫</button>
-        </>}
-        <span>{photo.source.canvas.width} × {photo.source.canvas.height} px</span>
-      </div>}
-      {busy && <p role="status">{busy}</p>}
-      {error && <p role="alert" className="alert alert--error">{error}</p>}
-      {ready && !compare && <div className="retouch-controls">
-        <label className="field">微調邊緣
-          <select className="field__input" disabled={locked} value={brush} onChange={e => setBrush(e.target.value)}>
-            <option value="view">檢視</option>
-            <option value="erase">擦除背景</option>
-            <option value="restore">還原原圖</option>
-          </select>
-        </label>
-        {brush !== 'view' && <label className="field">筆刷半徑 · {radius} px
+        </div>
+        {brush !== 'view' && !compare && <label className="field cutout-brush">
+          <span className="field__label">筆刷大小：{radius * 2} px</span>
           <input type="range" min="1" max="100" disabled={locked} value={radius} onChange={e => setRadius(e.target.valueAsNumber)} />
         </label>}
-      </div>}
+      </>}
       <canvas ref={canvas} className="cutout-canvas" hidden={!photo} aria-label="去背預覽"
         data-editing={brush !== 'view' && !compare} onPointerDown={paint} onPointerMove={paint}
         onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} />
-      {ready && !compare && photo && <div className="retouch-actions">
-        <button type="button" className="btn btn--primary" disabled={locked} onClick={exportPng}>產生透明 PNG</button>
-        {url && <a className="btn btn--secondary" href={url} download={photo.name.replace(/\.[^.]+$/, '') + '-cutout.png'}>下載 PNG</a>}
-      </div>}
     </section>
+    {photo || busy ? (
+      <ActionBar error={error} status={busy || (photo && `${photo.source.canvas.width} × ${photo.source.canvas.height} px`)}>
+        {photo && !ready && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => cutout(photo)}>開始去背</button>}
+        {running && <button type="button" className="btn btn--secondary" onClick={() => { stop(); setRunning(false); setBusy(''); }}>取消</button>}
+        {ready && <button type="button" className="btn btn--primary" disabled={locked} onClick={downloadPng}>下載 PNG</button>}
+      </ActionBar>
+    ) : error && <p role="alert" className="alert alert--error">{error}</p>}
   </>;
 }

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
+import { formatName } from '../lib/image-encoders';
 import { PDF_MAX_OUTPUT_PAGES, PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_BYTES } from '../lib/pdf-limits';
 import { pageImageName, type PageImage, type PageImageOptions } from '../lib/pdf-page-image';
 import type { PdfPreview } from '../lib/pdf-preview';
 import { formatPdfPages, parsePdfPages } from '../lib/pdf-range';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
 import { LazyThumbnail } from './SortableCards';
 
@@ -44,6 +47,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [running, setRunning] = useState<AbortController | null>(null);
   const [zipping, setZipping] = useState(false);
   const nextId = useRef(0);
@@ -110,7 +114,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
       setDraft(null);
       select(allPages(preview.pageCount));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '無法讀取 PDF，請重試');
+      setError(errorMessage(failure, '無法讀取 PDF，請重試'));
     } finally {
       setLoading(false);
     }
@@ -128,6 +132,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     let stopped = '';
     const problems: string[] = [];
     for (const [index, page] of selected.entries()) {
+      setProgress(Math.round((index / selected.length) * 100));
       setStatus(`正在轉換 ${index + 1}／${selected.length} 頁，切到別的分頁會暫停`);
       try {
         const image = await preview.image(page, options, controller.signal);
@@ -136,7 +141,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
         bytes += image.blob.size;
       } catch {
         if (controller.signal.aborted) {
-          stopped = '已中止，';
+          stopped = '已取消，';
           break;
         }
         failed.push(page);
@@ -171,6 +176,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     }
   }
 
+  const finished = !running && outputs.size > 0;
   const everything = selected.length === allPages(pageCount).length;
   const resolution = RESOLUTIONS.find(({ dpi }) => dpi === options.dpi)!;
 
@@ -180,12 +186,12 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
         limits={`最大 100 MB，一次最多轉 ${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案`} maxBytes={PDF_TO_IMAGE_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file)} />
-      <section className="panel" aria-label="PDF 轉圖片" aria-busy={busy} hidden={!source && !error && !loading}>
+      <section className="panel" aria-label="PDF 轉圖片" aria-busy={busy} hidden={!source}>
         {source && (
           <>
             <div className="field-grid">
               <label className="field">
-                <span className="field__label">圖片格式</span>
+                <span className="field__label">輸出格式</span>
                 <select className="field__input" value={options.type} disabled={busy}
                   onChange={(event) => change({ type: event.currentTarget.value as PageImageOptions['type'] })}>
                   <option value="image/jpeg">JPEG（檔案較小）</option>
@@ -212,26 +218,18 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
                 <input className="field__input" value={draft ?? formatPdfPages(selected)} placeholder="例如 1,3-5" maxLength={4096}
                   disabled={busy} aria-invalid={Boolean(draftError)} onChange={(event) => type(event.currentTarget.value)}
                   onBlur={() => { if (!draftError) setDraft(null); }} />
-                <span className="field__hint">{draftError || `已選 ${selected.length} 頁，也可以直接點下面的縮圖`}</span>
+                <span className="field__hint">{draftError || '也可以直接點下面的縮圖'}</span>
               </label>
             </div>
-            <div className="pdf-file-actions">
-              <button type="button" className="btn btn--primary" disabled={busy || !selected.length || Boolean(draftError)}
-                onClick={() => void convert(source)}>轉成圖片</button>
-              {running && <button type="button" className="btn btn--secondary" onClick={() => running.abort()}>中止</button>}
-              {!running && outputs.size > 0 && (
-                <button type="button" className="btn btn--secondary" disabled={busy || (outputs.size > 1 && !wasmReady)}
-                  onClick={() => void download()}>{outputs.size > 1 ? '下載全部（ZIP）' : '下載圖片'}</button>
-              )}
-              <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => {
+            <div className="list-tools">
+              <strong>已選 {selected.length}／{pageCount} 頁</strong>
+              <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => {
                 setDraft(null);
                 select(everything ? [] : allPages(pageCount));
               }}>{everything ? '取消全選' : '全選'}</button>
             </div>
           </>
         )}
-        <p role="status">{loading ? '正在讀取 PDF…' : zipping ? '正在打包 ZIP…' : status}</p>
-        {error && <p role="alert" className="alert alert--error">{error}</p>}
         {source && (
           <ul key={source.id} className="pdf-pages" aria-label="PDF 頁面">
             {Array.from({ length: pageCount }, (_, page) => {
@@ -265,6 +263,20 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
           </ul>
         )}
       </section>
+      {source || loading ? (
+        <ActionBar error={error} progress={running && progress}
+          status={loading ? '正在讀取 PDF…' : zipping ? '正在打包 ZIP…' : status || `已選 ${selected.length} 頁`}>
+          {source && (
+            <button type="button" className={`btn ${finished ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || !selected.length || Boolean(draftError)}
+              onClick={() => void convert(source)}>轉成 {formatName(options.type)}</button>
+          )}
+          {running && <button type="button" className="btn btn--secondary" onClick={() => running.abort()}>取消</button>}
+          {finished && (
+            <button type="button" className="btn btn--primary" disabled={busy || (outputs.size > 1 && !wasmReady)}
+              onClick={() => void download()}>{outputs.size > 1 ? '下載全部（ZIP）' : `下載 ${formatName(options.type)}`}</button>
+          )}
+        </ActionBar>
+      ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
   );
 }

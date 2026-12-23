@@ -34,7 +34,7 @@ it('downloads the selected output and supports closing by Escape', () => {
   const close = vi.fn();
   const download = vi.fn();
   render(<CompareModal task={task} onClose={close} onDownload={download} />);
-  fireEvent.click(screen.getByRole('button', { name: '下載處理後檔案' }));
+  fireEvent.click(screen.getByRole('button', { name: '下載 PNG' }));
   expect(download).toHaveBeenCalledOnce();
   expect(download).toHaveBeenCalledWith(task);
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));

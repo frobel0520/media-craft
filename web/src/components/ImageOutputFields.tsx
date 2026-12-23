@@ -9,7 +9,7 @@ const NO_TARGET_FORMATS = ['image/bmp', 'image/x-icon'];
 
 const SIZE_MODES: ReadonlyArray<{ id: SizeMode; label: string }> = [
   { id: 'original', label: '維持原尺寸' },
-  { id: 'longest', label: '指定長邊' },
+  { id: 'longest', label: '指定最長邊' },
   { id: 'width', label: '指定寬度' },
   { id: 'height', label: '指定高度' },
   { id: 'percent', label: '依百分比縮小' },

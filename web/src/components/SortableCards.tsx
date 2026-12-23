@@ -21,6 +21,8 @@ interface SortableCardsProps<T extends { id: number }> {
 export function SortableCards<T extends { id: number }>({
   items, label, unit, disabled, nameOf, renderThumbnail, renderDetails, renderActions, removedHint = '', onChange,
 }: SortableCardsProps<T>) {
+  /** 頁面會從輸出的 PDF 消失，圖片只是從清單拿掉。 */
+  const remove = unit === '頁' ? '刪除' : '移除';
   const list = useRef<HTMLOListElement>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   /** 放開後會插在第幾張卡片前面。 */
@@ -96,17 +98,35 @@ export function SortableCards<T extends { id: number }>({
               <button type="button" className="btn btn--secondary" data-control="later" disabled={disabled || position === items.length}
                 aria-label={`把第 ${position} ${unit}往後移`} onClick={() => move(item.id, index + 1, 'later')}>→</button>
               {renderActions?.(item, position)}
-              <button type="button" className="btn btn--ghost" disabled={disabled} aria-label={`刪除第 ${position} ${unit}`}
+              <button type="button" className="btn btn--ghost" disabled={disabled} aria-label={`${remove}第 ${position} ${unit}`}
                 onClick={() => {
                   const neighbour = items[index + 1] ?? items[index - 1];
                   if (neighbour) refocus.current = { id: neighbour.id, control: 'remove' };
-                  onChange(items.filter(({ id }) => id !== item.id), `已刪除第 ${position} ${unit}${removedHint}`);
-                }} data-control="remove">刪除</button>
+                  onChange(items.filter(({ id }) => id !== item.id), `已${remove}第 ${position} ${unit}${removedHint}`);
+                }} data-control="remove">{remove}</button>
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** 依檔名排序，數字照大小排：第 2 張在第 10 張前面。 */
+export const sortByName = <T extends { file: File }>(items: readonly T[]): T[] =>
+  [...items].sort((a, b) => a.file.name.localeCompare(b.file.name, 'zh-Hant', { numeric: true }));
+
+/** 清單上方的數量、排序與清空。 */
+export function ListTools({ count, disabled, onSort, onClear, children }: {
+  count: string; disabled: boolean; onSort?: () => void; onClear: () => void; children?: ReactNode;
+}) {
+  return (
+    <div className="list-tools">
+      <strong>{count}</strong>
+      {children}
+      {onSort && <button type="button" className="btn btn--secondary" disabled={disabled} onClick={onSort}>依檔名排序</button>}
+      <button type="button" className="btn btn--ghost" disabled={disabled} onClick={onClear}>清空</button>
+    </div>
   );
 }
 

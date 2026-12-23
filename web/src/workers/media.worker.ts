@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/error-message';
 import { formatOutputFileName, planOutput, type OutputPlan } from '../lib/image-file';
 import { decodeImage } from '../lib/decode-image';
 import { drawPlan } from '../lib/draw-plan';
@@ -250,7 +251,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     }
   } catch (err) {
     const id = 'id' in req ? req.id : 'init';
-    const message = err instanceof Error ? err.message : '處理圖片時發生未知錯誤';
+    const message = errorMessage(err, '無法處理這個檔案，請重試');
     post({ type: 'error', id, message });
   }
 };

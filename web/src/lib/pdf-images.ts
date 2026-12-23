@@ -1,5 +1,6 @@
 import { PageSizes, PDFDocument } from 'pdf-lib';
 import { decodeImage } from './decode-image';
+import { errorMessage } from './error-message';
 import {
   PDF_IMAGE_MAX_PIXELS, PDF_IMAGE_MAX_SIDE, PDF_IMAGES_TOTAL_PIXELS,
   PDF_MAX_BYTES, PDF_MAX_FILES, type PdfImageSize,
@@ -27,7 +28,7 @@ export function imagePdfLayout(width: number, height: number, size: PdfImageSize
 
 export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl: string) {
   if (!files.length || files.length > PDF_MAX_FILES || files.reduce((sum, file) => sum + file.size, 0) > PDF_MAX_BYTES) {
-    throw new Error('請選擇 1–20 張圖片，合計不得超過 32 MB');
+    throw new Error('請選取 1–20 張圖片，合計不得超過 32 MB');
   }
 
   const engine = await MediaWasmEngine.load(wasmUrl);
@@ -39,7 +40,7 @@ export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl
       const bytes = new Uint8Array(await file.arrayBuffer());
       const { format, width, height } = engine.inspectImage(bytes);
       if ((format !== 'jpeg' && format !== 'png') || !width || !height) {
-        throw new Error('請選擇有效的 JPEG 或 PNG');
+        throw new Error('無法讀取這張圖片，請確認是 JPEG 或 PNG');
       }
       if (width > PDF_IMAGE_MAX_SIDE || height > PDF_IMAGE_MAX_SIDE || width * height > PDF_IMAGE_MAX_PIXELS) {
         throw new Error('單張不得超過 1,600 萬像素，任一邊不得超過 8,192 px');
@@ -56,7 +57,7 @@ export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl
         ctx.drawImage(bitmap, 0, 0);
         // Re-encode the oriented pixels so the PDF never embeds source metadata.
         const blob = await canvas.convertToBlob({ type: mime, quality: 0.92 });
-        if (blob.type !== mime) throw new Error('瀏覽器無法編碼圖片');
+        if (blob.type !== mime) throw new Error('瀏覽器無法輸出圖片');
         const normalized = await blob.arrayBuffer();
         const image = format === 'jpeg' ? await output.embedJpg(normalized) : await output.embedPng(normalized);
         const { pageWidth, pageHeight, ...placement } = imagePdfLayout(image.width, image.height, size);
@@ -65,7 +66,7 @@ export async function composeImagePdf(files: File[], size: PdfImageSize, wasmUrl
         bitmap.close();
       }
     } catch (error) {
-      throw new Error(`${file.name}：${error instanceof Error ? error.message : '無法讀取圖片'}`);
+      throw new Error(`${file.name}：${errorMessage(error, '無法讀取圖片')}`);
     }
   }
 

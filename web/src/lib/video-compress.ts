@@ -25,7 +25,7 @@ export const VIDEO_INPUT_ACCEPT =
 export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
   {
     id: 'mp4-h264',
-    label: 'MP4（H.264 通用相容）',
+    label: 'MP4 · H.264（最通用）',
     shortLabel: 'MP4',
     extension: 'mp4',
     blobMime: 'video/mp4',
@@ -40,24 +40,24 @@ export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
   },
   {
     id: 'webm-vp9',
-    label: 'WebM（VP9 網頁高壓縮）',
-    shortLabel: 'WebM (VP9)',
+    label: 'WebM · VP9（檔案較小）',
+    shortLabel: 'WebM · VP9',
     extension: 'webm',
     blobMime: 'video/webm',
     candidates: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9'],
   },
   {
     id: 'webm-vp8',
-    label: 'WebM（VP8 輕量相容）',
-    shortLabel: 'WebM (VP8)',
+    label: 'WebM · VP8（舊裝置也能播）',
+    shortLabel: 'WebM · VP8',
     extension: 'webm',
     blobMime: 'video/webm',
     candidates: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'],
   },
   {
     id: 'webm-av1',
-    label: 'WebM（AV1 次世代高壓縮）',
-    shortLabel: 'WebM (AV1)',
+    label: 'WebM · AV1（檔案最小，新裝置才能播）',
+    shortLabel: 'WebM · AV1',
     extension: 'webm',
     blobMime: 'video/webm',
     candidates: [
@@ -68,8 +68,8 @@ export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
   },
   {
     id: 'mkv-h264',
-    label: 'MKV（Matroska H.264）',
-    shortLabel: 'MKV (H.264)',
+    label: 'MKV · H.264',
+    shortLabel: 'MKV · H.264',
     extension: 'mkv',
     blobMime: 'video/x-matroska',
     candidates: [
@@ -80,8 +80,8 @@ export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
   },
   {
     id: 'mkv-vp9',
-    label: 'MKV（Matroska VP9）',
-    shortLabel: 'MKV (VP9)',
+    label: 'MKV · VP9',
+    shortLabel: 'MKV · VP9',
     extension: 'mkv',
     blobMime: 'video/x-matroska',
     candidates: [
@@ -93,18 +93,18 @@ export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
 ];
 
 export const VIDEO_RES_PRESETS = [
-  { label: '維持原解析度', value: 0 },
-  { label: '最大 1080p（寬 ≤ 1920）', value: 1920 },
-  { label: '最大 720p（寬 ≤ 1280）', value: 1280 },
-  { label: '最大 480p（寬 ≤ 854）', value: 854 },
-  { label: '最大 360p（寬 ≤ 640）', value: 640 },
+  { label: '原解析度', value: 0 },
+  { label: '1080p（寬最多 1,920 px）', value: 1920 },
+  { label: '720p（寬最多 1,280 px）', value: 1280 },
+  { label: '480p（寬最多 854 px）', value: 854 },
+  { label: '360p（寬最多 640 px）', value: 640 },
 ] as const;
 
 export const VIDEO_FPS_PRESETS = [
-  { label: '維持原影格率', value: 0 },
-  { label: '30 fps（標準流暢）', value: 30 },
-  { label: '24 fps（電影節奏）', value: 24 },
-  { label: '15 fps（極省體積）', value: 15 },
+  { label: '原影格率', value: 0 },
+  { label: '30 fps（一般影片）', value: 30 },
+  { label: '24 fps（電影常用）', value: 24 },
+  { label: '15 fps（檔案小，較不流暢）', value: 15 },
 ] as const;
 
 export const VIDEO_SPEED_PRESETS = [
@@ -119,15 +119,15 @@ export const VIDEO_SPEED_PRESETS = [
 export const BITRATE_PRESETS = [
   { label: '高畫質（6 Mbps）', value: 6_000_000 },
   { label: '標準（3 Mbps）', value: 3_000_000 },
-  { label: '輕量（1.5 Mbps）', value: 1_500_000 },
-  { label: '極致小檔（0.8 Mbps）', value: 800_000 },
+  { label: '檔案較小（1.5 Mbps）', value: 1_500_000 },
+  { label: '檔案最小（0.8 Mbps）', value: 800_000 },
 ] as const;
 
 export const COMPRESSION_PERCENT_PRESETS = [
   { label: '80%（高畫質）', targetPercent: 80 },
-  { label: '60%（平衡）', targetPercent: 60 },
-  { label: '40%（強壓縮）', targetPercent: 40 },
-  { label: '20%（極致小檔）', targetPercent: 20 },
+  { label: '60%（建議）', targetPercent: 60 },
+  { label: '40%（檔案較小）', targetPercent: 40 },
+  { label: '20%（檔案最小）', targetPercent: 20 },
 ] as const;
 
 export const MIN_VIDEO_BPS = 150_000;

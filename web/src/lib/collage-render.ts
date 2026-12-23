@@ -2,6 +2,7 @@ import {
   COLLAGE_LIMITS, COLLAGE_SMALL_LIMITS, layoutCollage, type Collage, type CollageOptions, type Size, type Trim,
 } from './collage';
 import { decodeImage } from './decode-image';
+import { errorMessage } from './error-message';
 import { readRowSignature, type RowSignature } from './screenshot-overlap';
 
 /** 預覽用的縮小圖，短邊最多這麼大。 */
@@ -90,7 +91,7 @@ export async function renderCollage(
           bitmap.close();
         }
       } catch (failure) {
-        throw new Error(`${file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
+        throw new Error(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
       }
       onImage(index + 1);
     }

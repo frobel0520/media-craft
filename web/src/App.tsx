@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActionBar } from './components/ActionBar';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CollageWorkbench } from './components/CollageWorkbench';
 import { CompareModal } from './components/CompareModal';
@@ -12,6 +13,7 @@ import { GifMaker } from './components/GifMaker';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
+import { ModeSwitch } from './components/ModeSwitch';
 import { ModuleIcon } from './components/ModuleIcon';
 import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoWorkbench } from './components/VideoWorkbench';
@@ -21,7 +23,7 @@ import { formatBytes, formatSavings, uniqueNames } from './lib/format';
 import { searchFeatures } from './lib/features';
 import { MODULES, MODULE_GROUPS, hashOf, placeFromHash, type ModuleId, type Place } from './lib/modules';
 import { formatName } from './lib/image-encoders';
-import { formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
+import { explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { describeTags } from './lib/metadata-labels';
 import { useOfflineReady } from './lib/offline';
 import { isSvgFile, rasterizeSvg } from './lib/rasterize-svg';
@@ -49,6 +51,11 @@ const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
+
+const IMAGE_MODES: ReadonlyArray<{ id: ProcessMode; title: string; desc: string }> = [
+  { id: 'compress', title: '壓縮與轉檔', desc: '調整格式、檔案大小與尺寸，並清除隱私資訊' },
+  { id: 'lossless-strip', title: '只清除隱私資訊', desc: '移除拍攝地點、相機與註解，畫質不變（JPEG、PNG、WebP）' },
+];
 
 /** 用同樣設定做過的圖片不必重做；檔名含流水號時，位置變了就要重做。 */
 function isUpToDate({ status, processedWith, crop }: ImageTask, options: ProcessOptions, index: number): boolean {
@@ -672,19 +679,18 @@ export function App() {
     }
   }, [tasks, zipViaWorker]);
 
+  const finished = useMemo(() => tasks.filter((t) => t.status === 'done' && t.output), [tasks]);
   const summary = useMemo(() => {
-    const done = tasks.filter((t) => t.status === 'done' && t.output);
-    const totalBefore = done.reduce((acc, t) => acc + t.file.size, 0);
-    const totalAfter = done.reduce((acc, t) => acc + (t.output?.byteLength ?? 0), 0);
-    const strippedCount = done.filter((t) => t.beforeReport?.hasPrivacyRisk).length;
+    const totalBefore = finished.reduce((acc, t) => acc + t.file.size, 0);
+    const totalAfter = finished.reduce((acc, t) => acc + (t.output?.byteLength ?? 0), 0);
+    const strippedCount = finished.filter((t) => t.beforeReport?.hasPrivacyRisk).length;
     return {
-      doneCount: done.length,
       totalBefore,
       totalAfter,
       savings: formatSavings(totalBefore, totalAfter),
       strippedCount,
     };
-  }, [tasks]);
+  }, [finished]);
 
   const compareTask = useMemo(
     () => tasks.find((t) => t.id === compareId && t.output !== null) ?? null,
@@ -695,7 +701,14 @@ export function App() {
   const sameSizeIds = tasks.filter(({ id, beforeReport: report }) => id !== cropId && report?.width && report.height
     && report.width === cropTask?.beforeReport?.width && report.height === cropTask.beforeReport.height).map(({ id }) => id);
 
-  const waitingCount = tasks.filter((task, i) => !isUpToDate(task, options, i + 1)).length;
+  const waiting = tasks.filter((task, i) => !isUpToDate(task, options, i + 1));
+  const waitingCount = waiting.length;
+  const failedCount = waiting.filter(({ status }) => status === 'error').length;
+  const countText = [
+    finished.length > 0 && `已完成 ${finished.length} 張`,
+    failedCount > 0 && `${failedCount} 張失敗`,
+    waitingCount > failedCount && `${waitingCount - failedCount} 張待處理`,
+  ].filter(Boolean).join('，');
 
   const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
@@ -726,34 +739,8 @@ export function App() {
         onFiles={(files) => void addFiles(files)} />
 
       <section className="panel controls" aria-label="處理設定">
-        <div className="mode-switch" role="radiogroup" aria-label="處理模式">
-          {(
-            [
-              {
-                id: 'compress',
-                title: '壓縮與轉檔',
-                desc: '調整格式、檔案大小與尺寸，並清除隱私資訊',
-              },
-              {
-                id: 'lossless-strip',
-                title: '只清除隱私資訊',
-                desc: '移除拍攝地點、相機與註解，畫質不變（JPEG、PNG、WebP）',
-              },
-            ] as Array<{ id: ProcessMode; title: string; desc: string }>
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={options.mode === item.id}
-              className={`mode-card ${options.mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => setOptions((prev) => ({ ...prev, mode: item.id }))}
-            >
-              <strong>{item.title}</strong>
-              <span>{item.desc}</span>
-            </button>
-          ))}
-        </div>
+        <ModeSwitch label="處理模式" modes={IMAGE_MODES} value={options.mode}
+          onChange={(mode) => setOptions((prev) => ({ ...prev, mode }))} />
 
         {options.mode === 'compress' && (
           <div className="controls-grid">
@@ -786,7 +773,7 @@ export function App() {
 
             <div className="field">
               <label htmlFor="crop-ratio" className="field__label">
-                整批裁切比例（從中央裁切）
+                整批裁切（從中央裁）
               </label>
               <select
                 id="crop-ratio"
@@ -797,11 +784,11 @@ export function App() {
                 }
               >
                 <option value="original">維持原比例</option>
-                <option value="1:1">1:1（正方形頭像／IG）</option>
-                <option value="4:3">4:3（標準簡報／相片）</option>
-                <option value="16:9">16:9（寬螢幕封面）</option>
-                <option value="3:2">3:2（經典單眼相片）</option>
-                <option value="9:16">9:16（直式短影音封面）</option>
+                <option value="1:1">1:1（正方形，適合頭像）</option>
+                <option value="4:3">4:3（一般相片）</option>
+                <option value="16:9">16:9（寬螢幕、影片封面）</option>
+                <option value="3:2">3:2（單眼相機）</option>
+                <option value="9:16">9:16（手機直式）</option>
               </select>
               <span className="field__hint">想自己選範圍，按圖片旁的「裁切」</span>
             </div>
@@ -823,9 +810,8 @@ export function App() {
                       rotate: (((prev.rotate + 270) % 360) as RotationDeg),
                     }))
                   }
-                  title="逆時針旋轉 90°"
                 >
-                  ↺ 90°
+                  ↺ 左轉 90°
                 </button>
                 <button
                   type="button"
@@ -836,27 +822,24 @@ export function App() {
                       rotate: (((prev.rotate + 90) % 360) as RotationDeg),
                     }))
                   }
-                  title="順時針旋轉 90°"
                 >
-                  ↻ 90°
+                  ↻ 右轉 90°
                 </button>
                 <button
                   type="button"
                   className={`btn btn--secondary btn--compact ${options.flipH ? 'btn--active' : ''}`}
                   aria-pressed={options.flipH}
                   onClick={() => setOptions((prev) => ({ ...prev, flipH: !prev.flipH }))}
-                  title="水平翻轉"
                 >
-                  ⇄ 水平
+                  ⇄ 水平翻轉
                 </button>
                 <button
                   type="button"
                   className={`btn btn--secondary btn--compact ${options.flipV ? 'btn--active' : ''}`}
                   aria-pressed={options.flipV}
                   onClick={() => setOptions((prev) => ({ ...prev, flipV: !prev.flipV }))}
-                  title="垂直翻轉"
                 >
-                  ⇅ 垂直
+                  ⇅ 垂直翻轉
                 </button>
                 {(options.rotate !== 0 || options.flipH || options.flipV) && (
                   <button
@@ -905,75 +888,11 @@ export function App() {
       </section>
 
       {tasks.length > 0 && (
-        <section className="panel queue" aria-label="處理佇列">
+        <section className="panel queue" aria-label="圖片清單">
           <div className="queue__bar">
-            <div className="queue__stats" aria-live="polite">
-              <strong>共 {tasks.length} 張圖片</strong>
-              {summary.doneCount > 0 && (
-                <span className="muted">
-                  已完成 {summary.doneCount} 張 · {formatBytes(summary.totalBefore)} →{' '}
-                  {formatBytes(summary.totalAfter)}（{summary.savings.label}）
-                  {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張的隱私資訊`}
-                </span>
-              )}
-            </div>
-            <div className="queue__actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={!wasmReady || batchProgress !== null || waitingCount === 0}
-                onClick={() => void processAll()}
-              >
-                {batchProgress
-                  ? `處理中 ${batchProgress.done}/${batchProgress.total}…`
-                  : waitingCount === 0 ? '已全部處理' : `全部處理（${waitingCount}）`}
-              </button>
-              {batchProgress && (
-                <button type="button" className="btn btn--ghost" onClick={cancelBatch}>
-                  中止
-                </button>
-              )}
-              {summary.doneCount >= 2 && (
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  disabled={zipping || batchProgress !== null}
-                  onClick={() => void downloadBatchZip()}
-                >
-                  {zipping ? '打包中…' : `打包下載 ZIP（${summary.doneCount}）`}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn--ghost"
-                disabled={batchProgress !== null}
-                onClick={clearAll}
-              >
-                清空
-              </button>
-            </div>
+            <strong>共 {tasks.length} 張圖片</strong>
+            <button type="button" className="btn btn--ghost" disabled={batchProgress !== null} onClick={clearAll}>清空</button>
           </div>
-
-          {zipError && (
-            <p className="alert alert--error" role="alert">
-              {zipError}
-            </p>
-          )}
-
-          {batchProgress && (
-            <div
-              className="progress-track"
-              role="progressbar"
-              aria-valuenow={Math.round((batchProgress.done / batchProgress.total) * 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="progress-track__fill"
-                style={{ width: `${Math.round((batchProgress.done / batchProgress.total) * 100)}%` }}
-              />
-            </div>
-          )}
 
           <ul className="task-list">
             {tasks.map((task, i) => {
@@ -994,7 +913,7 @@ export function App() {
                       <strong className="task-card__name">{task.file.name}</strong>
                       <span className="task-card__dims">
                         {report?.width && report?.height
-                          ? `${report.width}×${report.height}`
+                          ? `${report.width} × ${report.height}`
                           : report ? '尺寸不明' : '讀取中…'}
                         {' · '}
                         {formatBytes(task.file.size)}
@@ -1014,7 +933,7 @@ export function App() {
                       )}
                       {task.output && savings && (
                         <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                          輸出 {formatName(task.output.blob.type)} · {task.output.width}×{task.output.height} · {formatBytes(task.output.byteLength)}
+                          輸出 {formatName(task.output.blob.type)} · {task.output.width} × {task.output.height} · {formatBytes(task.output.byteLength)}
                           {/* 向量圖轉點陣圖一定變大，比例沒有參考價值。 */}
                           {!isSvgFile(task.file) && `（${savings.label}）`}
                         </span>
@@ -1028,6 +947,9 @@ export function App() {
                       )}
                     </div>
 
+                    {savings?.larger && !outdated && !isSvgFile(task.file) && (
+                      <p className="field__hint">{explainLargerImage(task.output!.blob.type)}</p>
+                    )}
                     {task.error && (
                       <p className="task-card__error" role="alert">
                         {task.error}
@@ -1074,7 +996,7 @@ export function App() {
                         disabled={!wasmReady || task.status === 'processing'}
                         onClick={() => void processTask(task, options, i + 1)}
                       >
-                        {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : '處理'}
+                        {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : task.status === 'error' ? '重試' : '處理'}
                       </button>
                     )}
                     <button
@@ -1091,6 +1013,33 @@ export function App() {
             })}
           </ul>
         </section>
+      )}
+
+      {tasks.length > 0 && (
+        <ActionBar error={zipError} progress={batchProgress && Math.round((batchProgress.done / batchProgress.total) * 100)}
+          status={batchProgress ? `處理中 ${batchProgress.done}／${batchProgress.total} 張` : finished.length === 0 ? countText : (
+            <>
+              <strong>{countText}</strong>
+              <span className="muted">
+                {formatBytes(summary.totalBefore)} → {formatBytes(summary.totalAfter)}
+                {!finished.some(({ file }) => isSvgFile(file)) && `（${summary.savings.label}）`}
+                {summary.strippedCount > 0 && ` · 已清除 ${summary.strippedCount} 張的隱私資訊`}
+              </span>
+            </>
+          )}>
+          {(batchProgress || waitingCount > 0) && (
+            <button type="button" className="btn btn--primary" disabled={!wasmReady || batchProgress !== null} onClick={() => void processAll()}>
+              {batchProgress ? '處理中…' : `${failedCount === waitingCount ? '重試' : '開始處理'}（${waitingCount} 張）`}
+            </button>
+          )}
+          {batchProgress && <button type="button" className="btn btn--secondary" onClick={cancelBatch}>取消</button>}
+          {!batchProgress && finished.length > 0 && (
+            <button type="button" className={`btn ${waitingCount > 0 ? 'btn--secondary' : 'btn--primary'}`} disabled={zipping}
+              onClick={() => (finished.length === 1 ? downloadSingle(finished[0]) : void downloadBatchZip())}>
+              {finished.length === 1 ? `下載 ${formatName(finished[0].output!.blob.type)}` : zipping ? '打包中…' : '下載全部（ZIP）'}
+            </button>
+          )}
+        </ActionBar>
       )}
     </>
   );

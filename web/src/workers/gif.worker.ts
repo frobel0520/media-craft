@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { errorMessage } from '../lib/error-message';
 import { buildGif, type GifBuildOptions, type GifFrameSource } from '../lib/gif-build';
 import { compressToTarget, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { MediaWasmEngine } from '../lib/wasm-client';
@@ -52,6 +53,6 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
     const buffer = result.output.slice().buffer;
     post({ type: 'compressed', buffer, info, settings: result.settings, reached: result.reached }, [buffer]);
   } catch (failure) {
-    post({ type: 'error', message: failure instanceof Error ? failure.message : '處理 GIF 時發生未知錯誤' });
+    post({ type: 'error', message: errorMessage(failure, '無法處理這個 GIF，請重試') });
   }
 };

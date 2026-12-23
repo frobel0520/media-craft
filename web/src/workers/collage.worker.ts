@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { loadCollageImage, renderCollage, type CollageJob, type LoadedImage } from '../lib/collage-render';
+import { errorMessage } from '../lib/error-message';
 
 export type CollageWorkerRequest = { type: 'load'; files: File[] } | ({ type: 'render' } & CollageJob);
 
@@ -27,11 +28,11 @@ ctx.onmessage = async (event: MessageEvent<CollageWorkerRequest>) => {
         const image = await loadCollageImage(file);
         post({ type: 'loaded', index, image }, [image.preview]);
       } catch (failure) {
-        post({ type: 'unreadable', index, message: failure instanceof Error ? failure.message : '無法讀取圖片' });
+        post({ type: 'unreadable', index, message: errorMessage(failure, '無法讀取圖片') });
       }
     }
     post({ type: 'done' });
   } catch (failure) {
-    post({ type: 'error', message: failure instanceof Error ? failure.message : '拼接圖片時發生未知錯誤' });
+    post({ type: 'error', message: errorMessage(failure, '無法拼接圖片，請重試') });
   }
 };

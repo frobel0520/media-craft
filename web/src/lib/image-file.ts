@@ -1,5 +1,6 @@
 import type { CropRatio, CropSelection, ProcessOptions } from '../types';
 import { fromSelection, getCropPreset, reshapeBox, roundBox } from './crop-box';
+import { formatName } from './image-encoders';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(file.name);
@@ -132,4 +133,11 @@ export function formatOutputFileName(
     .replace(/^\.+|\.+$/g, '')
     .trim();
   return `${safe || base}.${ext}`;
+}
+
+/** 輸出比原檔大時，說明原因與可以怎麼做。 */
+export function explainLargerImage(mimeType: string): string {
+  return ['image/png', 'image/bmp', 'image/x-icon'].includes(mimeType)
+    ? `比原檔大：${formatName(mimeType)} 是無損格式，檔案通常比較大。想縮小請改選 WebP 或 JPEG。`
+    : '比原檔大：原檔可能已經壓得很小。可以調低品質、縮小尺寸，或直接用原檔。';
 }

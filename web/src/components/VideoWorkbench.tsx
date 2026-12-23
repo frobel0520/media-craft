@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
   BITRATE_PRESETS,
@@ -31,10 +32,13 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { OutputFormat } from '../types';
+import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -78,16 +82,16 @@ interface VideoWorkbenchProps {
 }
 
 const GIF_WIDTH_PRESETS = [
-  { label: '寬 ≤ 320 px（輕量動圖）', value: 320 },
-  { label: '寬 ≤ 480 px（標準）', value: 480 },
-  { label: '寬 ≤ 640 px（清晰）', value: 640 },
+  { label: '320 px（檔案小）', value: 320 },
+  { label: '480 px（一般）', value: 480 },
+  { label: '640 px（較清晰）', value: 640 },
 ] as const;
 
 const GIF_FPS_PRESETS = [
-  { label: '5 fps（極省體積）', value: 5 },
-  { label: '8 fps（平衡）', value: 8 },
-  { label: '10 fps（流暢）', value: 10 },
-  { label: '12 fps（高流暢）', value: 12 },
+  { label: '5 fps（檔案最小）', value: 5 },
+  { label: '8 fps（一般）', value: 8 },
+  { label: '10 fps（較流暢）', value: 10 },
+  { label: '12 fps（最流暢）', value: 12 },
 ] as const;
 
 const NONE: readonly OutputFormat[] = [];
@@ -155,6 +159,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoRunResult | null>(null);
+  /** 產生結果時的設定；之後改過設定，就要提醒下載的是先前的結果。 */
+  const [resultSettings, setResultSettings] = useState('');
 
   function openMode(next: VideoMode) {
     setMode(next);
@@ -257,7 +263,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     return parts.length > 0 ? parts.join(' ') : undefined;
   }, [rotation, flipH, flipV]);
 
+  const settings = JSON.stringify([
+    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, rotation, flipH, flipV,
+  ]);
+  const outdated = result !== null && resultSettings !== settings;
+
   const clearPreviousResult = () => {
+    setResultSettings(settings);
     if (result?.url) URL.revokeObjectURL(result.url);
     setResult(null);
     setError(null);
@@ -291,7 +303,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       if (isCurrent()) setResult(output);
       else if (output) URL.revokeObjectURL(output.url);
     } catch (err) {
-      if (isCurrent()) setError(err instanceof Error ? err.message : failure);
+      if (isCurrent()) setError(errorMessage(err, failure));
     } finally {
       if (isCurrent()) {
         abortRef.current = null;
@@ -326,7 +338,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       flipV,
       durationSec: meta?.duration ?? 0,
       ...job,
-    }, fastFormats), '影片壓縮轉檔失敗');
+    }, fastFormats), '無法處理這部影片，請重試或改選其他輸出格式');
   };
 
   const handleToGif = () => {
@@ -344,7 +356,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       flipV,
       durationSec: meta?.duration ?? 0,
       ...job,
-    }), '影片轉 GIF 失敗');
+    }), '無法轉成 GIF，請縮短片段再試');
   };
 
   const handleExtractWav = async () => {
@@ -363,11 +375,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       });
       setResult(output);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? `無法取出音訊：${err.message}`
-          : '無法從此影片解碼音訊軌（可能無音軌或瀏覽器不支援該音訊編碼）',
-      );
+      setError(errorMessage(err, '這部影片沒有聲音，或瀏覽器不支援它的聲音格式'));
     } finally {
       setBusy(false);
     }
@@ -383,7 +391,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       rotation,
       flipH,
       flipV,
-    }), '擷取畫面失敗');
+    }), '無法擷取畫面，請重試');
   };
 
   const savings = useMemo(() => {
@@ -393,7 +401,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   // 收合時顯示在標題旁，讓使用者不展開也知道會怎麼處理。
   const speedLabel = speed === 1 ? '原速' : `${speed}x`;
-  const maxWidthLabel = VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/^(最大 |維持)|（.*/g, '');
+  const maxWidthLabel = VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/（.*/, '');
   const fpsLabel = fps ? `${fps} fps` : '原影格率';
   const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
   // 每個模式只列收在裡面的設定。
@@ -403,17 +411,43 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const trimSummary = `${trimmed ? `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}，共` : '整部'} ${trimRange.clipDurationSec.toFixed(1)} 秒${outputSeconds}`;
   const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
 
+  const encodeAction = {
+    label: compressionMode === 'percent'
+      ? `壓縮到 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
+      : mode === 'edit' ? `輸出 ${currentSpec.shortLabel}` : `轉成 ${currentSpec.shortLabel}`,
+    blocked: noPicture || !meta,
+    start: handleTranscode,
+  };
+  const action = {
+    transcode: encodeAction,
+    edit: encodeAction,
+    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta, start: handleToGif },
+    'extract-wav': { label: '取出音訊（WAV）', blocked: !wasmReady, start: () => void handleExtractWav() },
+    snapshot: { label: '擷取目前畫面', blocked: noPicture, start: handleSnapshot },
+  }[mode];
+  const extension = result?.fileName.split('.').pop();
+  const resultFormat = result?.mimeType.startsWith('image/') ? formatName(result.mimeType) : extension === 'webm' ? 'WebM' : extension?.toUpperCase();
+  const fileSummary = file && [
+    formatBytes(file.size),
+    meta && meta.width > 0 && `${meta.width} × ${meta.height}`,
+    meta && formatDuration(meta.duration),
+  ].filter(Boolean).join(' · ');
+  const resultSummary = file && result && (result.mimeType.startsWith('video/')
+    ? `${formatBytes(file.size)} → ${formatBytes(result.byteLength)}（${savings!.label}）`
+    : formatBytes(result.byteLength));
+
   const compressionFields = (
     <div className="video-compress-box">
       <div className="video-compress-box__head">
         <span className="field__label">壓縮方式</span>
-        <div className="transform-toolbar" role="radiogroup" aria-label="壓縮方式">
+        <div className="transform-toolbar" role="radiogroup" aria-label="壓縮方式" onKeyDown={moveRadio}>
           {COMPRESSION_MODES.map(({ id, label }) => (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={compressionMode === id}
+              tabIndex={compressionMode === id ? 0 : -1}
               className={`btn btn--secondary btn--compact ${compressionMode === id ? 'btn--active' : ''}`}
               onClick={() => chooseCompression(id)}
             >
@@ -425,7 +459,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
       {compressionMode === 'source' && (
         <p className="muted">
-          盡量維持原檔的畫質{file && meta ? `，預估約 ${formatBytes(sourcePlan.estimatedBytes)}，超過 30 fps 的影片會更大` : ''}。只剪掉結尾時通常可以直接複製，畫質完全不變。
+          盡量維持原檔的畫質{file && meta ? `，預估約 ${formatBytes(sourcePlan.estimatedBytes)}，超過 30 fps 的影片會更大` : ''}。只剪掉結尾時，畫質通常完全不變。
         </p>
       )}
       {compressionMode === 'percent' && (
@@ -501,7 +535,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           return (
             <option key={spec.id} value={spec.id} disabled={!supported}>
               {spec.label}
-              {supported ? '' : ' — 此瀏覽器不支援'}
+              {supported ? '' : '（這個瀏覽器無法輸出）'}
             </option>
           );
         })}
@@ -551,7 +585,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </div>
       <div className="field">
         <label htmlFor="video-fps" className="field__label">
-          影格率（FPS）
+          影格率（fps）
         </label>
         <select
           id="video-fps"
@@ -591,21 +625,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         onFiles={([selected]) => handleSelectFile(selected)} />
 
       <section className="panel controls" aria-label="影片處理設定">
-        <div className="mode-switch mode-switch--five" role="radiogroup" aria-label="影片處理模式">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={mode === item.id}
-              className={`mode-card ${mode === item.id ? 'mode-card--active' : ''}`}
-              onClick={() => openMode(item.id)}
-            >
-              <strong>{item.title}</strong>
-              <span>{item.desc}</span>
-            </button>
-          ))}
-        </div>
+        <ModeSwitch label="影片處理模式" modes={MODES} value={mode} onChange={openMode} />
 
         {mode === 'transcode' && (
           <>
@@ -643,7 +663,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             <div className="controls-grid">
               <div className="field">
                 <label htmlFor="gif-max-width" className="field__label">
-                  GIF 尺寸上限
+                  GIF 最大寬度
                 </label>
                 <select
                   id="gif-max-width"
@@ -659,8 +679,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 </select>
                 <span className="field__hint">
                   {meta
-                    ? `預計擷取 ${estimatedGifFrames} 張影格（上限 ${MAX_GIF_FRAMES} 張）`
-                    : `最多 ${MAX_GIF_FRAMES} 張影格，建議裁切 15 秒以內的片段`}
+                    ? `預計 ${estimatedGifFrames} 張影格，最多 ${MAX_GIF_FRAMES} 張`
+                    : `最多 ${MAX_GIF_FRAMES} 張影格，建議剪成 15 秒以內`}
                 </span>
               </div>
             </div>
@@ -686,7 +706,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
                 <div className="field">
                   <label htmlFor="gif-speed" className="field__label">
-                    動圖速度
+                    播放速度
                   </label>
                   <select
                     id="gif-speed"
@@ -710,7 +730,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           <div className="controls-grid">
             <div className="field">
               <label htmlFor="snapshot-format" className="field__label">
-                畫面輸出格式
+                輸出格式
               </label>
               <select
                 id="snapshot-format"
@@ -718,9 +738,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 value={snapshotFormat}
                 onChange={(e) => setSnapshotFormat(e.target.value as SnapshotFormat)}
               >
-                <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（高畫質小體積）</option>
-                <option value="image/png">PNG（無損畫質）</option>
-                <option value="image/jpeg">JPEG（通用相容）</option>
+                <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（檔案小）</option>
+                <option value="image/png">PNG（無損）</option>
+                <option value="image/jpeg">JPEG（相容性最高）</option>
               </select>
               {unsupported.includes('image/webp') && <span className="field__hint">這個瀏覽器無法輸出 WebP</span>}
             </div>
@@ -731,12 +751,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       {problem && (
         <div className="alert alert--error" role="alert">
           {problem.message}
-        </div>
-      )}
-
-      {error && (
-        <div className="alert alert--error" role="alert">
-          {error}
         </div>
       )}
 
@@ -884,109 +898,18 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
-          <div className="video-bar">
-            <div className="queue__stats" aria-live="polite">
-              <strong>{file.name}</strong>
-              <span className="muted">
-                {formatBytes(file.size)}
-                {meta && meta.width > 0 ? ` · ${meta.width}×${meta.height}` : ''}
-                {meta ? ` · ${formatDuration(meta.duration)}` : ''}
-              </span>
-            </div>
-
-            <div className="queue__actions">
-              {(mode === 'transcode' || mode === 'edit') && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    disabled={busy || noPicture || !meta}
-                    onClick={handleTranscode}
-                  >
-                    {busy
-                      ? `處理中 ${progress}%…`
-                      : compressionMode === 'percent'
-                        ? `開始壓縮至 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
-                        : mode === 'edit' ? `開始輸出（${currentSpec.shortLabel}）` : `開始轉為 ${currentSpec.shortLabel}`}
-                  </button>
-                  {busy && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => abortRef.current?.()}
-                    >
-                      中止
-                    </button>
-                  )}
-                </>
-              )}
-
-              {mode === 'to-gif' && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    disabled={busy || noPicture || !meta}
-                    onClick={handleToGif}
-                  >
-                    {busy ? `產生 GIF 中 ${progress}%…` : '開始轉為 GIF 動圖'}
-                  </button>
-                  {busy && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => abortRef.current?.()}
-                    >
-                      中止
-                    </button>
-                  )}
-                </>
-              )}
-
-              {mode === 'extract-wav' && (
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={busy || !wasmReady}
-                  onClick={() => void handleExtractWav()}
-                >
-                  {busy ? `處理中 ${progress}%…` : '取出音訊（WAV）'}
-                </button>
-              )}
-
-              {mode === 'snapshot' && (
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={busy || noPicture}
-                  onClick={handleSnapshot}
-                >
-                  擷取目前畫面
-                </button>
-              )}
-            </div>
-          </div>
-
-          {busy && (
-            <div className="progress-track" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-              <div className="progress-track__fill" style={{ width: `${progress}%` }} />
-            </div>
-          )}
-
           {result && (
             <div className="video-result" aria-live="polite">
               <div className="video-result__info">
-                <strong>處理完成：{result.fileName}</strong>
+                <strong>{result.fileName}</strong>
                 <span className="muted">
-                  {file ? `原始 ${formatBytes(file.size)} → ` : ''}
-                  輸出 {formatBytes(result.byteLength)}
+                  {result.mimeType.startsWith('video/') && file ? `${formatBytes(file.size)} → ` : ''}
+                  {formatBytes(result.byteLength)}
                   {savings && result.mimeType.startsWith('video/') ? `（${savings.label}）` : ''}
-                  {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth}×${result.outputHeight}` : ''}
+                  {result.outputWidth && result.outputHeight ? ` · ${result.outputWidth} × ${result.outputHeight}` : ''}
                 </span>
-                {mode === 'transcode' && compressionMode !== 'source' && savings && result.mimeType.startsWith('video/') && !savings.reduced && (
-                  <span className="muted">
-                    提示：輸出檔比原檔大，建議調低目標比例（%）、降低解析度或改選 WebM（VP9/AV1）。
-                  </span>
+                {mode === 'transcode' && compressionMode !== 'source' && savings?.larger && result.mimeType.startsWith('video/') && (
+                  <span className="muted">比原檔大：可以調低目標比例、降低解析度，或改選 WebM · VP9。</span>
                 )}
               </div>
 
@@ -1003,12 +926,24 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   className="video-result__thumb"
                 />
               )}
-              <a href={result.url} download={result.fileName} className="btn btn--primary">
-                下載檔案
-              </a>
             </div>
           )}
         </section>
+      )}
+
+      {file && (
+        <ActionBar error={error} progress={busy ? progress : null} status={
+          <>
+            <strong>{busy ? `處理中 ${progress}%` : outdated ? '設定已改，下載的是先前的結果' : result ? '完成' : file.name}</strong>
+            <span className="muted">{busy ? file.name : result ? resultSummary : fileSummary}</span>
+          </>
+        }>
+          <button type="button" className={`btn ${result && !outdated ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || action.blocked} onClick={action.start}>
+            {busy ? '處理中…' : action.label}
+          </button>
+          {busy && mode !== 'extract-wav' && <button type="button" className="btn btn--secondary" onClick={() => abortRef.current?.()}>取消</button>}
+          {result && <a href={result.url} download={result.fileName} className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}>下載 {resultFormat}</a>}
+        </ActionBar>
       )}
     </>
   );

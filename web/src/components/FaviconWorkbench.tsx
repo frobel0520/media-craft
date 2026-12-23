@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { errorMessage } from '../lib/error-message';
 import { DEFAULT_FAVICON_OPTIONS, buildHtmlSnippet, normalizePath, type FaviconOptions } from '../lib/favicon-kit';
 import { formatBytes } from '../lib/format';
 import { isSvgFile, rasterizeSvg } from '../lib/rasterize-svg';
 import type { FaviconBundle } from '../types';
+import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
@@ -78,7 +80,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
     } catch (failure) {
       if (generation.current === current) {
         setBundle(null);
-        setError(failure instanceof Error ? failure.message : '無法產生圖示組');
+        setError(errorMessage(failure, '無法產生圖示組'));
       }
     } finally {
       if (generation.current === current) setBusy(false);
@@ -112,7 +114,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
       <section className="hero">
         <h1 className="hero__title">網站圖示 Favicon</h1>
         <p className="hero__desc">
-          用一張圖片產生網站需要的整組圖示、設定檔與 HTML，可以先看各平台的顯示效果。原圖等比例置中，網頁圖示保留透明。
+          用一張圖片產生網站需要的整組圖示、設定檔與 HTML，並預覽在各平台的樣子。檔案不會離開你的裝置。
         </p>
       </section>
       <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,image/svg+xml,.ico,.avif,.svg"
@@ -123,8 +125,6 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
           setBundle(null);
           void build(file, options);
         }} />
-      {(busy || !wasmReady) && <p role="status">{busy ? '正在產生圖示…' : '正在載入工具…'}</p>}
-      {error && <p className="alert alert--error" role="alert">{error}</p>}
       <section className="panel" aria-label="圖示設定" aria-busy={busy}>
         <div className="controls-grid">
           <div className="field">
@@ -189,10 +189,6 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
                 onDownload: () => download(bundle.manifest, 'application/manifest+json', 'site.webmanifest'),
               },
             ]} />
-            <button className="btn btn--primary" type="button" disabled={busy}
-              onClick={() => download(bundle.zip, 'application/zip', 'favicon-pwa.zip')}>
-              下載全部（ZIP）
-            </button>
           </section>
           <section className="panel" aria-label="HTML 片段">
             <h2>貼到網頁的 HTML</h2>
@@ -205,6 +201,14 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
             </p>
           </section>
         </>
+      )}
+      {(source || !wasmReady) && (
+        <ActionBar error={error} status={busy ? '正在產生圖示…' : !wasmReady ? '正在載入工具…' : bundle ? `已產生 ${bundle.files.length + 1} 個檔案` : ''}>
+          {bundle && (
+            <button className="btn btn--primary" type="button" disabled={busy}
+              onClick={() => download(bundle.zip, 'application/zip', 'favicon-pwa.zip')}>下載全部（ZIP）</button>
+          )}
+        </ActionBar>
       )}
     </>
   );

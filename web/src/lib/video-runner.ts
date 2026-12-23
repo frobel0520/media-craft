@@ -83,7 +83,7 @@ export interface SnapshotRequest {
 
 function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
   return new Promise((resolve, reject) => {
-    const fail = () => reject(new Error('這個瀏覽器無法解碼這部影片的畫面'));
+    const fail = () => reject(new Error('這個瀏覽器無法播放這部影片的畫面'));
     // 聲音能播、影像解不開時不會觸發錯誤，只會沒有尺寸；繼續做下去會得到全黑的影片。
     video.onloadedmetadata = () => (video.videoWidth > 0 ? resolve() : fail());
     video.onerror = fail;
@@ -104,7 +104,7 @@ function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
     const onError = () => {
       video.removeEventListener('seeked', onSeeked);
       video.removeEventListener('error', onError);
-      reject(new Error('影片跳轉時間軸失敗'));
+      reject(new Error('無法讀取這部影片的部分畫面，檔案可能損壞'));
     };
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('error', onError);
@@ -156,7 +156,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
   const spec = getVideoFormatSpec(req.formatId);
   const mime = pickVideoFormatMime(req.formatId);
   if (!mime) {
-    throw new Error(`目前瀏覽器不支援本地 ${spec.shortLabel} 編碼，請改選其他輸出格式`);
+    throw new Error(`這個瀏覽器無法輸出 ${spec.shortLabel}，請改選其他輸出格式`);
   }
 
   const startTime = performance.now();
@@ -214,7 +214,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     canvas.width = targetW;
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+    if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
     const stream = canvas.captureStream(req.fps || 60);
     if (req.keepAudio) {
@@ -249,9 +249,9 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     };
 
     const donePromise = new Promise<Blob>((resolve, reject) => {
-      if (!recorder) return reject(new Error('MediaRecorder 初始化失敗'));
+      if (!recorder) return reject(new Error('瀏覽器無法開始錄製，請改選其他輸出格式'));
       recorder.onstop = () => resolve(new Blob(chunks, { type: spec.blobMime }));
-      recorder.onerror = () => reject(new Error('影片轉檔過程中發生編碼錯誤'));
+      recorder.onerror = () => reject(new Error('轉檔中斷，請重試或改選其他輸出格式'));
     });
 
     const stopRecording = () => {
@@ -357,7 +357,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+    if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
     const outputDuration = Math.max(0.2, trim.clipDurationSec / req.speed);
     const desiredFrames = Math.max(1, Math.round(outputDuration * req.fps));
@@ -427,7 +427,7 @@ export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunRes
       trim.endSec,
     );
     if (pcm.length === 0) {
-      throw new Error('選取的時間區間沒有可取出的音訊');
+      throw new Error('選取的這段沒有聲音');
     }
 
     req.onProgress(80);
@@ -460,13 +460,13 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('無法建立 Canvas 2D 繪圖環境');
+  if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
   drawTransformedFrame(ctx, req.videoEl, width, height, req.rotation, req.flipH, req.flipV);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('擷取畫面失敗'))),
+      (b) => (b ? resolve(b) : reject(new Error('無法擷取畫面，請重試'))),
       req.format,
       req.format === 'image/png' ? undefined : 0.92,
     );

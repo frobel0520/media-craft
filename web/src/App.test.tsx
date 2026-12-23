@@ -74,32 +74,31 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
 
   fireEvent.change(filePicker, { target: { files } });
   await screen.findByText(/檔案不會上傳/);
-  fireEvent.click(screen.getByRole('button', { name: /全部處理/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^開始處理/ }));
 
   if (failure === 'send') {
-    await screen.findByText(/已完成 1 張/);
+    await screen.findByText('已完成 1 張，1 張失敗');
     await screen.findByText('無法讀取或送出圖片，請重試');
     expect(dispatched).toEqual(['first.png', 'second.png']);
   } else {
-    const cancel = await screen.findByRole('button', { name: '中止' });
+    const cancel = await screen.findByRole('button', { name: '取消' });
     fireEvent.click(cancel);
     expect(releaseFailure).toBeTypeOf('function');
     releaseFailure!();
-    await screen.findByRole('button', { name: /全部處理/ });
+    await screen.findByRole('button', { name: /^開始處理/ });
     const message = failure === 'read' ? '無法讀取或送出圖片，請重試' : 'test worker failure';
     await screen.findByText(message);
     expect(dispatched).not.toContain('second.png');
   }
 
-  fireEvent.click(screen.getByRole('button', { name: /全部處理/ }));
+  fireEvent.click(screen.getByRole('button', { name: failure === 'send' ? '重試（1 張）' : '開始處理（2 張）' }));
   await screen.findByText(/已完成 2 張/);
   // 已完成的圖片不必重做；改了設定才需要。
-  const allDone = screen.getByRole<HTMLButtonElement>('button', { name: '已全部處理' });
-  expect(allDone.disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: /^開始處理/ })).toBeNull();
   expect(dispatched.slice(-2).sort()).toEqual(['first.png', 'second.png']);
   if (failure === 'send') expect(dispatched).toHaveLength(3); // 只補做失敗的那張。
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/jpeg' } });
-  expect(screen.getByRole('button', { name: '全部處理（2）' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '開始處理（2 張）' })).toBeTruthy();
   expect(screen.getAllByRole('button', { name: '重新處理' })).toHaveLength(2);
   expect(screen.getAllByText('設定已改，下載的是先前的結果')).toHaveLength(2);
   // 標示的是實際產生的格式，不是目前選的格式。
@@ -167,7 +166,7 @@ it.each([
   expect((await screen.findByRole('alert')).textContent).toBe(message);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '更換 GIF' }).disabled).toBe(false);
   fireEvent.change(picker, { target: { files: [file] } });
-  await screen.findByRole('button', { name: '下載壓縮後的 GIF' });
+  await screen.findByRole('button', { name: '下載 GIF' });
   expect(screen.queryByRole('alert')).toBeNull();
   expect(attempts).toBe(2);
 });
@@ -244,7 +243,7 @@ it('keeps the chosen files and settings when switching to another tool and back'
   fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
   const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' });
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
-  fireEvent.change(screen.getByLabelText('第 1 份的頁碼'), { target: { value: '1-3' } });
+  fireEvent.change(screen.getByLabelText('第 1 份要保留的頁碼'), { target: { value: '1-3' } });
   expect(document.title).toBe('PDF 工具 · media-craft');
 
   fireEvent.click(screen.getByRole('button', { name: '圖片浮水印' }));
@@ -254,7 +253,7 @@ it('keeps the chosen files and settings when switching to another tool and back'
   expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP。');
 
   fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
-  expect(screen.getByLabelText<HTMLInputElement>('第 1 份的頁碼').value).toBe('1-3');
+  expect(screen.getByLabelText<HTMLInputElement>('第 1 份要保留的頁碼').value).toBe('1-3');
   expect(screen.getByText('已加入 1 份 PDF')).toBeTruthy();
 });
 

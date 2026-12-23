@@ -9,7 +9,7 @@ export const RETOUCH_MAX_BYTES = 20 * 1024 * 1024;
 let engine: Promise<MediaWasmEngine> | undefined;
 
 export async function decodeRetouchImage(file: File) {
-  if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選擇 20 MB 以內的圖片');
+  if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選取 20 MB 以內的圖片');
   engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
     engine = undefined;
     throw error;
@@ -17,7 +17,7 @@ export async function decodeRetouchImage(file: File) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { format, width, height } = (await engine).inspectImage(bytes);
   if (!width || !height || (format !== 'jpeg' && format !== 'png' && format !== 'webp')) {
-    throw new Error('請選擇有效的 JPEG、PNG 或 WebP');
+    throw new Error('無法讀取這張圖片，請確認是 JPEG、PNG 或 WebP');
   }
   if (width * height > 24_000_000 || Math.max(width, height) > 8192) {
     throw new Error('原圖最多 2,400 萬像素，任一邊不得超過 8,192 px');

@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/error-message';
 import { arrangePdf, composePdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
 import type { PdfRequest, PdfResponse } from '../lib/pdf-limits';
@@ -14,7 +15,7 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest>) => {
   } catch (error) {
     const response: PdfResponse = {
       ok: false,
-      error: error instanceof Error ? error.message : '無法匯出 PDF',
+      error: errorMessage(error, '無法產生 PDF，請重試'),
     };
     self.postMessage(response);
   }

@@ -1,4 +1,5 @@
 import { decodeImage } from './decode-image';
+import { errorMessage } from './error-message';
 import type { GifInfo } from './gif-target';
 import type { MediaWasmEngine } from './wasm-client';
 
@@ -76,7 +77,7 @@ export async function buildGif(
       engine.addGifFrame(new Uint8Array(pixels.buffer), delay);
       durationMs += delay * 10;
     } catch (failure) {
-      throw new Error(`${file.name}：${failure instanceof Error ? failure.message : '無法讀取圖片'}`);
+      throw new Error(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
     }
     onFrame(index + 1);
   }

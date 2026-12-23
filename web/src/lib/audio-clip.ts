@@ -30,7 +30,7 @@ export function createAudioClip(
   const start = startText.trim() ? Number(startText) : Number.NaN;
   const end = endText.trim() ? Number(endText) : Number.NaN;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > source.duration || start >= end) {
-    throw new Error('請輸入有效的開始及結束秒數');
+    throw new Error('請確認開始與結束秒數，結束要比開始晚');
   }
 
   const first = Math.round(start * source.sampleRate);
@@ -38,7 +38,7 @@ export function createAudioClip(
   const frames = last - first;
   const channels = source.numberOfChannels;
   if (frames < 1) throw new Error('選取的區間太短');
-  if (channels < 1 || channels > 8) throw new Error('僅支援 1 至 8 聲道音訊');
+  if (channels < 1 || channels > 8) throw new Error('最多支援 8 聲道的音訊');
 
   const fadeIn = Math.round(effects.fadeInSeconds * source.sampleRate);
   const fadeOut = Math.round(effects.fadeOutSeconds * source.sampleRate);

@@ -62,9 +62,9 @@ it('joins repeated screenshots and passes the cut to the renderer', async () => 
   expect(screen.getByText('整張 200 × 700')).toBeTruthy();
   await create();
   expect(renders[0].trims).toEqual([{ top: 0, bottom: 60 }, { top: 40, bottom: 0 }]);
-  expect(screen.getByRole('link', { name: '下載圖片' }).getAttribute('download')).toBe('s1-joined.jpg');
+  expect(screen.getByRole('link', { name: '下載 JPEG' }).getAttribute('download')).toBe('s1-joined.jpg');
   fireEvent.click(screen.getByLabelText('自動接合截圖重複的部分'));
-  expect(screen.queryByRole('link', { name: '下載圖片' })).toBeNull();
+  expect(screen.queryByRole('link', { name: '下載 JPEG' })).toBeNull();
   expect(screen.getByText('整張 200 × 800')).toBeTruthy();
 });
 
