@@ -19,7 +19,7 @@ const COLUMNS: Record<number, string> = { 3: 'mode-switch--three', 4: 'mode-swit
 
 interface ModeSwitchProps<T extends string> {
   label: string;
-  modes: ReadonlyArray<{ id: T; title: string; desc: string }>;
+  modes: ReadonlyArray<{ id: T; title: string; desc: string; disabled?: boolean }>;
   value: T;
   disabled?: boolean;
   onChange: (mode: T) => void;
@@ -29,8 +29,8 @@ interface ModeSwitchProps<T extends string> {
 export function ModeSwitch<T extends string>({ label, modes, value, disabled = false, onChange }: ModeSwitchProps<T>) {
   return (
     <div className={`mode-switch ${COLUMNS[modes.length] ?? ''}`} role="radiogroup" aria-label={label} onKeyDown={moveRadio}>
-      {modes.map(({ id, title, desc }) => (
-        <button key={id} type="button" role="radio" aria-checked={value === id} tabIndex={value === id ? 0 : -1} disabled={disabled}
+      {modes.map(({ id, title, desc, disabled: unavailable }) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id} tabIndex={value === id ? 0 : -1} disabled={disabled || unavailable}
           className={`mode-card ${value === id ? 'mode-card--active' : ''}`} onClick={() => onChange(id)}>
           <strong>{title}</strong>
           <span>{desc}</span>
