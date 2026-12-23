@@ -48,6 +48,7 @@ import type {
 const GIF_WORKER_TIMEOUT_MS = 30_000;
 const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
+const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const IMAGE_ACCEPT =
@@ -724,6 +725,7 @@ export function App() {
     pdf: <PdfWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     cutout: <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>,
     retouch: <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>,
+    redact: <Suspense fallback={<p role="status">正在載入圖片打碼…</p>}><RedactWorkbench /></Suspense>,
   };
 
   const imageWorkbench = (

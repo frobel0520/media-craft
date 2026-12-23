@@ -42,6 +42,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 透明背景 移除背景 刪除背景 去除背景 白底 摳圖 商品照 background remove cutout' },
   { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能推移變形', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
+  { title: '圖片打碼', desc: '遮住臉、車牌、地址與號碼', tool: 'redact', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 截圖 馬賽克 遮住 遮蓋 遮臉 隱藏 個資 人臉 塗黑 色塊 模糊 霧化 姓名 電話 mosaic blur censor redact pixelate' },
   { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
   { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,

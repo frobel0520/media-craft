@@ -1398,7 +1398,10 @@ input[type='range']::-moz-range-thumb {
   outline: 2px solid #ffffff;
   outline-offset: -1px;
   box-shadow: 0 0 0 2px rgba(10, 12, 16, 0.55);
-  /* 三分線，方便對齊主體。 */
+}
+
+/* 三分線，方便對齊主體。 */
+.crop-box--thirds {
   background:
     linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(66.66% + 0.5px), transparent 0),
     linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(33.33% + 0.5px), transparent 0 calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) 0 calc(66.66% + 0.5px), transparent 0);
@@ -2416,6 +2419,44 @@ input[type='range']::-moz-range-thumb {
 }
 
 .retouch-mask { opacity: 0.55; }
+
+/* 控制點有一半在圖片外，留空間才不會被切掉。 */
+.redact-viewport {
+  padding: 12px;
+  max-block-size: calc(var(--retouch-height) + 26px);
+  background: var(--surface-subtle);
+}
+
+.redact-box {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  outline: 1px dashed #ffffff;
+  box-shadow: 0 0 0 1px rgba(10, 12, 16, 0.7);
+}
+
+.redact-box--on {
+  outline: 2px solid #ffffff;
+  box-shadow: 0 0 0 3px #1a73e8;
+}
+
+.redact-box:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+.field-grid.redact-size {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+/* 控制點的觸控範圍往外放，框很小時中間仍然按得到、可以移動。 */
+.redact-box .crop-handle[data-x='-1'] { margin-left: -36px; justify-content: end; }
+.redact-box .crop-handle[data-x='1'] { margin-left: -8px; justify-content: start; }
+.redact-box .crop-handle[data-y='-1'] { margin-top: -36px; align-content: end; }
+.redact-box .crop-handle[data-y='1'] { margin-top: -8px; align-content: start; }
+
+/* 塗抹與移動畫面時，方框不擋住操作。 */
+.redact-stage--through .redact-box { pointer-events: none; }
 
 .retouch-cursor,
 .retouch-source {
