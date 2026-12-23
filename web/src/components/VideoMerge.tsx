@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
-import { detectFastFormats, formatDuration, formatTimestamp, getVideoFormatSpec, VIDEO_INPUT_ACCEPT, type VideoOutputFormatId } from '../lib/video-compress';
+import { detectFastFormats, formatDuration, formatTimestamp, VIDEO_INPUT_ACCEPT, type VideoOutputFormatId } from '../lib/video-compress';
 import {
   clipSeconds, describeMergeProblem, MERGE_FORMATS, MERGE_MAX_FILES, MERGE_MAX_OUTPUT_BYTES, MERGE_QUALITIES, MERGE_SIZES, planMerge,
   type ClipTrim, type MergeQuality, type MergeSize,
 } from '../lib/video-merge-plan';
+import { describeCopyProblem, type CopySpec } from '../lib/video-copy-plan';
 import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { ModeSwitch } from './ModeSwitch';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 import { TrimDialog } from './TrimDialog';
 
-type Entry = { id: number; file: File; info: VideoInfo; trim: ClipTrim | null };
-type Options = { size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean };
+type Entry = { id: number; file: File; info: VideoInfo; trim: ClipTrim | null; copy: CopySpec | null };
+type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean };
+
+const MODES = [
+  { id: 'copy', title: '直接接合', desc: '畫質不變，也快很多' },
+  { id: 'encode', title: '重新壓縮', desc: '可以改尺寸、畫質與格式' },
+] as const;
 
 const toClips = (entries: readonly Entry[]) => entries.map(({ file, info, trim }) => ({ bytes: file.size, info, trim }));
 /** 剪的範圍改了，縮圖也要換。 */
@@ -23,7 +30,7 @@ const thumbnailKey = ({ id, trim }: Entry) => (trim ? `${id}:${trim.startSec}-${
 /** 把多部影片依序接成一部。 */
 export function VideoMerge() {
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [options, setOptions] = useState<Options>({ size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true });
+  const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true });
   /** 還在偵測時是 null。 */
   const [formats, setFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
@@ -60,7 +67,11 @@ export function VideoMerge() {
 
   const unsupported = formats !== null && !MERGE_FORMATS.some(({ id }) => formats.has(id));
   const plan = planMerge(toClips(entries), options.size, options.quality, options.keepAudio);
-  const tooLarge = plan.estimatedBytes > MERGE_MAX_OUTPUT_BYTES;
+  const copyProblem = describeCopyProblem(entries, options.keepAudio);
+  /** 規格相同時預設直接接合。 */
+  const copying = options.prefersCopy && !copyProblem;
+  const outputBytes = copying ? entries.reduce((sum, { file }) => sum + file.size, 0) : plan.estimatedBytes;
+  const tooLarge = outputBytes > MERGE_MAX_OUTPUT_BYTES;
   const firstSize = planMerge(toClips(entries.slice(0, 1)), 'first', 'high', false);
 
   function outdate(note = '') {
@@ -100,7 +111,11 @@ export function VideoMerge() {
       if (run.current !== current) return;
       const problem = describeMergeProblem(info);
       if (problem || !info) problems.push(`${file.name}：${problem}`);
-      else added.push({ id: ++nextId.current, file, info, trim: null });
+      else {
+        const copy = await import('../lib/video-copy').then(({ readCopySpec }) => readCopySpec(file)).catch(() => null);
+        if (run.current !== current) return;
+        added.push({ id: ++nextId.current, file, info, trim: null, copy });
+      }
     }
     setReading(null);
     if (added.length > 0) replaceEntries([...entries, ...added]);
@@ -131,23 +146,28 @@ export function VideoMerge() {
     outdate();
     setProgress(0);
     try {
-      const { mergeVideos } = await import('../lib/video-merge');
+      const [{ mergeVideos }, { joinVideos }] = await Promise.all([import('../lib/video-merge'), import('../lib/video-copy')]);
       if (run.current !== current) return;
-      const merged = await mergeVideos({
-        clips: entries.map(({ file, trim }) => ({ file, trim })),
-        formatId: options.formatId,
-        width: plan.width,
-        height: plan.height,
-        fit: options.fit,
-        videoBitsPerSecond: plan.videoBitsPerSecond,
-        audioBitsPerSecond: plan.audioBitsPerSecond,
-        onProgress: (percent) => { if (run.current === current) setProgress(percent); },
-        registerAbort: (stop) => { abort.current = stop; },
-      });
+      const control = {
+        onProgress: (percent: number) => { if (run.current === current) setProgress(percent); },
+        registerAbort: (stop: () => void) => { abort.current = stop; },
+      };
+      const merged = await (copying
+        ? joinVideos({ files: entries.map(({ file }) => file), extension: entries[0]!.copy!.extension, keepAudio: options.keepAudio, ...control })
+        : mergeVideos({
+          clips: entries.map(({ file, trim }) => ({ file, trim })),
+          formatId: options.formatId,
+          width: plan.width,
+          height: plan.height,
+          fit: options.fit,
+          videoBitsPerSecond: plan.videoBitsPerSecond,
+          audioBitsPerSecond: plan.audioBitsPerSecond,
+          ...control,
+        }));
       if (run.current === current) setResult(merged);
       else if (merged) URL.revokeObjectURL(merged.url);
     } catch (failure) {
-      if (run.current === current) setError(errorMessage(failure, '無法合併影片，請重試，或改選較小的尺寸或其他格式'));
+      if (run.current === current) setError(errorMessage(failure, copying ? '無法直接接合，請改選「重新壓縮」' : '無法合併影片，請重試，或改選較小的尺寸或其他格式'));
     } finally {
       if (run.current === current) {
         abort.current = null;
@@ -168,12 +188,12 @@ export function VideoMerge() {
   const trimmingEntry = entries.find(({ id }) => id === trimming);
   const summary = `${entries.length} 部影片，共 ${formatDuration(plan.durationSec)}`;
   const shownError = error
-    || (tooLarge ? `預估 ${formatBytes(plan.estimatedBytes)}，超過 ${formatBytes(MERGE_MAX_OUTPUT_BYTES)} 的上限。請降低畫質、選較小的尺寸，或移除幾部影片。` : '');
+    || (tooLarge ? `預估 ${formatBytes(outputBytes)}，超過 ${formatBytes(MERGE_MAX_OUTPUT_BYTES)} 的上限。請${copying ? '改選「重新壓縮」' : '降低畫質、選較小的尺寸'}，或移除幾部影片。` : '');
   return (
     <>
       <section className="hero">
         <h1 className="hero__title">合併影片</h1>
-        <p className="hero__desc">把多部影片依序接成一部。可以調整順序、剪掉每部的頭尾，尺寸或格式不同也能合併。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">把多部影片依序接成一部。可以調整順序、剪掉每部的頭尾，尺寸或格式不同也能合併；規格相同時直接接合，畫質不變。檔案不會離開你的裝置。</p>
       </section>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法合併影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
@@ -181,7 +201,15 @@ export function VideoMerge() {
         current={entries.length ? `已加入 ${entries.length} 部影片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="合併設定" aria-busy={busy} hidden={!entries.length}>
         {entries.length > 0 && <>
-          <fieldset className="field-grid" disabled={busy}>
+          <ModeSwitch label="合併方式" value={copying ? 'copy' : 'encode'} disabled={busy}
+            modes={MODES.map((mode) => ({ ...mode, disabled: mode.id === 'copy' && copyProblem !== null }))}
+            onChange={(mode) => change({ prefersCopy: mode === 'copy' })} />
+          {(copying || copyProblem) && (
+            <p className="muted">
+              {copyProblem ?? `輸出 ${entries[0]!.info.width} × ${entries[0]!.info.height} 的 ${entries[0]!.copy!.extension === 'mp4' ? 'MP4' : 'WebM'}，約 ${formatBytes(outputBytes)}`}
+            </p>
+          )}
+          {!copying && <fieldset className="field-grid" disabled={busy}>
             <label className="field">
               <span className="field__label">輸出尺寸</span>
               <select className="field__input" value={options.size} onChange={(event) => change({ size: event.currentTarget.value as MergeSize })}>
@@ -210,7 +238,7 @@ export function VideoMerge() {
                 {MERGE_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
               </select>
             </label>
-          </fieldset>
+          </fieldset>}
           <label className="checkbox-row">
             <input type="checkbox" checked={options.keepAudio} disabled={busy} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />
             保留聲音
@@ -257,7 +285,7 @@ export function VideoMerge() {
               disabled={busy || entries.length < 2 || formats === null || unsupported || tooLarge} onClick={() => void merge()}>合併影片</button>
           )}
           {busy && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={result.fileName}>下載 {getVideoFormatSpec(options.formatId).extension === 'mp4' ? 'MP4' : 'WebM'}</a>}
+          {result && <a className="btn btn--primary" href={result.url} download={result.fileName}>下載 {result.mimeType === 'video/mp4' ? 'MP4' : 'WebM'}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error merge-errors">{error}</p>}
       {trimmingEntry && (

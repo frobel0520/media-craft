@@ -58,7 +58,7 @@ export const FEATURES: readonly Feature[] = [
   { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'edit', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 merge join combine concat' },
+    keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
   { title: '擷取影片畫面', desc: '把某一格存成圖片', tool: 'video', mode: 'snapshot', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,

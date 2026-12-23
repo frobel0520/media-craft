@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { MergeRequest } from '../lib/video-merge';
 import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { VideoMerge } from './VideoMerge';
 
-const { detectFastFormats, inspectVideo, mergeVideos, revoke } = vi.hoisted(() => ({
-  detectFastFormats: vi.fn(), inspectVideo: vi.fn(), mergeVideos: vi.fn(), revoke: vi.fn(),
+const { detectFastFormats, inspectVideo, mergeVideos, readCopySpec, joinVideos, revoke } = vi.hoisted(() => ({
+  detectFastFormats: vi.fn(), inspectVideo: vi.fn(), mergeVideos: vi.fn(), readCopySpec: vi.fn(), joinVideos: vi.fn(), revoke: vi.fn(),
 }));
 vi.mock('../lib/video-compress', async (original) => ({ ...(await original<object>()), detectFastFormats }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+vi.mock('../lib/video-copy', () => ({ readCopySpec, joinVideos }));
 vi.mock('../lib/video-merge', () => ({ mergeVideos, videoThumbnail: vi.fn(), drawFilmstrip: vi.fn() }));
 
 const info: VideoInfo = { codec: 'avc', decodable: true, hasAudio: true, audioDecodable: true, width: 1280, height: 720, durationSec: 60 };
@@ -19,10 +20,12 @@ const merged: VideoRunResult = {
 };
 
 beforeEach(() => {
-  for (const mock of [detectFastFormats, inspectVideo, mergeVideos, revoke]) mock.mockReset();
+  for (const mock of [detectFastFormats, inspectVideo, mergeVideos, readCopySpec, joinVideos, revoke]) mock.mockReset();
   detectFastFormats.mockResolvedValue(new Set(['mp4-h264', 'webm-vp9']));
   inspectVideo.mockImplementation(async (file: File) => (file.name.startsWith('bad') ? null : info));
   mergeVideos.mockResolvedValue(merged);
+  readCopySpec.mockResolvedValue(null);
+  joinVideos.mockResolvedValue(merged);
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:any', revokeObjectURL: revoke }));
 });
@@ -70,9 +73,61 @@ it('drops the finished video when a setting changes, and passes the new settings
   fireEvent.change(screen.getByLabelText('比例不同的影片'), { target: { value: 'cover' } });
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'webm-vp9' } });
   fireEvent.click(screen.getByLabelText('保留聲音'));
+  mergeVideos.mockResolvedValue({ ...merged, mimeType: 'video/webm' });
   fireEvent.click(button('合併影片'));
   await screen.findByRole('link', { name: '下載 WebM' });
   expect(request()).toMatchObject({ width: 1080, height: 1920, fit: 'cover', formatId: 'webm-vp9', audioBitsPerSecond: 0 });
+});
+
+describe('joining without compressing again', () => {
+  const mode = (name: RegExp) => screen.getByRole<HTMLButtonElement>('radio', { name });
+  beforeEach(() => {
+    readCopySpec.mockImplementation(async (file: File) => ({ extension: 'webm', video: file.name.startsWith('other') ? 'B' : 'A', audio: 'S' }));
+    joinVideos.mockResolvedValue({ ...merged, mimeType: 'video/webm', fileName: 'a-merged.webm' });
+  });
+
+  it('is the default when every video matches, and hides the settings that would not apply', async () => {
+    await open('a.webm', 'b.webm');
+    expect(mode(/直接接合/).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByLabelText('輸出尺寸')).toBeNull();
+    expect(screen.getByText('輸出 1280 × 720 的 WebM，約 200 B')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('保留聲音'));
+    fireEvent.click(button('合併影片'));
+    await screen.findByRole('link', { name: '下載 WebM' });
+    expect(mergeVideos).not.toHaveBeenCalled();
+    expect(joinVideos.mock.lastCall![0]).toMatchObject({ extension: 'webm', keepAudio: false });
+    expect(joinVideos.mock.lastCall![0].files.map(({ name }: File) => name)).toEqual(['a.webm', 'b.webm']);
+  });
+
+  it('lets the user compress anyway', async () => {
+    await open('a.webm', 'b.webm');
+    fireEvent.click(mode(/重新壓縮/));
+    fireEvent.change(screen.getByLabelText('輸出尺寸'), { target: { value: '720p' } });
+    fireEvent.click(button('合併影片'));
+    await screen.findByRole('link', { name: '下載 MP4' });
+    expect(joinVideos).not.toHaveBeenCalled();
+  });
+
+  it('falls back with the reason while one video differs or is trimmed, then comes back', async () => {
+    await open('a.webm', 'other.webm');
+    expect(mode(/直接接合/).disabled).toBe(true);
+    expect(screen.getByText('第 2 部的影像規格和第 1 部不同，要重新壓縮')).toBeTruthy();
+    fireEvent.click(button('移除第 2 部'));
+    await add('b.webm');
+    expect(mode(/直接接合/).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(button('剪第 2 部的頭尾'));
+    fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '3' } });
+    fireEvent.click(button('套用'));
+    expect(screen.getByText('第 2 部剪過頭尾，要重新壓縮')).toBeTruthy();
+    expect(screen.getByLabelText('輸出尺寸')).toBeTruthy();
+  });
+
+  it('points to the other way when joining fails', async () => {
+    joinVideos.mockRejectedValue(new Error('Timestamps cannot be smaller'));
+    await open('a.webm', 'b.webm');
+    fireEvent.click(button('合併影片'));
+    expect((await screen.findByRole('alert')).textContent).toBe('無法直接接合，請改選「重新壓縮」');
+  });
 });
 
 it('merges only the kept part of a trimmed video, and can go back to the whole one', async () => {

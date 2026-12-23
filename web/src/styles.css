@@ -718,8 +718,16 @@ summary:focus-visible {
   transition: background var(--transition), box-shadow var(--transition), border-color var(--transition);
 }
 
-.mode-card:hover:not(.mode-card--active) {
+.mode-card:hover:not(.mode-card--active, :disabled) {
   background: rgba(127, 127, 127, 0.08);
+}
+
+.mode-card:disabled {
+  cursor: not-allowed;
+}
+
+.mode-card:disabled:not(.mode-card--active) strong {
+  color: var(--text-muted);
 }
 
 .mode-card strong {
