@@ -83,6 +83,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '文件 結合 拼接 merge combine' },
   { title: '壓縮 PDF', desc: '縮小掃描檔與圖片多的文件', tool: 'pdf', mode: 'compress', groups: ['PDF'], accept: PDF,
     keywords: '文件 縮小 減少 太大 變小 檔案大小 掃描 寄信 附件 compress reduce size smaller' },
+  { title: '在 PDF 上簽名', desc: '手寫或放上簽名圖，不必列印', tool: 'pdf', mode: 'sign', groups: ['PDF'], accept: PDF,
+    keywords: '文件 簽名 簽署 簽字 簽約 合約 同意書 電子簽名 印章 蓋章 手寫 sign signature esign' },
   { title: '擷取 PDF 頁面', desc: '只留下需要的頁', tool: 'pdf', mode: 'pages', groups: ['PDF'], accept: PDF,
     hint: '擷取 PDF 頁面：加入檔案後，在「頁碼」輸入要留下的頁，例如 1,3-5。',
     keywords: '文件 分割 拆分 拆開 抽頁 頁碼 split extract' },

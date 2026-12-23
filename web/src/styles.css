@@ -1588,6 +1588,10 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.mode-switch--six {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 960px) {
   .mode-switch--four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1600,18 +1604,18 @@ input[type='range']::-moz-range-thumb {
 
 @media (max-width: 640px) {
   /* 模式排成一兩列，只留名稱，設定才不會被推到太下面。 */
-  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five) .mode-card {
+  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five, .mode-switch--six) .mode-card {
     justify-content: center;
     min-height: 48px;
     padding: 8px 12px;
   }
 
-  :is(.mode-switch--three, .mode-switch--five) .mode-card {
+  :is(.mode-switch--three, .mode-switch--five, .mode-switch--six) .mode-card {
     align-items: center;
     padding: 8px 4px;
   }
 
-  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five) .mode-card span {
+  :is(.mode-switch--three, .mode-switch--four, .mode-switch--five, .mode-switch--six) .mode-card span {
     display: none;
   }
 }
@@ -2661,6 +2665,115 @@ input[type='range']::-moz-range-thumb {
   .id-photo__columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* PDF 頁面與蓋在上面的內容 */
+.pdf-sign {
+  display: grid;
+  gap: 10px;
+}
+
+.pdf-sign > * {
+  margin: 0;
+}
+
+.pdf-stage {
+  display: grid;
+  gap: 12px;
+}
+
+.page-turner__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.page-turner__jump .field__input {
+  width: 64px;
+  text-align: center;
+}
+
+.pdf-stage__frame {
+  display: grid;
+  justify-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.pdf-stage__page {
+  position: relative;
+  max-width: min(100%, 720px);
+  line-height: 0;
+  background: #ffffff;
+  box-shadow: 0 1px 6px rgba(10, 12, 16, 0.25);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pdf-stage__page > img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.pdf-stage__empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 240px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.signature-image {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* 沒選取時只留淡淡的框，看得出簽名在文件上的樣子。 */
+.signature-box:not(.redact-box--on) {
+  outline: 1px dashed rgba(26, 115, 232, 0.55);
+  box-shadow: none;
+}
+
+.signature-chip {
+  padding: 4px 10px;
+  background: #ffffff;
+}
+
+.signature-chip img {
+  display: block;
+  max-width: 96px;
+  max-height: 34px;
+}
+
+.signature-pad {
+  display: block;
+  width: 100%;
+  height: min(42vh, 280px);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.signature-tools {
+  margin: 12px 0;
+}
+
+.signature-ink {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  vertical-align: -2px;
 }
 
 /* GIF workbench */

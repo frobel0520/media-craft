@@ -43,6 +43,7 @@ describe('searchFeatures', () => {
     ['證件照', '製作證件照'],
     ['大頭照換白底', '製作證件照'],
     ['護照照片', '製作證件照'],
+    ['合約簽名', '在 PDF 上簽名'],
     ['GPS', '清除照片隱私資訊'],
     ['照片太大', '壓縮圖片'],
     ['移除路人', '移除雜物與修圖'],
@@ -68,7 +69,7 @@ describe('searchFeatures', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上簽名', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
