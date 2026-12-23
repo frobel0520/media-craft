@@ -990,6 +990,11 @@ input[type='range']::-moz-range-thumb {
   font-weight: 500;
 }
 
+.alert--note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
 .alert--error {
   background: var(--danger-soft);
   color: var(--danger);
@@ -1209,6 +1214,45 @@ input[type='range']::-moz-range-thumb {
   user-select: none;
 }
 
+.compare-frame {
+  position: relative;
+}
+
+.compare-stage__content {
+  position: relative;
+  height: 100%;
+}
+
+/* 文件要放大才看得出畫質，所以用滿寬度、上下捲動。 */
+.compare-stage--scroll {
+  aspect-ratio: auto;
+  height: min(60vh, 560px);
+  max-height: none;
+  overflow-y: auto;
+}
+
+.compare-stage--scroll .compare-stage__content {
+  height: auto;
+}
+
+.compare-stage--empty {
+  display: grid;
+  place-items: center;
+  aspect-ratio: auto;
+  height: min(60vh, 560px);
+  max-height: none;
+  color: var(--text-muted);
+}
+
+.page-turner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 .compare-stage__img {
   position: absolute;
   inset: 0;
@@ -1233,9 +1277,17 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
-.compare-pill {
+.compare-pills {
   position: absolute;
-  top: 12px;
+  inset: 12px 12px auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.compare-pill {
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: rgba(15, 17, 21, 0.72);
@@ -1245,12 +1297,9 @@ input[type='range']::-moz-range-thumb {
   backdrop-filter: blur(6px);
 }
 
-.compare-pill--left {
-  left: 12px;
-}
-
-.compare-pill--right {
-  right: 12px;
+/* 窄螢幕放不下時換到下一行，仍然靠右。 */
+.compare-pill:last-child {
+  margin-left: auto;
 }
 
 .compare-slider-row {
@@ -1566,6 +1615,11 @@ input[type='range']::-moz-range-thumb {
 
 .mode-switch + .field-grid {
   margin-top: 16px;
+}
+
+.mode-switch + .field__hint,
+.field__hint + .alert--note {
+  margin-top: 14px;
 }
 
 .mode-switch + .video-compress-box {

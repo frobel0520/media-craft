@@ -3,6 +3,7 @@ export const PDF_MAX_BYTES = 32 * 1024 * 1024;
 export const PDF_MAX_OUTPUT_PAGES = 400;
 /** 轉圖片只讀不改，可以開比較大的檔案。 */
 export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
+export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
 /** 一次輸出的圖片總量，避免打包 ZIP 時記憶體不足。 */
 export const PDF_TO_IMAGE_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 export const PDF_IMAGE_MAX_PIXELS = 16_000_000;
@@ -19,6 +20,13 @@ export type PdfRequest =
   | { type: 'pages'; inputs: PdfInput[] }
   | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
   | { type: 'images'; files: File[]; size: PdfImageSize; wasmUrl: string };
+/** 畫質優先、建議、檔案最小。 */
+export type PdfCompressLevel = 'clear' | 'balanced' | 'small';
+export type PdfCompressRequest = { type: 'compress'; file: File; level: PdfCompressLevel };
+export type PdfCompressResponse =
+  | { ok: true; buffer: ArrayBuffer; pageCount: number; signed: boolean }
+  | { ok: false; error: string }
+  | { ok: null; done: number; total: number };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
   | { ok: false; error: string };

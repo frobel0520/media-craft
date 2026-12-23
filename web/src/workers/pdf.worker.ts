@@ -1,10 +1,17 @@
 import { errorMessage } from '../lib/error-message';
+import { compressPdf } from '../lib/pdf-compress';
 import { arrangePdf, composePdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
-import type { PdfRequest, PdfResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfRequest, PdfResponse } from '../lib/pdf-limits';
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest>) => {
   try {
+    if (data.type === 'compress') {
+      const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
+      const compressed = await compressPdf(data.file, data.level, progress);
+      self.postMessage({ ok: true, ...compressed } satisfies PdfCompressResponse, { transfer: [compressed.buffer] });
+      return;
+    }
     const result = data.type === 'images'
       ? await composeImagePdf(data.files, data.size, data.wasmUrl)
       : data.type === 'arrange'
