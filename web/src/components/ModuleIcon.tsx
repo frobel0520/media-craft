@@ -17,6 +17,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <circle cx="12" cy="12" r="5" />
         </svg>
       );
+    case 'id-photo':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="5" y="3" width="14" height="18" rx="2.5" />
+          <circle cx="12" cy="10" r="3" />
+          <path d="M7.5 21c.4-3 2.2-4.5 4.5-4.5s4.1 1.5 4.5 4.5" />
+        </svg>
+      );
     case 'retouch':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

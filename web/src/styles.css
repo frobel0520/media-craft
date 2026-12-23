@@ -2597,6 +2597,72 @@ input[type='range']::-moz-range-thumb {
   touch-action: none;
 }
 
+.id-photo > .alert,
+.id-photo > .field__hint {
+  margin-top: 12px;
+}
+
+.id-photo__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.id-photo__columns > div > .transform-toolbar {
+  margin-bottom: 8px;
+}
+
+.id-photo__stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(56vh, 520px);
+}
+
+.id-photo__stage canvas[data-editing='true'] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.id-photo__stage + .crop-notes {
+  margin-top: 8px;
+}
+
+/* 頭部的位置。藍線外再加白邊，深色與淺色照片上都看得到。 */
+.id-photo__guide {
+  position: absolute;
+  pointer-events: none;
+}
+
+.id-photo__guide span {
+  position: absolute;
+  left: 50%;
+  aspect-ratio: 0.74;
+  transform: translateX(-50%);
+  border: 2px dashed #1a73e8;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff);
+}
+
+.id-photo__sheet {
+  margin: 0;
+}
+
+.id-photo__sheet canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(56vh, 520px);
+  margin: 0 auto 8px;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 720px) {
+  .id-photo__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* GIF workbench */
 fieldset.field-grid {
   min-inline-size: 0;
