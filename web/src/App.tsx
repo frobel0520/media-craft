@@ -16,6 +16,7 @@ import { SvgWorkbench } from './components/SvgWorkbench';
 import { ModeSwitch } from './components/ModeSwitch';
 import { ModuleIcon } from './components/ModuleIcon';
 import { ToolPane, type ToolEntry } from './components/ToolPane';
+import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
@@ -716,6 +717,7 @@ export function App() {
     collage: <CollageWorkbench />,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
+    'video-merge': <VideoMerge />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
     video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} unsupported={unsupported} />,
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,

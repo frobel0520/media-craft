@@ -24,7 +24,7 @@ import type { VideoInfo } from './video-problem';
 import { MAX_FPS, retimeFrames, stretchAudio } from './video-speed';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
-const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
+export const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
   'mp4-h264': 'avc',
   'webm-vp9': 'vp9',
   'webm-vp8': 'vp8',
@@ -33,7 +33,7 @@ const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
   'mkv-vp9': 'vp9',
 };
 
-const openVideo = (file: File) => new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] });
+export const openVideo = (file: File) => new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] });
 
 /** 播放器顯示不出畫面時，直接讀檔案找原因；連檔案都讀不懂時丟出錯誤。 */
 export async function inspectVideo(file: File): Promise<VideoInfo> {
@@ -44,6 +44,7 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
       codec: video ? await video.getCodec() : undefined,
       decodable: (await video?.canDecode()) ?? false,
       hasAudio: audio !== null,
+      audioDecodable: (await audio?.canDecode()) ?? false,
       width: (await video?.getDisplayWidth()) ?? 0,
       height: (await video?.getDisplayHeight()) ?? 0,
       durationSec,
@@ -53,7 +54,7 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
   }
 }
 
-function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
+export function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   if (extension === 'mp4') return new Mp4OutputFormat({ fastStart: 'in-memory' });
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
 }
