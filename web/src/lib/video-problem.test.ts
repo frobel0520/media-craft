@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeVideoProblem, type VideoInfo } from './video-problem';
 
-const info = (patch: Partial<VideoInfo>): VideoInfo => ({ codec: 'hevc', decodable: false, hasAudio: true, width: 1920, height: 1080, durationSec: 5, ...patch });
+const info = (patch: Partial<VideoInfo>): VideoInfo => ({ codec: 'hevc', decodable: false, hasAudio: true, audioDecodable: true, width: 1920, height: 1080, durationSec: 5, ...patch });
 
 describe('describeVideoProblem', () => {
   it('tells iPhone users what to do about HEVC, and mentions audio only when there is some', () => {

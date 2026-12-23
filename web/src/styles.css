@@ -2126,6 +2126,8 @@ input[type='range']::-moz-range-thumb {
 .pdf-page {
   position: relative;
   display: grid;
+  /* 同一列有較高的卡片時不要拉高內容，否則正方形的縮圖會跟著變寬而超出卡片。 */
+  align-content: start;
   gap: 8px;
   min-width: 0;
   padding: 10px;
@@ -2195,6 +2197,17 @@ input[type='range']::-moz-range-thumb {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.merge-meta {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.merge-meta span {
+  display: block;
 }
 
 .pdf-page__actions {
@@ -2444,7 +2457,8 @@ input[type='range']::-moz-range-thumb {
   margin-bottom: 12px;
 }
 
-.collage-errors {
+.collage-errors,
+.merge-errors {
   white-space: pre-line;
 }
 
@@ -2511,6 +2525,19 @@ fieldset.field-grid {
   gap: 2px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.merge-result {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.merge-result video {
+  width: 100%;
+  max-height: min(420px, 60vh);
+  border-radius: var(--radius-md);
+  background: #000;
 }
 
 .gif-seconds {

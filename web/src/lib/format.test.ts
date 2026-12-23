@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatSavings, uniqueNames } from './format';
+import { formatBytes, formatSavings, uniqueNames } from './format';
+
+it('picks a unit people can read', () => {
+  expect([512, 2048, 5 * 1024 ** 2, 1.5 * 1024 ** 3].map(formatBytes)).toEqual(['512 B', '2.0 KB', '5.00 MB', '1.50 GB']);
+});
 
 it('never claims a file with content shrank by 100%', () => {
   expect(formatSavings(1_000_000, 100)).toEqual({ label: '-99%', reduced: true, larger: false });

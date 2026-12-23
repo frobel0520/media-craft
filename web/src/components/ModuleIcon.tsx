@@ -67,6 +67,12 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m10 9 5 3-5 3V9Z" />
         </svg>
       );
+    case 'video-merge':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 6H5.5A2.5 2.5 0 0 0 3 8.5v7A2.5 2.5 0 0 0 5.5 18H9M15 6h3.5A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5H15M12 4v16" />
+        </svg>
+      );
     case 'gif-maker':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
