@@ -23,10 +23,22 @@ const toFile = async (document: PDFDocument) => new File([new Uint8Array(await d
 const paper = { x: 0, y: 0, width: 600, height: 800 };
 
 describe('placeOnPage', () => {
-  const stamp = { x: 0.1, y: 0.2, width: 0.3, height: 0.05 };
+  /** 中心點在畫面左上角往右 150、往下 180。 */
+  const stamp = { x: 150, y: 180, width: 180, height: 40 };
 
   it('measures from the top left of the page as it is shown', () => {
-    expect(placeOnPage(stamp, paper, 0)).toEqual({ x: 60, y: 600, width: 180, height: 40, angle: 0 });
+    expect(placeOnPage(stamp, paper, 0)).toMatchObject({ x: 60, y: 600, width: 180, height: 40, angle: 0 });
+  });
+
+  it('leans around the middle, whichever way the page is turned', () => {
+    for (const rotation of [0, 90, 180, 270]) {
+      const { x, y, width, height, cos, sin } = placeOnPage(stamp, paper, rotation, 30);
+      const straight = placeOnPage(stamp, paper, rotation);
+      const middle = (p: typeof straight) => [p.x + (p.width * p.cos - p.height * p.sin) / 2, p.y + (p.width * p.sin + p.height * p.cos) / 2];
+      const [a, b] = middle({ x, y, width, height, cos, sin, angle: 0 });
+      expect(a).toBeCloseTo(middle(straight)[0]);
+      expect(b).toBeCloseTo(middle(straight)[1]);
+    }
   });
 
   it.each([90, 180, 270])('finds the same spot on a page turned %d degrees', (rotation) => {
@@ -35,12 +47,12 @@ describe('placeOnPage', () => {
     // 圖片四個角在紙上的位置，再照閱讀器的方式轉回畫面。
     const corners = [[0, 0], [width, 0], [0, height], [width, height]].map(([a, b]) => ({ x: x + a * cos - b * sin, y: y + a * sin + b * cos }));
     const shown = corners.map((point) => ({
-      90: { x: point.y / 800, y: point.x / 600 },
-      180: { x: 1 - point.x / 600, y: point.y / 800 },
-      270: { x: 1 - point.y / 800, y: 1 - point.x / 600 },
+      90: { x: point.y, y: point.x },
+      180: { x: 600 - point.x, y: point.y },
+      270: { x: 800 - point.y, y: 600 - point.x },
     })[rotation]!);
     // 左下、右下、左上、右上：順序沒變，表示圖片沒有顛倒。
-    const wanted = [[0.1, 0.25], [0.4, 0.25], [0.1, 0.2], [0.4, 0.2]];
+    const wanted = [[60, 200], [240, 200], [60, 160], [240, 160]];
     shown.forEach((point, index) => {
       expect(point.x).toBeCloseTo(wanted[index][0]);
       expect(point.y).toBeCloseTo(wanted[index][1]);

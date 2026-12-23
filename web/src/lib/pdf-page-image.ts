@@ -13,6 +13,8 @@ export interface PageImage {
   height: number;
   /** 照指定的解析度會超過單張上限，所以縮小了。 */
   reduced: boolean;
+  /** 一點（1/72 吋）是幾個像素。 */
+  scale: number;
 }
 
 /** PDF 的長度單位是 1/72 英吋。 */

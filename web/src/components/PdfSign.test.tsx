@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { PdfResponse, PdfStampRequest } from '../lib/pdf-limits';
+import type { PdfEditRequest, PdfResponse } from '../lib/pdf-limits';
 import { PdfSign } from './PdfSign';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
@@ -16,7 +16,7 @@ vi.mock('../lib/signature', async (original) => ({
   },
 }));
 
-const requests: PdfStampRequest[] = [];
+const requests: Array<Extract<PdfEditRequest, { type: 'stamp' }>> = [];
 const saved: string[] = [];
 let reply: (data: PdfResponse) => void;
 let terminated = 0;
@@ -31,7 +31,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('Worker', class {
     onmessage?: (event: { data: PdfResponse }) => void;
-    postMessage(request: PdfStampRequest) {
+    postMessage(request: (typeof requests)[number]) {
       requests.push(request);
       reply = (data) => act(() => this.onmessage!({ data }));
     }
