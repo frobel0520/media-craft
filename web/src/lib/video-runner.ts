@@ -19,6 +19,8 @@ export interface VideoRunResult {
   durationMs: number;
   outputWidth?: number;
   outputHeight?: number;
+  /** 指定檔案大小時，最低畫質仍然超過。 */
+  overTarget?: boolean;
 }
 
 export interface TranscodeRequest {

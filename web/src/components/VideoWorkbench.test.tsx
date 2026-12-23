@@ -3,19 +3,21 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VideoWorkbench } from './VideoWorkbench';
 
-const { inspectVideo, runVideoToGif } = vi.hoisted(() => ({ inspectVideo: vi.fn(), runVideoToGif: vi.fn() }));
+const { inspectVideo, runVideoToGif, transcodeVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn() }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
-vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif }));
+vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif, transcodeVideo }));
 
-const pickVideo = (container: HTMLElement, name: string) => {
+const pickVideo = (container: HTMLElement, name: string, size = 1) => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${name}`, revokeObjectURL: () => undefined }));
-  fireEvent.change(container.querySelector('#video-file-picker')!, { target: { files: [new File(['x'], name, { type: 'video/mp4' })] } });
+  const file = Object.defineProperty(new File(['x'], name, { type: 'video/mp4' }), 'size', { value: size });
+  fireEvent.change(container.querySelector('#video-file-picker')!, { target: { files: [file] } });
 };
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   inspectVideo.mockReset();
+  transcodeVideo.mockReset();
 });
 
 describe('VideoWorkbench', () => {
@@ -215,5 +217,58 @@ describe('VideoWorkbench', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
     await act(async () => jobs[1].finish({ url: 'blob:late', fileName: 'late.gif', byteLength: 1, mimeType: 'image/gif', durationMs: 1 }));
     expect(screen.queryByText(/late\.gif/)).toBeNull();
+  });
+
+  describe('limiting the file size', () => {
+    const openClip = async (size: number, hasAudio = true) => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio, width: 640, height: 360, durationSec: 60 });
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      pickVideo(container, 'clip.mp4', size);
+      loadMetadata(container, 60);
+      fireEvent.click(screen.getByRole('radio', { name: '指定大小' }));
+      await act(async () => undefined);
+    };
+    const setLimit = (value: string) => {
+      const field = screen.getByLabelText('檔案大小上限（MB）');
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^壓縮到/ });
+
+    it('aims below the limit and shows what came out', async () => {
+      await openClip(60_000_000);
+      expect(start().textContent).toBe('壓縮到 25 MB 以內（MP4）');
+      fireEvent.click(screen.getByRole('button', { name: '10 MB' }));
+      expect(screen.getByText(/預計輸出 640 × 360/)).toBeTruthy();
+      transcodeVideo.mockImplementation(async (job: { registerAbort: (stop: () => void) => void }) => {
+        job.registerAbort(() => undefined);
+        return { url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 9_500_000, mimeType: 'video/mp4', durationMs: 1 };
+      });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ audioBitsPerSecond: 128_000, keepAudio: true, fps: 30 });
+      expect(transcodeVideo.mock.calls[0][0].videoBitsPerSecond).toBeCloseTo(1_165_333, -1);
+      expect(screen.getByText('完成')).toBeTruthy();
+      // 改了上限，畫面上的結果就是舊的。
+      setLimit('8');
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('explains limits that are too small, and does not mention sound the video does not have', async () => {
+      await openClip(60_000_000);
+      setLimit('1');
+      expect(screen.getByRole('alert').textContent).toMatch(/至少要 2\.0 MB 才看得清楚.*取消「保留聲音」/);
+      expect(start().disabled).toBe(true);
+      cleanup();
+      await openClip(60_000_000, false);
+      setLimit('1');
+      expect(screen.getByRole('alert').textContent).not.toContain('聲音');
+    });
+
+    it('says when the file is already small enough', async () => {
+      await openClip(9_000_000);
+      expect(screen.getByText(/已經在上限內，不必再壓縮/)).toBeTruthy();
+      expect(start().disabled).toBe(false);
+    });
   });
 });

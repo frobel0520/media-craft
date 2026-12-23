@@ -51,9 +51,9 @@ export const FEATURES: readonly Feature[] = [
   { title: '拼貼與並排', desc: '左右對照，或排成格子', tool: 'collage', mode: 'grid', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge' },
 
-  { title: '壓縮影片', desc: '依比例或位元率縮小檔案', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    hint: '壓縮影片：在「壓縮方式」選比例或位元率。',
-    keywords: '變小 太大 容量 檔案大小 瘦身 解析度 compress video' },
+  { title: '壓縮影片', desc: '壓到指定大小，或依比例縮小', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '壓縮影片：在「壓縮方式」選比例，或用「指定大小」輸入檔案上限。',
+    keywords: '變小 太大 容量 檔案大小 指定大小 上限 MB 附件 寄信 瘦身 解析度 compress video' },
   { title: '影片轉檔', desc: '轉成 MP4、WebM 或 MKV', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片轉檔：在「輸出格式」選要轉成的格式；不想壓縮的話，「壓縮方式」改選「原畫質」。',
     keywords: '轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },

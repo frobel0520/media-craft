@@ -7,7 +7,7 @@ export type VideoOutputFormatId =
   | 'mkv-vp9';
 
 /** source：維持原畫質，不刻意縮小。 */
-export type CompressionMode = 'source' | 'percent' | 'bitrate';
+export type CompressionMode = 'source' | 'percent' | 'size' | 'bitrate';
 export type VideoRotation = 0 | 90 | 180 | 270;
 
 export interface VideoOutputFormatSpec {
@@ -129,6 +129,9 @@ export const COMPRESSION_PERCENT_PRESETS = [
   { label: '40%（檔案較小）', targetPercent: 40 },
   { label: '20%（檔案最小）', targetPercent: 20 },
 ] as const;
+
+/** 常見的附件與上傳上限，單位是 MB。 */
+export const TARGET_MB_PRESETS = [10, 25, 50, 100] as const;
 
 export const MIN_VIDEO_BPS = 150_000;
 export const MAX_VIDEO_BPS = 20_000_000;
