@@ -15,7 +15,7 @@ export function moveRadio(event: KeyboardEvent<HTMLElement>): void {
   radios[next].click();
 }
 
-const COLUMNS: Record<number, string> = { 3: 'mode-switch--three', 4: 'mode-switch--four', 5: 'mode-switch--five' };
+const COLUMNS: Record<number, string> = { 3: 'mode-switch--three', 4: 'mode-switch--four', 5: 'mode-switch--five', 6: 'mode-switch--six' };
 
 interface ModeSwitchProps<T extends string> {
   label: string;

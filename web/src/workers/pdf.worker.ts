@@ -2,9 +2,10 @@ import { errorMessage } from '../lib/error-message';
 import { compressPdf } from '../lib/pdf-compress';
 import { arrangePdf, composePdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
-import type { PdfCompressRequest, PdfCompressResponse, PdfRequest, PdfResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfRequest, PdfResponse, PdfStampRequest } from '../lib/pdf-limits';
+import { stampPdf } from '../lib/pdf-stamp';
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfStampRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
@@ -16,7 +17,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest>)
       ? await composeImagePdf(data.files, data.size, data.wasmUrl)
       : data.type === 'arrange'
         ? await arrangePdf(data.files, data.pages)
-        : await composePdf(data.inputs);
+        : data.type === 'stamp'
+          ? await stampPdf(data.file, data.images, data.stamps)
+          : await composePdf(data.inputs);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {
