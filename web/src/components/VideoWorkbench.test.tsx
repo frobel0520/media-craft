@@ -431,6 +431,18 @@ describe('VideoWorkbench', () => {
     expect(screen.queryByText('配樂', { selector: 'strong' })).toBeNull();
   });
 
+  it('opens the sound setting for muting a video', () => {
+    const { container } = render(
+      <ToolPane active entry={{ mode: 'edit', part: 'more' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,
+    );
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 10);
+    expect(fold('更多設定').open).toBe(true);
+    expect(fold('裁切畫面').open).toBe(false);
+    fireEvent.click(screen.getByLabelText('保留聲音'));
+    expect(fold('更多設定').querySelector('summary')!.textContent).toContain('靜音');
+  });
+
   describe('limiting the file size', () => {
     const openClip = async (size: number, hasAudio = true) => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
