@@ -3004,6 +3004,23 @@ input[type='range']::-moz-range-thumb {
   color: var(--text-muted);
 }
 
+/* 塗黑：整頁都能拖曳畫框。 */
+.pdf-redact-layer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pdf-redact-box {
+  background: #000000;
+}
+
+/* 選取時半透明，調整時才看得到蓋住了什麼。 */
+.pdf-redact-box.redact-box--on {
+  background: rgba(0, 0, 0, 0.6);
+}
+
 .signature-image {
   position: absolute;
   pointer-events: none;

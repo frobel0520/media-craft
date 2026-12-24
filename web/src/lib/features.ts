@@ -112,6 +112,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '文件 縮小 減少 太大 變小 檔案大小 掃描 寄信 附件 compress reduce size smaller' },
   { title: '在 PDF 上簽名', desc: '手寫或放上簽名圖，不必列印', tool: 'pdf', mode: 'sign', groups: ['PDF'], accept: PDF,
     keywords: '文件 簽名 簽署 簽字 簽約 合約 同意書 電子簽名 印章 蓋章 手寫 sign signature esign' },
+  { title: 'PDF 塗黑個資', desc: '移除姓名、證號等文字，不只是蓋住', tool: 'pdf', mode: 'redact', groups: ['PDF'], accept: PDF,
+    keywords: '文件 遮住 遮蓋 遮蔽 塗掉 蓋掉 打碼 馬賽克 隱藏 身分證字號 帳號 地址 電話 去識別化 黑條 redact censor blackout hide' },
   { title: 'PDF 加頁碼', desc: '選格式與位置，可以跳過封面', tool: 'pdf', mode: 'number', groups: ['PDF'], accept: PDF,
     keywords: '文件 頁碼 頁數 頁次 編號 頁尾 頁首 報告 page number numbering footer' },
   { title: 'PDF 加浮水印', desc: '標示用途，或放上商標', tool: 'pdf', mode: 'watermark', groups: ['PDF'], accept: PDF,
