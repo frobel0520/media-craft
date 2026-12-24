@@ -23,11 +23,38 @@ type Shown = PageOnStage & { preview: PdfPreview; page: number; url: string };
 
 const DPI = 144;
 
+/** 翻頁，或直接輸入第幾頁；只有一頁時不顯示。 */
+export function PageTurner({ page, count, unit = '頁', disabled = false, onPage }: {
+  /** 從 0 起算。 */
+  page: number; count: number; unit?: string; disabled?: boolean; onPage: (page: number) => void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  if (count < 2) return null;
+
+  function commit() {
+    const wanted = Math.round(Number(typed));
+    if (typed && wanted >= 1) onPage(Math.min(count, wanted) - 1);
+    setTyped(null);
+  }
+
+  return (
+    <div className="page-turner">
+      <button type="button" className="btn btn--secondary" disabled={disabled || page === 0} onClick={() => onPage(page - 1)}>上一{unit}</button>
+      <label className="page-turner__jump">
+        第 <input className="field__input" inputMode="numeric" aria-label={`${unit === '頁' ? '頁碼' : `第幾${unit}`}，共 ${count} ${unit}`} disabled={disabled} value={typed ?? page + 1}
+          onChange={(event) => setTyped(event.currentTarget.value.replace(/\D/g, ''))}
+          onFocus={(event) => event.currentTarget.select()} onBlur={commit}
+          onKeyDown={(event) => { if (event.key === 'Enter') commit(); }} />／{count} {unit}
+      </label>
+      <button type="button" className="btn btn--secondary" disabled={disabled || page === count - 1} onClick={() => onPage(page + 1)}>下一{unit}</button>
+    </div>
+  );
+}
+
 /** 一次顯示一頁，可以翻頁或直接輸入頁碼。 */
 export function PdfPageStage({ preview, page, disabled = false, stage, zoom = 1, onPage, onShow, children }: PdfPageStageProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [failed, setFailed] = useState(false);
-  const [typed, setTyped] = useState<string | null>(null);
   const { pageCount } = preview;
   const ready = shown?.preview === preview && shown.page === page ? shown : null;
 
@@ -49,26 +76,9 @@ export function PdfPageStage({ preview, page, disabled = false, stage, zoom = 1,
     };
   }, [preview, page]);
 
-  function commit() {
-    const wanted = Math.round(Number(typed));
-    if (typed && wanted >= 1) onPage(Math.min(pageCount, wanted) - 1);
-    setTyped(null);
-  }
-
   return (
     <div className="pdf-stage">
-      {pageCount > 1 && (
-        <div className="page-turner">
-          <button type="button" className="btn btn--secondary" disabled={disabled || page === 0} onClick={() => onPage(page - 1)}>上一頁</button>
-          <label className="page-turner__jump">
-            第 <input className="field__input" inputMode="numeric" aria-label={`頁碼，共 ${pageCount} 頁`} disabled={disabled} value={typed ?? page + 1}
-              onChange={(event) => setTyped(event.currentTarget.value.replace(/\D/g, ''))}
-              onFocus={(event) => event.currentTarget.select()} onBlur={commit}
-              onKeyDown={(event) => { if (event.key === 'Enter') commit(); }} />／{pageCount} 頁
-          </label>
-          <button type="button" className="btn btn--secondary" disabled={disabled || page === pageCount - 1} onClick={() => onPage(page + 1)}>下一頁</button>
-        </div>
-      )}
+      <PageTurner page={page} count={pageCount} disabled={disabled} onPage={onPage} />
       <div className={`pdf-stage__frame ${zoom > 1 ? 'pdf-stage__frame--zoomed' : ''}`}>
         {ready ? (
           <div ref={stage} className="pdf-stage__page" style={zoom > 1 ? { width: `calc(min(100%, 720px, ${ready.width}px) * ${zoom})`, maxWidth: 'none' } : undefined}>

@@ -5,6 +5,7 @@
 ## 現況
 
 - **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - PDF 多頁合一：一張紙放 2 到 16 頁、同一頁重複放滿，或排成對折的小冊子；預覽就是輸出的樣子，文字仍可選取。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-sheets-20261224.md)；實際列印待驗。
   - 縮時影片：播放速度最快 120 倍，1 小時的影片可以變成 1 分鐘；只解碼需要的格。批次處理影片也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/timelapse-20261224.md)；Safari 與實體手機待驗。
   - GIF 拆成圖片：每一格存成 PNG 或 JPEG，挑選要下載的幾格，打包成 ZIP。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-frames-20261224.md)；Safari 與實體手機待驗。
   - 批次轉換音訊：最多 50 段用同一組設定轉檔或壓縮，保留歌名與封面，和批次處理影片共用同一套流程；同時修正 WebKit 核心不能轉換與合併 FLAC。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/audio-batch-20261224.md)；Safari 與實體手機待驗。

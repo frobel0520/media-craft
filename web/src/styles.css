@@ -3566,6 +3566,16 @@ input[type='range']::-moz-range-thumb {
   text-align: center;
 }
 
+@media (max-width: 480px) {
+  .page-turner {
+    gap: 4px;
+  }
+
+  .page-turner .btn {
+    padding-inline: 12px;
+  }
+}
+
 .pdf-stage__frame {
   display: grid;
   justify-items: center;
@@ -3601,6 +3611,33 @@ input[type='range']::-moz-range-thumb {
   width: auto;
   max-width: 100%;
   height: auto;
+}
+
+.pdf-stage__frame--sheet {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pdf-stage__page.pdf-sheet {
+  max-width: 100%;
+}
+
+.pdf-sheet__cell {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.pdf-sheet__cell > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pdf-sheet__cell--border {
+  outline: 1px solid #999999;
 }
 
 .pdf-stage__overlay {

@@ -51,6 +51,26 @@ function drawAppearance(page: PDFPage, look: PDFRef, rect: Box) {
   );
 }
 
+/** 註解或欄位的位置；隱藏的不會擋住別的內容，也不能讓它顯示出來，回傳 null。 */
+function shownRect(annotation: PDFDict): Box | null {
+  const flags = annotation.lookup(name('F'));
+  const corners = numbers(annotation.lookup(name('Rect')), 4);
+  return !corners || (flags instanceof PDFNumber && flags.asNumber() & 0b100010) ? null : toBox(corners);
+}
+
+/** 把表單欄位、簽名、螢光筆等註解畫成頁面的內容。註解本身留著，由呼叫端處理。 */
+export function drawAnnotations(page: PDFPage) {
+  const annotations = page.node.lookup(name('Annots'));
+  if (!(annotations instanceof PDFArray)) return;
+  for (const entry of annotations.asArray()) {
+    const annotation = page.doc.context.lookup(entry);
+    if (!(annotation instanceof PDFDict) || annotation.lookup(name('Subtype')) === name('Popup')) continue;
+    const rect = shownRect(annotation);
+    const look = rect && appearanceOf(annotation);
+    if (look) drawAppearance(page, look, rect);
+  }
+}
+
 /** 從表單拿掉一個欄位；上層沒有其他欄位時一併拿掉。 */
 function removeField(document: PDFDocument, entry: PDFObject) {
   const { context, catalog } = document;
@@ -81,12 +101,8 @@ export function settleWidgets(document: PDFDocument, page: PDFPage, places: read
   for (const entry of annotations.asArray()) {
     const widget = document.context.lookup(entry);
     if (!(widget instanceof PDFDict) || widget.lookup(name('Subtype')) !== name('Widget')) continue;
-    const flags = widget.lookup(name('F'));
-    const corners = numbers(widget.lookup(name('Rect')), 4);
-    // 隱藏的欄位不會擋住，也不能讓它顯示出來。
-    if (!corners || (flags instanceof PDFNumber && flags.asNumber() & 0b100010)) continue;
-    const rect = toBox(corners);
-    if (!places.some((place) => overlap(place, rect) > 0.2)) continue;
+    const rect = shownRect(widget);
+    if (!rect || !places.some((place) => overlap(place, rect) > 0.2)) continue;
     const look = appearanceOf(widget);
     if (look) drawAppearance(page, look, rect);
     settled.add(entry);

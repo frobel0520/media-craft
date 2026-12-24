@@ -2,6 +2,7 @@ import {
   AnnotationMode, getDocument, GlobalWorkerOptions, PasswordException, PDFWorker,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import type { Size } from './crop-box';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -24,6 +25,8 @@ export interface PdfPreview {
   signed: boolean;
   /** 有可以直接輸入的表單欄位。 */
   hasForm: boolean;
+  /** 頁面顯示的大小，單位是點（1/72 吋）。 */
+  size: (page: number) => Promise<Size>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -100,6 +103,10 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
       pageCount: pdf.numPages,
       signed: IsSignaturesPresent === true,
       hasForm: IsAcroFormPresent === true,
+      async size(page) {
+        const { width, height } = (await pdf.getPage(page + 1)).getViewport({ scale: 1 });
+        return { width, height };
+      },
       thumbnail(page, isWanted) {
         return enqueue(async () => {
           const ready = urls.get(page);
