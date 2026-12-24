@@ -3773,3 +3773,35 @@ fieldset.field-grid {
 .gif-compare figcaption span {
   color: var(--text-muted);
 }
+
+/* 批次處理影片 */
+.video-tip {
+  margin: 12px 0 0;
+}
+
+.batch-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.batch-thumb {
+  overflow: hidden;
+}
+
+.batch-thumb .pdf-page__sheet {
+  font-size: 0;
+}
+
+.batch-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.action-bar .alert {
+  white-space: pre-line;
+}

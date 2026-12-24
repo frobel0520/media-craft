@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'scan';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -29,6 +29,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     title: '影片與 GIF',
     modules: [
       { id: 'video', label: '影片壓縮與轉檔' },
+      { id: 'video-batch', label: '批次處理影片' },
       { id: 'video-merge', label: '合併影片' },
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'gif', label: 'GIF 壓縮' },
