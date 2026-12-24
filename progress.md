@@ -5,6 +5,7 @@
 ## 現況
 
 - **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 查圖片色碼：點一下圖片就知道色碼，放大鏡可以對準像素，也會自動列出主要顏色。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/color-picker-20261224.md)；Safari 與實體手機待驗。
   - QR Code 產生：網址、文字、Wi-Fi 或聯絡人變成 QR Code，可以換顏色與放商標，存成 PNG 或 SVG；編碼自行撰寫，和獨立的編碼器逐格相同。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/qr-code-20261224.md)；實體手機掃描與印刷待驗。
   - PDF 多頁合一：一張紙放 2 到 16 頁、同一頁重複放滿，或排成對折的小冊子；預覽就是輸出的樣子，文字仍可選取。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-sheets-20261224.md)；實際列印待驗。
   - 縮時影片：播放速度最快 120 倍，1 小時的影片可以變成 1 分鐘；只解碼需要的格。批次處理影片也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/timelapse-20261224.md)；Safari 與實體手機待驗。
