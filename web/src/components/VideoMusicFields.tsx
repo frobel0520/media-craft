@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AUDIO_INPUT_ACCEPT } from '../lib/audio-format';
+import { Timeline, type Span } from '../lib/cuts';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
 import { decodeMusic, FADE_OUT_SEC, MUSIC_MAX_BYTES, type VideoMusic } from '../lib/music-track';
 import { formatDuration } from '../lib/video-compress';
-import type { ClipTrim } from '../lib/video-merge-plan';
 import { NumberField } from './NumberField';
 
 interface MusicSettings {
@@ -86,13 +86,15 @@ export function playMusic(context: AudioContext, music: VideoMusic, elapsedSec: 
   return () => node.stop();
 }
 
-/** 播放預覽時一起放配樂，輸出前就能調好音量。`kept` 是影片保留的片段。 */
-export function useMusicPreview(player: RefObject<HTMLVideoElement | null>, music: VideoMusic | null, { startSec, endSec }: ClipTrim) {
+/** 播放預覽時一起放配樂，輸出前就能調好音量。`kept` 是影片保留的各段。 */
+export function useMusicPreview(player: RefObject<HTMLVideoElement | null>, music: VideoMusic | null, kept: readonly Span[]) {
   const audio = useRef<AudioContext | null>(null);
   useEffect(() => () => void audio.current?.close(), []);
   useEffect(() => {
     const video = player.current;
-    if (!video || !music) return;
+    if (!video || !music || !kept[0]) return;
+    const timeline = new Timeline(kept);
+    const { startSec } = kept[0];
     video.volume = music.originalVolume;
     let stopSound: (() => void) | null = null;
     const stop = () => {
@@ -101,7 +103,9 @@ export function useMusicPreview(player: RefObject<HTMLVideoElement | null>, musi
     };
     const start = () => {
       stop();
-      stopSound = playMusic((audio.current ??= new AudioContext()), music, video.currentTime - startSec, endSec - video.currentTime);
+      const { currentTime } = video;
+      const elapsed = currentTime < startSec ? currentTime - startSec : timeline.toOutput(currentTime);
+      stopSound = playMusic((audio.current ??= new AudioContext()), music, elapsed, timeline.length - elapsed);
     };
     const startIfPlaying = () => {
       if (!video.paused) start();
@@ -118,7 +122,7 @@ export function useMusicPreview(player: RefObject<HTMLVideoElement | null>, musi
       for (const name of stops) video.removeEventListener(name, stop);
       video.volume = 1;
     };
-  }, [player, music, startSec, endSec]);
+  }, [player, music, kept]);
 }
 
 export function VideoMusicFields({ videoMusic, disabled }: { videoMusic: ReturnType<typeof useVideoMusic>; disabled: boolean }) {

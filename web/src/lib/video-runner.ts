@@ -1,3 +1,4 @@
+import { Timeline, type Span } from './cuts';
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
@@ -44,6 +45,8 @@ export interface TranscodeRequest extends PictureOptions {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
+  /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
+  kept?: readonly Span[];
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
   /** 幾秒放一張完整影格；不給就用一般的間隔。 */
@@ -60,6 +63,8 @@ export interface GifConvertRequest extends PictureOptions {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
+  /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
+  kept?: readonly Span[];
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
   onProgress: (percent: number) => void;
@@ -71,6 +76,7 @@ export interface ExtractWavRequest {
   baseName: string;
   trimStartSec: number;
   trimEndSec: number;
+  kept?: readonly Span[];
   durationSec: number;
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
   onProgress: (percent: number) => void;
@@ -127,7 +133,11 @@ export async function transcodeVideo(
   fastFormats: ReadonlySet<VideoOutputFormatId>,
   engines: { fast: TranscodeEngine; realtime: TranscodeEngine } = { fast: fastEngine, realtime: runVideoTranscode },
 ): Promise<VideoRunResult | null> {
-  if (!fastFormats.has(req.formatId)) return engines.realtime(req);
+  // 即時錄製是邊播邊錄，跳著播會錄到停頓，所以不支援剪掉中間。
+  if (!fastFormats.has(req.formatId)) {
+    if (req.kept) throw new Error('這個瀏覽器用這個格式不能剪掉中間，請改選其他輸出格式');
+    return engines.realtime(req);
+  }
 
   let cancelled = false;
   const registerAbort = (abort: () => void) => {
@@ -143,6 +153,7 @@ export async function transcodeVideo(
     return await engines.fast({ ...req, registerAbort });
   } catch (error) {
     if (cancelled) return null;
+    if (req.kept) throw new Error('這個瀏覽器剪不了這部影片的中間。請改選其他輸出格式，或還原剪掉的部分', { cause: error });
     if (pickVideoFormatMime(req.formatId) === null) throw error;
     req.onProgress(0);
     return engines.realtime(req);
@@ -369,7 +380,8 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
-    const outputDuration = Math.max(0.2, trim.clipDurationSec / req.speed);
+    const timeline = new Timeline(req.kept ?? [trim]);
+    const outputDuration = Math.max(0.2, timeline.length / req.speed);
     const desiredFrames = Math.max(1, Math.round(outputDuration * req.fps));
     const frameCount = Math.min(MAX_GIF_FRAMES, desiredFrames);
     const delayCs = Math.max(2, Math.round((outputDuration / frameCount) * 100));
@@ -381,7 +393,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
       const ratio = frameCount === 1 ? 0 : i / (frameCount - 1);
       const sampleTime = Math.min(
         Math.max(0, duration - 0.02),
-        trim.startSec + ratio * trim.clipDurationSec,
+        timeline.toSource(ratio * timeline.length),
       );
       await seekVideo(hiddenVideo, sampleTime);
       if (cancelled) return null;
@@ -433,12 +445,7 @@ export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunRes
 
     const totalSec = req.durationSec > 0 ? req.durationSec : audioBuf.duration;
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, totalSec);
-    const pcm = sliceAudioToInterleavedPcm16(
-      channelData,
-      audioBuf.sampleRate,
-      trim.startSec,
-      trim.endSec,
-    );
+    const pcm = sliceAudioToInterleavedPcm16(channelData, audioBuf.sampleRate, req.kept ?? [trim]);
     if (pcm.length === 0) {
       throw new Error('選取的這段沒有聲音');
     }

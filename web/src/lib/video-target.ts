@@ -1,4 +1,5 @@
-import { computeOutputDimensions, MIN_VIDEO_BPS, normalizeTrimRange, type VideoOutputFormatId } from './video-compress';
+import { Timeline } from './cuts';
+import { clipLength, computeOutputDimensions, MIN_VIDEO_BPS, normalizeTrimRange, type VideoOutputFormatId } from './video-compress';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
 /** 各服務對 1 MB 的算法不同，用較小的 1,000,000 位元組，兩種算法都不會超過。 */
@@ -139,7 +140,9 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, sca
     return null;
   };
 
-  const { startSec, clipDurationSec } = normalizeTrimRange(request.trimStartSec, request.trimEndSec, request.durationSec);
+  const trim = normalizeTrimRange(request.trimStartSec, request.trimEndSec, request.durationSec);
+  const timeline = new Timeline(request.kept ?? [trim]);
+  const clipDurationSec = clipLength(request);
   const seconds = clipDurationSec / request.speed;
   const outputSeconds = seconds * scale;
   let current = plan;
@@ -148,8 +151,10 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, sca
   const sampleBytes = async (length: number): Promise<number | null> => {
     let bytes = 0;
     for (const position of SAMPLE_POSITIONS) {
-      const from = startSec + (clipDurationSec - length * request.speed) * position;
-      const sample = await encode(current, { trimStartSec: from, trimEndSec: from + length * request.speed, onProgress: () => undefined });
+      const sourceSec = length * request.speed;
+      // 有剪掉中間時，試壓的片段照原本的影片連續取，不跨過接合處；只是估算，不必完全一樣。
+      const from = Math.min(timeline.toSource((clipDurationSec - sourceSec) * position), trim.endSec - sourceSec);
+      const sample = await encode(current, { trimStartSec: from, trimEndSec: from + sourceSec, kept: undefined, onProgress: () => undefined });
       if (!sample) return null;
       URL.revokeObjectURL(sample.url);
       bytes += sample.byteLength;

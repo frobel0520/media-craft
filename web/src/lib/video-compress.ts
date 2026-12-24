@@ -1,4 +1,5 @@
 import type { Box, Size } from './crop-box';
+import { joinGain, Timeline, toSampleSpans, type Span } from './cuts';
 
 export type VideoOutputFormatId =
   | 'mp4-h264'
@@ -245,11 +246,19 @@ export function normalizeTrimRange(
   };
 }
 
+/** 留下的各段加起來多長；沒有剪掉中間時就是開始到結束。 */
+export function clipLength({ trimStartSec, trimEndSec, durationSec, kept }: {
+  trimStartSec: number; trimEndSec: number; durationSec: number; kept?: readonly Span[];
+}): number {
+  return kept ? new Timeline(kept).length : normalizeTrimRange(trimStartSec, trimEndSec, durationSec).clipDurationSec;
+}
+
 export interface CompressionPlanInput {
   fileSizeBytes: number;
   durationSec: number;
   trimStartSec: number;
   trimEndSec: number;
+  kept?: readonly Span[];
   speed: number;
   targetPercent: number;
   keepAudio: boolean;
@@ -272,8 +281,7 @@ export function computeCompressionPlan(input: CompressionPlanInput): Compression
   );
   const reductionPercent = 100 - targetPercent;
   const safeSpeed = Number.isFinite(input.speed) && input.speed > 0 ? input.speed : 1;
-  const trim = normalizeTrimRange(input.trimStartSec, input.trimEndSec, input.durationSec);
-  const clipDurationSec = trim.clipDurationSec > 0 ? trim.clipDurationSec : Math.max(1, input.durationSec || 1);
+  const clipDurationSec = clipLength(input) || Math.max(1, input.durationSec || 1);
   const outputDurationSec = Math.max(0.2, clipDurationSec / safeSpeed);
 
   const clipFraction =
@@ -310,7 +318,7 @@ const SOURCE_BITS_PER_PIXEL = 0.15;
 export function computeSourcePlan(
   input: Omit<CompressionPlanInput, 'targetPercent'> & { width: number; height: number; fps: number },
 ): Pick<CompressionPlan, 'estimatedBytes' | 'videoBitsPerSecond' | 'audioBitsPerSecond'> {
-  const { clipDurationSec } = normalizeTrimRange(input.trimStartSec, input.trimEndSec, input.durationSec);
+  const clipDurationSec = clipLength(input);
   const sourceBps = input.durationSec > 0 ? (input.fileSizeBytes * 8) / input.durationSec : 0;
   const enoughBps = input.width * input.height * 30 * SOURCE_BITS_PER_PIXEL;
   const targetBps = Math.max(sourceBps, Math.min(sourceBps * 1.5, enoughBps));
@@ -394,28 +402,24 @@ export function formatTimestamp(sec: number): string {
   return `${m}:${s}`;
 }
 
+/** 取出留下的各段並接起來，存成 16-bit 交錯 PCM；最多雙聲道。 */
 export function sliceAudioToInterleavedPcm16(
   channelData: readonly Float32Array[],
   sampleRate: number,
-  startSec: number,
-  endSec: number,
+  spans: readonly Span[],
 ): Int16Array {
   const channels = Math.min(2, channelData.length);
   if (channels === 0 || sampleRate <= 0) return new Int16Array(0);
-  const totalFrames = channelData[0].length;
-  const startFrame = Math.max(0, Math.min(totalFrames, Math.floor(Math.max(0, startSec) * sampleRate)));
-  const endFrame =
-    endSec > startSec
-      ? Math.max(startFrame, Math.min(totalFrames, Math.ceil(endSec * sampleRate)))
-      : totalFrames;
-  const frameCount = Math.max(0, endFrame - startFrame);
-  const pcm = new Int16Array(frameCount * channels);
-
-  for (let i = 0; i < frameCount; i++) {
-    const srcIdx = startFrame + i;
-    for (let ch = 0; ch < channels; ch++) {
-      const sample = Math.max(-1, Math.min(1, channelData[ch][srcIdx] ?? 0));
-      pcm[i * channels + ch] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+  const pieces = toSampleSpans(spans, sampleRate, channelData[0].length);
+  const pcm = new Int16Array(pieces.reduce((sum, { first, last }) => sum + last - first, 0) * channels);
+  let next = 0;
+  for (const piece of pieces) {
+    for (let at = piece.first; at < piece.last; at++) {
+      const gain = joinGain(piece, at, sampleRate);
+      for (let ch = 0; ch < channels; ch++) {
+        const sample = Math.max(-1, Math.min(1, channelData[ch][at] * gain));
+        pcm[next++] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+      }
     }
   }
   return pcm;

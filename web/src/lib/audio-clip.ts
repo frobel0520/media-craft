@@ -1,3 +1,5 @@
+import { joinGain, toSampleSpans, type Span } from './cuts';
+
 const MAX_WAV_BYTES = 96 * 1024 * 1024;
 
 /** 剪輯後的音訊。需要時才算出 PCM，長錄音不必一次放進記憶體。 */
@@ -21,20 +23,47 @@ export const NO_AUDIO_EFFECTS: AudioEffects = { fadeInSeconds: 0, fadeOutSeconds
 
 const NORMALIZED_PEAK = 10 ** (-1 / 20);
 
+/** 讀取輸入框裡的開始與結束秒數，不合理時丟出錯誤。 */
+export function readRange(duration: number, startText: string, endText: string): Span {
+  const startSec = startText.trim() ? Number(startText) : Number.NaN;
+  const endSec = endText.trim() ? Number(endText) : Number.NaN;
+  if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec > duration || startSec >= endSec) {
+    throw new Error('請確認開始與結束秒數，結束要比開始晚');
+  }
+  return { startSec, endSec };
+}
+
+/** 把留下的各段接成一段新的聲音。 */
+export function joinSpans(source: AudioBuffer, spans: readonly Span[]): AudioBuffer {
+  const { sampleRate, numberOfChannels } = source;
+  const pieces = toSampleSpans(spans, sampleRate, source.length);
+  const length = pieces.reduce((sum, { first, last }) => sum + last - first, 0);
+  if (length < 1) throw new Error('選取的區間太短');
+  let joined: AudioBuffer;
+  try {
+    joined = new AudioBuffer({ length, numberOfChannels, sampleRate });
+  } catch {
+    throw new Error('這段太長，裝置的記憶體不夠。請縮短選取區間');
+  }
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const from = source.getChannelData(channel);
+    const to = joined.getChannelData(channel);
+    for (const piece of pieces) {
+      for (let at = piece.first; at < piece.last; at++) to[piece.at + at - piece.first] = from[at]! * joinGain(piece, at, sampleRate);
+    }
+  }
+  return joined;
+}
+
 export function createAudioClip(
   source: AudioBuffer,
   startText: string,
   endText: string,
   effects: AudioEffects = NO_AUDIO_EFFECTS,
 ): AudioClip {
-  const start = startText.trim() ? Number(startText) : Number.NaN;
-  const end = endText.trim() ? Number(endText) : Number.NaN;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > source.duration || start >= end) {
-    throw new Error('請確認開始與結束秒數，結束要比開始晚');
-  }
-
-  const first = Math.round(start * source.sampleRate);
-  const last = Math.min(source.length, Math.round(end * source.sampleRate));
+  const { startSec, endSec } = readRange(source.duration, startText, endText);
+  const first = Math.round(startSec * source.sampleRate);
+  const last = Math.min(source.length, Math.round(endSec * source.sampleRate));
   const frames = last - first;
   const channels = source.numberOfChannels;
   if (frames < 1) throw new Error('選取的區間太短');

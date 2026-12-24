@@ -115,3 +115,46 @@ it('stops the work when cancelled and can start again', async () => {
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 WAV' }).disabled).toBe(false);
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+it('cuts out the middle, then changes the speed of what is left', async () => {
+  vi.stubGlobal('AudioBuffer', class {
+    length: number;
+    duration: number;
+    sampleRate = 100;
+    numberOfChannels = 1;
+    plane: Float32Array;
+    constructor({ length }: AudioBufferOptions) {
+      this.length = length;
+      this.duration = length / 100;
+      this.plane = new Float32Array(length);
+    }
+    getChannelData = () => this.plane;
+  });
+  const encodeWav = await openFile();
+  const cutButton = screen.getByRole<HTMLButtonElement>('button', { name: /剪掉這段/ });
+  expect(cutButton.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '0.5' } });
+  fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: '1' } });
+  fireEvent.click(cutButton);
+  expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('2');
+  expect(screen.getByText('留下 1.5 秒')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
+  await screen.findByRole('link', { name: '下載 WAV' });
+  // 1.5 秒、每秒 100 個取樣、每個 2 位元組。
+  expect((encodeWav.mock.calls as unknown as [ArrayBuffer][])[0]![0].byteLength).toBe(300);
+
+  speed.change.mockClear();
+  speed.change.mockResolvedValue({ length: 75, sampleRate: 100, duration: 0.75, numberOfChannels: 1, getChannelData: () => new Float32Array(75) });
+  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
+  await screen.findByRole('link', { name: '下載 WAV' });
+  expect(speed.change.mock.calls[0][0].length).toBe(150);
+  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 1.5, 2]);
+
+  fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '0.5' } });
+  fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: '1' } });
+  expect(screen.getByRole('alert').textContent).toMatch(/^選取的範圍全部剪掉了/);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 WAV' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '還原 0:00.5 – 0:01.0' }));
+  expect(screen.getByText('選取 0.5 秒，變速後 0.3 秒')).toBeTruthy();
+});

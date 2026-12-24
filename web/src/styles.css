@@ -683,6 +683,40 @@ summary:focus-visible {
   margin-top: 12px;
 }
 
+.cut-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.cut-fields > .field__hint {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.cut-list {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cut-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 清單上方：左邊數量，右邊排序與清空。 */
 /* 圖片分割 */
 .split-viewport {
@@ -2184,6 +2218,16 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* 剪掉的部分用斜線，和沒有選取的部分分得出來。 */
+.waveform__cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(-45deg, var(--surface-subtle) 0 6px, var(--text-muted) 6px 8px);
+  opacity: 0.88;
+  pointer-events: none;
+}
+
 .waveform__handle {
   position: absolute;
   top: 0;
@@ -3329,8 +3373,13 @@ fieldset.field-grid {
   background: #000;
 }
 
-.modal .waveform {
+.modal .waveform,
+.fold .waveform {
   height: 72px;
+}
+
+.fold .waveform-field {
+  margin-bottom: 14px;
 }
 
 .trim-film {

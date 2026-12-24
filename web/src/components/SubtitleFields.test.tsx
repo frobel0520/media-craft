@@ -14,7 +14,7 @@ function Harness() {
   const videoSubtitles = useSubtitles();
   const player = useRef(video as unknown as HTMLVideoElement);
   latest = videoSubtitles.subtitles;
-  return <SubtitleFields videoSubtitles={videoSubtitles} player={player} durationSec={10} kept={{ startSec: 0, endSec: 6 }} baseName="clip" disabled={false} />;
+  return <SubtitleFields videoSubtitles={videoSubtitles} player={player} durationSec={10} kept={[{ startSec: 0, endSec: 6 }]} baseName="clip" disabled={false} />;
 }
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

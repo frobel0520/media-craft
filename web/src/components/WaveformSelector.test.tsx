@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 function setup(start = 2, end = 8, disabled = false) {
   const onChange = vi.fn();
-  render(<WaveformSelector source={source} start={start} end={end} disabled={disabled} onChange={onChange} />);
+  render(<WaveformSelector source={source} start={start} end={end} cuts={[]} disabled={disabled} onChange={onChange} />);
   const area = document.querySelector('.waveform')!;
   const pointer = (type: string, clientX: number) => fireEvent(area, new MouseEvent(type, { bubbles: true, clientX, button: 0 }));
   return { onChange, pointer };

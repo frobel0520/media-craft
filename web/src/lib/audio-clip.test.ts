@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { NO_AUDIO_EFFECTS, createAudioClip, readWavPcm, type AudioClip } from './audio-clip';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readWavPcm, type AudioClip } from './audio-clip';
 
 const RATE = 100;
 
@@ -82,4 +82,29 @@ it('limits only WAV, which has to fit in memory at once', () => {
   const read = (_: number, count: number) => new Int16Array(count);
   expect(readWavPcm({ sampleRate: RATE, channels: 1, frames: 10, read }).byteLength).toBe(20);
   expect(() => readWavPcm({ sampleRate: RATE, channels: 2, frames: 25 * 1024 * 1024, read })).toThrow('改用 M4A');
+});
+
+describe('joinSpans', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('copies the kept parts of every channel one after another', () => {
+    vi.stubGlobal('AudioBuffer', class {
+      planes: Float32Array[];
+      constructor({ length, numberOfChannels }: AudioBufferOptions) {
+        this.planes = Array.from({ length: numberOfChannels! }, () => new Float32Array(length));
+      }
+      getChannelData = (index: number) => this.planes[index]!;
+    });
+    const joined = joinSpans(source(ramp, flat), [{ startSec: 0.1, endSec: 0.2 }, { startSec: 0.5, endSec: 0.6 }]);
+    const expected = [...ramp.slice(10, 20), ...ramp.slice(50, 60)];
+    // 接合處前後各有一個取樣是 0。
+    expected[9] = expected[10] = 0;
+    Array.from(joined.getChannelData(0)).forEach((value, at) => expect(value).toBeCloseTo(expected[at]!, 5));
+    expect(joined.getChannelData(1)).toHaveLength(20);
+  });
+
+  it('explains when there is not enough memory', () => {
+    vi.stubGlobal('AudioBuffer', class { constructor() { throw new RangeError('too long'); } });
+    expect(() => joinSpans(source(flat), [{ startSec: 0, endSec: 0.5 }])).toThrow('裝置的記憶體不夠');
+  });
 });

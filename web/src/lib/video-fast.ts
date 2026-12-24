@@ -23,8 +23,10 @@ import {
 } from 'mediabunny';
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import type { Box, Size } from './crop-box';
+import { Timeline, type Span } from './cuts';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
+import { chain, cutFrames, cutSound } from './video-cut';
 import type { VideoInfo } from './video-problem';
 import { MAX_FPS, retimedFps, retimeFrames, stretchAudio } from './video-speed';
 import { overlayPainter, splitFrame, type OverlayPainter } from './video-overlay';
@@ -84,18 +86,18 @@ async function audioOptions(
   input: Input,
   extension: 'mp4' | 'webm' | 'mkv',
   bitrate: number,
-  stretch?: (sample: AudioSample) => AudioSample[],
+  change?: (sample: AudioSample) => AudioSample[],
 ): Promise<ConversionAudioOptions> {
   const preferred = extension === 'mp4' ? 'aac' : 'opus';
   const canEncode = await canEncodeAudio(preferred, { bitrate });
-  // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。變速一定要重新編碼，不能複製。
-  if (!canEncode && !stretch) return {};
+  // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。剪接與變速一定要重新編碼，不能複製。
+  if (!canEncode && !change) return {};
   const codec = canEncode ? preferred : 'opus';
   const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 0;
   return {
     codec,
     quality: new Quality({ bitrate }),
-    process: (sample) => (stretch ? stretch(sample) : [sample]).flatMap((piece) => {
+    process: (sample) => (change ? change(sample) : [sample]).flatMap((piece) => {
       const packets = splitIntoPackets(piece, codec);
       if (piece !== sample) piece.close();
       return packets;
@@ -104,19 +106,17 @@ async function audioOptions(
   };
 }
 
-/** 變速：畫面改時間、聲音改長度。時間都從輸出的開頭算起。 */
-async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: number, trim: { start?: number; end?: number }) {
-  const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
-  const tracks = [video, req.keepAudio ? audio : null].filter((track) => track !== null);
-  const start = trim.start ?? Math.max(0, await input.getFirstTimestamp(tracks));
-  const audioEnd = Math.min((await audio?.computeDuration()) ?? 0, trim.end ?? Infinity);
+/** 變速：畫面改時間、聲音改長度。`timeline` 的時間從輸出的開頭算起。 */
+async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: number, startSec: number, timeline: Timeline) {
+  const audio = await input.getPrimaryAudioTrack();
+  const audioSec = timeline.toOutput(((await audio?.computeDuration()) ?? 0) - startSec);
   // 維持原畫質時保留每一格，播起來最順。以檔案大小為目標時照原影格率，
   // 不然有些編碼器會依格數多給位元，檔案比目標大。
   const fpsLimit = req.fps || (req.keepQuality ? MAX_FPS : sourceFps);
   return {
     fps: retimedFps(req.speed, sourceFps, fpsLimit),
     retime: retimeFrames(req.speed, sourceFps, fpsLimit),
-    stretch: stretchAudio(req.speed, audioEnd - start),
+    stretch: stretchAudio(req.speed, audioSec),
   };
 }
 
@@ -130,27 +130,27 @@ export function wholeFrame(frame: Size, crop: Box | null, output: Size): Box {
 }
 
 /**
- * 重畫每一格：裁切畫面，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間。
+ * 重畫每一格：裁切畫面，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。
  *
  * 裁切是把整格畫上去、讓不要的部分落在畫布外面。WebKit 只畫影格的一部分時會忽略範圍，
  * 把整個畫面壓扁塞進來，所以不能交給轉檔元件裁切。
  */
 function paintFrames(
-  overlays: OverlayPainter | null, { width, height }: Size, whole: Box, startSec: number, speed: number,
+  overlays: OverlayPainter | null, { width, height }: Size, whole: Box, startSec: number, timeline: Timeline, speed: number,
   retime?: (sample: VideoSample) => VideoSample[],
 ): (sample: VideoSample) => VideoSample[] {
   const { paint, changes } = overlays ?? { paint: null, changes: [] };
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { alpha: false })!;
   context.imageSmoothingQuality = 'high';
-  const outputChanges = changes.map((at) => (at - startSec) / speed);
+  const outputChanges = changes.map((at) => timeline.toOutput(at - startSec) / speed);
   return (sample) => (retime ? retime(sample) : [sample]).flatMap((frame) => {
     const { timestamp, duration } = frame;
     const starts = splitFrame(timestamp, duration, outputChanges);
     const painted = starts.map((start, index) => {
       // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
       frame.draw(context, whole.x, whole.y, whole.width, whole.height);
-      paint?.(context, start * speed + startSec);
+      paint?.(context, timeline.toSource(start * speed) + startSec);
       return new VideoSample(canvas, { timestamp: start, duration: (starts[index + 1] ?? timestamp + duration) - start });
     });
     if (frame !== sample) frame.close();
@@ -201,9 +201,14 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       showWarnings: false,
     } as const;
 
+    const used = [track, req.keepAudio ? await input.getPrimaryAudioTrack() : null].filter((each) => each !== null);
+    const startSec = trim.startSec || Math.max(0, await input.getFirstTimestamp(used));
+    const fromStart = ({ startSec: from, endSec }: Span) => ({ startSec: Math.max(0, from - startSec), endSec: endSec - startSec });
+    const timeline = new Timeline((req.kept ?? [trim]).map(fromStart));
+
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.mark && !req.subtitles) {
+    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.mark && !req.subtitles) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -217,16 +222,14 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     if (!conversion) {
       // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
       const { averagePacketRate } = await track.computePacketStats(120);
-      const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, trimOptions);
+      const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
+      const retime = chain(req.kept && cutFrames(timeline), change?.retime);
       const overlays = overlayPainter(req, width, height);
       const frame = turnedSize(upright, req.rotation);
       const whole = wholeFrame(frame, req.crop, { width, height });
       const process = overlays || req.crop
-        ? paintFrames(
-          overlays, { width, height }, whole,
-          trim.startSec || Math.max(0, await input.getFirstTimestamp()), req.speed, change?.retime,
-        )
-        : change?.retime;
+        ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed, retime)
+        : retime;
       const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
       const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
       // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
@@ -247,7 +250,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           ...(process && { process }),
           ...(reducesFps && { frameRate: req.fps }),
         },
-        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, change?.stretch) : { discard: true },
+        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(req.kept && cutSound(timeline), change?.stretch)) : { discard: true },
       });
     }
     if (cancelled) return null;

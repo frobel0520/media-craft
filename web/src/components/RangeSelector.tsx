@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { formatTime } from '../lib/waveform';
 
 interface RangeSelectorProps {
@@ -7,6 +8,8 @@ interface RangeSelectorProps {
   end: number;
   /** 兩個把手至少相隔這麼久，避免選到空的區間。 */
   minSeconds: number;
+  /** 選取範圍裡剪掉的部分。 */
+  cuts?: readonly Span[];
   disabled?: boolean;
   /** 顯示在後面的內容，例如波形或影片畫面。 */
   children: ReactNode;
@@ -17,11 +20,14 @@ type Edge = 'start' | 'end';
 
 const HANDLE_REACH_PX = 22;
 const DRAG_THRESHOLD_PX = 4;
+const NO_CUTS: readonly Span[] = [];
 
 /** 在時間軸上選一段：拖曳兩端、拖出新的範圍、點一下移動較近的一端，或用方向鍵。 */
-export function RangeSelector({ duration, start, end, minSeconds, disabled = false, children, onChange }: RangeSelectorProps) {
+export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS, disabled = false, children, onChange }: RangeSelectorProps) {
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ originX: number; anchor: number; edge: Edge | null } | null>(null);
+  const selected = Math.max(0, end - start);
+  const left = new Timeline(keptSpans({ startSec: start, endSec: end }, cuts)).length;
   const percent = (seconds: number) => `${(Math.min(duration, Math.max(0, seconds)) / duration) * 100}%`;
 
   const secondsAt = (clientX: number) => {
@@ -99,6 +105,9 @@ export function RangeSelector({ duration, start, end, minSeconds, disabled = fal
         {children}
         <div className="waveform__outside" style={{ left: 0, width: percent(start) }} />
         <div className="waveform__outside" style={{ left: percent(end), right: 0 }} />
+        {cuts.map(({ startSec, endSec }) => (
+          <div key={startSec} className="waveform__cut" style={{ left: percent(startSec), width: percent(endSec - startSec) }} />
+        ))}
         {(['start', 'end'] as const).map((edge) => {
           const value = edge === 'start' ? start : end;
           return (
@@ -121,7 +130,7 @@ export function RangeSelector({ duration, start, end, minSeconds, disabled = fal
       </div>
       <div className="waveform-field__times">
         <span>{formatTime(start)}</span>
-        <strong>選取 {formatTime(Math.max(0, end - start))}</strong>
+        <strong>選取 {formatTime(selected)}{left < selected - 0.01 && `，剪掉後 ${formatTime(left)}`}</strong>
         <span>{formatTime(end)}</span>
       </div>
     </div>

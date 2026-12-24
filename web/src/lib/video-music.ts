@@ -5,16 +5,23 @@ import {
 import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
+import { Timeline, type Span } from './cuts';
 import { addMusic, Limiter } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic } from './music-track';
 import { getVideoFormatSpec } from './video-compress';
+import { chain, cutSound } from './video-cut';
 import { createFormat, openVideo } from './video-fast';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 import { stretchAudio } from './video-speed';
 
 /** 影片原本的聲音，時間從輸出的開頭算起。 */
-async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number) {
-  const stretch = speed === 1 ? null : stretchAudio(speed, Math.min(end, await track.computeDuration()) - start);
+async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, kept?: readonly Span[]) {
+  const timeline = new Timeline((kept ?? [{ startSec: start, endSec: end }]).map(({ startSec, endSec }) => (
+    { startSec: Math.max(0, startSec - start), endSec: endSec - start }
+  )));
+  const change = chain(
+    kept && cutSound(timeline), speed === 1 ? null : stretchAudio(speed, timeline.toOutput(await track.computeDuration() - start)),
+  );
   for await (const sample of new AudioSampleSink(track).samples(start, end)) {
     // 第一塊可能從起點之前開始。
     const early = Math.max(0, Math.round((start - sample.timestamp) * sample.sampleRate));
@@ -22,8 +29,8 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
     sample.close();
     if (!piece) continue;
     piece.setTimestamp(Math.max(0, piece.timestamp - start));
-    const parts = stretch ? stretch(piece) : [piece];
-    if (stretch) piece.close();
+    const parts = change ? change(piece) : [piece];
+    if (change) piece.close();
     for (const part of parts) {
       const { sampleRate, timestamp } = part;
       yield { planes: takePlanes(part), sampleRate, timestamp };
@@ -32,7 +39,7 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
 }
 
 /** 加配樂用得到的部分；`file` 只用來讀原本的聲音。 */
-type MusicRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'onProgress' | 'registerAbort'>;
+type MusicRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'onProgress' | 'registerAbort'>;
 
 /**
  * 換配樂：先照原本的流程產生只有畫面的影片，再把原本的聲音和配樂混好接上去。
@@ -135,7 +142,7 @@ export async function transcodeWithMusic<T extends MusicRequest>(
     const mixAudio = async () => {
       joiner.begin(seconds);
       if (sound) {
-        for await (const part of readOriginal(sound, start, start + seconds * req.speed, req.speed)) {
+        for await (const part of readOriginal(sound, start, req.kept?.at(-1)?.endSec ?? start + seconds * req.speed, req.speed, req.kept)) {
           if (stopped) return;
           await addSound(joiner.push(part.planes, part.sampleRate, part.timestamp));
         }

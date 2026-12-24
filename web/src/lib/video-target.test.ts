@@ -78,8 +78,8 @@ describe('transcodeToSize', () => {
       keepAudio: true, speed, trimStartSec: 0, trimEndSec: seconds * speed, durationSec: seconds * speed,
       onProgress: () => {}, registerAbort: (fn: () => void) => { abort = fn; },
     } as unknown as TranscodeRequest;
-    const run = (change: Partial<SizePlan> = {}) => transcodeToSize({
-      request, targetBytes: 1 * MB, plan: { ...plan, ...change }, onStage: (stage) => stages.push(stage),
+    const run = (change: Partial<SizePlan> = {}, extra: Partial<TranscodeRequest> = {}) => transcodeToSize({
+      request: { ...request, ...extra }, targetBytes: 1 * MB, plan: { ...plan, ...change }, onStage: (stage) => stages.push(stage),
       transcode: async (next) => {
         next.registerAbort(() => {});
         calls.push(next);
@@ -158,6 +158,15 @@ describe('transcodeToSize', () => {
     const { calls, run } = setup(200, [20_000, 20_000, 900_000], 2);
     await run({ videoBitsPerSecond: 40_000, audioBitsPerSecond: 0 });
     expect(calls[0].trimEndSec - calls[0].trimStartSec).toBe(10);
+  });
+
+  it('samples the parts that are kept, and cuts the middle only when encoding everything', async () => {
+    const { calls, run } = setup(600, [20_000, 20_000, 900_000]);
+    const kept = [{ startSec: 0, endSec: 100 }, { startSec: 500, endSec: 600 }];
+    await run({ videoBitsPerSecond: 40_000, audioBitsPerSecond: 0 }, { kept });
+    expect(calls.map(({ trimStartSec, trimEndSec, kept: parts }) => [trimStartSec, trimEndSec, parts])).toEqual([
+      [48.75, 53.75, undefined], [546.25, 551.25, undefined], [0, 600, kept],
+    ]);
   });
 
   it('stops everything when cancelled, even if a pass had just finished', async () => {

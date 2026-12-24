@@ -1,12 +1,14 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { NO_AUDIO_EFFECTS, createAudioClip, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
+import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
 import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, stretchPieces } from '../lib/audio-speed';
+import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields } from './AudioFormatFields';
+import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
@@ -54,6 +56,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [sourceName, setSourceName] = useState('');
   const [start, setStart] = useState('0');
   const [end, setEnd] = useState('');
+  const [cuts, setCuts] = useState<readonly Span[]>([]);
   const [speed, setSpeed] = useState(1);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
   const [formatId, setFormatId] = useState<AudioFormatId>('wav');
@@ -88,6 +91,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         setSource(decoded);
         setStart('0');
         setEnd(secondsText(decoded.duration));
+        setCuts([]);
       }
     } catch {
       if (revision.current === current) setError('無法讀取這個音訊，檔案可能損壞，或這個瀏覽器不支援它的格式');
@@ -121,9 +125,13 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         if (revision.current !== current) throw new Error('已取消');
         setProgress(percent);
       };
-      let clip = createAudioClip(source, start, clipEnd, speed === 1 ? effects : NO_AUDIO_EFFECTS);
+      // 剪掉中間時先接成一段，之後的步驟就和沒有剪的一樣。
+      const kept = keptSpans(readRange(source.duration, start, clipEnd), cuts);
+      const joined = kept.length > 1 ? joinSpans(source, kept) : source;
+      const { startSec, endSec } = kept.length > 1 ? { startSec: 0, endSec: joined.duration } : kept[0]!;
+      let clip = createAudioClip(joined, String(startSec), String(endSec), speed === 1 ? effects : NO_AUDIO_EFFECTS);
       if (speed !== 1) {
-        const changed = await changeAudioSpeed(source, Number(start), Number(clipEnd), speed, (percent) => report(percent / 2));
+        const changed = await changeAudioSpeed(joined, startSec, endSec, speed, (percent) => report(percent / 2));
         clip = createAudioClip(changed, '0', String(changed.duration), effects);
       }
       const encoded = await encode(clip, (percent) => report(speed === 1 ? percent : 50 + percent / 2));
@@ -161,19 +169,28 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   /** 剪之前先聽位置與速度對不對；其他效果要產生後才聽得到。 */
   function play() {
     if (!source) return;
+    let sound = source;
+    let from = spans[0]!.startSec;
+    if (spans.length > 1) {
+      try {
+        sound = joinSpans(source, spans);
+        from = 0;
+      } catch (failure) {
+        return setError(errorMessage(failure, '無法播放選取的片段，請重試'));
+      }
+    }
     const context = new AudioContext();
-    const from = Math.max(0, readSeconds(start, 0));
     const ended = () => { if (player.current === context) stopPlaying(); };
     if (speed === 1) {
       const node = context.createBufferSource();
-      node.buffer = source;
+      node.buffer = sound;
       node.connect(context.destination);
       node.onended = ended;
-      node.start(0, from, selected);
+      node.start(0, from, keptSeconds);
     } else {
-      const first = Math.round(from * source.sampleRate);
-      const last = Math.min(source.length, first + Math.round(selected * source.sampleRate));
-      playPieces(context, stretchPieces(source, first, last, speed), source.sampleRate, ended);
+      const first = Math.round(from * sound.sampleRate);
+      const last = Math.min(sound.length, first + Math.round(keptSeconds * sound.sampleRate));
+      playPieces(context, stretchPieces(sound, first, last, speed), sound.sampleRate, ended);
     }
     player.current = context;
     setPlaying(true);
@@ -196,16 +213,23 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   };
 
   const format = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
-  const selected = source
-    ? Math.max(0, Math.min(source.duration, readSeconds(end, source.duration)) - Math.max(0, readSeconds(start, 0)))
-    : 0;
-  const outputSeconds = selected / speed;
+  const whole = { startSec: 0, endSec: source?.duration ?? 0 };
+  const selected = {
+    startSec: Math.max(0, readSeconds(start, 0)),
+    endSec: source && !isWholeEnd(end, source.duration) ? Math.min(source.duration, readSeconds(end, source.duration)) : whole.endSec,
+  };
+  /** 留下的各段；全部剪掉或選取範圍不對時是空的。 */
+  const spans = selected.endSec > selected.startSec ? keptSpans(selected, cuts) : [];
+  const keptSeconds = new Timeline(spans).length;
+  const outputSeconds = keptSeconds / speed;
+  const cutProblem = cuts.length > 0 && selected.endSec > selected.startSec && spans.length === 0
+    ? '選取的範圍全部剪掉了，請還原其中一段，或改選其他範圍' : null;
 
   return (
     <>
       <section className="hero">
         <h1 className="hero__title">音訊剪輯</h1>
-        <p className="hero__desc">在波形上拖曳選取片段，可以變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
@@ -216,6 +240,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             source={source}
             start={readSeconds(start, 0)}
             end={readSeconds(end, source.duration)}
+            cuts={cuts}
             disabled={busy}
             onChange={(from, to) => {
               setStart(secondsText(from));
@@ -223,9 +248,17 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
               clearResult();
             }}
           />
-          <button type="button" className="btn btn--secondary waveform-play" disabled={busy || selected <= 0} onClick={playing ? stopPlaying : play}>
+          <button type="button" className="btn btn--secondary waveform-play" disabled={busy || spans.length === 0} onClick={playing ? stopPlaying : play}>
             {playing ? '■ 停止' : '▶ 播放選取的片段'}
           </button>
+          <CutFields selected={selected} whole={whole} cuts={cuts} disabled={busy}
+            onRestore={(next) => { setCuts(next); clearResult(); }}
+            onCut={(next) => {
+              setCuts(next);
+              setStart('0');
+              setEnd(secondsText(source.duration));
+              clearResult();
+            }} />
           <div className="controls-grid audio-options">
             <label className="field">
               <span className="field__label">開始秒數</span>
@@ -279,9 +312,9 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         </section>
       )}
       {source || busy ? (
-        <ActionBar error={error} progress={busy ? progress : null} status={busy ? (source ? '正在處理…' : '正在讀取…') : source && (
+        <ActionBar error={error ?? cutProblem} progress={busy ? progress : null} status={busy ? (source ? '正在處理…' : '正在讀取…') : source && (
           <>
-            <strong>選取 {selected.toFixed(1)} 秒{speed !== 1 && `，變速後 ${outputSeconds.toFixed(1)} 秒`}</strong>
+            <strong>{keptSeconds < selected.endSec - selected.startSec - 0.01 ? '留下' : '選取'} {keptSeconds.toFixed(1)} 秒{speed !== 1 && `，變速後 ${outputSeconds.toFixed(1)} 秒`}</strong>
             <span className="muted">
               {preview ? `完成，${formatBytes(preview.file.size)}` : `檔案約 ${formatBytes(estimateAudioBytes(formatId, outputSeconds, bitrate, {
                 sampleRate: source.sampleRate, channels: source.numberOfChannels,
@@ -290,7 +323,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
           </>
         )}>
           {source && (
-            <button className={`btn ${preview ? 'btn--secondary' : 'btn--primary'}`} type="button" disabled={busy || (formatId === 'wav' && !wasmReady)}
+            <button className={`btn ${preview ? 'btn--secondary' : 'btn--primary'}`} type="button" disabled={busy || cutProblem !== null || (formatId === 'wav' && !wasmReady)}
               onClick={() => void preparePreview()}>產生 {format.name}</button>
           )}
           {source && busy && <button className="btn btn--secondary" type="button" onClick={cancel}>取消</button>}
