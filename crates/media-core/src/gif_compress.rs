@@ -234,6 +234,11 @@ impl ColorCounts {
         ColorCounts { keys: vec![0; COUNT_SLOTS], counts: vec![0; COUNT_SLOTS], used: 0, dropped_bits: 0 }
     }
 
+    /// How many different colours were added; an estimate once neighbours had to be merged.
+    pub(crate) fn len(&self) -> usize {
+        self.used
+    }
+
     pub(crate) fn add(&mut self, color: Rgba) {
         self.insert(pack(color), 1);
         while self.used > MAX_COUNTED {

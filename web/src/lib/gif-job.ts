@@ -25,7 +25,7 @@ export function startGifJob(request: GifWorkerRequest, onProgress?: (count: numb
     };
     worker.onerror = () => {
       worker.terminate();
-      reject(new Error(request.type === 'build' ? '記憶體不足，請縮小尺寸或減少張數' : 'GIF 太大或格式特殊，瀏覽器無法處理'));
+      reject(new Error(request.type === 'build' ? '記憶體不足，請縮小尺寸或減少檔案' : 'GIF 太大或格式特殊，瀏覽器無法處理'));
     };
   });
   worker.postMessage(request);

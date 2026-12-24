@@ -9,12 +9,12 @@ let workers: FakeWorker[] = [];
 
 class FakeWorker {
   onmessage: ((event: MessageEvent<GifWorkerResponse>) => void) | null = null;
-  request!: Extract<GifWorkerRequest, { type: 'build' }>;
+  request!: GifWorkerRequest;
   terminated = false;
   constructor() {
     workers.push(this);
   }
-  postMessage(request: Extract<GifWorkerRequest, { type: 'build' }>): void {
+  postMessage(request: GifWorkerRequest): void {
     this.request = request;
   }
   reply(data: GifWorkerResponse): void {
@@ -39,12 +39,17 @@ afterEach(() => {
 });
 
 function add(...names: string[]) {
-  const files = names.map((name) => new File(['x'], name, { type: 'image/png' }));
+  const files = names.map((name) => new File(['x'], name, { type: name.endsWith('.gif') ? 'image/gif' : 'image/png' }));
   fireEvent.change(document.querySelector('input[type=file]')!, { target: { files } });
 }
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const order = () => [...document.querySelectorAll('.pdf-page__name')].map(({ textContent }) => textContent);
 const latest = () => workers.at(-1)!;
+function built() {
+  const { request } = latest();
+  if (request.type !== 'build') throw new Error(request.type);
+  return request;
+}
 
 it('needs two pictures and sends them in the chosen order with their own times', () => {
   add('10.png');
@@ -58,8 +63,8 @@ it('needs two pictures and sends them in the chosen order with their own times',
   fireEvent.change(screen.getByLabelText(/第 2 張停留秒數/), { target: { value: '2.5' } });
   fireEvent.click(screen.getByLabelText('保持透明'));
   fireEvent.click(button('產生 GIF'));
-  const { frames, options } = latest().request;
-  expect(frames.map(({ file, seconds }) => [file.name, seconds])).toEqual([['10.png', 0.5], ['9.png', 2.5]]);
+  const { frames, options } = built();
+  expect(frames.map(({ file, ...rest }) => [file.name, rest])).toEqual([['10.png', { seconds: 0.5 }], ['9.png', { seconds: 2.5 }]]);
   expect(options).toEqual({ side: 640, fit: 'contain', background: null, dither: true, repeat: true });
 });
 
@@ -75,6 +80,33 @@ it('offers the GIF until something changes', async () => {
   fireEvent.click(button('移除第 1 張'));
   expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
   expect(screen.getByRole('status').textContent).toBe('已移除第 1 張');
+});
+
+it('joins GIFs and pictures, keeping the size and times of the GIF', async () => {
+  add('a.gif', 'end.png');
+  expect(screen.getByText('正在讀取 GIF…')).toBeTruthy();
+  await vi.waitFor(() => expect(workers).toHaveLength(1));
+  expect(latest().request.type).toBe('inspect');
+  const gif = { width: 800, height: 600, frames: 12, durationMs: 1200 };
+  latest().reply({ type: 'inspected', info: gif });
+  expect(await screen.findByText('12 格 · 1.2 秒')).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('每張圖片停留（秒）').value).toBe('1');
+  expect(screen.getByLabelText<HTMLInputElement>(/最長邊/).value).toBe('800');
+  fireEvent.click(button('產生 GIF'));
+  expect(built().options.side).toBe(800);
+  expect(built().frames.map(({ file, ...rest }) => [file.name, rest])).toEqual([['a.gif', { gif }], ['end.png', { seconds: 1 }]]);
+  latest().reply({ type: 'progress', count: 6 });
+  expect(await screen.findByText('正在處理 6／13 格…')).toBeTruthy();
+});
+
+it('names the GIF that cannot be read and adds nothing', async () => {
+  add('ok.png');
+  add('b.png', 'broken.gif');
+  await vi.waitFor(() => expect(workers).toHaveLength(1));
+  latest().reply({ type: 'error', message: 'GIF 格式不正確，或畫面超過 1,000 萬像素' });
+  expect((await screen.findByRole('alert')).textContent).toBe('broken.gif：GIF 格式不正確，或畫面超過 1,000 萬像素');
+  expect(order()).toEqual(['ok.png']);
+  expect(button('產生 GIF')).toBeTruthy();
 });
 
 it('stops when cancelled and shows why a picture failed', async () => {

@@ -204,6 +204,11 @@ describe('searchFeatures', () => {
     ['拆解動圖', 'GIF 拆成圖片'],
     ['gif每一格', 'GIF 拆成圖片'],
     ['圖片轉gif', '圖片合成 GIF'],
+    ['合併gif', '合併 GIF'],
+    ['gif接起來', '合併 GIF'],
+    ['動圖拼接', '合併 GIF'],
+    ['merge gif', '合併 GIF'],
+    ['照片做成gif', '圖片合成 GIF'],
     ['pdf加圖片', 'PDF 加浮水印'],
     ['pdf橫直', '旋轉與排序 PDF 頁面'],
     ['頭貼', '裁切與旋轉圖片'],
@@ -304,7 +309,7 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '產生網站圖示']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');

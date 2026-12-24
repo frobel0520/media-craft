@@ -37,7 +37,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // GIF
   { match: both('(gif|動圖)', '(字幕|srt|vtt)'), note: '還不能在 GIF 上逐句上字幕，可以加一段文字，並選擇出現的時間。', instead: ['GIF 加文字'] },
-  { match: both('(gif|動圖)', '(合併|接起來|拼接)'), note: '還不能把 GIF 接在一起。', instead: ['圖片合成 GIF'] },
 
   // 音訊
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },

@@ -2,10 +2,12 @@
 //!
 //! The pictures can look nothing alike, so each one gets its own palette of up to 256 colours.
 //! Dithering spreads the remaining colour error over nearby pixels, which hides bands in photos.
-//! Pictures are added one at a time; only the finished bytes stay in memory.
+//! Pixels that stay the same are stored once, so the frames of another GIF stay small.
+//! Pictures are added one at a time; only the finished bytes and the latest picture stay in memory.
 
-use crate::gif_codec::{LzwEncoder, MAX_PIXELS, Rgba};
+use crate::gif_codec::{CLEAR, LzwEncoder, MAX_PIXELS, Rgba};
 use crate::gif_compress::{ColorCounts, ColorMapper, bits_for, build_palette};
+use crate::gif_edit::{GifArea, bounds};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GifBuildOptions {
@@ -23,6 +25,8 @@ pub struct GifBuilder {
     encoder: LzwEncoder,
     out: Vec<u8>,
     frames: usize,
+    /// The picture on screen; empty before the first one.
+    previous: Vec<Rgba>,
 }
 
 impl GifBuilder {
@@ -37,7 +41,7 @@ impl GifBuilder {
         if options.repeat {
             out.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
         }
-        Some(GifBuilder { width, height, options, encoder: LzwEncoder::new(), out, frames: 0 })
+        Some(GifBuilder { width, height, options, encoder: LzwEncoder::new(), out, frames: 0, previous: Vec::new() })
     }
 
     /// Adds one picture shown for `delay` hundredths of a second. Returns false when the size does not match.
@@ -46,16 +50,27 @@ impl GifBuilder {
         if pixels.len() != self.width * self.height || !rest.is_empty() {
             return false;
         }
-        let is_clear = |pixel: &Rgba| self.options.transparent && pixel[3] < 128;
-        let mut counts = ColorCounts::new();
-        let mut has_clear = false;
-        for pixel in pixels {
-            if is_clear(pixel) {
-                has_clear = true;
-            } else {
-                counts.add(*pixel);
+        let solid = |pixel: Rgba| [pixel[0], pixel[1], pixel[2], 255];
+        let whole = GifArea { left: 0, top: 0, width: self.width, height: self.height };
+        let (area, mut drawn) = if self.options.transparent {
+            // Every picture is wiped before the next one, so it has to be complete.
+            (whole, pixels.iter().map(|pixel| if pixel[3] < 128 { CLEAR } else { solid(*pixel) }).collect())
+        } else {
+            let changed = |at: usize| self.previous.get(at) != Some(&pixels[at]);
+            // A picture that changes nothing still has to exist to hold its delay.
+            let area = bounds(self.width, self.height, changed).unwrap_or(GifArea { width: 1, height: 1, ..whole });
+            (area, positions(area, self.width).map(|at| if changed(at) { solid(pixels[at]) } else { CLEAR }).collect::<Vec<_>>())
+        };
+        let mut counts = count_colors(&drawn);
+        if counts.len() == 256 && !self.options.transparent && drawn.contains(&CLEAR) {
+            // Skipping pixels takes a palette entry. Drawing all of them keeps every colour exact, if they fit.
+            let all: Vec<Rgba> = positions(area, self.width).map(|at| solid(pixels[at])).collect();
+            let all_counts = count_colors(&all);
+            if all_counts.len() == 256 {
+                (drawn, counts) = (all, all_counts);
             }
         }
+        let has_clear = drawn.contains(&CLEAR);
         let palette = build_palette(&counts, 256 - usize::from(has_clear));
         let clear = palette.len() as u8; // only used when there is room for it
         let table_bits = bits_for(palette.len() + usize::from(has_clear));
@@ -63,9 +78,10 @@ impl GifBuilder {
 
         self.out.extend_from_slice(&[0x21, 0xf9, 4, disposal << 2 | u8::from(has_clear)]);
         self.out.extend_from_slice(&delay.to_le_bytes());
-        self.out.extend_from_slice(&[if has_clear { clear } else { 0 }, 0, 0x2c, 0, 0, 0, 0]);
-        self.out.extend_from_slice(&(self.width as u16).to_le_bytes());
-        self.out.extend_from_slice(&(self.height as u16).to_le_bytes());
+        self.out.extend_from_slice(&[if has_clear { clear } else { 0 }, 0, 0x2c]);
+        for value in [area.left, area.top, area.width, area.height] {
+            self.out.extend_from_slice(&(value as u16).to_le_bytes());
+        }
         self.out.push(0x80 | (table_bits as u8 - 1));
         for slot in 0..1usize << table_bits {
             self.out.extend_from_slice(palette.get(slot).unwrap_or(&[0; 3]));
@@ -73,11 +89,13 @@ impl GifBuilder {
 
         let mut mapper = ColorMapper::new(palette, 0);
         let indices = if self.options.dither {
-            dithered(pixels, self.width, &mut mapper, clear, is_clear)
+            dithered(&drawn, area.width, &mut mapper, clear)
         } else {
-            pixels.iter().map(|pixel| if is_clear(pixel) { clear } else { mapper.nearest(*pixel) }).collect()
+            drawn.iter().map(|pixel| if *pixel == CLEAR { clear } else { mapper.nearest(*pixel) }).collect()
         };
         self.encoder.encode(&indices, table_bits.max(2) as u8, &mut self.out);
+        self.previous.clear();
+        self.previous.extend_from_slice(pixels);
         self.frames += 1;
         true
     }
@@ -88,15 +106,26 @@ impl GifBuilder {
     }
 }
 
+/// Every pixel of an area, line by line, as its position in the whole picture.
+fn positions(area: GifArea, width: usize) -> impl Iterator<Item = usize> {
+    (area.top..area.top + area.height).flat_map(move |y| (area.left..area.left + area.width).map(move |x| y * width + x))
+}
+
+fn count_colors(pixels: &[Rgba]) -> ColorCounts {
+    let mut counts = ColorCounts::new();
+    pixels.iter().filter(|pixel| **pixel != CLEAR).for_each(|pixel| counts.add(*pixel));
+    counts
+}
+
 /// Floyd–Steinberg: hands the error of every pixel to its right and lower neighbours, in sixteenths.
-fn dithered(pixels: &[Rgba], width: usize, mapper: &mut ColorMapper, clear: u8, is_clear: impl Fn(&Rgba) -> bool) -> Vec<u8> {
+fn dithered(pixels: &[Rgba], width: usize, mapper: &mut ColorMapper, clear: u8) -> Vec<u8> {
     let mut indices = Vec::with_capacity(pixels.len());
     // One spare column on each side saves the edge checks.
     let mut current = vec![[0i32; 3]; width + 2];
     let mut below = current.clone();
     for line in pixels.chunks(width) {
         for (x, pixel) in line.iter().enumerate() {
-            if is_clear(pixel) {
+            if *pixel == CLEAR {
                 indices.push(clear);
                 continue;
             }
@@ -123,7 +152,7 @@ fn dithered(pixels: &[Rgba], width: usize, mapper: &mut ColorMapper, clear: u8, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gif_codec::{CLEAR, GifPlayer};
+    use crate::gif_codec::GifPlayer;
 
     const PLAIN: GifBuildOptions = GifBuildOptions { transparent: false, dither: false, repeat: true };
 
@@ -185,6 +214,30 @@ mod tests {
             let expected: Vec<_> = frames.iter().map(|(pixels, delay)| (pixels.clone(), u32::from(*delay))).collect();
             assert_eq!(play(&output), expected);
         }
+    }
+
+    #[test]
+    fn stores_only_what_changed() {
+        let still = gradient(160, 120, false);
+        let mut moved = still.clone();
+        moved[50 * 160 + 40..][..30].fill([1, 2, 3, 255]);
+        let one = build(160, 120, PLAIN, &[(still.clone(), 5)]);
+        let frames = [(still.clone(), 5), (still.clone(), 6), (moved, 7), (still, 8)];
+        let all = build(160, 120, PLAIN, &frames);
+        assert!(all.len() < one.len() + 1200, "{} -> {}", one.len(), all.len());
+        let shown = play(&all);
+        assert_eq!(shown.iter().map(|(_, delay)| *delay).collect::<Vec<_>>(), [5, 6, 7, 8]);
+        assert_eq!(shown[0].0, shown[1].0);
+        assert!((0..160 * 120).all(|at| shown[2].0[at] == if (8040..8070).contains(&at) { [1, 2, 3, 255] } else { shown[0].0[at] }));
+    }
+
+    #[test]
+    fn keeps_a_full_palette_exact_next_to_unchanged_pixels() {
+        // Every second pixel stays the same; the others use all 256 colours.
+        let picture = |shift: usize| (0..64 * 16).map(|at| if at % 2 == 0 { [0, 9, 9, 255] } else { [(at / 2 + shift) as u8, 9, 9, 255] }).collect::<Vec<Rgba>>();
+        let frames = [(picture(0), 5), (picture(1), 5)];
+        let shown = play(&build(64, 16, GifBuildOptions { dither: true, ..PLAIN }, &frames));
+        assert!(shown.iter().zip(&frames).all(|(shown, frame)| shown.0 == frame.0));
     }
 
     #[test]
