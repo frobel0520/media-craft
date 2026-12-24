@@ -4,6 +4,20 @@ import { TimeStretcher } from './time-stretch';
 /** 沒有指定影格率時的上限：螢幕多半是 60 Hz，再多也看不出差別，只會讓檔案變大。 */
 export const MAX_FPS = 60;
 
+function planFrames(speed: number, sourceFps: number, fpsLimit: number) {
+  const fps = sourceFps * speed;
+  // 多留半格：29.97 之類的影片加快一倍是 59.94，不算超過 60。
+  const allowed = fpsLimit + 0.5;
+  const parts = Math.max(1, Math.round(1 / speed));
+  return { fps, allowed, copies: fps * parts <= allowed ? parts : 1 };
+}
+
+/** `retimeFrames` 處理後每秒大約有幾格。 */
+export function retimedFps(speed: number, sourceFps: number, fpsLimit: number): number {
+  const { fps, allowed, copies } = planFrames(speed, sourceFps, fpsLimit);
+  return fps > allowed ? fpsLimit : fps * copies;
+}
+
 /**
  * 改每一格出現的時間，加快後超過影格率上限時才丟掉多的格。
  *
@@ -11,11 +25,7 @@ export const MAX_FPS = 60;
  * 每秒格數太少時分到的位元跟著變少，畫質會比設定的差。
  */
 export function retimeFrames(speed: number, sourceFps: number, fpsLimit: number): (sample: VideoSample) => VideoSample[] {
-  const fps = sourceFps * speed;
-  // 多留半格：29.97 之類的影片加快一倍是 59.94，不算超過 60。
-  const allowed = fpsLimit + 0.5;
-  const parts = Math.max(1, Math.round(1 / speed));
-  const copies = fps * parts <= allowed ? parts : 1;
+  const { fps, allowed, copies } = planFrames(speed, sourceFps, fpsLimit);
   let lastSlot = -1;
   return (sample) => {
     const timestamp = sample.timestamp / speed;

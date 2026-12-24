@@ -175,7 +175,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
       <ModeSwitch label="輸出成" modes={MODES} value={mode} disabled={busy} onChange={changeMode} />
       {noVideo && <p role="alert" className="alert alert--error">這個瀏覽器無法輸出影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}
-        disabled={!wasmReady || busy} current={source?.file.name} onFiles={([file]) => void open(file!)} />
+        disabled={busy} loading={!wasmReady} current={source?.file.name} onFiles={([file]) => void open(file!)} />
 
       {source && (
         <section className="panel gif-edit" aria-label="GIF 設定" aria-busy={busy}>

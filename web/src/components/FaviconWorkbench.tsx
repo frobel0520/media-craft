@@ -119,7 +119,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
       </section>
       <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,image/svg+xml,.ico,.avif,.svg"
         formats="SVG、PNG、JPEG、WebP、AVIF、BMP、ICO、GIF" limits="最大 32 MB，建議用 SVG，或 512 × 512 以上的正方形圖片" maxBytes={MAX_FILE_BYTES}
-        disabled={!wasmReady || (busy && !bundle)} current={source?.name}
+        disabled={busy && !bundle} loading={!wasmReady} current={source?.name}
         onFiles={([file]) => {
           setSource(file);
           setBundle(null);

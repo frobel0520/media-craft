@@ -33,12 +33,32 @@ it('accepts files dropped anywhere on the page and stops the browser from openin
   expect(screen.queryByText('放開就會加入圖片')).toBeNull();
 });
 
-it('still blocks the browser from leaving while busy, without taking the file', () => {
+it('still blocks the browser from leaving while busy, and says why the file was not taken', () => {
   const onFiles = setup({ disabled: true });
   const drop = createEvent.drop(document.body, transfer(png()));
   fireEvent(document.body, drop);
   expect(drop.defaultPrevented).toBe(true);
   expect(onFiles).not.toHaveBeenCalled();
+  expect(screen.getByRole('status').textContent).toBe('正在處理目前的檔案，完成後再加入。');
+});
+
+it('keeps files dropped while the tool is loading and adds them once it is ready', () => {
+  const onFiles = vi.fn();
+  const picker = (loading: boolean) => (
+    <ToolActive value>
+      <FilePicker what="圖片" accept="image/png" formats="PNG" loading={loading} onFiles={onFiles} />
+    </ToolActive>
+  );
+  const { rerender } = render(picker(true));
+  fireEvent.drop(document.body, transfer(png('early.png')));
+  expect(onFiles).not.toHaveBeenCalled();
+  expect(screen.getByRole('status').textContent).toBe('工具正在載入，好了就會自動加入。');
+  rerender(picker(false));
+  expect(onFiles.mock.calls.map(([files]) => files[0].name)).toEqual(['early.png']);
+  expect(screen.queryByRole('status')).toBeNull();
+  rerender(picker(true));
+  rerender(picker(false));
+  expect(onFiles).toHaveBeenCalledOnce();
 });
 
 it('ignores drags that start on the page and drags without files', () => {
