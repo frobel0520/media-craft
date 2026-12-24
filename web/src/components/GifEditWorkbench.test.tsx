@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GifPlayer } from '../lib/gif-player';
 import type { GifImagesRequest } from '../lib/gif-frames';
 import type { GifVideoRequest } from '../lib/gif-video';
 import type { GifWorkerRequest, GifWorkerResponse } from '../workers/gif.worker';
 import GifEditWorkbench from './GifEditWorkbench';
 
-const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
+const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), openPlayer: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
 vi.mock('../lib/gif-video', () => ({ gifToVideo: mocks.toVideo }));
 vi.mock('../lib/gif-frames', () => ({ gifToImages: mocks.toImages }));
+vi.mock('../lib/gif-player', async (original) => ({ ...await original<object>(), loadGifPlayer: mocks.openPlayer }));
 vi.mock('../lib/video-compress', async (original) => ({ ...await original<object>(), detectFastFormats: async () => new Set(['mp4-h264']) }));
 
 let workers: FakeWorker[] = [];
@@ -56,7 +58,7 @@ const editing = () => workers.find(({ request }) => request?.type === 'edit');
 it('crops, changes the speed and plays backwards in one go', async () => {
   await openGif();
   expect(button('產生 GIF').disabled).toBe(true);
-  expect(screen.getByText('先選裁切、速度或播放順序')).toBeTruthy();
+  expect(screen.getByText('先選裁切、速度或播放順序，或打碼、加文字')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: '1:1 正方形' }));
   expect(screen.getByText('裁切畫面：留下 300 × 300')).toBeTruthy();
   set(/^播放速度/, '2');
@@ -112,7 +114,7 @@ it('saves the chosen frames as pictures', async () => {
   expect(screen.queryByLabelText(/^播放速度/)).toBeNull();
   expect(screen.queryByText('透明處的顏色')).toBeNull();
   await act(async () => void fireEvent.click(button('拆成圖片')));
-  expect(mocks.toImages.mock.calls[0]![0]).toMatchObject({ baseName: 'cat', type: 'image/png', area: null });
+  expect(mocks.toImages.mock.calls[0]![0]).toMatchObject({ baseName: 'cat', type: 'image/png', edit: { area: null, layers: [] } });
   expect(screen.getByText('完成 3 張。已選 3 張，合計 3.0 KB')).toBeTruthy();
   await act(async () => void fireEvent.click(button('下載 3 張（ZIP）')));
   await vi.waitFor(() => expect(saved).toEqual(['cat-images.zip']));
@@ -125,4 +127,71 @@ it('saves the chosen frames as pictures', async () => {
   expect(screen.getByText('透明處的顏色')).toBeTruthy();
   expect(screen.queryByText('已選 1／3 張')).toBeNull();
   click.mockRestore();
+});
+
+describe('打碼與文字', () => {
+  let player: GifPlayer;
+  beforeEach(() => {
+    player = new GifPlayer(Array.from({ length: 12 }, (_, index) => ({
+      picture: Object.assign(document.createElement('canvas'), { width: 400, height: 300, close: vi.fn() }) as unknown as ImageBitmap,
+      startSec: index / 10, endSec: (index + 1) / 10,
+    })));
+    mocks.openPlayer.mockReset().mockResolvedValue(player);
+    vi.stubGlobal('OffscreenCanvas', class { getContext = () => new Proxy({}, { get: () => () => undefined, set: () => true }); });
+  });
+  const unfold = async (name: string) => {
+    const fold = screen.getByText(name, { selector: 'summary strong' }).closest('details')!;
+    fold.open = true;
+    await act(async () => void fireEvent(fold, new Event('toggle')));
+  };
+
+  it('covers the chosen frames and moves the box from the frame on screen', async () => {
+    await openGif();
+    expect(mocks.openPlayer).not.toHaveBeenCalled();
+    await unfold('打碼');
+    expect(player.paused).toBe(false);
+    fireEvent.click(button('加入方框'));
+    expect(player.paused).toBe(true);
+    expect(button('產生 GIF').disabled).toBe(false);
+    act(() => player.show(4));
+    fireEvent.click(button('從目前畫面起換位置'));
+    fireEvent.keyDown(screen.getByRole('group', { name: /^第 2 處/ }), { key: 'ArrowRight', shiftKey: true });
+    act(() => player.show(6));
+    fireEvent.click(button('遮到目前畫面'));
+    expect(button('第 2 處（0.40 秒 – 0.70 秒）')).toBeTruthy();
+    await act(async () => void fireEvent.click(button('產生 GIF')));
+    await vi.waitFor(() => expect(editing()).toBeTruthy());
+    const { edit } = editing()!.request as Extract<GifWorkerRequest, { type: 'edit' }>;
+    expect(edit.layers.map(({ area, first, end }) => [area.x, first, end])).toEqual([[155, 0, 4], [195, 4, 7]]);
+    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 400, height: 300, frames: 12, durationMs: 1200 } }));
+    expect(screen.getByRole('link', { name: '下載 GIF' })).toBeTruthy();
+    // 改過方框之後，先前的結果就不算數。
+    fireEvent.click(button('刪除方框'));
+    expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
+  });
+
+  it('asks for the text first, and starts over with another GIF', async () => {
+    await openGif();
+    await unfold('文字或商標');
+    fireEvent.click(screen.getByRole('radio', { name: '文字' }));
+    expect(screen.getByText('請輸入要加的文字，或選「不加」')).toBeTruthy();
+    expect(button('產生 GIF').disabled).toBe(true);
+    fireEvent.change(screen.getAllByLabelText('文字').at(-1)!, { target: { value: '早安' } });
+    expect(button('產生 GIF').disabled).toBe(false);
+    set(/^出現時間/, 'part');
+    expect(screen.getByText('「早安」，0.00 秒 – 1.20 秒')).toBeTruthy();
+    const { close } = player.frames[0]!.picture;
+    await act(async () => void fireEvent.change(document.querySelector('input[type=file]')!, {
+      target: { files: [Object.assign(new File([new Uint8Array(9)], 'dog.gif', { type: 'image/gif' }), { arrayBuffer: async () => new ArrayBuffer(9) })] },
+    }));
+    expect(close).toHaveBeenCalled();
+    expect(await screen.findByText('「早安」，整個 GIF')).toBeTruthy();
+  });
+
+  it('explains when the frames cannot be read', async () => {
+    mocks.openPlayer.mockRejectedValue(new Error('GIF 太大或格式特殊，瀏覽器無法處理'));
+    await openGif();
+    await unfold('打碼');
+    expect((await screen.findAllByRole('alert'))[0]!.textContent).toBe('GIF 太大或格式特殊，瀏覽器無法處理');
+  });
 });

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Box, Size } from '../lib/crop-box';
 import type { Span } from '../lib/cuts';
-import { formatTimestamp } from '../lib/video-compress';
+import type { Playhead } from '../lib/playhead';
 import { markVisibleAt, type VideoMark } from '../lib/video-mark';
 import type { ClipTrim } from '../lib/video-merge-plan';
 import { drawWatermark, normalizeWatermarkText } from '../lib/watermark';
 import { boxStyle } from './AdjustableBox';
-import { ClipRangeFields } from './ClipRangeFields';
+import { ClipRangeFields, VIDEO_TIMELINE } from './ClipRangeFields';
 import { moveRadio } from './ModeSwitch';
 import { useWatermark, WatermarkFields, type WatermarkSettings } from './WatermarkFields';
 
@@ -18,12 +18,12 @@ const CONTENTS = [{ id: null, label: '不加' }, { id: 'text', label: '文字' }
 const TITLE_SEC = 5;
 const PREVIEW_MAX_SIDE = 1920;
 
-/** 影片上的文字或商標，以及它出現的時間。 */
-export function useVideoMark(player: RefObject<HTMLVideoElement | null>) {
+/** 影片或 GIF 上的文字或商標，以及它出現的時間。 */
+export function useVideoMark(player: RefObject<Playhead | null>, timeline = VIDEO_TIMELINE, defaults: Partial<WatermarkSettings> = {}) {
   const [on, setOn] = useState(false);
   const [range, setRange] = useState<ClipTrim | null>(null);
   /** 正在調整的東西要看得到：畫面停在沒有文字的地方時，跳到有的地方。 */
-  const watermark = useWatermark(DEFAULTS, true, () => {
+  const watermark = useWatermark({ ...DEFAULTS, ...defaults }, true, () => {
     const video = player.current;
     if (video && range && (video.currentTime < range.startSec || video.currentTime >= range.endSec)) video.currentTime = range.startSec;
   });
@@ -34,11 +34,11 @@ export function useVideoMark(player: RefObject<HTMLVideoElement | null>) {
   );
   const what = settings.kind === 'text' ? `「${normalizeWatermarkText(settings.text)}」` : logo?.name;
   return {
-    on, setOn, range, setRange, watermark, mark,
+    timeline, on, setOn, range, setRange, watermark, mark,
     ready: !on || watermark.ready,
     /** 選了要加、但還沒有內容時的說明。 */
     missing: on ? watermark.options ? '' : settings.kind === 'text' ? '請輸入要加的文字，或選「不加」' : '請選取圖片或商標，或選「不加」' : '',
-    summary: !mark ? '沒有加' : `${what}，${range ? `${formatTimestamp(range.startSec)} – ${formatTimestamp(range.endSec)}` : '整部影片'}`,
+    summary: !mark ? '沒有加' : `${what}，${range ? `${timeline.format(range.startSec)} – ${timeline.format(range.endSec)}` : timeline.whole}`,
     /** 會影響結果的設定。 */
     key: mark && [settings, logo?.id, range],
   };
@@ -46,7 +46,7 @@ export function useVideoMark(player: RefObject<HTMLVideoElement | null>) {
 
 interface VideoMarkFieldsProps {
   videoMark: ReturnType<typeof useVideoMark>;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
   durationSec: number;
   /** 影片保留的各段。 */
   kept: readonly Span[] | null;
@@ -54,7 +54,7 @@ interface VideoMarkFieldsProps {
 }
 
 export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled }: VideoMarkFieldsProps) {
-  const { on, setOn, range, setRange, watermark } = videoMark;
+  const { timeline, on, setOn, range, setRange, watermark } = videoMark;
   const chosen = on ? watermark.settings.kind : null;
 
   return (
@@ -74,7 +74,7 @@ export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled
       {on && (
         <>
           <WatermarkFields watermark={watermark} id="video-mark" placeholder="例如：標題、來源或 © 你的名字" textLabel="文字" showKinds={false} disabled={disabled} />
-          <ClipRangeFields id="video-mark" range={range} player={player} durationSec={durationSec} kept={kept} disabled={disabled} onChange={setRange}
+          <ClipRangeFields id="video-mark" timeline={timeline} range={range} player={player} durationSec={durationSec} kept={kept} disabled={disabled} onChange={setRange}
             words={{ label: '出現時間', start: '出現秒數', end: '消失秒數', fromHere: '從目前畫面出現', toHere: '到目前畫面消失' }}
             initial={(total) => {
               const startSec = Number((kept?.[0]?.startSec ?? 0).toFixed(2));
@@ -92,7 +92,7 @@ interface VideoMarkPreviewProps {
   area: Box;
   /** 轉好方向之後的整個畫面。 */
   frame: Size;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
 }
 
 /** 蓋在預覽上的文字或商標，位置和輸出的一樣。 */
@@ -113,7 +113,7 @@ export function VideoMarkPreview({ mark, area, frame, player }: VideoMarkPreview
   useEffect(() => {
     const video = player.current;
     if (!video) return;
-    const check = () => setVisible(markVisibleAt(mark, video.currentTime));
+    const check = () => setVisible(markVisibleAt(mark, video.currentTime, video.frameEnd));
     check();
     const events = ['timeupdate', 'seeking', 'seeked'];
     for (const name of events) video.addEventListener(name, check);

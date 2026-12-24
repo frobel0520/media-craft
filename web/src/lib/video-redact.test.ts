@@ -57,6 +57,8 @@ describe('the covered time', () => {
     const next = item(plate, { startSec: 4 });
     for (const at of [3.996, 4, 4.004]) expect([shownAt(part, at), shownAt(next, at)]).toEqual([false, true]);
     expect([shownAt(part, 3.9), shownAt(next, 3.9)]).toEqual([true, false]);
+    // GIF 知道每一格到什麼時候，只要有一部分在時間內就要顯示。
+    expect([shownAt(part, 1.5, 2), shownAt(part, 1.5, 2.1), shownAt(part, 3.9, 4.5), shownAt(part, 4, 4.5)]).toEqual([false, true, true, false]);
   });
 });
 
@@ -86,7 +88,7 @@ it('averages a mosaic by halving, down to a few cells', () => {
   const sizes: number[][] = [];
   vi.stubGlobal('OffscreenCanvas', class {
     constructor(public width: number, public height: number) { sizes.push([width, height]); }
-    getContext() { return { drawImage: () => undefined }; }
+    getContext() { return { drawImage: () => undefined, clearRect: () => undefined }; }
   });
   redactSpots([item({ x: 0, y: 0, width: 400, height: 200 }, { fill: { kind: 'mosaic', level: 'medium' } })], source, straight, source);
   // 每格 50 像素：8 × 4 格，從 32 倍大開始一路減半。

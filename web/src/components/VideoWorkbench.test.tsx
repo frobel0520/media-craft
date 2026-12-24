@@ -344,7 +344,7 @@ describe('VideoWorkbench', () => {
       const video = openClip();
       click('加入方框');
       click('從目前畫面起換位置');
-      expect(screen.getByText(/請先把影片停在東西移動之後的畫面/)).toBeTruthy();
+      expect(screen.getByText(/請先停在東西移動之後的畫面/)).toBeTruthy();
       seek(video, 4);
       click('從目前畫面起換位置');
       expect(places()).toEqual(['第 1 處（0:00.0 – 0:04.0）', '第 2 處（0:04.0 – 最後）']);

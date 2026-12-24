@@ -1,0 +1,83 @@
+import { rgbOf } from './color';
+import type { Box, Size } from './crop-box';
+import { mosaicCell } from './redact';
+import type { VideoMark } from './video-mark';
+import { coveredArea, type VideoRedaction } from './video-redact';
+import { drawWatermark } from './watermark';
+
+/** 蓋在 GIF 上的一層，對應 Rust 的 GifLayer；後面的蓋在前面的上面。 */
+export interface GifLayer {
+  /** 在裁切後的畫面上的位置。 */
+  area: Box;
+  /** 原本的第幾格開始出現，到第幾格之前。 */
+  first: number;
+  end: number;
+  /** RGBA 像素，或馬賽克分成幾格。 */
+  cover: { pixels: Uint8Array } | { columns: number; rows: number };
+}
+
+interface Times {
+  startSec: number;
+  endSec: number;
+}
+
+/** 欄位的秒數取到小數兩位，換成整數比較才不會有誤差。 */
+const hundredths = (sec: number) => Math.round(sec * 100);
+
+/** 這段時間碰到哪幾格；只要有一部分在時間內，整格都算。 */
+export function framesDuring(frames: readonly Times[], { startSec, endSec }: Times): { first: number; end: number } {
+  const inside = frames.map((frame) => hundredths(frame.startSec) < hundredths(endSec) && hundredths(frame.endSec) > hundredths(startSec));
+  const first = inside.indexOf(true);
+  return first < 0 ? { first: 0, end: 0 } : { first, end: inside.lastIndexOf(true) + 1 };
+}
+
+/** 只留下有內容的部分，文字通常只佔畫面的一小塊。整張都是透明時回傳 null。 */
+export function trimPicture({ data, width, height }: ImageData): { area: Box; pixels: Uint8Array } | null {
+  let [left, right, top, bottom] = [width, 0, height, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!data[(y * width + x) * 4 + 3]) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = y + 1;
+    }
+  }
+  if (!right) return null;
+  const area = { x: left, y: top, width: right - left, height: bottom - top };
+  const pixels = new Uint8Array(area.width * area.height * 4);
+  for (let y = 0; y < area.height; y++) {
+    const from = ((top + y) * width + left) * 4;
+    pixels.set(data.subarray(from, from + area.width * 4), y * area.width * 4);
+  }
+  return { area, pixels };
+}
+
+function redactionLayer({ id, box, fill }: VideoRedaction, kept: Box): Pick<GifLayer, 'area' | 'cover'> | null {
+  const area = coveredArea(box, kept, kept);
+  if (!area) return null;
+  if (fill.kind === 'mosaic') {
+    const cell = mosaicCell({ id, fill, shape: 'box', box }, fill.level);
+    return { area, cover: { columns: Math.max(1, Math.floor(area.width / cell)), rows: Math.max(1, Math.floor(area.height / cell)) } };
+  }
+  const pixels = new Uint8Array(area.width * area.height * 4);
+  const color = [...rgbOf(fill.color), 255];
+  for (let at = 0; at < pixels.length; at += 4) pixels.set(color, at);
+  return { area, cover: { pixels } };
+}
+
+function markLayer({ options }: VideoMark, { width, height }: Size): Pick<GifLayer, 'area' | 'cover'> | null {
+  const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+  drawWatermark(context, width, height, options);
+  const picture = trimPicture(context.getImageData(0, 0, width, height));
+  return picture && { area: picture.area, cover: { pixels: picture.pixels } };
+}
+
+/** 先遮再放文字，文字才不會被蓋住。`kept` 是原本的畫面裡留下的範圍，`frames` 是原本每一格的時間。 */
+export function gifLayers({ redactions, mark, kept, frames }: {
+  redactions: readonly VideoRedaction[]; mark: VideoMark | null; kept: Box; frames: readonly Times[];
+}): GifLayer[] {
+  const layers = redactions.map((item) => ({ ...redactionLayer(item, kept), ...framesDuring(frames, item) }));
+  if (mark) layers.push({ ...markLayer(mark, kept), ...framesDuring(frames, mark) });
+  return layers.filter((layer): layer is GifLayer => !!layer.area && layer.end > layer.first);
+}

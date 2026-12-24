@@ -128,6 +128,13 @@ describe('searchFeatures', () => {
     ['動圖轉影片', 'GIF 轉影片'],
     ['gif裁切', '裁切 GIF'],
     ['gif倒轉', 'GIF 變速與倒轉'],
+    ['gif打碼', 'GIF 打碼'],
+    ['動圖馬賽克', 'GIF 打碼'],
+    ['gif 遮臉', 'GIF 打碼'],
+    ['gif加文字', 'GIF 加文字'],
+    ['動圖加字', 'GIF 加文字'],
+    ['gif 上字', 'GIF 加文字'],
+    ['gif 浮水印', 'GIF 加文字'],
     ['影片倒放', '影片倒轉'],
     ['倒轉影片', '影片倒轉'],
     ['影片循環', '影片重複播放'],
@@ -236,8 +243,7 @@ describe('searchFeatures', () => {
     ['商品條碼', '不能產生商品用的一維條碼', ['產生 QR Code']],
     ['影片換背景', '目前沒有這個功能', []],
     ['影片背景模糊', '目前沒有這個功能', []],
-    ['gif打碼', '還不能直接在 GIF 上打碼', ['GIF 轉影片', '影片打碼', '影片轉 GIF']],
-    ['gif加文字', '還不能直接在 GIF 上加文字', ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF']],
+    ['gif字幕', '還不能在 GIF 上逐句上字幕', ['GIF 加文字']],
   ])('says that %j cannot be done and offers what can', (query, message, instead) => {
     expect(note(query)).toContain(message);
     expect(find(query)).toEqual(instead);
@@ -289,7 +295,7 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 變速與倒轉', 'GIF 拆成圖片', '產生網站圖示']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');

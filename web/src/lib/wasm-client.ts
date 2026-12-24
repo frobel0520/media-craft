@@ -37,6 +37,9 @@ interface MediaWasmExports {
   gif_begin(width: number, height: number, transparent: number, dither: number, repeat: number): number;
   gif_add_frame(ptr: number, len: number, delay: number): number;
   gif_finish(): number;
+  gif_add_layer(
+    ptr: number, len: number, left: number, top: number, width: number, height: number, first: number, end: number, columns: number, rows: number,
+  ): void;
   edit_gif_wasm(ptr: number, len: number, ...edit: GifEditArguments): number;
   gif_frames_begin(ptr: number, len: number, ...edit: GifEditArguments): number;
   gif_frames_next(): number;
@@ -248,9 +251,20 @@ export class MediaWasmEngine {
     return this.readLastOutput();
   }
 
+  /** 接下來要編輯的 GIF 會蓋上這幾層。 */
+  private addGifLayers(layers: GifEdit['layers']): void {
+    for (const { area, first, end, cover } of layers) {
+      const pixels = 'pixels' in cover ? this.writeBytes(cover.pixels) : { ptr: 0, len: 0 };
+      const { columns, rows } = 'pixels' in cover ? { columns: 0, rows: 0 } : cover;
+      this.exports.gif_add_layer(pixels.ptr, pixels.len, area.x, area.y, area.width, area.height, first, end, columns, rows);
+      if (pixels.len) this.exports.dealloc(pixels.ptr, pixels.len);
+    }
+  }
+
   editGif(bytes: Uint8Array, edit: GifEdit): Uint8Array {
     const { ptr, len } = this.writeBytes(bytes);
     try {
+      this.addGifLayers(edit.layers);
       if (this.exports.edit_gif_wasm(ptr, len, ...gifEditArguments(edit)) === 0) throw new Error('無法處理這個 GIF');
       return this.readLastOutput();
     } finally {
@@ -262,6 +276,7 @@ export class MediaWasmEngine {
   *gifFrames(bytes: Uint8Array, edit: GifEdit): Generator<{ pixels: Uint8Array; delay: number; count: number }, void> {
     const { ptr, len } = this.writeBytes(bytes);
     try {
+      this.addGifLayers(edit.layers);
       const count = this.exports.gif_frames_begin(ptr, len, ...gifEditArguments(edit));
       if (count === 0) throw new Error('無法處理這個 GIF');
       for (let delay = this.exports.gif_frames_next(); delay > 0; delay = this.exports.gif_frames_next()) {

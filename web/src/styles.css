@@ -4094,6 +4094,7 @@ fieldset.field-grid {
 }
 
 .gif-edit:not([hidden]) {
+  --gif-height: min(46vh, 420px);
   display: grid;
   gap: 18px;
 }
@@ -4106,16 +4107,46 @@ fieldset.field-grid {
 /* 和 GIF 一樣大，裁切的方框才會對齊；控制點有一半在外面，周圍要留空間。 */
 .gif-compare .gif-stage {
   position: relative;
+  isolation: isolate;
   margin: 14px 0 22px;
+  background: repeating-conic-gradient(#d5d9de 0% 25%, #f4f5f7 0% 50%) 0 0 / 20px 20px;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* 打碼的預覽會畫出整格，要在裁切範圍與文字的下面；方框要在上面才拖得到。 */
+.gif-stage .redact-box {
+  z-index: 1;
 }
 
 .gif-edit figure > :is(img, video) {
   margin: 14px 0 22px;
 }
 
-.gif-stage img {
+/* 調整文字與方框時看得到結果。畫面太矮時不固定，才有地方操作。 */
+@media (min-height: 640px) {
+  .gif-compare--pinned {
+    --gif-height: min(34vh, 320px);
+    position: sticky;
+    top: 56px;
+    z-index: 5;
+    padding-bottom: 8px;
+    background: var(--surface);
+  }
+}
+
+@media (min-height: 640px) and (max-width: 640px) {
+  .gif-compare--pinned {
+    --gif-height: 26vh;
+  }
+
+  .gif-edit .gif-compare--pinned figcaption {
+    display: none;
+  }
+}
+
+.gif-stage > :is(img, canvas:first-child) {
+  display: block;
   width: 100%;
   height: 100%;
   max-height: none;

@@ -1,8 +1,12 @@
-//! Edits a GIF without lowering its quality: crop, change the speed, play backwards or back and forth.
+//! Edits a GIF without lowering its quality: crop, change the speed, play backwards or back and forth,
+//! and cover parts of it with a picture or a mosaic.
 //!
 //! `GifFrames` hands out the edited frames one by one. The same frames become a new GIF here,
 //! or a video in the browser. Playing backwards decodes short runs from saved places, so only
 //! about twice the square root of the frame count stays in memory.
+
+use std::ops::Range;
+use std::rc::Rc;
 
 use crate::gif_codec::{CLEAR, GifPlayer, LzwEncoder, Rgba};
 use crate::gif_compress::{ColorCounts, ColorMapper, bits_for, build_palette};
@@ -23,13 +27,33 @@ pub struct GifArea {
     pub height: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GifCover {
+    /// One RGBA pixel for every pixel of the area.
+    Picture(Vec<Rgba>),
+    /// The average colour of each cell.
+    Mosaic { columns: usize, rows: usize },
+}
+
+/// Something drawn over the frames. Layers are drawn in order, so the last one is on top.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GifLayer {
+    /// Position inside the picture that is left after cropping.
+    pub area: GifArea,
+    /// The source frames that show it, from `first` up to but not including `end`.
+    pub first: usize,
+    pub end: usize,
+    pub cover: GifCover,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GifEditOptions {
     /// The part to keep; `None` keeps the whole picture.
     pub area: Option<GifArea>,
     pub order: GifOrder,
     /// 100 keeps the speed, 200 plays twice as fast.
     pub speed_percent: u32,
+    pub layers: Rc<[GifLayer]>,
 }
 
 /// Browsers show anything shorter than this for 0.1 s instead.
@@ -54,6 +78,7 @@ pub struct GifFrames<'a> {
     /// Decoded frames of one run, starting at source frame `kept_from`.
     kept: Vec<Vec<Rgba>>,
     kept_from: usize,
+    layers: Rc<[GifLayer]>,
     pixels: Vec<Rgba>,
 }
 
@@ -63,6 +88,9 @@ impl<'a> GifFrames<'a> {
         let area = options.area.unwrap_or(GifArea { left: 0, top: 0, width: start.width, height: start.height });
         let fits = |from: usize, size: usize, whole: usize| size > 0 && from.checked_add(size).is_some_and(|end| end <= whole);
         if !fits(area.left, area.width, start.width) || !fits(area.top, area.height, start.height) || options.speed_percent == 0 {
+            return None;
+        }
+        if !options.layers.iter().all(|layer| layer.fits(area.width, area.height)) {
             return None;
         }
         let mut delays = Vec::new();
@@ -91,7 +119,7 @@ impl<'a> GifFrames<'a> {
             loops,
             source_width: start.width,
             area,
-            plan: plan(&delays, options),
+            plan: plan(&delays, options.order, options.speed_percent),
             next: 0,
             player: start,
             position: 0,
@@ -99,6 +127,7 @@ impl<'a> GifFrames<'a> {
             run,
             kept: Vec::new(),
             kept_from: usize::MAX,
+            layers: options.layers,
             pixels: Vec::new(),
         })
     }
@@ -124,6 +153,9 @@ impl<'a> GifFrames<'a> {
             self.pixels.clear();
             crop(&self.player.canvas, self.source_width, self.area, &mut self.pixels);
         }
+        for layer in self.layers.iter().filter(|layer| (layer.first..layer.end).contains(&index)) {
+            layer.draw(&mut self.pixels, self.width);
+        }
         Some((&self.pixels, delay))
     }
 
@@ -146,6 +178,73 @@ impl<'a> GifFrames<'a> {
     }
 }
 
+impl GifLayer {
+    fn fits(&self, width: usize, height: usize) -> bool {
+        let GifArea { left, top, width: across, height: down } = self.area;
+        let inside = |from: usize, size: usize, whole: usize| size > 0 && from.checked_add(size).is_some_and(|end| end <= whole);
+        inside(left, across, width)
+            && inside(top, down, height)
+            && match &self.cover {
+                GifCover::Picture(pixels) => pixels.len() == across * down,
+                GifCover::Mosaic { columns, rows } => (1..=across).contains(columns) && (1..=down).contains(rows),
+            }
+    }
+
+    fn draw(&self, frame: &mut [Rgba], width: usize) {
+        let GifArea { left, top, width: across, height: down } = self.area;
+        match &self.cover {
+            GifCover::Picture(pixels) => {
+                for (line, over) in frame.chunks_mut(width).skip(top).zip(pixels.chunks(across)) {
+                    line[left..left + across].iter_mut().zip(over).for_each(|(under, over)| blend(under, *over));
+                }
+            }
+            GifCover::Mosaic { columns, rows } => {
+                for row in 0..*rows {
+                    for column in 0..*columns {
+                        let lines = top + row * down / rows..top + (row + 1) * down / rows;
+                        let cells = left + column * across / columns..left + (column + 1) * across / columns;
+                        average(frame, width, lines, cells);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A GIF pixel is either solid or see-through, so a see-through pixel only takes a colour that covers most of it.
+fn blend(under: &mut Rgba, over: Rgba) {
+    let alpha = u32::from(over[3]);
+    if under[3] == 0 {
+        if alpha >= 128 {
+            *under = [over[0], over[1], over[2], 255];
+        }
+        return;
+    }
+    for channel in 0..3 {
+        under[channel] = ((u32::from(over[channel]) * alpha + u32::from(under[channel]) * (255 - alpha) + 127) / 255) as u8;
+    }
+}
+
+/// Gives a cell its average colour. See-through pixels have no colour, so they do not count.
+fn average(frame: &mut [Rgba], width: usize, lines: Range<usize>, cells: Range<usize>) {
+    let mut sum = [0u64; 3];
+    let mut solid = 0u64;
+    for y in lines.clone() {
+        for pixel in frame[y * width..][cells.clone()].iter().filter(|pixel| pixel[3] != 0) {
+            (0..3).for_each(|channel| sum[channel] += u64::from(pixel[channel]));
+            solid += 1;
+        }
+    }
+    let mostly_clear = solid * 2 < (lines.len() * cells.len()) as u64;
+    let color = if mostly_clear { CLEAR } else {
+        let [r, g, b] = sum.map(|total| ((total + solid / 2) / solid.max(1)) as u8);
+        [r, g, b, 255]
+    };
+    for y in lines {
+        frame[y * width..][cells.clone()].fill(color);
+    }
+}
+
 fn crop(canvas: &[Rgba], width: usize, area: GifArea, out: &mut Vec<Rgba>) {
     for line in canvas.chunks(width).skip(area.top).take(area.height) {
         out.extend_from_slice(&line[area.left..area.left + area.width]);
@@ -154,14 +253,14 @@ fn crop(canvas: &[Rgba], width: usize, area: GifArea, out: &mut Vec<Rgba>) {
 
 /// Every frame ends at its exact scaled time, so rounding never adds up. Frames that would be too
 /// short are left out, and the next one appears in their place.
-fn plan(delays: &[u32], options: GifEditOptions) -> Vec<(usize, u32)> {
+fn plan(delays: &[u32], order: GifOrder, speed_percent: u32) -> Vec<(usize, u32)> {
     let forward = 0..delays.len();
-    let order: Vec<usize> = match options.order {
+    let order: Vec<usize> = match order {
         GifOrder::Forward => forward.collect(),
         GifOrder::Backward => forward.rev().collect(),
         GifOrder::BackAndForth => forward.chain((1..delays.len().max(2) - 1).rev()).collect(),
     };
-    let speed = u64::from(options.speed_percent);
+    let speed = u64::from(speed_percent);
     let mut plan: Vec<(usize, u32)> = Vec::with_capacity(order.len());
     let (mut elapsed, mut shown) = (0u64, 0u64);
     for &index in &order {
@@ -181,7 +280,7 @@ fn plan(delays: &[u32], options: GifEditOptions) -> Vec<(usize, u32)> {
 
 /// Writes the edited frames as a GIF. Colours stay exact unless one frame changes more than 255 of them.
 pub fn edit_gif(input: &[u8], options: GifEditOptions) -> Option<Vec<u8>> {
-    let mut frames = GifFrames::new(input, options)?;
+    let mut frames = GifFrames::new(input, options.clone())?;
     let (width, height) = (frames.width, frames.height);
 
     // Pass 1: does one palette cover everything, and does anything disappear again?
@@ -288,7 +387,9 @@ mod tests {
     use super::*;
     use crate::gif_build::{GifBuildOptions, GifBuilder};
 
-    const AS_IS: GifEditOptions = GifEditOptions { area: None, order: GifOrder::Forward, speed_percent: 100 };
+    fn as_is() -> GifEditOptions {
+        GifEditOptions { area: None, order: GifOrder::Forward, speed_percent: 100, layers: Rc::new([]) }
+    }
 
     /// Frame `n` is a gradient with 256 levels that shifts by `n`, or one colour when `flat`.
     fn source(frames: usize, delay: u16, flat: bool) -> Vec<u8> {
@@ -316,7 +417,7 @@ mod tests {
     fn keeps_every_pixel_when_nothing_changes() {
         for flat in [true, false] {
             let input = source(7, 5, flat);
-            assert_eq!(edited(&input, AS_IS), play(&input));
+            assert_eq!(edited(&input, as_is()), play(&input));
         }
     }
 
@@ -327,10 +428,10 @@ mod tests {
             let forward = play(&input);
             let mut backward = forward.clone();
             backward.reverse();
-            assert_eq!(edited(&input, GifEditOptions { order: GifOrder::Backward, ..AS_IS }), backward, "{frames} frames");
+            assert_eq!(edited(&input, GifEditOptions { order: GifOrder::Backward, ..as_is() }), backward, "{frames} frames");
             let mut both = forward.clone();
             both.extend(backward.into_iter().skip(1).take(frames.saturating_sub(2)));
-            assert_eq!(edited(&input, GifEditOptions { order: GifOrder::BackAndForth, ..AS_IS }), both, "{frames} frames");
+            assert_eq!(edited(&input, GifEditOptions { order: GifOrder::BackAndForth, ..as_is() }), both, "{frames} frames");
         }
     }
 
@@ -338,7 +439,7 @@ mod tests {
     fn crops_the_chosen_area_and_rejects_areas_outside() {
         let input = source(3, 4, false);
         let area = GifArea { left: 3, top: 2, width: 6, height: 5 };
-        let out = edited(&input, GifEditOptions { area: Some(area), ..AS_IS });
+        let out = edited(&input, GifEditOptions { area: Some(area), ..as_is() });
         for (frame, (pixels, _)) in out.iter().enumerate() {
             let whole = &play(&input)[frame].0;
             let wanted: Vec<Rgba> = (2..7).flat_map(|y| whole[y * 20 + 3..y * 20 + 9].to_vec()).collect();
@@ -350,7 +451,7 @@ mod tests {
             GifArea { width: 0, ..area },
             GifArea { left: usize::MAX, ..area },
         ] {
-            assert_eq!(edit_gif(&input, GifEditOptions { area: Some(area), ..AS_IS }), None);
+            assert_eq!(edit_gif(&input, GifEditOptions { area: Some(area), ..as_is() }), None);
         }
     }
 
@@ -358,16 +459,16 @@ mod tests {
     fn speed_keeps_the_total_time_and_drops_frames_that_are_too_short() {
         let input = source(10, 5, true);
         let total = |frames: &[(Vec<Rgba>, u32)]| frames.iter().map(|(_, delay)| delay).sum::<u32>();
-        let at = |speed_percent| edited(&input, GifEditOptions { speed_percent, ..AS_IS });
+        let at = |speed_percent| edited(&input, GifEditOptions { speed_percent, ..as_is() });
         assert_eq!(at(50).iter().map(|(_, delay)| *delay).collect::<Vec<_>>(), vec![10; 10]);
         assert_eq!(at(200).len(), 10);
         assert_eq!(total(&at(200)), 25);
         let fast = at(400);
         assert_eq!(total(&fast), 13); // 12.5, rounded
         assert!(fast.len() < 10 && fast.iter().all(|(_, delay)| *delay >= 2));
-        assert_eq!(edit_gif(&input, GifEditOptions { speed_percent: 0, ..AS_IS }), None);
+        assert_eq!(edit_gif(&input, GifEditOptions { speed_percent: 0, ..as_is() }), None);
         // One very short frame still gives a valid file.
-        assert_eq!(edited(&source(1, 2, true), GifEditOptions { speed_percent: 400, ..AS_IS })[0].1, 2);
+        assert_eq!(edited(&source(1, 2, true), GifEditOptions { speed_percent: 400, ..as_is() })[0].1, 2);
     }
 
     #[test]
@@ -381,15 +482,100 @@ mod tests {
         let input = builder.finish().expect("frames");
         let mut wanted = play(&input);
         wanted.reverse();
-        let out = edit_gif(&input, GifEditOptions { order: GifOrder::Backward, ..AS_IS }).expect("edited");
+        let out = edit_gif(&input, GifEditOptions { order: GifOrder::Backward, ..as_is() }).expect("edited");
         assert_eq!(play(&out), wanted);
-        assert_eq!(GifFrames::new(&out, AS_IS).expect("frames").loops, None);
+        assert_eq!(GifFrames::new(&out, as_is()).expect("frames").loops, None);
+    }
+
+    #[test]
+    fn layers_cover_only_their_area_in_their_frames() {
+        let input = source(4, 5, false);
+        let area = GifArea { left: 2, top: 1, width: 3, height: 2 };
+        let red = [200, 0, 0, 255];
+        let picture = GifCover::Picture(vec![red, CLEAR, [0, 0, 0, 128], red, red, red]);
+        let layers = Rc::new([GifLayer { area, first: 1, end: 3, cover: picture }]);
+        let whole = GifArea { left: 5, top: 3, width: 12, height: 6 };
+        // Backwards and cropped: the layer follows its source frames and sits inside what is left.
+        let options = GifEditOptions { area: Some(whole), order: GifOrder::Backward, layers, ..as_is() };
+        let plain = edited(&input, GifEditOptions { layers: Rc::new([]), ..options.clone() });
+        for (at, ((covered, _), (mut wanted, _))) in edited(&input, options).into_iter().zip(plain).enumerate() {
+            if at == 1 || at == 2 {
+                for (x, y) in [(2, 1), (2, 2), (3, 2), (4, 2)] {
+                    wanted[y * 12 + x] = red;
+                }
+                // Half black: every channel drops to about half.
+                let mixed = &mut wanted[12 + 4];
+                (0..3).for_each(|channel| mixed[channel] = ((u32::from(mixed[channel]) * 127 + 127) / 255) as u8);
+            }
+            assert_eq!(covered, wanted, "frame {at}");
+        }
+    }
+
+    #[test]
+    fn a_mosaic_keeps_one_average_colour_for_each_cell() {
+        let input = source(2, 5, false);
+        let area = GifArea { left: 1, top: 2, width: 7, height: 5 };
+        let layers = Rc::new([GifLayer { area, first: 0, end: 2, cover: GifCover::Mosaic { columns: 2, rows: 1 } }]);
+        let before = play(&input);
+        for (frame, (pixels, _)) in edited(&input, GifEditOptions { layers, ..as_is() }).into_iter().enumerate() {
+            for (at, pixel) in pixels.iter().enumerate() {
+                let (x, y) = (at % 20, at / 20);
+                let cell = match x {
+                    _ if !(2..7).contains(&y) => None,
+                    1..=3 => Some(1..4),
+                    4..=7 => Some(4..8),
+                    _ => None,
+                };
+                let Some(cell) = cell else {
+                    assert_eq!(*pixel, before[frame].0[at]);
+                    continue;
+                };
+                let inside: Vec<Rgba> = (2..7).flat_map(|y| before[frame].0[y * 20..][cell.clone()].to_vec()).collect();
+                let mean = |channel: usize| {
+                    let sum: usize = inside.iter().map(|pixel| usize::from(pixel[channel])).sum();
+                    ((sum + inside.len() / 2) / inside.len()) as u8
+                };
+                assert_eq!(*pixel, [mean(0), mean(1), mean(2), 255]);
+            }
+        }
+    }
+
+    #[test]
+    fn layers_on_see_through_pixels_are_solid_or_nothing() {
+        let options = GifBuildOptions { transparent: true, dither: false, repeat: false };
+        let mut builder = GifBuilder::new(4, 1, options).expect("size");
+        assert!(builder.add_frame([[90, 0, 0, 255], [0; 4], [0; 4], [0; 4]].as_flattened(), 5));
+        let input = builder.finish().expect("frames");
+        let area = GifArea { left: 0, top: 0, width: 4, height: 1 };
+        let covered = |cover| edited(&input, GifEditOptions { layers: Rc::new([GifLayer { area, first: 0, end: 1, cover }]), ..as_is() })[0].0.clone();
+        let faint = [7, 8, 9, 127];
+        assert_eq!(covered(GifCover::Picture(vec![CLEAR, faint, [7, 8, 9, 128], CLEAR])), [[90, 0, 0, 255], CLEAR, [7, 8, 9, 255], CLEAR]);
+        // Half solid stays visible with the colour of the solid half; an empty cell stays empty.
+        assert_eq!(covered(GifCover::Mosaic { columns: 2, rows: 1 }), [[90, 0, 0, 255], [90, 0, 0, 255], CLEAR, CLEAR]);
+    }
+
+    #[test]
+    fn rejects_layers_that_do_not_fit() {
+        let input = source(2, 5, true);
+        let area = GifArea { left: 1, top: 1, width: 2, height: 2 };
+        let outside = GifArea { left: 5, ..area };
+        let kept = GifArea { left: 0, top: 0, width: 6, height: 6 };
+        for (area, cover) in [
+            (area, GifCover::Picture(vec![CLEAR; 3])),
+            (area, GifCover::Mosaic { columns: 0, rows: 1 }),
+            (area, GifCover::Mosaic { columns: 1, rows: 3 }),
+            (outside, GifCover::Mosaic { columns: 1, rows: 1 }),
+            (GifArea { width: 0, ..area }, GifCover::Picture(Vec::new())),
+        ] {
+            let layers = Rc::new([GifLayer { area, first: 0, end: 2, cover }]);
+            assert_eq!(edit_gif(&input, GifEditOptions { area: Some(kept), layers, ..as_is() }), None);
+        }
     }
 
     #[test]
     fn rejects_broken_input() {
         for input in [&b""[..], b"GIF89a", b"not a gif at all, really"] {
-            assert_eq!(edit_gif(input, AS_IS), None);
+            assert_eq!(edit_gif(input, as_is()), None);
         }
     }
 }

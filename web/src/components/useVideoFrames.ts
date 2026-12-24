@@ -1,9 +1,10 @@
 import { useEffect, type RefObject } from 'react';
+import type { Playhead } from '../lib/playhead';
 
 const EVENTS = ['play', 'pause', 'timeupdate', 'seeking', 'seeked', 'loadeddata'];
 
 /** 跟著預覽的影片重畫蓋在上面的內容：播放時每一格都畫，暫停或拖曳時換了位置才畫。`draw` 要用 useCallback 包好。 */
-export function useVideoFrames(player: RefObject<HTMLVideoElement | null>, draw: (video: HTMLVideoElement) => void): void {
+export function useVideoFrames(player: RefObject<Playhead | null>, draw: (player: Playhead) => void): void {
   useEffect(() => {
     const video = player.current;
     if (!video) return;

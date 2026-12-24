@@ -4,7 +4,8 @@
 
 ## 現況
 
-- **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+- **第六輪功能（2026-12-24 起）**：[第四次盤點](docs/05-roadmap.md#已完成2026-12-24-第四次盤點)的 11 項都已完成，Owner 已授權檢查通過後直接合併與發布。
+  - GIF 加文字與打碼：不必先轉成影片，可以精準選到某一格，轉影片與拆成圖片也適用；同時修正影片的文字和打碼重疊時，預覽的上下順序和輸出不同。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-cover-20261224.md)；Safari 與實體手機待驗。
   - 查圖片色碼：點一下圖片就知道色碼，放大鏡可以對準像素，也會自動列出主要顏色。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/color-picker-20261224.md)；Safari 與實體手機待驗。
   - QR Code 產生：網址、文字、Wi-Fi 或聯絡人變成 QR Code，可以換顏色與放商標，存成 PNG 或 SVG；編碼自行撰寫，和獨立的編碼器逐格相同。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/qr-code-20261224.md)；實體手機掃描與印刷待驗。
   - PDF 多頁合一：一張紙放 2 到 16 頁、同一頁重複放滿，或排成對折的小冊子；預覽就是輸出的樣子，文字仍可選取。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-sheets-20261224.md)；實際列印待驗。

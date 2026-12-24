@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
-use media_core::gif_edit::{GifArea, GifEditOptions, GifFrames, GifOrder, edit_gif};
+use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, edit_gif};
 use media_core::strip::strip_metadata;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -18,6 +18,7 @@ thread_local! {
     static SVG_ERROR: RefCell<u32> = const { RefCell::new(0) };
     static GIF_BUILDER: RefCell<Option<GifBuilder>> = const { RefCell::new(None) };
     static GIF_FRAMES: RefCell<Option<GifFrames<'static>>> = const { RefCell::new(None) };
+    static GIF_LAYERS: RefCell<Vec<GifLayer>> = const { RefCell::new(Vec::new()) };
     static ZIP_ENTRIES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -357,21 +358,45 @@ pub extern "C" fn gif_finish() -> usize {
     set_output(builder.and_then(GifBuilder::finish).unwrap_or_default())
 }
 
-/// A width of 0 keeps the whole picture. `order`: 0 forward, 1 backward, 2 back and forth.
+fn gif_area(left: u32, top: u32, width: u32, height: u32) -> GifArea {
+    GifArea { left: left as usize, top: top as usize, width: width as usize, height: height as usize }
+}
+
+/// Covers part of the next edited GIF; layers added later end up on top. `ptr` holds RGBA pixels, or is null
+/// for a mosaic of `columns` by `rows`. The position is inside the cropped picture, and only the source
+/// frames from `first` up to but not including `end` show it.
+///
+/// # Safety
+/// When not null, `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn gif_add_layer(
+    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, first: u32, end: u32, columns: u32, rows: u32,
+) {
+    let cover = if ptr.is_null() || len > MAX_INPUT_BYTES {
+        GifCover::Mosaic { columns: columns as usize, rows: rows as usize }
+    } else {
+        GifCover::Picture(unsafe { core::slice::from_raw_parts(ptr, len) }.as_chunks().0.to_vec())
+    };
+    let layer = GifLayer { area: gif_area(left, top, width, height), first: first as usize, end: end as usize, cover };
+    GIF_LAYERS.with(|cell| cell.borrow_mut().push(layer));
+}
+
+/// Uses up the layers added so far. A width of 0 keeps the whole picture. `order`: 0 forward, 1 backward, 2 back and forth.
 fn gif_edit_options(left: u32, top: u32, width: u32, height: u32, order: u32, speed_percent: u32) -> GifEditOptions {
-    let area = GifArea { left: left as usize, top: top as usize, width: width as usize, height: height as usize };
     GifEditOptions {
-        area: (width > 0).then_some(area),
+        area: (width > 0).then(|| gif_area(left, top, width, height)),
         order: match order {
             1 => GifOrder::Backward,
             2 => GifOrder::BackAndForth,
             _ => GifOrder::Forward,
         },
         speed_percent,
+        layers: GIF_LAYERS.with(|cell| cell.take()).into(),
     }
 }
 
-/// Crops a GIF, changes its speed or order. Returns the new byte length (0 on failure).
+/// Crops a GIF, changes its speed or order, and draws the added layers. Returns the new byte length (0 on failure).
 ///
 /// # Safety
 /// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.

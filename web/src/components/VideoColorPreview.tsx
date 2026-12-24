@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import type { ColorAdjustment } from '../lib/adjust-color';
 import { colorize } from '../lib/color-shader';
 import type { Size } from '../lib/crop-box';
+import { pictureOf, type Playhead } from '../lib/playhead';
 import { drawTransformedFrame, type VideoTransform } from '../lib/video-compress';
 import { turnedSize } from '../lib/video-crop';
 import { useVideoFrames } from './useVideoFrames';
@@ -13,7 +14,7 @@ export function VideoColorPreview({ color, source, transform: { rotation, flipH,
   color: ColorAdjustment;
   source: Size;
   transform: VideoTransform;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const direction = useMemo(() => ({ rotation, flipH, flipV, crop: null }), [rotation, flipH, flipV]);
@@ -23,9 +24,10 @@ export function VideoColorPreview({ color, source, transform: { rotation, flipH,
   const height = Math.round(frame.height * shrink);
   useVideoFrames(player, useCallback((video) => {
     const context = canvas.current?.getContext('2d');
-    if (!context || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    const image = pictureOf(video);
+    if (!context || !image) return;
     if (context.canvas.width !== width || context.canvas.height !== height) Object.assign(context.canvas, { width, height });
-    drawTransformedFrame(context, video, source, direction);
+    drawTransformedFrame(context, image, source, direction);
     colorize(context, color);
   }, [color, source, direction, width, height]));
   return <canvas ref={canvas} className="video-mark video-mark--color" aria-hidden="true" />;
