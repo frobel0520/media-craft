@@ -3306,6 +3306,33 @@ fieldset.field-grid {
   background: #000;
 }
 
+.slideshow:not([hidden]) {
+  display: grid;
+  gap: 16px;
+}
+
+.slideshow > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.slide-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.slide-preview canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(440px, 50vh);
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+}
+
+.slideshow__match {
+  margin-top: 12px;
+}
+
 .gif-seconds {
   grid-column: 1 / -1;
   display: grid;

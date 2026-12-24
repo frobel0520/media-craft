@@ -88,6 +88,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '消音 無聲 去聲音 去掉聲音 移除聲音 刪除聲音 關聲音 音軌 mute silent remove sound audio' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
+  { title: '照片做成影片', desc: '配上音樂與淡入淡出', tool: 'photo-video', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
+    keywords: '圖片做成影片 圖片轉影片 照片轉影片 相片 幻燈片 投影片 回憶 紀念 生日 婚禮 相簿 輪播 配樂 音樂 直式 reels slideshow photo to video montage' },
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
   { title: '擷取影片畫面', desc: '把某一格存成圖片', tool: 'video', mode: 'snapshot', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
