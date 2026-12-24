@@ -218,11 +218,11 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   expect(screen.getByText('找不到符合的功能，換個說法試試')).toBeTruthy();
 
   // 做不到的事：先說明，按 Enter 不會直接跳去別的功能。
-  fireEvent.change(search, { target: { value: '影片分割' } });
-  expect(screen.getByText(/還不能一次切成好幾段/)).toBeTruthy();
+  fireEvent.change(search, { target: { value: '影片自動追蹤打碼' } });
+  expect(screen.getByText(/打碼的方框不會自動跟著移動/)).toBeTruthy();
   fireEvent.submit(search.closest('form')!);
   expect(window.location.hash).toBe('#audio');
-  fireEvent.click(screen.getByRole('button', { name: '剪影片與變速' }));
+  fireEvent.click(screen.getByRole('button', { name: '影片打碼' }));
   expect(window.location.hash).toBe('#video/edit');
 });
 

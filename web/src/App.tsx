@@ -58,6 +58,7 @@ const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
 const ScanWorkbench = lazy(() => import('./components/ScanWorkbench'));
+const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
@@ -742,6 +743,8 @@ export function App() {
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
+    'video-split': <Suspense fallback={<p role="status">正在載入影片分段…</p>}><MediaSplit kind="video" /></Suspense>,
+    'audio-split': <Suspense fallback={<p role="status">正在載入音訊分段…</p>}><MediaSplit kind="audio" /></Suspense>,
     'video-batch': <Suspense fallback={<p role="status">正在載入批次處理影片…</p>}><VideoBatch wasmReady={wasmReady} encodeWav={encodeWavViaWorker} /></Suspense>,
     'video-merge': <VideoMerge />,
     'audio-merge': <AudioMerge />,

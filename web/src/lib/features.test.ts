@@ -49,6 +49,12 @@ describe('searchFeatures', () => {
     ['PDF 合併', '合併 PDF'],
     ['ｐｄｆ轉jpg', 'PDF 轉圖片'],
     ['pdf分割', 'PDF 拆成多份'],
+    ['影片分割', '影片切成好幾段'],
+    ['影片切成一分鐘一段', '影片切成好幾段'],
+    ['mp4切割', '影片切成好幾段'],
+    ['音檔分割', '音訊切成好幾段'],
+    ['錄音分段', '音訊切成好幾段'],
+    ['mp3切割', '音訊切成好幾段'],
     ['pdf每頁一份', 'PDF 拆成多份'],
     ['pdf抽頁', '擷取 PDF 頁面'],
     ['pdf太大', '壓縮 PDF'],
@@ -197,7 +203,6 @@ describe('searchFeatures', () => {
     ['影片背景模糊', '目前沒有這個功能', []],
     ['gif打碼', '還不能直接在 GIF 上打碼', ['GIF 轉影片', '影片打碼', '影片轉 GIF']],
     ['gif加文字', '還不能直接在 GIF 上加文字', ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF']],
-    ['音檔分割', '還不能一次切成好幾段', ['剪輯音訊']],
   ])('says that %j cannot be done and offers what can', (query, message, instead) => {
     expect(note(query)).toContain(message);
     expect(find(query)).toEqual(instead);
