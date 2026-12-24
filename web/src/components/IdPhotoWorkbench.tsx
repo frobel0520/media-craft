@@ -99,7 +99,7 @@ export default function IdPhotoWorkbench() {
     if (next === 'keep') {
       if (running) cancel();
       setError('');
-    } else if (photo && !ready && !running) cutout(photo);
+    } else if (photo && !ready && !running) void cutout(photo);
   }
 
   async function exportPhoto(kind: 'single' | 'sheet', deliver: Deliver) {
@@ -211,7 +211,7 @@ export default function IdPhotoWorkbench() {
       {photo || busy ? (
         <ActionBar error={error} status={busy || `單張 ${output.width} × ${output.height} px，${PRINT_DPI} dpi`}>
           {running && <button type="button" className="btn btn--secondary" onClick={() => { cancel(); setBackground('keep'); }}>取消</button>}
-          {photo && waiting && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => cutout(photo)}>重新換底色</button>}
+          {photo && waiting && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => void cutout(photo)}>重新換底色</button>}
           {photo && !waiting && (
             <>
               <ContinueButton label="接著處理單張" disabled={locked} onUse={(deliver) => void exportPhoto('single', deliver)} />

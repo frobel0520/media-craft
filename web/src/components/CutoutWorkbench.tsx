@@ -229,7 +229,7 @@ export default function CutoutWorkbench() {
     </section>
     {photo || busy ? (
       <ActionBar error={error} status={busy || (missing ? '請選取背景照片' : output && `${output.width} × ${output.height} px`)}>
-        {photo && !ready && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => cutout(photo)}>開始去背</button>}
+        {photo && !ready && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => void cutout(photo)}>開始去背</button>}
         {running && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
         {ready && <ContinueButton disabled={locked || missing} onUse={exportImage} />}
         {ready && <button type="button" className="btn btn--primary" disabled={locked || missing} onClick={() => exportImage(saveFile)}>下載 {format}</button>}

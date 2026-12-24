@@ -1,0 +1,148 @@
+import { subjectBounds } from './backdrop';
+import type { Size } from './crop-box';
+import type { CutoutEngine } from './cutout-engine';
+import { decodeRetouchImage } from './retouch-canvas';
+import {
+  chooseMethod, hasTransparency, MAIN_IMAGE, placeContent, removePlain, STICKER, STICKER_MARGIN, stickerName, TAB_IMAGE, type Method,
+} from './sticker';
+
+/** 貼圖最大只有 370 × 320，先縮到這個大小再去背，40 張也不會等太久。 */
+const WORK_SIDE = 1024;
+/** 比這個還淡的是去背留下的殘影。 */
+const HAZE = 16;
+
+/** 貼圖很小又要讀回像素，用軟體繪圖比在顯示卡之間搬動快。 */
+const SOFTWARE = { willReadFrequently: true };
+
+export interface StickerArt {
+  /** 去好背並裁掉四周空白的圖案。 */
+  canvas: HTMLCanvasElement;
+  method: Method;
+  /** 整張都不透明，上傳可能被退件。 */
+  opaque: boolean;
+}
+
+export interface StickerStyle {
+  /** 外框的粗細，0 是不加。 */
+  outline: number;
+  textColor: string;
+}
+
+function surface({ width, height }: Size, options?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width));
+  canvas.height = Math.max(1, Math.round(height));
+  const ctx = canvas.getContext('2d', options);
+  if (!ctx) throw new Error('瀏覽器無法處理圖片，請重新整理頁面後再試');
+  ctx.imageSmoothingQuality = 'high';
+  return ctx;
+}
+
+/** 讀取一張圖片，去背後裁掉四周的空白。 */
+export async function prepareArt(file: File, wanted: Method | 'auto', engine: CutoutEngine): Promise<StickerArt> {
+  const bitmap = await decodeRetouchImage(file);
+  const scale = Math.min(1, WORK_SIDE / Math.max(bitmap.width, bitmap.height));
+  const source = surface({ width: bitmap.width * scale, height: bitmap.height * scale }, SOFTWARE);
+  const { width, height } = source.canvas;
+  source.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const pixels = source.getImageData(0, 0, width, height);
+  const { data } = pixels;
+  const method = wanted === 'auto' ? chooseMethod(pixels) : wanted;
+  if (method === 'plain') removePlain(pixels);
+  if (method === 'photo') {
+    const { alpha, colors } = await engine.cut(source);
+    data.set(colors);
+    for (let pixel = 0; pixel < alpha.length; pixel++) data[pixel * 4 + 3] *= alpha[pixel] / 255;
+  }
+  for (let at = 3; at < data.length; at += 4) if (data[at] < HAZE) data[at] = 0;
+  const bounds = subjectBounds(pixels);
+  if (!bounds) throw new Error('去背後沒有留下任何東西');
+  source.putImageData(pixels, 0, 0);
+  const art = surface(bounds, SOFTWARE);
+  art.drawImage(source.canvas, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, bounds.width, bounds.height);
+  return { canvas: art.canvas, method, opaque: !hasTransparency(pixels) };
+}
+
+const FONT = (size: number) => `800 ${size}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
+/** 文字最高占貼圖的多少。 */
+const TEXT_SHARE = 0.22;
+const GAP = 4;
+
+/** 文字越長字越小，一定放得進去。回傳字級與實際占的高度。 */
+function fitText(ctx: CanvasRenderingContext2D, text: string, width: number, height: number) {
+  ctx.font = FONT(100);
+  const { width: natural, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(text);
+  const size = Math.min((height / (up + down)) * 100, (width / natural) * 100);
+  return { size, up: (up * size) / 100, height: ((up + down) * size) / 100 };
+}
+
+/** 把圖案往外擴 `radius`，填成白色墊在下面。深色的聊天室背景上才看得清楚。 */
+function outlined(layer: CanvasRenderingContext2D, radius: number): HTMLCanvasElement {
+  const { width, height } = layer.canvas;
+  let shape = surface({ width, height }, SOFTWARE);
+  const pixels = layer.getImageData(0, 0, width, height);
+  // 半透明的地方疊很多次會變實，所以只留清楚的部分當外框的形狀。
+  for (let at = 0; at < pixels.data.length; at += 4) {
+    pixels.data.fill(255, at, at + 3);
+    pixels.data[at + 3] = (pixels.data[at + 3] - 96) * 4;
+  }
+  shape.putImageData(pixels, 0, 0);
+  // 分幾次往外擴，每次只要往四周疊 12 個，比一次疊滿整圈快很多。
+  const passes = Math.ceil(radius / 4);
+  for (let pass = 0; pass < passes; pass++) {
+    const wider = surface({ width, height }, SOFTWARE);
+    wider.drawImage(shape.canvas, 0, 0);
+    for (let step = 0; step < 12; step++) {
+      const angle = ((step + (pass % 2) / 2) / 12) * 2 * Math.PI;
+      wider.drawImage(shape.canvas, (Math.cos(angle) * radius) / passes, (Math.sin(angle) * radius) / passes);
+    }
+    shape = wider;
+  }
+  shape.drawImage(layer.canvas, 0, 0);
+  return shape.canvas;
+}
+
+/** 畫出一張透明背景的貼圖。 */
+export function drawSticker(art: HTMLCanvasElement, text: string, { outline, textColor }: StickerStyle, size: Size = STICKER, margin = STICKER_MARGIN) {
+  const layer = surface(size, SOFTWARE);
+  const { width, height } = layer.canvas;
+  const inset = margin + outline;
+  let below = 0;
+  if (text) {
+    const line = fitText(layer, text, width - 2 * inset, (height - 2 * inset) * TEXT_SHARE);
+    layer.font = FONT(line.size);
+    layer.fillStyle = textColor;
+    layer.textAlign = 'center';
+    layer.fillText(text, width / 2, height - inset - line.height + line.up);
+    below = line.height + GAP + outline;
+  }
+  const box = placeContent(art, size, inset, below);
+  layer.drawImage(art, box.x, box.y, box.width, box.height);
+  return outline > 0 ? outlined(layer, outline) : layer.canvas;
+}
+
+/** 主要圖片與聊天室標籤圖片很小，不放文字，外框依比例變細。 */
+export const drawMain = (art: HTMLCanvasElement, style: StickerStyle) =>
+  drawSticker(art, '', { ...style, outline: Math.round(style.outline * 0.65) }, MAIN_IMAGE, 8);
+export const drawTab = (art: HTMLCanvasElement, style: StickerStyle) =>
+  drawSticker(art, '', { ...style, outline: Math.round(style.outline * 0.25) }, TAB_IMAGE, 2);
+
+async function png(canvas: HTMLCanvasElement): Promise<ArrayBuffer> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('無法輸出 PNG，請重試');
+  return blob.arrayBuffer();
+}
+
+/** 一組貼圖的所有檔案，檔名照上傳的規定。 */
+export async function stickerFiles(
+  stickers: ReadonlyArray<{ art: HTMLCanvasElement; text: string }>, cover: number, style: StickerStyle,
+): Promise<Array<{ name: string; buffer: ArrayBuffer }>> {
+  const files = [
+    { name: 'main.png', buffer: await png(drawMain(stickers[cover]!.art, style)) },
+    { name: 'tab.png', buffer: await png(drawTab(stickers[cover]!.art, style)) },
+  ];
+  for (const [index, { art, text }] of stickers.entries()) files.push({ name: stickerName(index), buffer: await png(drawSticker(art, text, style)) });
+  return files;
+}

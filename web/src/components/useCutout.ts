@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { MODEL_SIDE, type CutoutRequest, type CutoutResponse } from '../lib/cutout';
+import { CutoutEngine } from '../lib/cutout-engine';
 import { errorMessage } from '../lib/error-message';
 import { brushPoint, dabMask, decodeRetouchImage, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { Point } from '../lib/retouch';
@@ -58,7 +58,7 @@ interface CutoutOptions {
 /** 去背的共同部分：讀取照片、執行去背、用筆刷修正邊緣，並把結果畫在 `canvas` 上。 */
 export function useCutout({ auto, original, background, onOpen }: CutoutOptions) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pending = useRef<{ worker: Worker; timer: number } | null>(null);
+  const engine = useRef<CutoutEngine | null>(null);
   const ticket = useRef(0);
   const stroke = useRef<{ id: number; last: Point } | null>(null);
   const history = useRef<ImageData[]>([]);
@@ -75,10 +75,8 @@ export function useCutout({ auto, original, background, onOpen }: CutoutOptions)
   const [revision, setRevision] = useState(0);
 
   function stop() {
-    if (!pending.current) return;
-    clearTimeout(pending.current.timer);
-    pending.current.worker.terminate();
-    pending.current = null;
+    engine.current?.stop();
+    engine.current = null;
   }
 
   useEffect(() => () => {
@@ -133,51 +131,30 @@ export function useCutout({ auto, original, background, onOpen }: CutoutOptions)
     } finally {
       if (ticket.current === id) setBusy('');
     }
-    if (opened && auto) cutout(opened);
+    if (opened && auto) void cutout(opened);
   }
 
-  function cutout(target: CutoutPhoto) {
-    if (pending.current) return;
+  async function cutout(target: CutoutPhoto) {
+    if (engine.current) return;
+    const mine = engine.current = new CutoutEngine();
     setError('');
     setRunning(true);
     setBusy('正在去背…第一次使用要先下載工具，請稍候');
-    function fail(message: string) {
-      stop();
-      setRunning(false);
-      setBusy('');
-      setError(message);
-    }
     try {
-      const small = surface(MODEL_SIDE, MODEL_SIDE);
-      small.fillStyle = 'white';
-      small.fillRect(0, 0, MODEL_SIDE, MODEL_SIDE);
-      small.drawImage(target.source.canvas, 0, 0, MODEL_SIDE, MODEL_SIDE);
-      const input = small.getImageData(0, 0, MODEL_SIDE, MODEL_SIDE);
-      const worker = new Worker(new URL('../workers/cutout.worker.ts', import.meta.url), { type: 'module' });
-      pending.current = { worker, timer: window.setTimeout(() => fail('去背太久已停止，請重試'), 90000) };
-      worker.onmessage = ({ data }: MessageEvent<CutoutResponse>) => {
-        if (pending.current?.worker !== worker) return;
-        if ('error' in data) return fail(data.error);
-        stop();
-        setRunning(false);
-        const pixels = target.mask.createImageData(target.width, target.height);
-        for (let i = 0; i < data.alpha.length; i++) pixels.data[4 * i + 3] = data.alpha[i];
-        target.mask.putImageData(pixels, 0, 0);
-        target.subject.putImageData(new ImageData(data.colors, target.width, target.height), 0, 0);
-        resetEdits();
-        setReady(true);
-        setRevision((count) => count + 1);
-        setBusy('');
-      };
-      worker.onerror = worker.onmessageerror = () => {
-        if (pending.current?.worker === worker) fail('無法去背，請重試；第一次使用需要網路');
-      };
-      const photo = target.source.getImageData(0, 0, target.width, target.height);
-      const request: CutoutRequest = { input: input.data, photo: { data: photo.data, width: photo.width, height: photo.height } };
-      worker.postMessage(request, [input.data.buffer, photo.data.buffer]);
-    } catch {
-      fail('無法去背，請重新整理頁面後再試');
+      const { alpha, colors } = await mine.cut(target.source);
+      const pixels = target.mask.createImageData(target.width, target.height);
+      for (let i = 0; i < alpha.length; i++) pixels.data[4 * i + 3] = alpha[i];
+      target.mask.putImageData(pixels, 0, 0);
+      target.subject.putImageData(new ImageData(colors, target.width, target.height), 0, 0);
+      resetEdits();
+      setReady(true);
+      setRevision((count) => count + 1);
+    } catch (failure) {
+      setError(errorMessage(failure, '無法去背，請重新整理頁面後再試'));
     }
+    stop();
+    setRunning(false);
+    setBusy('');
   }
 
   function cancel() {
