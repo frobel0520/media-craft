@@ -39,7 +39,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   // GIF
   { match: both('(gif|動圖)', '(打碼|馬賽克|遮|模糊|mosaic|blur)'), note: '還不能直接在 GIF 上打碼。可以先轉成影片、遮好，再轉回 GIF。', instead: ['GIF 轉影片', '影片打碼', '影片轉 GIF'] },
   { match: both('(gif|動圖)', '(加文字|加字|上字|字幕|打字)'), note: '還不能直接在 GIF 上加文字。可以先轉成影片、加好文字，再轉回 GIF。', instead: ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF'] },
-  { match: /(gif|動圖).*(拆|分解|每一格|逐格|(轉|變|存)(成)?(圖片|照片|jpg|jpeg|png))|(拆|分解).*(gif|動圖)/, note: '還不能把 GIF 拆成一張張圖片，轉檔時只會留下第一格。', instead: ['圖片轉檔'] },
   { match: both('(gif|動圖)', '(合併|接起來|拼接)'), note: '還不能把 GIF 接在一起。', instead: ['圖片合成 GIF'] },
 
   // 音訊

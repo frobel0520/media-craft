@@ -5,6 +5,7 @@
 ## 現況
 
 - **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - GIF 拆成圖片：每一格存成 PNG 或 JPEG，挑選要下載的幾格，打包成 ZIP。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-frames-20261224.md)；Safari 與實體手機待驗。
   - 批次轉換音訊：最多 50 段用同一組設定轉檔或壓縮，保留歌名與封面，和批次處理影片共用同一套流程；同時修正 WebKit 核心不能轉換與合併 FLAC。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/audio-batch-20261224.md)；Safari 與實體手機待驗。
   - 影片與音訊分段：依長度、段數、檔案大小或章節時間切成好幾個檔案，直接切開、品質不變；影片也可以選準確切點，改為重新壓縮。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/media-split-20261224.md)；Safari 與實體手機待驗。
   - 影片調色：亮度、對比、飽和度與黑白，預覽直接顯示效果，轉 GIF 與擷取畫面也適用；優先用顯示卡計算。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-color-20261224.md)；有顯示卡的電腦、Safari 與實體手機待驗。
