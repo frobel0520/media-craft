@@ -1754,6 +1754,18 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* 按鈕和檔名排成一列，放不下時檔名換到下一行。 */
+.music-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.music-file .field__hint {
+  margin: 0;
+}
+
 .video-mark-time {
   display: grid;
   gap: 12px;

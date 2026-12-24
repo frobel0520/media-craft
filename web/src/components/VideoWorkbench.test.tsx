@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
-const { inspectVideo, runVideoToGif, transcodeVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn() }));
+const { inspectVideo, runVideoToGif, transcodeVideo, transcodeWithMusic } = vi.hoisted(() => ({
+  inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithMusic: vi.fn(),
+}));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+vi.mock('../lib/video-music', () => ({ transcodeWithMusic }));
 vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif, transcodeVideo }));
 
 const pickVideo = (container: HTMLElement, name: string, size = 1) => {
@@ -20,6 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   inspectVideo.mockReset();
   transcodeVideo.mockReset();
+  transcodeWithMusic.mockReset();
 });
 
 describe('VideoWorkbench', () => {
@@ -344,6 +348,74 @@ describe('VideoWorkbench', () => {
     });
   });
 
+  describe('adding music', () => {
+    const decodeAudioData = vi.fn();
+    const openClip = () => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.stubGlobal('AudioEncoder', class {});
+      vi.stubGlobal('OfflineAudioContext', class { decodeAudioData = decodeAudioData; });
+      decodeAudioData.mockResolvedValue({ duration: 90 });
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, 10);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      return container;
+    };
+    const pickSong = async (name = 'song.mp3') => {
+      fireEvent.change(screen.getByLabelText('配樂檔案'), { target: { files: [Object.assign(new File(['x'], name), { arrayBuffer: async () => new ArrayBuffer(1) })] } });
+      await act(async () => undefined);
+    };
+    const summary = () => fold('配樂').querySelector('summary')!.textContent;
+
+    it('mixes the song with the original sound at the chosen volumes', async () => {
+      const container = openClip();
+      expect(summary()).toBe('配樂沒有加');
+      await pickSong();
+      expect(summary()).toBe('配樂song.mp3，配樂 30%，原本的聲音 100%');
+      expect(screen.getByText('song.mp3 · 1:30')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText(/^原本的聲音/), { target: { value: '40' } });
+      // 播放預覽時聽到的就是這個音量。
+      expect(container.querySelector('video')!.volume).toBe(0.4);
+
+      transcodeWithMusic.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      expect(transcodeWithMusic.mock.calls[0][1]).toMatchObject({ volume: 0.3, originalVolume: 0.4, startSec: 0, loop: true, fadeOut: true });
+      expect(transcodeVideo).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByLabelText('音樂比影片短時重複播放'));
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: '移除' }));
+      expect(summary()).toBe('配樂沒有加');
+      expect(container.querySelector('video')!.volume).toBe(1);
+    });
+
+    it('uses only the song when the original sound is off or missing', async () => {
+      openClip();
+      inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio: false, width: 640, height: 360, durationSec: 10 });
+      await pickSong();
+      const original = () => screen.getByLabelText<HTMLInputElement>(/^原本的聲音/);
+      expect([original().disabled, original().value]).toEqual([true, '0']);
+      expect(screen.getByText('這部影片本來就沒有聲音')).toBeTruthy();
+      fireEvent.click(screen.getByLabelText('保留聲音'));
+      expect(screen.getByText('已經取消「保留聲音」')).toBeTruthy();
+      // 有配樂就不是靜音。
+      expect(fold('更多設定').querySelector('summary')!.textContent).not.toContain('靜音');
+    });
+
+    it('explains songs it cannot read and browsers that cannot mix', async () => {
+      openClip();
+      decodeAudioData.mockRejectedValue(new Error('EncodingError'));
+      await pickSong('broken.mp3');
+      expect(screen.getByRole('alert').textContent).toMatch(/^broken\.mp3：無法讀取/);
+      cleanup();
+      openClip();
+      vi.stubGlobal('AudioEncoder', undefined);
+      fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
+      expect(screen.getByText(/這個瀏覽器無法加配樂/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '選取音樂' })).toBeNull();
+    });
+  });
+
   it('opens only the settings that were asked for on the home page', () => {
     const { container } = render(
       <ToolPane active entry={{ mode: 'edit', part: 'mark' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,
@@ -352,8 +424,11 @@ describe('VideoWorkbench', () => {
     loadMetadata(container, 10);
     const open = () => ['時間裁切', '裁切畫面', '旋轉與翻轉', '文字或商標'].filter((title) => fold(title).open);
     expect(open()).toEqual(['文字或商標']);
+    expect(fold('配樂').open).toBe(false);
     fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
     expect(open()).toEqual(['時間裁切']);
+    // GIF 沒有聲音，不能加配樂。
+    expect(screen.queryByText('配樂', { selector: 'strong' })).toBeNull();
   });
 
   describe('limiting the file size', () => {

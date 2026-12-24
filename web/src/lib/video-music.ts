@@ -1,0 +1,177 @@
+import {
+  type AudioCodec, AudioSample, AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, EncodedPacketSink, EncodedVideoPacketSource,
+  type InputAudioTrack, Output, Quality,
+} from 'mediabunny';
+import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
+import { packetFrames } from './audio-packets';
+import { addMusic, Limiter } from './music-mix';
+import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic } from './music-track';
+import { getVideoFormatSpec } from './video-compress';
+import { createFormat, openVideo } from './video-fast';
+import type { TranscodeRequest, VideoRunResult } from './video-runner';
+import { stretchAudio } from './video-speed';
+
+/** 影片原本的聲音，時間從輸出的開頭算起。 */
+async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number) {
+  const stretch = speed === 1 ? null : stretchAudio(speed, Math.min(end, await track.computeDuration()) - start);
+  for await (const sample of new AudioSampleSink(track).samples(start, end)) {
+    // 第一塊可能從起點之前開始。
+    const early = Math.max(0, Math.round((start - sample.timestamp) * sample.sampleRate));
+    const piece = early < sample.numberOfFrames ? sample.trim(early) : null;
+    sample.close();
+    if (!piece) continue;
+    piece.setTimestamp(Math.max(0, piece.timestamp - start));
+    const parts = stretch ? stretch(piece) : [piece];
+    if (stretch) piece.close();
+    for (const part of parts) {
+      const planes = Array.from({ length: part.numberOfChannels }, (_, planeIndex) => {
+        const plane = new Float32Array(part.numberOfFrames);
+        part.copyTo(plane, { planeIndex, format: 'f32-planar' });
+        return plane;
+      });
+      const { sampleRate, timestamp } = part;
+      part.close();
+      yield { planes, sampleRate, timestamp };
+    }
+  }
+}
+
+/**
+ * 換配樂：先照原本的流程產生只有畫面的影片，再把原本的聲音和配樂混好接上去。
+ * 畫面只處理一次；畫面沒有要改時直接複製，畫質不變。取消時回傳 null。
+ */
+export async function transcodeWithMusic(
+  req: TranscodeRequest,
+  { buffer, startSec, loop, volume, originalVolume, fadeOut }: VideoMusic,
+  transcode: (request: TranscodeRequest) => Promise<VideoRunResult | null>,
+): Promise<VideoRunResult | null> {
+  const startTime = performance.now();
+  let cancelled = false;
+  let stopped = false;
+  let stop: () => void = () => undefined;
+  const registerAbort = (abort: () => void) => {
+    if (cancelled) return abort();
+    stop = abort;
+  };
+  req.registerAbort(() => {
+    cancelled = stopped = true;
+    stop();
+  });
+
+  const spec = getVideoFormatSpec(req.formatId);
+  const quality = new Quality({ bitrate: req.audioBitsPerSecond });
+  // 例如 Linux 沒有 AAC 編碼器，改用 Opus。
+  const codecs: AudioCodec[] = spec.extension === 'mp4' ? ['aac', 'opus'] : ['opus'];
+  const canUse = await Promise.all(codecs.map((codec) => canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: MUSIC_RATE, quality })));
+  const codec = codecs[canUse.indexOf(true)];
+  if (!codec) throw new Error('這個瀏覽器無法加配樂，請改用其他瀏覽器');
+
+  // 畫面比較花時間，進度的前面大半算它的。
+  const picture = await transcode({ ...req, keepAudio: false, registerAbort, onProgress: (percent) => req.onProgress(Math.round(percent * 0.8)) });
+  if (!picture) return null;
+  const pictureInput = openVideo(new File([picture.blob!], picture.fileName));
+  URL.revokeObjectURL(picture.url);
+  const original = originalVolume > 0 ? openVideo(req.file) : null;
+  let output: Output | null = null;
+  registerAbort(() => void output?.cancel().catch(() => undefined));
+
+  try {
+    const video = (await pictureInput.getPrimaryVideoTrack())!;
+    const seconds = await video.computeDuration();
+    const totalFrames = Math.round(seconds * MUSIC_RATE);
+    const sound = await original?.getPrimaryAudioTrack() ?? null;
+    if (sound && !(await sound.canDecode())) throw new Error('讀不到影片原本的聲音。把「原本的聲音」調到 0% 就能只放配樂');
+    // 沒有從中間剪時，畫面從第一格開始算。
+    const start = req.trimStartSec || Math.max(0, await (await original?.getPrimaryVideoTrack())?.getFirstTimestamp() ?? 0);
+
+    const target = new BufferTarget();
+    output = new Output({ format: createFormat(spec.extension), target });
+    const videoSource = new EncodedVideoPacketSource((await video.getCodec())!);
+    output.addVideoTrack(videoSource, { transformationMatrix: await video.getTransformationMatrix() });
+    const audioSource = new AudioSampleSource({ codec, quality });
+    output.addAudioTrack(audioSource);
+    if (stopped) return null;
+    await output.start();
+
+    const copyVideo = async () => {
+      const meta = { decoderConfig: (await video.getDecoderConfig())! };
+      for await (const packet of new EncodedPacketSink(video).packets(undefined, undefined, { verifyKeyPackets: true })) {
+        if (stopped) return;
+        await videoSource.add(packet.clone({ sideData: {} }), meta);
+      }
+      videoSource.close();
+    };
+
+    const planes = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
+    const mix = {
+      music: toStereo(planes), startFrame: Math.min(buffer.length - 1, Math.round(startSec * MUSIC_RATE)), loop, volume, originalVolume,
+      fadeOutFrames: fadeOut ? FADE_OUT_SEC * MUSIC_RATE : 0, totalFrames,
+    };
+    const joiner = new AudioJoiner(MUSIC_RATE);
+    // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
+    const blocks = new FixedBlocks(packetFrames(codec, MUSIC_RATE));
+    const limiter = new Limiter();
+    let mixed = 0;
+    let written = 0;
+    const encode = async (pieces: Iterable<Stereo>) => {
+      for (const [left, right] of pieces) {
+        if (stopped) return;
+        const data = new Float32Array(left.length * 2);
+        data.set(left);
+        data.set(right, left.length);
+        const sample = new AudioSample({ data, format: 'f32-planar', numberOfChannels: 2, sampleRate: MUSIC_RATE, timestamp: written / MUSIC_RATE });
+        written += left.length;
+        try {
+          await audioSource.add(sample);
+        } finally {
+          sample.close();
+        }
+        if (!stopped) req.onProgress(80 + Math.min(19, Math.round((written / totalFrames) * 19)));
+      }
+    };
+    const mixBlock = async (block: Stereo) => {
+      const from = mixed;
+      mixed += block[0].length;
+      await encode(limiter.push(addMusic(block, from, mix)));
+    };
+    const addSound = async (pieces: Iterable<Stereo>) => {
+      for (const piece of pieces) for (const block of blocks.push(piece)) await mixBlock(block);
+    };
+    const mixAudio = async () => {
+      joiner.begin(seconds);
+      if (sound) {
+        for await (const part of readOriginal(sound, start, start + seconds * req.speed, req.speed)) {
+          if (stopped) return;
+          await addSound(joiner.push(part.planes, part.sampleRate, part.timestamp));
+        }
+      }
+      await addSound(joiner.end());
+      for (const block of blocks.end()) await mixBlock(block);
+      await encode(limiter.end());
+      audioSource.close();
+    };
+
+    // 畫面與聲音同時進行；一邊失敗時讓另一邊也停下來，再回報原因。
+    const stopOnError = (error: unknown) => {
+      stopped = true;
+      throw error;
+    };
+    const results = await Promise.allSettled([copyVideo().catch(stopOnError), mixAudio().catch(stopOnError)]);
+    if (cancelled) return null;
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
+    await output.finalize();
+    if (cancelled || !target.buffer) return null;
+    req.onProgress(100);
+
+    const blob = new Blob([target.buffer], { type: spec.blobMime });
+    return { ...picture, blob, url: URL.createObjectURL(blob), byteLength: blob.size, durationMs: Math.max(1, Math.round(performance.now() - startTime)) };
+  } catch (error) {
+    if (cancelled) return null;
+    await output?.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    pictureInput.dispose();
+    original?.dispose();
+  }
+}

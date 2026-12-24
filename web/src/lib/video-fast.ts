@@ -218,6 +218,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     const blob = new Blob([target.buffer], { type: spec.blobMime });
     return {
+      blob,
       url: URL.createObjectURL(blob),
       fileName: `${req.baseName}-craft.${spec.extension}`,
       byteLength: blob.size,
