@@ -17,7 +17,7 @@ export interface VideoTransform {
   rotation: VideoRotation;
   flipH: boolean;
   flipV: boolean;
-  /** 要留下的範圍，以轉好方向之後的畫面為準；null 是整個畫面。 */
+  /** 要留下的範圍，以轉好方向之後的畫面為準；null 是整個畫面。比畫面大時，四周會空出來。 */
   crop: Box | null;
 }
 
@@ -353,8 +353,10 @@ export function computeOutputDimensions(
   rotation: VideoRotation,
   crop: Size | null = null,
 ): { width: number; height: number } {
-  const baseW = Math.max(2, Math.round(crop?.width ?? (sourceWidth || 1280)));
-  const baseH = Math.max(2, Math.round(crop?.height ?? (sourceHeight || 720)));
+  // 四周補滿時範圍會變得很大，縮到長邊和原本一樣，例如 1920 × 1080 補成 1080 × 1920。
+  const fit = crop ? Math.min(1, Math.max(sourceWidth, sourceHeight) / Math.max(crop.width, crop.height)) : 1;
+  const baseW = Math.max(2, Math.round((crop?.width ?? (sourceWidth || 1280)) * fit));
+  const baseH = Math.max(2, Math.round((crop?.height ?? (sourceHeight || 720)) * fit));
   const rotated = !crop && (rotation === 90 || rotation === 270);
   let width = rotated ? baseH : baseW;
   let height = rotated ? baseW : baseH;

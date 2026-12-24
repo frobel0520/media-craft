@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 影片補滿比例：橫式改直式時不必裁掉左右，四周補上模糊的畫面或單一顏色；轉 GIF 與擷取畫面也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-fit-20261224.md)；Safari 與實體手機待驗。
   - GIF 旋轉與翻轉：像素不變，裁切、打碼與文字跟著轉；同時修正影片轉成直的之後，「水平翻轉」變成上下對調。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-turn-20261224.md)；Safari 與實體手機待驗。
   - GIF 剪頭尾：看著每一格的畫面選要留下的部分，畫質不變；轉影片與拆成圖片也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-trim-20261224.md)；Safari 與實體手機待驗。
 - **第六輪功能（2026-12-24 起）**：[第四次盤點](docs/05-roadmap.md#已完成2026-12-24-第四次盤點)的 11 項都已完成，Owner 已授權檢查通過後直接合併與發布。

@@ -42,6 +42,7 @@ import {
 import { describeTurn, UPRIGHT } from '../lib/turn';
 import { ARRANGE_MAX_BYTES, ARRANGE_MAX_SEC, isArranged, lengthScale, type Arrangement } from '../lib/video-arrange-plan';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
+import { paddedArea, type VideoBackdrop } from '../lib/video-backdrop';
 import { exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
@@ -51,6 +52,7 @@ import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
 import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
+import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { ColorFields } from './ColorFields';
 import { CutFields, useSkipCuts } from './CutFields';
@@ -66,6 +68,7 @@ import { TurnFields } from './TurnFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
+import { VideoBackdropPreview } from './VideoBackdropPreview';
 import { VideoColorPreview } from './VideoColorPreview';
 import { VideoPreview } from './VideoPreview';
 import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFields';
@@ -199,6 +202,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 展開時預覽就留在上方，拖曳滑桿才看得到效果。 */
   const [colorOpen, setColorOpen] = useState(false);
   const [cropChoice, setCrop] = useState<VideoCrop | null>(null);
+  /** 換成其他比例時放不下的部分：裁掉，或保留整個畫面再補滿四周。 */
+  const [filling, setFilling] = useState<'cut' | VideoBackdrop['kind']>('cut');
+  const [fillColor, setFillColor] = useState('#000000');
 
   const [file, setFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -266,6 +272,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setCuts(NO_CUTS);
     setTurn(UPRIGHT);
     setCrop(null);
+    setFilling('cut');
     setColorChoice(NO_ADJUSTMENT);
     videoMark.setRange(null);
     videoRedact.reset();
@@ -332,8 +339,15 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   /** 轉好方向之後的畫面。 */
   const frame = turnedSize(meta ?? { width: 0, height: 0 }, turn.rotation);
-  const crop = problem ? null : exactCrop(cropChoice, frame);
-  const kept = crop ?? frame;
+  /** 自由調整沒有固定的比例，只能裁切。 */
+  const keepsWhole = filling !== 'cut' && cropChoice !== null && cropChoice.id !== 'free';
+  const padded = keepsWhole && !problem ? paddedArea(cropChoice.id, frame) : null;
+  const crop = padded ?? (problem || keepsWhole ? null : exactCrop(cropChoice, frame));
+  const fill = useMemo<VideoBackdrop>(() => (filling === 'color' ? { kind: 'color', color: fillColor } : { kind: 'blur' }), [filling, fillColor]);
+  const backdrop = padded && fill;
+  /** 可以在預覽上拖曳的範圍。 */
+  const cropBox = keepsWhole ? null : cropChoice;
+  const kept = padded ? computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, 0, turn.rotation, padded) : crop ?? frame;
   const transform: VideoTransform = { ...turn, crop };
   const color = problem || !hasAdjustment(colorChoice) ? null : colorChoice;
   const redactions = problem ? NO_REDACTIONS : videoRedact.items;
@@ -341,7 +355,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const subtitles = problem ? null : videoSubtitles.subtitles;
   const showsPicture = problem === null && mode !== 'extract-audio';
   /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
-  const keptBytes = (file?.size ?? 0) * (crop ? (crop.width * crop.height) / (frame.width * frame.height) : 1);
+  const keptBytes = (file?.size ?? 0) * (crop ? Math.min(1, (crop.width * crop.height) / (frame.width * frame.height)) : 1);
 
   /** 輸出是影片的模式；聲音與播放順序的設定只用在這裡。 */
   const encodesVideo = mode === 'transcode' || mode === 'edit';
@@ -421,7 +435,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -492,6 +506,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      backdrop,
       color,
       redactions,
       mark,
@@ -540,6 +555,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      backdrop,
       color,
       redactions,
       mark,
@@ -571,6 +587,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       baseName,
       format: snapshotFormat,
       ...transform,
+      backdrop,
       color,
       redactions,
       mark,
@@ -603,7 +620,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     arrangement.times > 1 && timesLabel(arrangement.times),
     arranged && `共約 ${(outputSec * scale).toFixed(1)} 秒`,
   ].filter(Boolean).join('，') || '照原本的順序播一次';
-  const cropSummary = crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
+  const cropSummary = padded ? `${cropChoice!.id}，四周補${filling === 'color' ? '單一顏色' : '模糊的畫面'}` : crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
 
   const markBlocked = showsPicture && !videoMark.ready;
   const markMissing = showsPicture ? videoMark.missing : '';
@@ -986,14 +1003,18 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
             {...turn} hidden={problem !== null && mode !== 'extract-audio'}
-            room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
+            area={showsPicture ? padded : null}
+            backdrop={showsPicture && meta && padded && backdrop && (
+              <VideoBackdropPreview backdrop={backdrop} area={padded} color={color} redactions={redactions} source={meta} transform={transform} player={videoRef} />
+            )}
+            room={showsPicture && (cropBox !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropChoice || color || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
+            {showsPicture && meta && (cropBox || color || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
               <>
                 {color && <VideoColorPreview color={color} source={meta} transform={transform} player={videoRef} />}
-                {cropChoice && <CropShade frame={frame} crop={cropChoice} />}
-                {cropChoice && <CropBox frame={frame} crop={cropChoice} onChange={setCrop} />}
+                {cropBox && <CropShade frame={frame} crop={cropBox} />}
+                {cropBox && <CropBox frame={frame} crop={cropBox} onChange={setCrop} />}
                 {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
@@ -1090,9 +1111,22 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           )}
 
           {meta && meta.width > 0 && showsPicture && (
-            <Fold title="裁切畫面" value={cropSummary} open={isOpen('crop', mode === 'edit')}>
+            <Fold title="裁切與比例" value={cropSummary} open={isOpen('crop', mode === 'edit')}>
               <CropChoices frame={frame} crop={cropChoice} onChange={setCrop} />
-              {cropChoice && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
+              {cropChoice && cropChoice.id !== 'free' && (
+                <div className="field-grid">
+                  <label className="field">
+                    <span className="field__label">放不下的部分</span>
+                    <select className="field__input" value={filling} onChange={(event) => setFilling(event.currentTarget.value as typeof filling)}>
+                      <option value="cut">裁掉</option>
+                      <option value="blur">不裁切，四周補模糊的畫面</option>
+                      <option value="color">不裁切，四周補單一顏色</option>
+                    </select>
+                  </label>
+                  {filling === 'color' && <ColorField id="video-fill-color" label="四周的顏色" value={fillColor} onChange={setFillColor} />}
+                </div>
+              )}
+              {cropBox && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
             </Fold>
           )}
 

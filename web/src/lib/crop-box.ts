@@ -145,3 +145,10 @@ export function isWholeImage({ x, y, width, height }: Box, image: Size, preset: 
 export function initialPreset(selection: CropSelection | null, ratio: CropRatio): CropPresetId {
   return selection?.preset ?? (ratio === 'original' ? 'free' : ratio);
 }
+
+/** 留下的範圍要填滿輸出時，整格要畫在哪裡、畫多大。 */
+export function wholeFrame(frame: Size, crop: Box | null, output: Size): Box {
+  if (!crop) return { x: 0, y: 0, ...output };
+  const [scaleX, scaleY] = [output.width / crop.width, output.height / crop.height];
+  return { x: 0 - crop.x * scaleX, y: 0 - crop.y * scaleY, width: frame.width * scaleX, height: frame.height * scaleY };
+}

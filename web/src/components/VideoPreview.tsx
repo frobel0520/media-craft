@@ -1,7 +1,8 @@
 import { useState, type ReactNode, type RefObject } from 'react';
-import type { Size } from '../lib/crop-box';
+import type { Box, Size } from '../lib/crop-box';
 import { formatTimestamp, type VideoRotation } from '../lib/video-compress';
 import { turnedSize } from '../lib/video-crop';
+import { boxStyle } from './AdjustableBox';
 
 interface VideoPreviewProps {
   url: string;
@@ -17,6 +18,10 @@ interface VideoPreviewProps {
   room: boolean;
   /** 捲動設定時預覽留在上方。 */
   pinned: boolean;
+  /** 四周補滿時，補滿後的範圍；座標從轉好方向的畫面左上角算起。 */
+  area: Box | null;
+  /** 放在影片後面的內容，和 `area` 一樣大。 */
+  backdrop?: ReactNode;
   /** 蓋在畫面上的內容，和轉好方向的畫面一樣大。 */
   children?: ReactNode;
   onLoad: (video: HTMLVideoElement) => void;
@@ -27,35 +32,39 @@ const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 /** 影片預覽。轉了方向或蓋了東西時，播放器內建的按鈕會跟著歪掉或被擋住，改用下面這一排。 */
 export function VideoPreview({
-  url, player, size, durationSec, rotation, flipH, flipV, hidden, room, pinned, children, onLoad, onError,
+  url, player, size, durationSec, rotation, flipH, flipV, hidden, room, pinned, area, backdrop, children, onLoad, onError,
 }: VideoPreviewProps) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
-  const ownControls = !!size && (!!children || rotation !== 0 || flipH || flipV);
+  const ownControls = !!size && (!!children || !!area || rotation !== 0 || flipH || flipV);
   const frame = size && turnedSize(size, rotation);
+  const stage = area ?? frame;
 
   return (
     <div className={`video-preview ${pinned ? 'video-preview--pinned' : ''}`} hidden={hidden}>
-      <div className={`video-player-wrap ${room ? 'video-player-wrap--room' : ''}`}>
-        <div className={`video-frame ${ownControls ? 'video-frame--fit' : ''}`} style={ownControls && frame ? {
-          aspectRatio: `${frame.width} / ${frame.height}`,
-          maxWidth: `calc(var(--video-height) * ${frame.width / frame.height})`,
+      <div className={`video-player-wrap ${room ? 'video-player-wrap--room' : ''} ${area ? 'video-player-wrap--filled' : ''}`}>
+        <div className={`video-frame ${ownControls ? 'video-frame--fit' : ''}`} style={ownControls && stage ? {
+          aspectRatio: `${stage.width} / ${stage.height}`,
+          maxWidth: `calc(var(--video-height) * ${stage.width / stage.height})`,
         } : undefined}>
-          <video ref={player} src={url} controls={!ownControls} playsInline className="video-player" aria-label="影片預覽"
-            style={ownControls && size && frame ? {
-              width: percent(size.width, frame.width),
-              height: percent(size.height, frame.height),
-              transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`,
-            } : undefined}
-            onLoadedMetadata={({ currentTarget }) => {
-              setTime(0);
-              setPlaying(false);
-              onLoad(currentTarget);
-            }}
-            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-            onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)}
-            onError={onError} />
-          {children}
+          {backdrop}
+          <div className="video-frame__picture" style={area && frame ? boxStyle({ ...frame, x: 0 - area.x, y: 0 - area.y }, area) : undefined}>
+            <video ref={player} src={url} controls={!ownControls} playsInline className="video-player" aria-label="影片預覽"
+              style={ownControls && size && frame ? {
+                width: percent(size.width, frame.width),
+                height: percent(size.height, frame.height),
+                transform: `translate(-50%, -50%) rotate(${rotation}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`,
+              } : undefined}
+              onLoadedMetadata={({ currentTarget }) => {
+                setTime(0);
+                setPlaying(false);
+                onLoad(currentTarget);
+              }}
+              onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+              onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)}
+              onError={onError} />
+            {children}
+          </div>
         </div>
       </div>
       {ownControls && (
