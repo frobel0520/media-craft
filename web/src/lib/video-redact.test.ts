@@ -68,7 +68,7 @@ it('covers the picture first and draws the text on top', () => {
   });
   vi.stubGlobal('OffscreenCanvas', class { getContext = recorder; });
   const mark = { options: { mark: { kind: 'text', text: '標題', color: '#ffffff', scale: 6 }, opacity: 100, position: 'center' }, startSec: 0, endSec: Infinity } as const;
-  const painter = overlayPainter({ ...straight, redactions: [item(plate, { startSec: 2, endSec: 4 })], mark, subtitles: null }, source, source)!;
+  const painter = overlayPainter({ ...straight, color: null, redactions: [item(plate, { startSec: 2, endSec: 4 })], mark, subtitles: null }, source, source)!;
   const context = recorder() as unknown as CanvasRenderingContext2D;
   order.length = 0;
   painter.paint(context, 3);

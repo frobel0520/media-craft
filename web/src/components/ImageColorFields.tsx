@@ -1,18 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { adjustCanvas, COLOR_PRESETS, describeAdjustment, isSameColor, type ColorAdjustment } from '../lib/adjust-color';
+import { adjustCanvas, describeAdjustment, type ColorAdjustment } from '../lib/adjust-color';
 import { drawPlan } from '../lib/draw-plan';
 import { useDrawableUrl } from '../lib/drawable-url';
 import { planOutput } from '../lib/image-file';
 import type { ImageTask, ProcessOptions } from '../types';
+import { ColorFields } from './ColorFields';
 import { Fold } from './Fold';
-import { moveRadio } from './ModeSwitch';
 import { SplitCompare } from './SplitCompare';
 
-const SLIDERS = [{ id: 'brightness', label: '亮度' }, { id: 'contrast', label: '對比' }, { id: 'saturation', label: '飽和度' }] as const;
 /** 預覽的最長邊，拖曳滑桿時才跟得上。 */
 const PREVIEW_SIDE = 800;
-
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value).replace('-', '−'));
 
 /** 一張圖片調色前後的比較；裁切與旋轉照目前的設定。 */
 function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOptions }) {
@@ -80,22 +77,7 @@ export function ImageColorFields({ options, tasks, open, onChange }: ImageColorF
     <Fold title="調色" value={describeAdjustment(options)} open={open} onToggle={setShown}>
       <div className="image-color">
         <div className="image-color__fields">
-          <div className="transform-toolbar" role="radiogroup" aria-label="調色風格" onKeyDown={moveRadio}>
-            {COLOR_PRESETS.map(({ label, ...preset }, index) => {
-              const on = isSameColor(preset, options);
-              const custom = !COLOR_PRESETS.some((each) => isSameColor(each, options));
-              return (
-                <button key={label} type="button" role="radio" aria-checked={on} tabIndex={on || (custom && index === 0) ? 0 : -1}
-                  className={`btn btn--secondary btn--compact ${on ? 'btn--active' : ''}`} onClick={() => onChange(preset)}>{label}</button>
-              );
-            })}
-          </div>
-          {SLIDERS.map(({ id, label }) => (
-            <label key={id} className="field">
-              <span className="field__label">{label}：{signed(options[id])}</span>
-              <input type="range" min={-100} max={100} value={options[id]} onChange={(event) => onChange({ [id]: event.currentTarget.valueAsNumber })} />
-            </label>
-          ))}
+          <ColorFields value={options} onChange={onChange} />
         </div>
         <div className="image-color__preview">
           {!task ? <p className="field__hint">加入圖片後，這裡會顯示調色前後的比較。</p> : (

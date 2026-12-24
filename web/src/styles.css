@@ -2861,6 +2861,23 @@ input[type='range']::-moz-range-thumb {
 .redact-stage--through .redact-box { pointer-events: none; }
 
 /* 圖片調色 */
+/* 往外多蓋 1 像素，四捨五入時邊緣才不會露出原本的顏色。 */
+.video-mark--color {
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
+
+.video-color {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px 20px;
+}
+
+.video-color > .transform-toolbar {
+  grid-column: 1 / -1;
+}
+
 .image-color {
   display: grid;
   grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);

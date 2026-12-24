@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { ColorAdjustment } from '../lib/adjust-color';
+import { colorize } from '../lib/color-shader';
 import type { Box, Size } from '../lib/crop-box';
 import type { Span } from '../lib/cuts';
 import { drawTransformedFrame, formatTimestamp, type VideoTransform } from '../lib/video-compress';
@@ -9,6 +11,7 @@ import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { ClipRangeFields } from './ClipRangeFields';
 import { DEFAULT_CUSTOM_COLOR, fillOf, RedactFillFields, styleOf, type RedactStyle } from './RedactFillFields';
 import { useEdits } from './useEdits';
+import { useVideoFrames } from './useVideoFrames';
 
 const PREVIEW_MAX_SIDE = 1280;
 /** 換位置時，前後兩段至少要這麼長。 */
@@ -151,6 +154,8 @@ export function VideoRedactFields({ videoRedact, player, source, durationSec, ke
 
 interface VideoRedactPreviewProps {
   videoRedact: VideoRedactions;
+  /** 馬賽克的顏色要跟著調色後的畫面。 */
+  color: ColorAdjustment | null;
   source: Size;
   transform: VideoTransform;
   player: RefObject<HTMLVideoElement | null>;
@@ -159,7 +164,7 @@ interface VideoRedactPreviewProps {
 }
 
 /** 蓋在預覽上的色塊與馬賽克，位置和輸出的一樣。 */
-export function VideoRedactPreview({ videoRedact, source, transform, player, editing }: VideoRedactPreviewProps) {
+export function VideoRedactPreview({ videoRedact, color, source, transform, player, editing }: VideoRedactPreviewProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** 目前畫面上有哪些方框。 */
@@ -175,42 +180,28 @@ export function VideoRedactPreview({ videoRedact, source, transform, player, edi
   const seeThrough = editing && current?.fill.kind === 'color' ? current.id : null;
   const picture = useMemo(() => Object.assign(document.createElement('canvas'), { width, height }), [width, height]);
 
-  useEffect(() => {
-    const video = player.current;
-    if (!video) return;
+  const needsPicture = shown.some(({ fill }) => fill.kind === 'mosaic');
+  const spots = useMemo(() => redactSpots(shown, source, direction, { width, height }), [shown, source, direction, width, height]);
+  useVideoFrames(player, useCallback((video) => {
     const context = canvas.current?.getContext('2d');
     const whole = picture.getContext('2d');
-    if (context) Object.assign(context.canvas, { width, height });
-    const spots = redactSpots(shown, source, direction, { width, height });
-    const needsPicture = shown.some(({ fill }) => fill.kind === 'mosaic');
-    let timer = 0;
-    const draw = () => {
-      const at = video.currentTime;
-      setVisible(shown.filter((item) => shownAt(item, at)).map(({ id }) => id).join());
-      if (!context || !whole) return;
-      context.clearRect(0, 0, width, height);
-      const now = spots.filter(({ item }) => shownAt(item, at));
-      if (!now.length) return;
-      if (needsPicture && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) drawTransformedFrame(whole, video, source, direction);
-      for (const { draw: hide } of now) hide(whole);
-      for (const { item, area: { x, y, width: across, height: down } } of now) {
-        context.globalAlpha = item.id === seeThrough && video.paused ? 0.6 : 1;
-        context.drawImage(picture, x, y, across, down, x, y, across, down);
-      }
-    };
-    const follow = () => {
-      cancelAnimationFrame(timer);
-      draw();
-      if (!video.paused) timer = requestAnimationFrame(follow);
-    };
-    follow();
-    const events = ['play', 'pause', 'timeupdate', 'seeking', 'seeked', 'loadeddata'];
-    for (const name of events) video.addEventListener(name, follow);
-    return () => {
-      cancelAnimationFrame(timer);
-      for (const name of events) video.removeEventListener(name, follow);
-    };
-  }, [shown, seeThrough, source, direction, picture, width, height, player]);
+    const at = video.currentTime;
+    setVisible(shown.filter((item) => shownAt(item, at)).map(({ id }) => id).join());
+    if (!context || !whole) return;
+    if (context.canvas.width !== width || context.canvas.height !== height) Object.assign(context.canvas, { width, height });
+    context.clearRect(0, 0, width, height);
+    const now = spots.filter(({ item }) => shownAt(item, at));
+    if (!now.length) return;
+    if (needsPicture && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      drawTransformedFrame(whole, video, source, direction);
+      if (color) colorize(whole, color);
+    }
+    for (const { draw: hide } of now) hide(whole);
+    for (const { item, area: { x, y, width: across, height: down } } of now) {
+      context.globalAlpha = item.id === seeThrough && video.paused ? 0.6 : 1;
+      context.drawImage(picture, x, y, across, down, x, y, across, down);
+    }
+  }, [shown, spots, needsPicture, color, seeThrough, source, direction, picture, width, height]));
 
   useEffect(() => {
     if (!videoRedact.focusNext.current) return;

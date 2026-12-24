@@ -1,11 +1,15 @@
+import type { ColorAdjustment } from './adjust-color';
+import { colorize } from './color-shader';
 import type { Size } from './crop-box';
 import { subtitlePainter, type Subtitles } from './subtitles';
 import type { VideoTransform } from './video-compress';
 import { markPainter, type VideoMark } from './video-mark';
 import { hiddenDuring, redactSpots, type VideoRedaction } from './video-redact';
 
-/** 蓋在影片上的內容。 */
+/** 對每一格畫面做的事：先調色，再蓋上其他內容。 */
 export interface VideoOverlays {
+  /** 整個畫面的亮度、對比與飽和度。 */
+  color: ColorAdjustment | null;
   /** 要遮住的地方。 */
   redactions: readonly VideoRedaction[];
   /** 文字或商標。 */
@@ -23,16 +27,17 @@ export interface OverlayPainter {
 }
 
 /**
- * 沒有要蓋的內容時回傳 null。時間以原本的影片為準；先遮再放文字，字幕在最上面。
+ * 沒有要做的事時回傳 null。時間以原本的影片為準；先調色、再遮、再放文字，字幕在最上面。
  * `source` 是原本畫面的大小，`output` 是輸出的大小。
  */
-export function overlayPainter({ redactions, mark, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
-  if (!redactions.length && !mark && !subtitles) return null;
+export function overlayPainter({ color, redactions, mark, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
+  if (!color && !redactions.length && !mark && !subtitles) return null;
   const { width, height } = output;
   const spots = redactSpots(redactions, source, transform, output);
   const painters = [markPainter(mark, width, height), subtitles && subtitlePainter(subtitles, width, height)];
   return {
     paint(context, timeSec, { fromSec, toSec } = { fromSec: timeSec, toSec: timeSec }) {
+      if (color) colorize(context, color);
       for (const { item, draw } of spots) if (hiddenDuring(item, fromSec, toSec)) draw(context);
       for (const paint of painters) paint?.(context, timeSec);
     },

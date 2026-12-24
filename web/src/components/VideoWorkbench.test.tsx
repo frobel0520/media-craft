@@ -306,6 +306,21 @@ describe('VideoWorkbench', () => {
       return transcodeVideo.mock.lastCall![0].redactions;
     };
 
+    it('sends the colours with the video, and only when something was adjusted', async () => {
+      openClip();
+      await send();
+      expect(transcodeVideo.mock.lastCall![0].color).toBeNull();
+      fireEvent.click(screen.getByRole('radio', { name: '黑白' }));
+      expect(fold('調色').querySelector('summary')!.textContent).toBe('調色對比 +10 · 黑白');
+      fireEvent.change(screen.getByLabelText(/^亮度/), { target: { value: '20' } });
+      await send();
+      expect(transcodeVideo.mock.lastCall![0].color).toEqual({ brightness: 20, contrast: 10, saturation: -100 });
+      // 換一部影片就從原色開始。
+      pickVideo(document.body, 'other.mp4', 10_000_000);
+      loadMetadata(document.body, 10);
+      expect(fold('調色').querySelector('summary')!.textContent).toBe('調色原色');
+    });
+
     it('keeps covering the same thing after the video is turned', async () => {
       openClip();
       expect(summary()).toBe('打碼沒有遮');
