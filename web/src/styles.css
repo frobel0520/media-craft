@@ -1688,6 +1688,7 @@ input[type='range']::-moz-range-thumb {
 
 .mode-switch + .field__hint,
 .fold__body > .transform-toolbar + .field__hint,
+.fold__body > .controls-grid + .field__hint,
 .field__hint + .alert--note {
   margin-top: 14px;
 }

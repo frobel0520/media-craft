@@ -1,19 +1,14 @@
 import type { Box } from './crop-box';
+import type { PlayOrder } from './play-order';
 import { VIDEO_OUTPUT_FORMATS } from './video-compress';
 
 /** 對應 Rust 的 GifEditOptions。 */
 export interface GifEdit {
   /** null 是整個畫面。 */
   area: Box | null;
-  order: 'forward' | 'backward' | 'both';
+  order: PlayOrder;
   speed: number;
 }
-
-export const GIF_ORDERS = [
-  { id: 'forward', label: '照原本的順序' },
-  { id: 'backward', label: '倒著播' },
-  { id: 'both', label: '播完再倒回來' },
-] as const satisfies readonly { id: GifEdit['order']; label: string }[];
 
 export const GIF_SPEEDS = [
   { value: 0.25, label: '0.25x' },
@@ -27,9 +22,6 @@ export const GIF_SPEEDS = [
 ] as const;
 
 export const GIF_VIDEO_FORMATS = VIDEO_OUTPUT_FORMATS.filter(({ id }) => id === 'mp4-h264' || id === 'webm-vp9');
-
-/** GIF 會自己重播，影片不會；短的動圖可以重複幾次。 */
-export const GIF_VIDEO_TIMES = [1, 2, 3, 5, 10] as const;
 
 /** 一格停很久時拆成幾格一樣的畫面，每格不超過這麼久（1/100 秒）。影格率太低的影片，有些軟體和網站播不好。 */
 const LONGEST_FRAME = 4;

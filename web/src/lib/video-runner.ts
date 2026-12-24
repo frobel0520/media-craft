@@ -46,6 +46,8 @@ export interface TranscodeRequest extends PictureOptions {
   trimEndSec: number;
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
+  /** 幾秒放一張完整影格；不給就用一般的間隔。 */
+  keyFrameInterval?: number;
   onProgress: (percent: number) => void;
   registerAbort: (abortFn: () => void) => void;
 }

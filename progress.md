@@ -15,7 +15,7 @@
   - 影片加文字或商標：可放標題、來源或浮水印，整部影片或只在一段時間出現，直接顯示在預覽上。Chromium 驗收通過，見[驗收](docs/evidence/video-mark-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 影片換配樂：加背景音樂或蓋掉原本的聲音，各自調音量，播放預覽就能試聽；只換配樂時畫面不重新壓縮。Chromium 驗收通過，見[驗收](docs/evidence/video-music-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 合併音訊：把最多 50 段錄音接成一段，格式不同也可以；可試聽、排序、每段之間留空白，長錄音也能處理。Chromium 驗收通過，見[驗收](docs/evidence/audio-merge-20261224.md)；Safari、Firefox 與實體手機待驗。
-- **第四輪功能（2026-12-24 起）**：依更新後的[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項，再做第 4 到 6 項。
+- **第四輪功能（2026-12-24 起）**：依更新後的[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項，再做第 4 到 6 項，最後做第 7 到 10 項。
   - 圖片加文字與標註：在截圖或照片上加文字、箭頭、方框、螢光筆與手繪，每一個都能再移動與修改。Chromium 驗收通過，見[驗收](docs/evidence/image-annotate-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 圖片調色：亮度、對比、飽和度與黑白，直接比較調色前後，可以整批套用。Chromium 驗收通過，見[驗收](docs/evidence/image-adjust-20261224.md)；Safari、Firefox 與實體手機待驗。
   - PDF 塗黑個資：頁面換成圖片，被塗掉的內容從檔案裡刪除；預設整份都換，避免共用的字型洩漏用過的字。Chromium 驗收通過，見[驗收](docs/evidence/pdf-redact-20261224.md)；Safari、Firefox 與實體手機待驗。
@@ -25,6 +25,7 @@
   - 音訊變速：0.5 到 3 倍，音高不變，產生前就能試聽；處理時可以取消。Chromium 驗收通過，見[驗收](docs/evidence/audio-speed-20261224.md)；Safari、Firefox 與實體手機待驗。
   - GIF 編輯與轉影片：裁切、變速、倒著播或來回播，也能轉成 MP4 或 WebM。Chromium 驗收通過，見[驗收](docs/evidence/gif-edit-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 圖片分割：切成九宮格或其他格數，或把長截圖切成多張並避開文字。Chromium 驗收通過，見[驗收](docs/evidence/image-split-20261224.md)；Safari、Firefox 與實體手機待驗。
+  - 影片倒轉與重複播放：倒著播、播完再倒回來，或重複最多 10 次，聲音跟著倒轉；分批處理，長片不會占滿記憶體。Chromium 驗收通過，見[驗收](docs/evidence/video-reverse-20261224.md)；Safari、Firefox 與實體手機待驗。
 - **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。

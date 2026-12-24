@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
-import { GIF_ORDERS, GIF_SPEEDS, GIF_VIDEO_FORMATS, GIF_VIDEO_TIMES, type GifEdit } from '../lib/gif-edit';
+import { GIF_SPEEDS, GIF_VIDEO_FORMATS, type GifEdit } from '../lib/gif-edit';
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import { describeGif, type GifInfo } from '../lib/gif-target';
+import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { detectFastFormats, type VideoOutputFormatId } from '../lib/video-compress';
 import { exactCrop, type VideoCrop } from '../lib/video-crop';
 import { ActionBar } from './ActionBar';
@@ -45,7 +46,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const [source, setSource] = useState<Source | null>(null);
   const [crop, setCrop] = useState<VideoCrop | null>(null);
   const [speed, setSpeed] = useState(1);
-  const [order, setOrder] = useState<GifEdit['order']>('forward');
+  const [order, setOrder] = useState<PlayOrder>('forward');
   const [formatId, setFormatId] = useState<VideoOutputFormatId>('mp4-h264');
   const [times, setTimes] = useState(1);
   const [background, setBackground] = useState('#ffffff');
@@ -219,15 +220,15 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
             </label>
             <label className="field">
               <span className="field__label">播放順序</span>
-              <select className="field__input" value={order} onChange={(event) => changing(setOrder)(event.currentTarget.value as GifEdit['order'])}>
-                {GIF_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              <select className="field__input" value={order} onChange={(event) => changing(setOrder)(event.currentTarget.value as PlayOrder)}>
+                {PLAY_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
             {mode === 'video' && <>
               <label className="field">
                 <span className="field__label">重複播放</span>
                 <select className="field__input" value={times} onChange={(event) => changing(setTimes)(Number(event.currentTarget.value))}>
-                  {GIF_VIDEO_TIMES.map((count) => <option key={count} value={count}>{count === 1 ? '播一次' : `播 ${count} 次`}</option>)}
+                  {PLAY_TIMES.map((count) => <option key={count} value={count}>{timesLabel(count)}</option>)}
                 </select>
                 <span className="field__hint">影片不會像 GIF 自己重播</span>
               </label>
