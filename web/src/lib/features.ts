@@ -12,6 +12,8 @@ export interface Feature extends Place {
   accept: string;
   /** 幾個功能共用同一個畫面時，說明這件事在哪裡做。 */
   hint?: string;
+  /** 要先展開的那一組設定。 */
+  part?: string;
   /** 使用者可能會輸入、但標題與說明裡沒有的說法。 */
   keywords: string;
 }
@@ -61,9 +63,12 @@ export const FEATURES: readonly Feature[] = [
     keywords: '轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },
   { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'edit', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
-  { title: '裁切影片畫面', desc: '橫式改直式，或切掉不要的邊', tool: 'video', mode: 'edit', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+  { title: '裁切影片畫面', desc: '橫式改直式，或切掉不要的邊', tool: 'video', mode: 'edit', part: 'crop', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '裁切影片畫面：加入影片後，在「裁切畫面」選比例，再拖曳預覽上的方框。',
     keywords: '橫向 直向 直的 橫的 比例 正方形 黑邊 裁剪 尺寸 短影音 限時動態 手機 reels shorts tiktok story crop vertical portrait 9:16' },
+  { title: '影片加文字或商標', desc: '加標題、來源或浮水印', tool: 'video', mode: 'edit', part: 'mark', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '影片加文字或商標：加入影片後，在「文字或商標」輸入文字或選圖片，位置與大小會直接顯示在預覽上。',
+    keywords: '影片浮水印 標誌 圖案 版權 署名 片頭 打字 字 logo title caption text overlay watermark' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,

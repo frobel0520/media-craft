@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
@@ -46,7 +46,8 @@ import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
-import { useEntryMode } from './ToolPane';
+import { CurrentEntry, useEntryMode } from './ToolPane';
+import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { VideoPreview } from './VideoPreview';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -191,8 +192,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }
 
   useEntryMode(MODES, busy, openMode);
+  /** 從首頁的某個功能進來時，只展開那一組設定。 */
+  const entry = useContext(CurrentEntry);
+  const part = entry?.mode === mode ? entry.part : undefined;
+  const isOpen = (name: string, usually: boolean) => (part ? part === name : usually);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoMark = useVideoMark(videoRef);
   const abortRef = useRef<(() => void) | null>(null);
   const runRef = useRef(0);
 
@@ -223,6 +229,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setFlipH(false);
     setFlipV(false);
     setCrop(null);
+    videoMark.setRange(null);
     fileRef.current = selected;
     setFile(selected);
     setVideoUrl(URL.createObjectURL(selected));
@@ -277,6 +284,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const crop = problem ? null : exactCrop(cropChoice, frame);
   const kept = crop ?? frame;
   const transform: VideoTransform = { rotation, flipH, flipV, crop };
+  const mark = problem ? null : videoMark.mark;
+  const showsPicture = problem === null && mode !== 'extract-wav';
   /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
   const keptBytes = (file?.size ?? 0) * (crop ? (crop.width * crop.height) / (frame.width * frame.height) : 1);
 
@@ -335,7 +344,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform,
+    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform, mark && videoMark.key,
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -407,6 +416,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       trimStartSec: trimRange.startSec,
       trimEndSec: trimRange.endSec,
       ...transform,
+      mark,
       durationSec: meta?.duration ?? 0,
     };
     void run((job) => {
@@ -432,6 +442,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       trimStartSec: trimRange.startSec,
       trimEndSec: trimRange.endSec,
       ...transform,
+      mark,
       durationSec: meta?.duration ?? 0,
       ...job,
     }), '無法轉成 GIF，請縮短片段再試');
@@ -467,6 +478,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       baseName,
       format: snapshotFormat,
       ...transform,
+      mark,
     }), '無法擷取畫面，請重試');
   };
 
@@ -488,20 +500,23 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const cropSummary = crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
   const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
 
+  const markBlocked = showsPicture && !videoMark.ready;
+  const markMissing = showsPicture ? videoMark.missing : '';
+
   const encodeAction = {
     label: compressionMode === 'percent'
       ? `壓縮到 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
       : compressionMode === 'size' ? `壓縮到 ${targetMb} MB 以內（${currentSpec.shortLabel}）`
       : mode === 'edit' ? `輸出 ${currentSpec.shortLabel}` : `轉成 ${currentSpec.shortLabel}`,
-    blocked: noPicture || !meta || sizeProblem !== null,
+    blocked: noPicture || !meta || sizeProblem !== null || markBlocked,
     start: handleTranscode,
   };
   const action = {
     transcode: encodeAction,
     edit: encodeAction,
-    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta, start: handleToGif },
+    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta || markBlocked, start: handleToGif },
     'extract-wav': { label: '取出音訊（WAV）', blocked: !wasmReady, start: () => void handleExtractWav() },
-    snapshot: { label: '擷取目前畫面', blocked: noPicture, start: handleSnapshot },
+    snapshot: { label: '擷取目前畫面', blocked: noPicture || markBlocked, start: handleSnapshot },
   }[mode];
   const extension = result?.fileName.split('.').pop();
   const resultFormat = result?.mimeType.startsWith('image/') ? formatName(result.mimeType) : extension === 'webm' ? 'WebM' : extension?.toUpperCase();
@@ -720,7 +735,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       <section className="hero">
         <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速、裁切與旋轉，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
+          縮小影片、轉換格式、剪片段、變速、裁切、旋轉與加文字，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -862,20 +877,22 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
             rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-wav'}
+            room={showsPicture && cropChoice !== null} pinned={showsPicture && videoMark.on}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {cropChoice && problem === null && mode !== 'extract-wav' && (
+            {showsPicture && meta && (cropChoice || videoMark.on) ? (
               <>
-                <div className="crop-shade" aria-hidden="true"><div style={boxStyle(cropChoice.box, frame)} /></div>
-                <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={cropChoice.box} image={frame}
+                {cropChoice && <div className="crop-shade" aria-hidden="true"><div style={boxStyle(cropChoice.box, frame)} /></div>}
+                {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {cropChoice && <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={cropChoice.box} image={frame}
                   ratio={cropRatio(cropChoice.id)} handles={cropRatio(cropChoice.id) ? CORNERS : [...EDGES, ...CORNERS]}
-                  onChange={(box) => setCrop({ ...cropChoice, box })} />
+                  onChange={(box) => setCrop({ ...cropChoice, box })} />}
               </>
-            )}
+            ) : null}
           </VideoPreview>
 
           {meta && mode !== 'snapshot' && !noPicture && (
-            <Fold title="時間裁切" value={trimSummary} open={mode !== 'transcode'}>
+            <Fold title="時間裁切" value={trimSummary} open={isOpen('trim', mode !== 'transcode')}>
               <div className="video-trim-row">
                 <div className="video-trim-field">
                   <label htmlFor="video-trim-start" className="field__label">
@@ -949,8 +966,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
-          {meta && meta.width > 0 && mode !== 'extract-wav' && problem === null && (
-            <Fold title="裁切畫面" value={cropSummary} open={mode === 'edit'}>
+          {meta && meta.width > 0 && showsPicture && (
+            <Fold title="裁切畫面" value={cropSummary} open={isOpen('crop', mode === 'edit')}>
               <div className="transform-toolbar" role="radiogroup" aria-label="裁切比例" onKeyDown={moveRadio}>
                 {[{ id: null, label: '不裁切' }, ...VIDEO_CROP_PRESETS].map(({ id, label }) => {
                   const chosen = (cropChoice?.id ?? null) === id;
@@ -968,7 +985,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           )}
 
           {meta && mode !== 'extract-wav' && !noPicture && (
-            <Fold title="旋轉與翻轉" value={transformSummary} open={mode === 'edit'}>
+            <Fold title="旋轉與翻轉" value={transformSummary} open={isOpen('turn', mode === 'edit')}>
               <div className="transform-toolbar">
                 <button
                   type="button"
@@ -1018,6 +1035,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
+          {meta && meta.width > 0 && showsPicture && (
+            <Fold title="文字或商標" value={videoMark.summary} open={isOpen('mark', false)}>
+              <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : trimRange} disabled={busy} />
+            </Fold>
+          )}
+
           {result && (
             <div className="video-result" aria-live="polite">
               <div className="video-result__info">
@@ -1058,7 +1081,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <ActionBar error={error ?? sizeProblem} progress={busy ? progress : null} status={
           <>
             <strong>{busy ? `${STAGE_LABELS[stage]}${stage === 'sampling' ? '' : ` ${progress}%`}` : outdated ? '設定已改，下載的是先前的結果' : result ? (result.overTarget ? '完成，但超過上限' : '完成') : file.name}</strong>
-            <span className="muted">{busy ? file.name : result ? resultSummary : fileSummary}</span>
+            <span className="muted">{busy ? file.name : markMissing || (result ? resultSummary : fileSummary)}</span>
           </>
         }>
           <button type="button" className={`btn ${result && !outdated ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || action.blocked} onClick={action.start}>

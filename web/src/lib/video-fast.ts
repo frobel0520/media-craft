@@ -14,6 +14,7 @@ import {
   Output,
   QTFF,
   Quality,
+  VideoSample,
   type VideoCodec,
   WEBM,
   WebMOutputFormat,
@@ -22,6 +23,7 @@ import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import type { VideoInfo } from './video-problem';
 import { MAX_FPS, retimeFrames, stretchAudio } from './video-speed';
+import { markPainter } from './video-mark';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
 export const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
@@ -97,6 +99,26 @@ async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: numb
   };
 }
 
+/** 在每一格加上文字或商標。`startSec` 是輸出的開頭在原本影片的時間。 */
+function paintFrames(
+  paint: NonNullable<ReturnType<typeof markPainter>>, width: number, height: number, startSec: number,
+  retime?: (sample: VideoSample) => VideoSample[],
+): (sample: VideoSample) => VideoSample[] {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext('2d', { alpha: false })!;
+  return (sample) => {
+    const timeSec = sample.timestamp + startSec;
+    // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
+    return (retime ? retime(sample) : [sample]).map((frame) => {
+      const { timestamp, duration } = frame;
+      frame.draw(context, 0, 0, width, height);
+      if (frame !== sample) frame.close();
+      paint(context, timeSec);
+      return new VideoSample(canvas, { timestamp, duration });
+    });
+  };
+}
+
 /** 有影像或聲音沒辦法照要求處理時，回傳原因。 */
 function droppedReason({ isValid, discardedTracks }: Conversion): string | undefined {
   const dropped = discardedTracks.find(({ reason }) => reason !== 'discarded_by_user' && reason !== 'max_track_count_of_type_reached');
@@ -147,7 +169,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop) {
+    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.mark) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -162,6 +184,10 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
       const { averagePacketRate } = await track.computePacketStats(120);
       const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, trimOptions);
+      const paint = markPainter(req.mark, width, height);
+      const process = paint
+        ? paintFrames(paint, width, height, trim.startSec || Math.max(0, await input.getFirstTimestamp()), change?.retime)
+        : change?.retime;
       conversion = await Conversion.init({
         ...shared,
         video: {
@@ -175,7 +201,8 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           // 直接轉好畫面，不靠播放器解讀旋轉標記。
           allowTransformationMetadata: false,
           forceTranscode: true,
-          ...(change ? { process: change.retime } : req.fps > 0 && averagePacketRate > req.fps + 0.5 ? { frameRate: req.fps } : {}),
+          ...(process && { process }),
+          ...(!change && req.fps > 0 && averagePacketRate > req.fps + 0.5 && { frameRate: req.fps }),
         },
         audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, change?.stretch) : { discard: true },
       });

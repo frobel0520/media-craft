@@ -13,6 +13,10 @@ interface VideoPreviewProps {
   flipH: boolean;
   flipV: boolean;
   hidden: boolean;
+  /** 周圍留空間，在畫面外的控制點才不會被切掉。 */
+  room: boolean;
+  /** 捲動設定時預覽留在上方。 */
+  pinned: boolean;
   /** 蓋在畫面上的內容，和轉好方向的畫面一樣大。 */
   children?: ReactNode;
   onLoad: (video: HTMLVideoElement) => void;
@@ -23,7 +27,7 @@ const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 /** 影片預覽。轉了方向或蓋了東西時，播放器內建的按鈕會跟著歪掉或被擋住，改用下面這一排。 */
 export function VideoPreview({
-  url, player, size, durationSec, rotation, flipH, flipV, hidden, children, onLoad, onError,
+  url, player, size, durationSec, rotation, flipH, flipV, hidden, room, pinned, children, onLoad, onError,
 }: VideoPreviewProps) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -31,8 +35,8 @@ export function VideoPreview({
   const frame = size && turnedSize(size, rotation);
 
   return (
-    <div className="video-preview" hidden={hidden}>
-      <div className={`video-player-wrap ${children ? 'video-player-wrap--room' : ''}`}>
+    <div className={`video-preview ${pinned ? 'video-preview--pinned' : ''}`} hidden={hidden}>
+      <div className={`video-player-wrap ${room ? 'video-player-wrap--room' : ''}`}>
         <div className={`video-frame ${ownControls ? 'video-frame--fit' : ''}`} style={ownControls && frame ? {
           aspectRatio: `${frame.width} / ${frame.height}`,
           maxWidth: `calc(var(--video-height) * ${frame.width / frame.height})`,
