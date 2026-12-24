@@ -3089,6 +3089,14 @@ input[type='range']::-moz-range-thumb {
 
 .cutout-panel { min-width: 0; }
 .cutout-brush { margin-top: 12px; }
+.cutout-panel > .transform-toolbar { margin-top: 16px; }
+.cutout-stage { margin-top: 16px; }
+.cutout-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+}
+.cutout-stage + .field__hint { margin-top: 8px; text-align: center; }
 .cutout-canvas:not([hidden]) {
   display: block;
   max-width: 100%;
