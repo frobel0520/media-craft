@@ -853,6 +853,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 {speedField}
               </div>
             </Fold>
+            <p className="field__hint video-tip">有很多部影片要用同樣的設定？用 <a href="#video-batch">批次處理影片</a> 一次做完。</p>
           </>
         )}
 

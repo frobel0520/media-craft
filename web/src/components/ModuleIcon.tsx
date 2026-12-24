@@ -109,6 +109,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m10 9 5 3-5 3V9Z" />
         </svg>
       );
+    case 'video-batch':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="9" width="18" height="11" rx="2.5" />
+          <path d="M5.5 6h13M8 3h8M10.5 12v5l4-2.5-4-2.5Z" />
+        </svg>
+      );
     case 'video-merge':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

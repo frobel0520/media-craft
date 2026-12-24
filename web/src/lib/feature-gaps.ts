@@ -36,7 +36,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: both(VIDEO, '(穩定|防手震|晃動|降噪|雜訊|去背|(換|改)背景(?!音)|背景(模糊|虛化|變)|綠幕|並排|子母|分割畫面|特效|淡入|淡出|轉場)'), note: '目前沒有這個功能。', instead: [] },
   { match: /子母畫面|綠幕|防手震/, note: '目前沒有這個功能。', instead: [] },
   { match: /縮時|timelapse/, note: '影片最快 2 倍速，還不能做成縮時影片。', instead: ['剪影片與變速'] },
-  { match: both(VIDEO, '(批次|多部.*(壓縮|轉檔)|一次.*(壓縮|轉檔))'), note: '影片一次只能處理一部。', instead: ['壓縮影片', '影片轉檔'] },
   { match: /螢幕(錄影|錄製)|錄(螢幕|畫面)|錄影$|screenrecord/, note: '不能錄製螢幕，手機和電腦通常有內建的功能。', instead: [] },
 
   // GIF

@@ -113,6 +113,8 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片靜音', desc: '去掉聲音，畫質不變', tool: 'video', mode: 'edit', part: 'sound', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片靜音：加入影片後，在「聲音與配樂」取消勾選「保留聲音」，再輸出。',
     keywords: '消音 無聲 去聲音 去掉聲音 移除聲音 刪除聲音 關聲音 音軌 mute silent remove sound audio' },
+  { title: '批次處理影片', desc: '多部影片一次壓縮、轉檔或取出音訊', tool: 'video-batch', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '多部影片 很多影片 一次 整批 批量 大量 同時 多個 全部 影片批次壓縮 批次轉檔 批次取出音訊 batch bulk multiple' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
   { title: '照片做成影片', desc: '配上音樂與淡入淡出', tool: 'photo-video', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
@@ -194,7 +196,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|collage|photo-video|gif-maker|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|collage|photo-video|gif-maker|video-batch|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
