@@ -166,7 +166,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
       </section>
 
       <FilePicker what="SVG" accept="image/svg+xml,.svg" formats="SVG" limits="單檔最大 20 MB" maxBytes={MAX_FILE_BYTES} multiple
-        inputId="svg-file-picker" disabled={!wasmReady} current={tasks.length ? `已加入 ${tasks.length} 個 SVG` : undefined}
+        inputId="svg-file-picker" loading={!wasmReady} current={tasks.length ? `已加入 ${tasks.length} 個 SVG` : undefined}
         onFiles={addFiles} />
 
       <section className="panel controls" aria-label="SVG 清理設定">

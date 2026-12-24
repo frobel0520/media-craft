@@ -4,29 +4,31 @@
 
 ## 現況
 
+- **第五輪功能（2026-12-24 起）**：Owner 選定先補測、修好搜尋，再做[後續功能候選](docs/05-roadmap.md#2-後續功能候選)的前三項。
+  - 補測第三、四輪的 20 項功能：Firefox 與 WebKit 核心都通過。修正 WebKit 裁切影片時畫面被壓扁、壓縮影片時每秒格數不是 30 的檔案大小失準，以及工具載入中拖進來的檔案會消失，見[驗收](docs/evidence/cross-browser-20261224.md)。
 - **第三輪功能（2026-12-23 起）**：依[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項，接著做第 4 至 6 項，再做第 7 至 10 項。
-  - 壓縮 PDF：只縮小裡面的圖片，文字、連結、書籤與表單都保留；三種壓縮程度，可逐頁比較。Chromium 驗收通過，見[驗收](docs/evidence/pdf-compress-20261223.md)；Safari、Firefox 與手機待驗。
-  - 圖片打碼：用方框或筆刷遮住臉、車牌與個資，換成色塊或馬賽克，每一處都能調整與復原。Chromium 驗收通過，見[驗收](docs/evidence/image-redact-20261223.md)；Safari、Firefox 與實體手機待驗。
-  - 影片壓到指定大小：輸入 MB 上限，自動決定畫質與解析度，超過就降低後重做。Chromium 驗收通過，見[驗收](docs/evidence/video-target-size-20261223.md)；Safari、Firefox 與實體手機待驗。
-  - 證件照：裁成 1 吋、2 吋、美國簽證或自訂尺寸，可換底色，排滿一張 4 × 6 吋；去背的邊緣也一起改善。Chromium 驗收通過，見[驗收](docs/evidence/id-photo-20261223.md)；Safari、Firefox、手機與實際沖印待驗。
-  - PDF 簽名：手寫或放簽名圖，照片會自動去掉白紙，拖到頁面上再下載；其他內容都保留。Chromium 驗收通過，見[驗收](docs/evidence/pdf-sign-20261223.md)；Safari、Firefox 與手機待驗。
-  - PDF 加頁碼與浮水印：頁碼可選格式、位置並跳過封面；浮水印可用文字或商標，可指定頁。其他內容都保留。Chromium 驗收通過，見[驗收](docs/evidence/pdf-marks-20261223.md)；Safari、Firefox 與手機待驗。
-  - 影片裁切畫面：橫式改直式、正方形或自由調整，直接在預覽上拖曳；轉 GIF 與擷取畫面也能用。Chromium 驗收通過，見[驗收](docs/evidence/video-crop-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 影片加文字或商標：可放標題、來源或浮水印，整部影片或只在一段時間出現，直接顯示在預覽上。Chromium 驗收通過，見[驗收](docs/evidence/video-mark-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 影片換配樂：加背景音樂或蓋掉原本的聲音，各自調音量，播放預覽就能試聽；只換配樂時畫面不重新壓縮。Chromium 驗收通過，見[驗收](docs/evidence/video-music-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 合併音訊：把最多 50 段錄音接成一段，格式不同也可以；可試聽、排序、每段之間留空白，長錄音也能處理。Chromium 驗收通過，見[驗收](docs/evidence/audio-merge-20261224.md)；Safari、Firefox 與實體手機待驗。
+  - 壓縮 PDF：只縮小裡面的圖片，文字、連結、書籤與表單都保留；三種壓縮程度，可逐頁比較。Chromium 驗收通過，見[驗收](docs/evidence/pdf-compress-20261223.md)；Safari 與實體手機待驗。
+  - 圖片打碼：用方框或筆刷遮住臉、車牌與個資，換成色塊或馬賽克，每一處都能調整與復原。Chromium 驗收通過，見[驗收](docs/evidence/image-redact-20261223.md)；Safari 與實體手機待驗。
+  - 影片壓到指定大小：輸入 MB 上限，自動決定畫質與解析度，超過就降低後重做。Chromium 驗收通過，見[驗收](docs/evidence/video-target-size-20261223.md)；Safari 與實體手機待驗。
+  - 證件照：裁成 1 吋、2 吋、美國簽證或自訂尺寸，可換底色，排滿一張 4 × 6 吋；去背的邊緣也一起改善。Chromium 驗收通過，見[驗收](docs/evidence/id-photo-20261223.md)；Safari、實體手機與實際沖印待驗。
+  - PDF 簽名：手寫或放簽名圖，照片會自動去掉白紙，拖到頁面上再下載；其他內容都保留。Chromium 驗收通過，見[驗收](docs/evidence/pdf-sign-20261223.md)；Safari 與實體手機待驗。
+  - PDF 加頁碼與浮水印：頁碼可選格式、位置並跳過封面；浮水印可用文字或商標，可指定頁。其他內容都保留。Chromium 驗收通過，見[驗收](docs/evidence/pdf-marks-20261223.md)；Safari 與實體手機待驗。
+  - 影片裁切畫面：橫式改直式、正方形或自由調整，直接在預覽上拖曳；轉 GIF 與擷取畫面也能用。Chromium 驗收通過，見[驗收](docs/evidence/video-crop-20261224.md)；Safari 與實體手機待驗。
+  - 影片加文字或商標：可放標題、來源或浮水印，整部影片或只在一段時間出現，直接顯示在預覽上。Chromium 驗收通過，見[驗收](docs/evidence/video-mark-20261224.md)；Safari 與實體手機待驗。
+  - 影片換配樂：加背景音樂或蓋掉原本的聲音，各自調音量，播放預覽就能試聽；只換配樂時畫面不重新壓縮。Chromium 驗收通過，見[驗收](docs/evidence/video-music-20261224.md)；Safari 與實體手機待驗。
+  - 合併音訊：把最多 50 段錄音接成一段，格式不同也可以；可試聽、排序、每段之間留空白，長錄音也能處理。Chromium 驗收通過，見[驗收](docs/evidence/audio-merge-20261224.md)；Safari 與實體手機待驗。
 - **第四輪功能（2026-12-24 起）**：依更新後的[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項，再做第 4 到 6 項，最後做第 7 到 10 項。
-  - 圖片加文字與標註：在截圖或照片上加文字、箭頭、方框、螢光筆與手繪，每一個都能再移動與修改。Chromium 驗收通過，見[驗收](docs/evidence/image-annotate-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 圖片調色：亮度、對比、飽和度與黑白，直接比較調色前後，可以整批套用。Chromium 驗收通過，見[驗收](docs/evidence/image-adjust-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - PDF 塗黑個資：頁面換成圖片，被塗掉的內容從檔案裡刪除；預設整份都換，避免共用的字型洩漏用過的字。Chromium 驗收通過，見[驗收](docs/evidence/pdf-redact-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - PDF 填寫文字：在頁面上點一下就能填文字、日期、打勾、打叉與圈選；同時修正簽名會被有底色的表單欄位擋住。Chromium 驗收通過，見[驗收](docs/evidence/pdf-fill-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 影片上字幕：讀 SRT、VTT（含 Big5），或邊播放邊逐句輸入，直接畫在影片上，也能存成 SRT。Chromium 驗收通過，見[驗收](docs/evidence/video-subtitles-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 照片做成影片：最多 100 張照片依序做成影片，可加配樂、淡入淡出與慢慢放大，輸出前就能播放預覽。Chromium 驗收通過，見[驗收](docs/evidence/photo-video-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 音訊變速：0.5 到 3 倍，音高不變，產生前就能試聽；處理時可以取消。Chromium 驗收通過，見[驗收](docs/evidence/audio-speed-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - GIF 編輯與轉影片：裁切、變速、倒著播或來回播，也能轉成 MP4 或 WebM。Chromium 驗收通過，見[驗收](docs/evidence/gif-edit-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 圖片分割：切成九宮格或其他格數，或把長截圖切成多張並避開文字。Chromium 驗收通過，見[驗收](docs/evidence/image-split-20261224.md)；Safari、Firefox 與實體手機待驗。
-  - 影片倒轉與重複播放：倒著播、播完再倒回來，或重複最多 10 次，聲音跟著倒轉；分批處理，長片不會占滿記憶體。Chromium 驗收通過，見[驗收](docs/evidence/video-reverse-20261224.md)；Safari、Firefox 與實體手機待驗。
-- **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
+  - 圖片加文字與標註：在截圖或照片上加文字、箭頭、方框、螢光筆與手繪，每一個都能再移動與修改。Chromium 驗收通過，見[驗收](docs/evidence/image-annotate-20261224.md)；Safari 與實體手機待驗。
+  - 圖片調色：亮度、對比、飽和度與黑白，直接比較調色前後，可以整批套用。Chromium 驗收通過，見[驗收](docs/evidence/image-adjust-20261224.md)；Safari 與實體手機待驗。
+  - PDF 塗黑個資：頁面換成圖片，被塗掉的內容從檔案裡刪除；預設整份都換，避免共用的字型洩漏用過的字。Chromium 驗收通過，見[驗收](docs/evidence/pdf-redact-20261224.md)；Safari 與實體手機待驗。
+  - PDF 填寫文字：在頁面上點一下就能填文字、日期、打勾、打叉與圈選；同時修正簽名會被有底色的表單欄位擋住。Chromium 驗收通過，見[驗收](docs/evidence/pdf-fill-20261224.md)；Safari 與實體手機待驗。
+  - 影片上字幕：讀 SRT、VTT（含 Big5），或邊播放邊逐句輸入，直接畫在影片上，也能存成 SRT。Chromium 驗收通過，見[驗收](docs/evidence/video-subtitles-20261224.md)；Safari 與實體手機待驗。
+  - 照片做成影片：最多 100 張照片依序做成影片，可加配樂、淡入淡出與慢慢放大，輸出前就能播放預覽。Chromium 驗收通過，見[驗收](docs/evidence/photo-video-20261224.md)；Safari 與實體手機待驗。
+  - 音訊變速：0.5 到 3 倍，音高不變，產生前就能試聽；處理時可以取消。Chromium 驗收通過，見[驗收](docs/evidence/audio-speed-20261224.md)；Safari 與實體手機待驗。
+  - GIF 編輯與轉影片：裁切、變速、倒著播或來回播，也能轉成 MP4 或 WebM。Chromium 驗收通過，見[驗收](docs/evidence/gif-edit-20261224.md)；Safari 與實體手機待驗。
+  - 圖片分割：切成九宮格或其他格數，或把長截圖切成多張並避開文字。Chromium 驗收通過，見[驗收](docs/evidence/image-split-20261224.md)；Safari 與實體手機待驗。
+  - 影片倒轉與重複播放：倒著播、播完再倒回來，或重複最多 10 次，聲音跟著倒轉；分批處理，長片不會占滿記憶體。Chromium 驗收通過，見[驗收](docs/evidence/video-reverse-20261224.md)；Safari 與實體手機待驗。
+- **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari 與實體手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。
 - **全面檢查介面與文字（2026-12-23）**：規則寫進[介面規範](docs/04-ui-design-system.md)，見[驗收](docs/evidence/ux-review-20261223.md)。

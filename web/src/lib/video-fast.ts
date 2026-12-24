@@ -4,6 +4,7 @@ import {
   canEncodeAudio,
   Conversion,
   ConversionCanceledError,
+  CustomVideoEncoder,
   type AudioSample,
   type ConversionAudioOptions,
   Input,
@@ -14,15 +15,18 @@ import {
   Output,
   QTFF,
   Quality,
+  registerEncoder,
   VideoSample,
   type VideoCodec,
   WEBM,
   WebMOutputFormat,
 } from 'mediabunny';
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
+import type { Box, Size } from './crop-box';
 import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
+import { turnedSize } from './video-crop';
 import type { VideoInfo } from './video-problem';
-import { MAX_FPS, retimeFrames, stretchAudio } from './video-speed';
+import { MAX_FPS, retimedFps, retimeFrames, stretchAudio } from './video-speed';
 import { overlayPainter, splitFrame, type OverlayPainter } from './video-overlay';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
@@ -55,6 +59,21 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
     input.dispose();
   }
 }
+
+/** 目前這次轉檔輸出後每秒幾格。 */
+let expectedFps = 0;
+
+/**
+ * 有些瀏覽器不知道每秒幾格，就不會照目標控制檔案大小，結果可能是好幾倍。轉檔元件沒有開放這個設定，
+ * 只會在挑選編碼器時把設定交過來看，所以在這裡補上。這不是真的編碼器，一律回答不支援。
+ */
+abstract class FrameRateHint extends CustomVideoEncoder {
+  static override supports(_codec: VideoCodec, config: VideoEncoderConfig): boolean {
+    if (expectedFps > 0) config.framerate ??= expectedFps;
+    return false;
+  }
+}
+registerEncoder(FrameRateHint);
 
 export function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   if (extension === 'mp4') return new Mp4OutputFormat({ fastStart: 'in-memory' });
@@ -91,29 +110,47 @@ async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: numb
   const tracks = [video, req.keepAudio ? audio : null].filter((track) => track !== null);
   const start = trim.start ?? Math.max(0, await input.getFirstTimestamp(tracks));
   const audioEnd = Math.min((await audio?.computeDuration()) ?? 0, trim.end ?? Infinity);
+  // 維持原畫質時保留每一格，播起來最順。以檔案大小為目標時照原影格率，
+  // 不然有些編碼器會依格數多給位元，檔案比目標大。
+  const fpsLimit = req.fps || (req.keepQuality ? MAX_FPS : sourceFps);
   return {
-    // 維持原畫質時保留每一格，播起來最順。以檔案大小為目標時照原影格率，
-    // 不然有些編碼器會依格數多給位元，檔案比目標大。
-    retime: retimeFrames(req.speed, sourceFps, req.fps || (req.keepQuality ? MAX_FPS : sourceFps)),
+    fps: retimedFps(req.speed, sourceFps, fpsLimit),
+    retime: retimeFrames(req.speed, sourceFps, fpsLimit),
     stretch: stretchAudio(req.speed, audioEnd - start),
   };
 }
 
-/** 在每一格蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間。 */
+const toEven = (length: number) => Math.max(2, Math.round(length / 2) * 2);
+
+/** 留下的範圍要填滿輸出時，整格要畫在哪裡、畫多大。 */
+export function wholeFrame(frame: Size, crop: Box | null, output: Size): Box {
+  if (!crop) return { x: 0, y: 0, ...output };
+  const [scaleX, scaleY] = [output.width / crop.width, output.height / crop.height];
+  return { x: 0 - crop.x * scaleX, y: 0 - crop.y * scaleY, width: frame.width * scaleX, height: frame.height * scaleY };
+}
+
+/**
+ * 重畫每一格：裁切畫面，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間。
+ *
+ * 裁切是把整格畫上去、讓不要的部分落在畫布外面。WebKit 只畫影格的一部分時會忽略範圍，
+ * 把整個畫面壓扁塞進來，所以不能交給轉檔元件裁切。
+ */
 function paintFrames(
-  { paint, changes }: OverlayPainter, width: number, height: number, startSec: number, speed: number,
+  overlays: OverlayPainter | null, { width, height }: Size, whole: Box, startSec: number, speed: number,
   retime?: (sample: VideoSample) => VideoSample[],
 ): (sample: VideoSample) => VideoSample[] {
+  const { paint, changes } = overlays ?? { paint: null, changes: [] };
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { alpha: false })!;
+  context.imageSmoothingQuality = 'high';
   const outputChanges = changes.map((at) => (at - startSec) / speed);
   return (sample) => (retime ? retime(sample) : [sample]).flatMap((frame) => {
     const { timestamp, duration } = frame;
     const starts = splitFrame(timestamp, duration, outputChanges);
     const painted = starts.map((start, index) => {
       // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
-      frame.draw(context, 0, 0, width, height);
-      paint(context, start * speed + startSec);
+      frame.draw(context, whole.x, whole.y, whole.width, whole.height);
+      paint?.(context, start * speed + startSec);
       return new VideoSample(canvas, { timestamp: start, duration: (starts[index + 1] ?? timestamp + duration) - start });
     });
     if (frame !== sample) frame.close();
@@ -145,13 +182,8 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
   try {
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('檔案裡沒有影像');
-    const { width, height } = computeOutputDimensions(
-      await track.getDisplayWidth(),
-      await track.getDisplayHeight(),
-      req.maxWidth,
-      req.rotation,
-      req.crop,
-    );
+    const upright = { width: await track.getDisplayWidth(), height: await track.getDisplayHeight() };
+    const { width, height } = computeOutputDimensions(upright.width, upright.height, req.maxWidth, req.rotation, req.crop);
     const duration = await input.computeDuration();
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
     const trimOptions = {
@@ -187,25 +219,33 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       const { averagePacketRate } = await track.computePacketStats(120);
       const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, trimOptions);
       const overlays = overlayPainter(req, width, height);
-      const process = overlays
-        ? paintFrames(overlays, width, height, trim.startSec || Math.max(0, await input.getFirstTimestamp()), req.speed, change?.retime)
+      const frame = turnedSize(upright, req.rotation);
+      const whole = wholeFrame(frame, req.crop, { width, height });
+      const process = overlays || req.crop
+        ? paintFrames(
+          overlays, { width, height }, whole,
+          trim.startSec || Math.max(0, await input.getFirstTimestamp()), req.speed, change?.retime,
+        )
         : change?.retime;
+      const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
+      const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
+      // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
+      expectedFps = req.keepQuality ? Math.min(30, outputFps) : outputFps;
       conversion = await Conversion.init({
         ...shared,
         video: {
           codec: CODECS[req.formatId],
           quality: new Quality({ bitrate: req.videoBitsPerSecond }),
-          width,
-          height,
-          fit: 'fill',
+          // 裁切由 `paintFrames` 做；要縮小時先把整格縮好，轉檔元件縮小的品質比較好。
+          ...(!req.crop ? { width, height, fit: 'fill' }
+            : whole.width < frame.width && { width: toEven(whole.width), height: toEven(whole.height), fit: 'fill' }),
           ...toRotateThenFlip(req.rotation, req.flipH, req.flipV),
-          ...(req.crop && { crop: { left: req.crop.x, top: req.crop.y, width: req.crop.width, height: req.crop.height } }),
           // 直接轉好畫面，不靠播放器解讀旋轉標記。
           allowTransformationMetadata: false,
           forceTranscode: true,
           ...(req.keyFrameInterval && { keyFrameInterval: req.keyFrameInterval }),
           ...(process && { process }),
-          ...(!change && req.fps > 0 && averagePacketRate > req.fps + 0.5 && { frameRate: req.fps }),
+          ...(reducesFps && { frameRate: req.fps }),
         },
         audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, change?.stretch) : { discard: true },
       });

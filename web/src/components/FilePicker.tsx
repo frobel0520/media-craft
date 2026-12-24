@@ -11,7 +11,10 @@ interface FilePickerProps {
   /** 大小、數量等其他限制。 */
   limits?: string;
   multiple?: boolean;
+  /** 正在處理，暫時不能換檔案。 */
   disabled?: boolean;
+  /** 工具還沒載入好：先收下拖進來的檔案，載入好就自動加入。 */
+  loading?: boolean;
   /** 單一檔案的大小上限。 */
   maxBytes?: number;
   /** 判斷規則比 accept 寬時才需要傳。 */
@@ -26,16 +29,24 @@ interface FilePickerProps {
 
 /** 所有工具共用的選檔區：按鈕、整頁拖放、貼上，並說明沒有加入的檔案。 */
 export function FilePicker({
-  what, accept, formats, limits, multiple = false, disabled = false, maxBytes, accepts, prompt, current, inputId, onFiles,
+  what, accept, formats, limits, multiple = false, disabled: busy = false, loading = false, maxBytes, accepts, prompt, current, inputId, onFiles,
 }: FilePickerProps) {
   const active = useContext(ToolActive);
   const entry = useContext(CurrentEntry);
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
+  const waiting = useRef<File[]>([]);
+  const [held, setHeld] = useState('');
+  const disabled = busy || loading;
 
   function receive(files: File[]) {
-    if (disabled || files.length === 0) return;
+    if (files.length === 0) return;
+    if (disabled) {
+      if (!loading) return setHeld('正在處理目前的檔案，完成後再加入。');
+      waiting.current = files;
+      return setHeld('工具正在載入，好了就會自動加入。');
+    }
     const sorted = sortFiles(files, {
       accepts: accepts ?? ((file) => matchesAccept(file, accept)),
       formats,
@@ -48,6 +59,12 @@ export function FilePicker({
 
   const receiveLatest = useRef(receive);
   receiveLatest.current = receive;
+
+  useEffect(() => {
+    if (disabled) return;
+    setHeld('');
+    receiveLatest.current(waiting.current.splice(0));
+  }, [disabled]);
 
   // 在首頁選好的檔案，等工具準備好就加入，而且只加入一次。
   useEffect(() => {
@@ -143,6 +160,7 @@ export function FilePicker({
           {action}{noun}
         </button>
       </section>
+      {held && <p className="alert alert--note dropzone-notice" role="status">{held}</p>}
       {notice && <p className="alert alert--error dropzone-notice" role="alert">{notice}</p>}
       {dragging && !disabled && <div className="drop-overlay" aria-hidden="true">放開就會加入{noun}</div>}
     </>

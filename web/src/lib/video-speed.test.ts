@@ -1,6 +1,6 @@
 import { AudioSample, VideoSample } from 'mediabunny';
 import { describe, expect, it } from 'vitest';
-import { retimeFrames, stretchAudio } from './video-speed';
+import { retimedFps, retimeFrames, stretchAudio } from './video-speed';
 
 /** 走完一段固定影格率的影片，回傳留下來的 [來源第幾格, 出現的時間, 長度]。 */
 function run(fps: number, speed: number, limit: number, frames = 12, roundToMs = false) {
@@ -41,6 +41,14 @@ describe('retimeFrames', () => {
     expect(sources(run(60, 0.5, 30, 3))).toEqual([0, 1, 2]);
     expect(sources(run(30, 0.75, 60, 3))).toEqual([0, 1, 2]);
   });
+});
+
+it('knows how many frames per second come out', () => {
+  for (const [fps, speed, limit] of [[25, 2, 60], [60, 2, 60], [30, 2, 30], [30, 0.5, 60], [60, 0.5, 30], [30, 0.75, 60]] as const) {
+    const frames = 120;
+    const made = run(fps, speed, limit, frames).length / (frames / fps / speed);
+    expect(retimedFps(speed, fps, limit)).toBeCloseTo(made);
+  }
 });
 
 describe('stretchAudio', () => {

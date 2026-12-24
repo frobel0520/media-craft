@@ -210,7 +210,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
       </section>
 
       <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}
-        disabled={!wasmReady || busy} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
+        disabled={busy} loading={!wasmReady} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
 
       <section className="panel gif-controls" aria-label="GIF 壓縮" aria-busy={busy}>
         <ModeSwitch label="壓縮方式" modes={MODES} value={mode} onChange={changeMode} />
