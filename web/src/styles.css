@@ -2980,6 +2980,17 @@ input[type='range']::-moz-range-thumb {
   -webkit-user-select: none;
 }
 
+.pdf-stage__frame--zoomed {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  max-height: 80vh;
+  overflow: auto;
+}
+
+.pdf-stage__frame--zoomed .pdf-stage__page > img {
+  width: 100%;
+}
+
 .pdf-stage__page > img {
   display: block;
   width: auto;
@@ -3019,6 +3030,39 @@ input[type='range']::-moz-range-thumb {
 /* 選取時半透明，調整時才看得到蓋住了什麼。 */
 .pdf-redact-box.redact-box--on {
   background: rgba(0, 0, 0, 0.6);
+}
+
+/* 填寫：整頁都能點，放大後用手指捲動。 */
+.pdf-fill-layer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.pdf-fill-layer[data-tool='text'] {
+  cursor: text;
+}
+
+/* 字很小，按到旁邊一點也算。 */
+.fill-box::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+}
+
+.fill-box:not(.redact-box--on) {
+  outline-color: transparent;
+  box-shadow: none;
+}
+
+.fill-box:not(.redact-box--on):hover {
+  box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.6);
+}
+
+@media (pointer: coarse) {
+  .fill-box::before {
+    inset: -8px;
+  }
 }
 
 .signature-image {

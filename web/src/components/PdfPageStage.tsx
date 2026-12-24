@@ -11,7 +11,11 @@ interface PdfPageStageProps {
   disabled?: boolean;
   /** 頁面圖片外層的元素，蓋上去的東西以它為準定位。 */
   stage?: Ref<HTMLDivElement>;
+  /** 放大幾倍；超出時在框裡捲動。 */
+  zoom?: number;
   onPage: (page: number) => void;
+  /** 這一頁畫好了。 */
+  onShow?: (page: number, size: PageOnStage) => void;
   /** 蓋在頁面上的內容。 */
   children: (page: PageOnStage) => ReactNode;
 }
@@ -20,7 +24,7 @@ type Shown = PageOnStage & { preview: PdfPreview; page: number; url: string };
 const DPI = 144;
 
 /** 一次顯示一頁，可以翻頁或直接輸入頁碼。 */
-export function PdfPageStage({ preview, page, disabled = false, stage, onPage, children }: PdfPageStageProps) {
+export function PdfPageStage({ preview, page, disabled = false, stage, zoom = 1, onPage, onShow, children }: PdfPageStageProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [failed, setFailed] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
@@ -36,6 +40,7 @@ export function PdfPageStage({ preview, page, disabled = false, stage, onPage, c
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
         setShown({ preview, page, url, width, height, scale });
+        onShow?.(page, { width, height, scale });
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => {
@@ -64,9 +69,9 @@ export function PdfPageStage({ preview, page, disabled = false, stage, onPage, c
           <button type="button" className="btn btn--secondary" disabled={disabled || page === pageCount - 1} onClick={() => onPage(page + 1)}>下一頁</button>
         </div>
       )}
-      <div className="pdf-stage__frame">
+      <div className={`pdf-stage__frame ${zoom > 1 ? 'pdf-stage__frame--zoomed' : ''}`}>
         {ready ? (
-          <div ref={stage} className="pdf-stage__page">
+          <div ref={stage} className="pdf-stage__page" style={zoom > 1 ? { width: `calc(min(100%, 720px, ${ready.width}px) * ${zoom})`, maxWidth: 'none' } : undefined}>
             <img src={ready.url} width={ready.width} height={ready.height} alt={`第 ${page + 1} 頁`} draggable={false} />
             {children(ready)}
           </div>

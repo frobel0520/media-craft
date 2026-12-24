@@ -110,6 +110,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '文件 結合 拼接 merge combine' },
   { title: '壓縮 PDF', desc: '縮小掃描檔與圖片多的文件', tool: 'pdf', mode: 'compress', groups: ['PDF'], accept: PDF,
     keywords: '文件 縮小 減少 太大 變小 檔案大小 掃描 寄信 附件 compress reduce size smaller' },
+  { title: '在 PDF 上填寫文字', desc: '填表單、打勾、寫日期，不必列印', tool: 'pdf', mode: 'fill', groups: ['PDF'], accept: PDF,
+    keywords: '文件 表格 表單 申請書 報名表 填表 填空 打勾 勾選 打叉 圈選 日期 加字 打字 編輯 文字框 fill form edit text checkbox' },
   { title: '在 PDF 上簽名', desc: '手寫或放上簽名圖，不必列印', tool: 'pdf', mode: 'sign', groups: ['PDF'], accept: PDF,
     keywords: '文件 簽名 簽署 簽字 簽約 合約 同意書 電子簽名 印章 蓋章 手寫 sign signature esign' },
   { title: 'PDF 塗黑個資', desc: '移除姓名、證號等文字，不只是蓋住', tool: 'pdf', mode: 'redact', groups: ['PDF'], accept: PDF,

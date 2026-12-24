@@ -22,6 +22,8 @@ export interface PdfPreview {
   pageCount: number;
   /** 有數位簽章，改動後會失效。 */
   signed: boolean;
+  /** 有可以直接輸入的表單欄位。 */
+  hasForm: boolean;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -56,7 +58,9 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
     const pdf = await task.promise;
     // 只限制列印或編輯的檔案不用密碼就能看，但之後無法輸出，所以先擋下來。
     const { info } = await pdf.getMetadata();
-    const { EncryptFilterName, IsSignaturesPresent } = info as { EncryptFilterName?: string | null; IsSignaturesPresent?: boolean };
+    const { EncryptFilterName, IsAcroFormPresent, IsSignaturesPresent } = info as {
+      EncryptFilterName?: string | null; IsAcroFormPresent?: boolean; IsSignaturesPresent?: boolean;
+    };
     if (EncryptFilterName) throw new PasswordException('encrypted', 0);
 
     const urls = new Map<number, string>();
@@ -95,6 +99,7 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
     return {
       pageCount: pdf.numPages,
       signed: IsSignaturesPresent === true,
+      hasForm: IsAcroFormPresent === true,
       thumbnail(page, isWanted) {
         return enqueue(async () => {
           const ready = urls.get(page);

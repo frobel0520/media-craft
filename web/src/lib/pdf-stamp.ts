@@ -3,6 +3,7 @@ import {
 } from 'pdf-lib';
 import type { Box, Size } from './crop-box';
 import { describePdfFailure } from './pdf-files';
+import { settleWidgets } from './pdf-widgets';
 
 /** 蓋在頁面上的一張圖。位置是占「畫面上看到的頁面」的比例，左上角為原點。 */
 export interface PdfStamp extends Box {
@@ -54,6 +55,13 @@ export function placeOnPage({ x, y, width, height }: Placement, area: Box, rotat
   };
 }
 
+/** 蓋上去的圖在紙張上占的範圍，單位與方向和 `placeOnPage` 的結果相同。 */
+function boundsOnPage(place: Placement, page: PDFPage): Box {
+  const { x, y, width, height, cos, sin } = placeOnPage(place, areaOf(page), page.getRotation().angle);
+  const [across, up] = [width * cos - height * sin, width * sin + height * cos];
+  return normalize({ x, y, width: across, height: up });
+}
+
 const areaOf = (page: PDFPage) => visibleArea(page.getCropBox(), page.getMediaBox());
 
 /** 頁面在畫面上的大小，單位是點。 */
@@ -96,11 +104,17 @@ export function stampPdf(file: File, images: ArrayBuffer[], stamps: PdfStamp[]) 
   return editPdf(file, async (document, pages) => {
     const embedded: PDFImage[] = [];
     for (const image of images) embedded.push(await document.embedPng(image));
-    for (const { page, image, x, y, width, height } of stamps) {
-      const sheet = shownSize(pages[page]);
-      stampPage(pages[page], embedded[image], [{
-        x: (x + width / 2) * sheet.width, y: (y + height / 2) * sheet.height, width: width * sheet.width, height: height * sheet.height,
-      }]);
+    const placed = stamps.map(({ page: index, image, x, y, width, height }) => {
+      const page = pages[index];
+      const sheet = shownSize(page);
+      return {
+        page, image,
+        place: { x: (x + width / 2) * sheet.width, y: (y + height / 2) * sheet.height, width: width * sheet.width, height: height * sheet.height },
+      };
+    });
+    for (const page of new Set(placed.map((stamp) => stamp.page))) {
+      settleWidgets(document, page, placed.filter((stamp) => stamp.page === page).map(({ place }) => boundsOnPage(place, page)));
     }
+    for (const { page, image, place } of placed) stampPage(page, embedded[image], [place]);
   });
 }

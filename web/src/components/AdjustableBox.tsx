@@ -40,6 +40,8 @@ interface AdjustableBoxProps {
   handles: readonly Handle[];
   label: string;
   className: string;
+  /** 方向鍵一次移動多少，預設是長邊的百分之一；按住 Shift 是十倍。 */
+  step?: number;
   onChange: (box: Box) => void;
   /** 按下或用鍵盤移到這個框。 */
   onSelect?: () => void;
@@ -50,7 +52,7 @@ interface AdjustableBoxProps {
 
 /** 蓋在圖片上、可以拖曳移動與調整大小的框。上一層元素要和圖片一樣大。 */
 export function AdjustableBox({
-  box, image, ratio = null, handles, label, className, onChange, onSelect, onSettle, onDelete,
+  box, image, ratio = null, handles, label, className, step, onChange, onSelect, onSettle, onDelete,
 }: AdjustableBoxProps) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -101,8 +103,9 @@ export function AdjustableBox({
     const arrow = ARROWS[event.key];
     if (!arrow) return;
     event.preventDefault();
-    const step = Math.max(1, Math.round(Math.max(image.width, image.height) * (event.shiftKey ? 0.1 : 0.01)));
-    change(moveBox(box, box.x + arrow[0] * step, box.y + arrow[1] * step, image));
+    const times = event.shiftKey ? 10 : 1;
+    const distance = step ? step * times : Math.max(1, Math.round((Math.max(image.width, image.height) * times) / 100));
+    change(moveBox(box, box.x + arrow[0] * distance, box.y + arrow[1] * distance, image));
     onSettle?.(latest.current);
   }
 
