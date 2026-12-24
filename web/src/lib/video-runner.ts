@@ -13,8 +13,8 @@ import {
 } from './video-compress';
 
 export interface VideoRunResult {
-  /** 轉檔的內容，給後續步驟用；網站的安全設定不允許從網址讀回來。 */
-  blob?: Blob;
+  /** 檔案內容，給後續步驟與其他工具用；網站的安全設定不允許從網址讀回來。 */
+  blob: Blob;
   url: string;
   fileName: string;
   byteLength: number;
@@ -404,6 +404,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     req.onProgress(100);
 
     return {
+      blob,
       url: URL.createObjectURL(blob),
       fileName: `${req.baseName}-craft.gif`,
       byteLength: blob.size,
@@ -448,6 +449,7 @@ export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunRes
     req.onProgress(100);
 
     return {
+      blob: wavBlob,
       url: URL.createObjectURL(wavBlob),
       fileName: `${req.baseName}-audio.wav`,
       byteLength: wavBlob.size,
@@ -488,6 +490,7 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
   const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'webp';
 
   return {
+    blob,
     url: URL.createObjectURL(blob),
     fileName: `${req.baseName}-frame.${ext}`,
     byteLength: blob.size,

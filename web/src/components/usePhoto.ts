@@ -4,6 +4,7 @@ import { editedName } from '../lib/edited-name';
 import { errorMessage } from '../lib/error-message';
 import type { Point } from '../lib/retouch';
 import { readPhoto } from '../lib/retouch-canvas';
+import { saveFile, type Deliver } from '../lib/save-file';
 
 export type Photo = { name: string; type: string; width: number; height: number; bitmap: ImageBitmap; preview: HTMLCanvasElement };
 
@@ -61,8 +62,8 @@ export function usePhoto(canvas: RefObject<HTMLCanvasElement | null>, onOpen: ()
     }
   }
 
-  /** `draw` 把編輯畫到已經有原圖的畫布上。重新繪製的圖片不含 EXIF、GPS 與縮圖。 */
-  async function save(suffix: string, draw: (ctx: CanvasRenderingContext2D) => void) {
+  /** `draw` 把編輯畫到已經有原圖的畫布上，完成後交給 `deliver`。重新繪製的圖片不含 EXIF、GPS 與縮圖。 */
+  async function save(suffix: string, draw: (ctx: CanvasRenderingContext2D) => void, deliver: Deliver = saveFile) {
     if (!photo) return;
     setBusy('export');
     setError('');
@@ -76,12 +77,7 @@ export function usePhoto(canvas: RefObject<HTMLCanvasElement | null>, onOpen: ()
       draw(ctx);
       const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, photo.type, 0.92));
       if (!blob) throw new Error('無法輸出圖片，請先縮小尺寸再試');
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = editedName(photo.name, blob.type, suffix);
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      deliver(new File([blob], editedName(photo.name, blob.type, suffix), { type: blob.type }));
     } catch (failure) {
       setError(errorMessage(failure, '無法輸出圖片，請重試'));
     } finally {

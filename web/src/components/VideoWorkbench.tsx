@@ -44,6 +44,7 @@ import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
@@ -1169,6 +1170,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             {busy ? '處理中…' : action.label}
           </button>
           {busy && mode !== 'extract-wav' && <button type="button" className="btn btn--secondary" onClick={() => abortRef.current?.()}>取消</button>}
+          {result && <ContinueButton onUse={(deliver) => deliver(new File([result.blob], result.fileName, { type: result.blob.type }))} />}
           {result && <a href={result.url} download={result.fileName} className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}>下載 {resultFormat}</a>}
         </ActionBar>
       )}

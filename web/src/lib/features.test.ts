@@ -194,4 +194,12 @@ describe('featuresFor', () => {
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
     expect(suggest('a.jpg', 'b.pdf')).toEqual([]);
   });
+
+  it('leaves out features that take one file at a time when there are several', () => {
+    expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面']);
+    expect(suggest('a.mp4', 'b.mov')).toEqual(['合併影片']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['合併音訊']);
+    expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF']));
+    expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
+  });
 });

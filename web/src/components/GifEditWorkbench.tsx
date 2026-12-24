@@ -8,6 +8,7 @@ import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play
 import { detectFastFormats, type VideoOutputFormatId } from '../lib/video-compress';
 import { exactCrop, type VideoCrop } from '../lib/video-crop';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
@@ -24,8 +25,7 @@ interface Source {
 
 interface Result {
   url: string;
-  bytes: number;
-  name: string;
+  file: File;
   /** 影片才有。 */
   format?: string;
   summary: string;
@@ -131,7 +131,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         const edited = await job.result;
         if (edited.type !== 'edited') throw new Error('無法處理這個 GIF');
         const blob = new Blob([edited.buffer], { type: 'image/gif' });
-        made = { url: URL.createObjectURL(blob), bytes: blob.size, name: `${baseName}-edited.gif`, summary: describeGif(edited.info) };
+        made = { url: URL.createObjectURL(blob), file: new File([blob], `${baseName}-edited.gif`, { type: blob.type }), summary: describeGif(edited.info) };
       } else {
         const abort = new AbortController();
         stop.current = () => abort.abort();
@@ -142,7 +142,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         }, abort.signal);
         const format = GIF_VIDEO_FORMATS.find(({ id }) => id === formatId)!;
         made = {
-          url: URL.createObjectURL(blob), bytes: blob.size, name: `${baseName}.${format.extension}`, format: format.shortLabel,
+          url: URL.createObjectURL(blob), file: new File([blob], `${baseName}.${format.extension}`, { type: blob.type }), format: format.shortLabel,
           summary: `${width} × ${height} · ${(durationMs / 1000).toFixed(1)} 秒`,
         };
       }
@@ -198,7 +198,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
               <figure>
                 {result.format ? <video src={result.url} controls loop playsInline aria-label="完成的影片" /> : <img src={result.url} alt="完成的 GIF" />}
                 <figcaption>
-                  <strong>完成 {formatBytes(result.bytes)}</strong>
+                  <strong>完成 {formatBytes(result.file.size)}</strong>
                   <span>{result.summary}</span>
                 </figcaption>
               </figure>
@@ -246,7 +246,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
 
       {source ? (
         <ActionBar error={error} progress={progress} status={
-          busy ? (progress === null ? '處理中…' : `處理中 ${progress}%`) : result ? `完成，${formatBytes(source.file.size)} → ${formatBytes(result.bytes)}`
+          busy ? (progress === null ? '處理中…' : `處理中 ${progress}%`) : result ? `完成，${formatBytes(source.file.size)} → ${formatBytes(result.file.size)}`
             : unchanged ? '先選裁切、速度或播放順序' : describeGif(source.info)
         }>
           <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`}
@@ -254,7 +254,8 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
             {mode === 'gif' ? '產生 GIF' : '轉成影片'}
           </button>
           {busy && <button type="button" className="btn btn--secondary" onClick={restart}>取消</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 {result.format ?? 'GIF'}</a>}
+          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 {result.format ?? 'GIF'}</a>}
         </ActionBar>
       ) : busy ? <p role="status">正在讀取…</p> : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

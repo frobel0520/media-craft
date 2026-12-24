@@ -5,7 +5,9 @@ import { blackOut, REDACT_DPI } from '../lib/pdf-black-out';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import { boxBetween } from '../lib/redact';
 import type { Point } from '../lib/retouch';
+import type { Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { PdfPageStage } from './PdfPageStage';
@@ -98,10 +100,10 @@ export function PdfRedact() {
     commit([...items, ...others.map((index) => ({ id: edits.newId(), page: index, box }))]);
   }
 
-  function download({ file, preview }: PdfSource) {
+  function download({ file, preview }: PdfSource, deliver?: Deliver) {
     edits.select(null);
     void editor.download({ file, preview }, {
-      suffix: 'redacted', failed: '無法塗黑', done: `已下載，${pages.length} 頁已換成圖片`,
+      suffix: 'redacted', failed: '無法塗黑', done: `已下載，${pages.length} 頁已換成圖片`, deliver,
     }, async (report, signal) => {
       const redacted = [];
       for (const [index, each] of pages.entries()) {
@@ -178,6 +180,7 @@ export function PdfRedact() {
         <ActionBar error={error} progress={progress} status={loading ? '正在讀取 PDF…' : saving ? making
           : status || (items.length ? `已塗 ${items.length} 處，${pages.length} 頁會變成圖片` : '還沒有塗任何地方，請在頁面上拖曳')}>
           {saving && <button type="button" className="btn btn--secondary" onClick={editor.cancel}>取消</button>}
+          {source && items.length > 0 && <ContinueButton disabled={locked} onUse={(deliver) => download(source, deliver)} />}
           {source && <button type="button" className="btn btn--primary" disabled={locked || !items.length} onClick={() => download(source)}>下載 PDF</button>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}

@@ -11,6 +11,7 @@ import {
 import { detectFastFormats, formatDuration, type VideoOutputFormatId } from '../lib/video-compress';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
@@ -264,6 +265,7 @@ export default function PhotoVideo() {
           <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`}
             disabled={busy || formats === null || unsupported || tooLong || music.loading} onClick={() => void build()}>產生影片</button>
           {busy && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
+          {result && <ContinueButton onUse={(deliver) => deliver(new File([result.blob], result.fileName, { type: result.blob.type }))} />}
           {result && <a className="btn btn--primary" href={result.url} download={result.fileName}>下載 {result.mimeType === 'video/mp4' ? 'MP4' : 'WebM'}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}

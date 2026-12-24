@@ -3,7 +3,9 @@ import { errorMessage } from '../lib/error-message';
 import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
+import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
@@ -257,7 +259,7 @@ export default function RetouchWorkbench() {
     }
   }
 
-  function downloadImage() {
+  function exportImage(deliver: Deliver) {
     const ticket = revision.current;
     setBusy('export');
     setError('');
@@ -265,12 +267,7 @@ export default function RetouchWorkbench() {
       if (ticket !== revision.current) return;
       setBusy(undefined);
       if (!blob) return setError('無法輸出 PNG，請重試');
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${photo!.name.replace(/\.[^.]+$/, '')}-retouched.png`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      deliver(new File([blob], `${photo!.name.replace(/\.[^.]+$/, '')}-retouched.png`, { type: blob.type }));
     }, 'image/png');
   }
 
@@ -340,7 +337,8 @@ export default function RetouchWorkbench() {
       </section>
       {photo || busy ? (
         <ActionBar error={error} status={busy ? BUSY_TEXT[busy] : sampling || (tool === 'clone' && !sample) ? '請在圖片上點要複製的來源' : photo && `${photo.width} × ${photo.height} px`}>
-          <button type="button" className="btn btn--primary" disabled={locked || !photo} onClick={downloadImage}>下載 PNG</button>
+          {photo && <ContinueButton disabled={locked} onUse={exportImage} />}
+          <button type="button" className="btn btn--primary" disabled={locked || !photo} onClick={() => exportImage(saveFile)}>下載 PNG</button>
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

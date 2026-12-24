@@ -222,6 +222,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
 
     const blob = new Blob([target.buffer], { type: spec.blobMime });
     return {
+      blob,
       url: URL.createObjectURL(blob),
       fileName: `${req.clips[0]!.file.name.replace(/\.[^.]+$/, '') || 'video'}-merged.${spec.extension}`,
       byteLength: blob.size,

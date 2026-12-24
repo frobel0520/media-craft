@@ -8,6 +8,7 @@ import { startGifJob, type GifJob } from '../lib/gif-job';
 import type { GifInfo } from '../lib/gif-target';
 import { createThumbnail } from '../lib/image-thumbnail';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { NumberField } from './NumberField';
@@ -21,7 +22,7 @@ interface GifMakerProps {
 
 /** `seconds` 是 null 時用共用的時間。 */
 type Entry = { id: number; file: File; seconds: number | null };
-type Result = { url: string; name: string; byteLength: number; info: GifInfo };
+type Result = { url: string; file: File; info: GifInfo };
 
 const MIN_SECONDS = 0.02;
 const MAX_SECONDS = 60;
@@ -101,12 +102,8 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
     try {
       const built = await current.result;
       if (built.type !== 'built') throw new Error('無法產生 GIF');
-      setResult({
-        url: URL.createObjectURL(new Blob([built.buffer], { type: 'image/gif' })),
-        name: `${entries[0].file.name.replace(/\.[^.]+$/, '') || 'image'}-animation.gif`,
-        byteLength: built.buffer.byteLength,
-        info: built.info,
-      });
+      const file = new File([built.buffer], `${entries[0].file.name.replace(/\.[^.]+$/, '') || 'image'}-animation.gif`, { type: 'image/gif' });
+      setResult({ url: URL.createObjectURL(file), file, info: built.info });
     } catch (failure) {
       setError(errorMessage(failure, '無法產生 GIF'));
     } finally {
@@ -176,7 +173,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
           <figure className={`gif-result ${options.background === null ? 'gif-result--clear' : ''}`}>
             <img src={result.url} alt="合成的 GIF" />
             <figcaption>
-              <strong>{formatBytes(result.byteLength)}</strong>
+              <strong>{formatBytes(result.file.size)}</strong>
               <span>
                 {result.info.width} × {result.info.height} · {result.info.frames} 張 · {(result.info.durationMs / 1000).toFixed(1)} 秒
               </span>
@@ -203,7 +200,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
       {entries.length > 0 ? (
         <ActionBar error={error} progress={busy ? Math.round((done / entries.length) * 100) : null}
           status={busy ? `正在處理 ${done}／${entries.length} 張…`
-            : result ? `完成，${formatBytes(result.byteLength)}` : message || (entries.length === 1 ? '請再加入至少一張圖片' : `${entries.length} 張圖片`)}>
+            : result ? `完成，${formatBytes(result.file.size)}` : message || (entries.length === 1 ? '請再加入至少一張圖片' : `${entries.length} 張圖片`)}>
           <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || !wasmReady || entries.length < 2}
             onClick={() => void build()}>產生 GIF</button>
           {busy && <button type="button" className="btn btn--secondary" onClick={() => {
@@ -211,7 +208,8 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
             setDone(null);
             setMessage('已取消');
           }}>取消</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 GIF</a>}
+          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 GIF</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

@@ -5,9 +5,19 @@ import { FilePicker } from './FilePicker';
 import { ModuleIcon } from './ModuleIcon';
 
 /** 首頁：列出所有功能。可以直接點、搜尋，或先放檔案，再從能做的事裡選。 */
-export function FeatureHome({ onOpen }: { onOpen: (feature: Feature, files?: File[]) => void }) {
+export function FeatureHome({ given, onOpen }: {
+  /** 從其他工具帶過來的結果。每次都是新的陣列，會取代原本選的檔案。 */
+  given?: File[];
+  onOpen: (feature: Feature, files?: File[]) => void;
+}) {
   const [files, setFiles] = useState<File[]>([]);
   const [query, setQuery] = useState('');
+  const [taken, setTaken] = useState<File[]>();
+  if (given !== taken) {
+    setTaken(given);
+    setFiles(given ?? []);
+    setQuery('');
+  }
   const possible = featuresFor(files);
   const { features: found, note } = searchFeatures(query, possible);
   const narrowed = files.length > 0 || query.trim() !== '';
@@ -69,6 +79,7 @@ export function FeatureHome({ onOpen }: { onOpen: (feature: Feature, files?: Fil
             }}>看全部功能</button>
           </div>
           {list(found)}
+          {files.length > 1 && <p className="field__hint feature-more">其他功能一次處理一個檔案，請分開選。</p>}
         </section>
       ) : featureGroups.map(({ title, features }) => (
         <section key={title} aria-label={title}>

@@ -3,7 +3,9 @@ import { largestBox, reshapeBox, type Box } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
 import { cmToPx, drawSheet, headOval, ID_SIZES, layoutSheet, MAX_CM, MIN_CM, PRINT_DPI, setJpegDpi, type IdSizeId } from '../lib/id-photo';
 import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
@@ -26,15 +28,6 @@ const TOOLS: ReadonlyArray<{ id: CutoutBrush; label: string }> = [
 ];
 
 const PREVIEW_SCALE = 0.5;
-
-function save(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
 
 /** 裁成證件照尺寸、換底色，並排滿一張 4 × 6 吋。 */
 export default function IdPhotoWorkbench() {
@@ -109,7 +102,7 @@ export default function IdPhotoWorkbench() {
     } else if (photo && !ready && !running) cutout(photo);
   }
 
-  async function download(kind: 'single' | 'sheet') {
+  async function exportPhoto(kind: 'single' | 'sheet', deliver: Deliver) {
     if (!photo || !box) return;
     setBusy('正在產生照片…');
     setError('');
@@ -125,7 +118,7 @@ export default function IdPhotoWorkbench() {
       const blob = await new Promise<Blob | null>((resolve) => result.toBlob(resolve, 'image/jpeg', 0.95));
       if (!blob) throw new Error('無法輸出照片，請重試');
       const jpeg = setJpegDpi(new Uint8Array(await blob.arrayBuffer()), PRINT_DPI);
-      save(new Blob([jpeg], { type: 'image/jpeg' }), `${photo.name.replace(/\.[^.]+$/, '')}-${kind === 'sheet' ? '4x6' : 'id'}.jpg`);
+      deliver(new File([jpeg], `${photo.name.replace(/\.[^.]+$/, '')}-${kind === 'sheet' ? '4x6' : 'id'}.jpg`, { type: 'image/jpeg' }));
     } catch (failure) {
       setError(errorMessage(failure, '無法輸出照片，請重試'));
     } finally {
@@ -221,8 +214,9 @@ export default function IdPhotoWorkbench() {
           {photo && waiting && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => cutout(photo)}>重新換底色</button>}
           {photo && !waiting && (
             <>
-              <button type="button" className="btn btn--secondary" disabled={locked} onClick={() => void download('single')}>下載單張 JPEG</button>
-              <button type="button" className="btn btn--primary" disabled={locked} onClick={() => void download('sheet')}>下載 4 × 6 吋 JPEG</button>
+              <ContinueButton label="接著處理單張" disabled={locked} onUse={(deliver) => void exportPhoto('single', deliver)} />
+              <button type="button" className="btn btn--secondary" disabled={locked} onClick={() => void exportPhoto('single', saveFile)}>下載單張 JPEG</button>
+              <button type="button" className="btn btn--primary" disabled={locked} onClick={() => void exportPhoto('sheet', saveFile)}>下載 4 × 6 吋 JPEG</button>
             </>
           )}
         </ActionBar>

@@ -6,8 +6,10 @@ import {
 } from '../lib/pdf-fill';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import type { Point } from '../lib/retouch';
+import type { Deliver } from '../lib/save-file';
 import { INK_COLORS } from '../lib/signature';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
@@ -157,9 +159,9 @@ export function PdfFill() {
     if (current) edits.replace({ ...current, color: next }, 'color');
   }
 
-  function download(from: PdfSource) {
+  function download(from: PdfSource, deliver?: Deliver) {
     leaveText();
-    void editor.download(from, { suffix: 'filled', failed: '無法填寫', done: `已下載，共填了 ${items.length} 處` }, async () => ({
+    void editor.download(from, { suffix: 'filled', failed: '無法填寫', done: `已下載，共填了 ${items.length} 處`, deliver }, async () => ({
       type: 'stamp', file: from.file, ...await toStamps(items, (index) => sheets[index]),
     }));
   }
@@ -284,6 +286,7 @@ export function PdfFill() {
         <ActionBar error={error} progress={progress} status={loading ? '正在讀取 PDF…' : saving ? '正在填入 PDF…'
           : status || (items.length ? `已填 ${items.length} 處` : '還沒有填任何內容')}>
           {saving && <button type="button" className="btn btn--secondary" onClick={editor.cancel}>取消</button>}
+          {source && items.length > 0 && <ContinueButton disabled={locked} onUse={(deliver) => download(source, deliver)} />}
           {source && <button type="button" className="btn btn--primary" disabled={locked || !items.length} onClick={() => download(source)}>下載 PDF</button>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}

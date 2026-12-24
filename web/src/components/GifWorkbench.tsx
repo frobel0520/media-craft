@@ -4,6 +4,7 @@ import { formatBytes, formatSavings } from '../lib/format';
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import { describeGif, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 
@@ -361,6 +362,9 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
         }>
           {busy ? <button className="btn btn--secondary" type="button" onClick={outdate}>取消</button> : !output && (
             <button className="btn btn--primary" type="button" disabled={!wasmReady} onClick={() => void run(source, mode)}>開始壓縮</button>
+          )}
+          {output && smaller && (
+            <ContinueButton onUse={(deliver) => deliver(new File([output.blob], output.fileName, { type: output.blob.type }))} />
           )}
           {output && smaller && (
             <button className="btn btn--primary" type="button" onClick={() => saveFile(output.url, output.fileName)}>下載 GIF</button>

@@ -4,11 +4,13 @@ import { formatBytes } from '../lib/format';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import { drawPageMark, NUMBER_FORMATS, NUMBER_POSITIONS, pageMark, type PageNumberOptions, type PdfMark } from '../lib/pdf-marks';
 import { parsePdfPages } from '../lib/pdf-range';
+import type { Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { NumberField } from './NumberField';
 import { PdfPageStage, type PageOnStage } from './PdfPageStage';
-import { usePdfEditor } from './usePdfEditor';
+import { usePdfEditor, type PdfSource } from './usePdfEditor';
 import { useWatermark, WatermarkFields, type WatermarkSettings } from './WatermarkFields';
 
 const SIZES = [{ value: 9, label: '小' }, { value: 11, label: '中' }, { value: 14, label: '大' }];
@@ -62,6 +64,17 @@ export function PdfMarks({ kind }: { kind: PdfMark['kind'] }) {
   function change(patch: Partial<PageNumberOptions>) {
     setNumbers({ ...numbers, ...patch });
     touch();
+  }
+
+  const ready = Boolean(mark) && !missing && (numbering || watermark.ready);
+
+  function download(from: PdfSource, deliver?: Deliver) {
+    void editor.download(from, {
+      suffix: numbering ? 'numbered' : 'watermark',
+      failed: `無法加上${name}`,
+      done: `已下載，共 ${marked.length} 頁加上${name}`,
+      deliver,
+    }, () => ({ type: 'mark', file: from.file, mark: mark! }));
   }
 
   return (
@@ -129,14 +142,8 @@ export function PdfMarks({ kind }: { kind: PdfMark['kind'] }) {
         <ActionBar error={error} progress={editor.progress}
           status={loading ? '正在讀取 PDF…' : saving ? `正在加上${name}…` : status || missing || `會加在 ${marked.length} 頁上`}>
           {saving && <button type="button" className="btn btn--secondary" onClick={editor.cancel}>取消</button>}
-          {source && (
-            <button type="button" className="btn btn--primary" disabled={busy || !mark || !!missing || (!numbering && !watermark.ready)}
-              onClick={() => void editor.download(source, {
-                suffix: numbering ? 'numbered' : 'watermark',
-                failed: `無法加上${name}`,
-                done: `已下載，共 ${marked.length} 頁加上${name}`,
-              }, () => ({ type: 'mark', file: source.file, mark: mark! }))}>下載 PDF</button>
-          )}
+          {source && ready && <ContinueButton disabled={busy} onUse={(deliver) => download(source, deliver)} />}
+          {source && <button type="button" className="btn btn--primary" disabled={busy || !ready} onClick={() => download(source)}>下載 PDF</button>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

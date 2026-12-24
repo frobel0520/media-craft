@@ -7,6 +7,7 @@ import { boxBetween } from '../lib/redact';
 import type { Point } from '../lib/retouch';
 import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { boxStyle } from './AdjustableBox';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
@@ -407,6 +408,8 @@ export default function AnnotateWorkbench() {
       {photo || busy ? (
         <ActionBar error={error} status={busy === 'load' ? '正在開啟圖片…' : busy ? '正在產生圖片…'
           : items.length ? `已加 ${items.length} 個標註，輸出 ${photo!.width} × ${photo!.height} px` : '還沒有加任何標註'}>
+          {photo && items.length > 0 && <ContinueButton disabled={locked}
+            onUse={(deliver) => void save('annotated', (ctx) => drawAnnotations(ctx, items, photo!, 1), deliver)} />}
           <button type="button" className="btn btn--primary" disabled={locked || !photo || !items.length}
             onClick={() => void save('annotated', (ctx) => drawAnnotations(ctx, items, photo!, 1))}>下載 {photo ? formatName(photo.type) : '圖片'}</button>
         </ActionBar>

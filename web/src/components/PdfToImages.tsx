@@ -6,7 +6,9 @@ import { PDF_MAX_OUTPUT_PAGES, PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_B
 import { pageImageName, type PageImage, type PageImageOptions } from '../lib/pdf-page-image';
 import type { PdfPreview } from '../lib/pdf-preview';
 import { formatPdfPages, parsePdfPages } from '../lib/pdf-range';
+import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { LazyThumbnail } from './SortableCards';
 
@@ -24,14 +26,7 @@ const RESOLUTIONS = [
   { dpi: 300, label: '列印（300 dpi）', a4: '2,480 × 3,508' },
 ];
 
-function save(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
+const toFile = ({ blob, name }: { blob: Blob; name: string }) => new File([blob], name, { type: blob.type });
 
 const allPages = (count: number) => Array.from({ length: Math.min(count, PDF_MAX_OUTPUT_PAGES) }, (_, page) => page);
 
@@ -162,13 +157,13 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
   async function download() {
     const files = [...outputs.values()];
     if (files.length === 1) {
-      save(files[0].blob, files[0].name);
+      saveFile(toFile(files[0]));
       return;
     }
     setZipping(true);
     try {
       const zip = await buildZip(await Promise.all(files.map(async ({ name, blob }) => ({ name, buffer: await blob.arrayBuffer() }))));
-      save(new Blob([zip], { type: 'application/zip' }), pageImageName(source!.file.name, 0, 1, options.type).replace(/\.\w+$/, '-images.zip'));
+      saveFile(new File([zip], pageImageName(source!.file.name, 0, 1, options.type).replace(/\.\w+$/, '-images.zip'), { type: 'application/zip' }));
     } catch {
       setError('無法打包 ZIP，請減少頁數再試，或逐頁下載');
     } finally {
@@ -254,7 +249,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
                         <span>{formatBytes(output.blob.size)}</span>
                       </span>
                       {outputs.size > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${page + 1} 頁`}
-                        onClick={() => save(output.blob, output.name)}>下載</button>}
+                        onClick={() => saveFile(toFile(output))}>下載</button>}
                     </>
                   )}
                 </li>
@@ -271,6 +266,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
               onClick={() => void convert(source)}>轉成 {formatName(options.type)}</button>
           )}
           {running && <button type="button" className="btn btn--secondary" onClick={() => running.abort()}>取消</button>}
+          {finished && <ContinueButton disabled={busy} onUse={(deliver) => deliver(...[...outputs.values()].map(toFile))} />}
           {finished && (
             <button type="button" className="btn btn--primary" disabled={busy || (outputs.size > 1 && !wasmReady)}
               onClick={() => void download()}>{outputs.size > 1 ? '下載全部（ZIP）' : `下載 ${formatName(options.type)}`}</button>
