@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildGif, gifCanvasSize, placeImage, type GifBuildOptions } from './gif-build';
+import { buildGif, gifCanvasSize, isGif, placeImage, type GifBuildOptions, type GifFrameSource } from './gif-build';
 import type { MediaWasmEngine } from './wasm-client';
 
 const OPTIONS: GifBuildOptions = { side: 100, fit: 'contain', background: '#ffffff', dither: true, repeat: true };
@@ -37,7 +37,7 @@ describe('buildGif', () => {
       constructor(public width: number, public height: number) {}
       getContext() {
         return {
-          clearRect() {}, fillRect() {}, drawImage() {},
+          canvas: this, clearRect() {}, fillRect() {}, drawImage() {}, putImageData() {},
           getImageData: () => ({ data: new Uint8ClampedArray(this.width * this.height * 4) }),
         };
       }
@@ -57,7 +57,35 @@ describe('buildGif', () => {
   it('names the picture that cannot be read and refuses unreasonable totals', async () => {
     await expect(build([[400, 200], [0, 0]])).rejects.toThrow(/^1\.png：無法讀取這張圖片/);
     const many = Array.from({ length: 50 }, (): [number, number] => [1600, 1600]);
-    await expect(build(many, { ...OPTIONS, side: 1600 })).rejects.toThrow(/^張數與尺寸合計太大/);
+    await expect(build(many, { ...OPTIONS, side: 1600 })).rejects.toThrow(/^畫面數量與尺寸合計太大/);
     expect(engine.finishGif).not.toHaveBeenCalled();
+  });
+
+  it('puts every frame of a GIF in between, with the times it already has', async () => {
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray, public width: number) {} });
+    const gif = (frames: number) => ({ file: new File(['gif'], 'a.gif'), gif: { width: 40, height: 20, frames, durationMs: 0 } });
+    const source: GifFrameSource[] = [gif(2), { file: Object.assign(new File(['x'], 'b.png'), { width: 9, height: 9 }), seconds: 1 }, gif(2)];
+    const finished = vi.fn();
+    const gifFrames = vi.fn(function* () {
+      try {
+        for (const delay of [7, 65_535]) yield { pixels: new Uint8Array(40 * 20 * 4), delay, count: 2 };
+      } finally {
+        finished();
+      }
+    });
+    const progress: number[] = [];
+    const run = (sources: GifFrameSource[]) => buildGif({ ...engine, gifFrames } as unknown as MediaWasmEngine, sources, OPTIONS, (done) => progress.push(done));
+    const { info } = await run(source);
+    expect(engine.beginGif).toHaveBeenCalledExactlyOnceWith(40, 20, OPTIONS);
+    expect(engine.addGifFrame.mock.calls.map(([, delay]) => delay)).toEqual([7, 65_535, 100, 7, 65_535]);
+    expect([info.frames, info.durationMs, progress]).toEqual([5, 1_311_840, [1, 2, 3, 4, 5]]);
+    // 太大時不會開始，也會放掉正在讀的 GIF。
+    finished.mockClear();
+    await expect(run([gif(400_000)])).rejects.toThrow(/^畫面數量與尺寸合計太大/);
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  it('recognises a GIF by its type or name', () => {
+    expect([new File([], 'a', { type: 'image/gif' }), new File([], 'A.GIF'), new File([], 'gif.png', { type: 'image/png' })].map(isGif)).toEqual([true, true, false]);
   });
 });

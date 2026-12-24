@@ -19,7 +19,7 @@ export type GifWorkerRequest = { wasmUrl: string } & (
 
 export type GifWorkerResponse =
   | { type: 'inspected'; info: GifInfo }
-  /** 壓縮時是第幾次嘗試，合成時是完成了幾張。 */
+  /** 壓縮時是第幾次嘗試，合成時是完成了幾格。 */
   | { type: 'progress'; count: number }
   | { type: 'frame'; image: ImageData; delay: number; count: number }
   | { type: 'end' }

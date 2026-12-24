@@ -37,7 +37,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'gif', label: 'GIF 壓縮' },
       { id: 'gif-edit', label: 'GIF 編輯與轉檔' },
-      { id: 'gif-maker', label: '圖片合成 GIF' },
+      { id: 'gif-maker', label: '合成與合併 GIF' },
     ],
   },
   {

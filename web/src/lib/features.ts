@@ -230,7 +230,9 @@ export const FEATURES: readonly Feature[] = [
   { title: '拍照轉掃描檔', desc: '拉正斜拍的文件、去掉陰影，存成 PDF', tool: 'scan', groups: ['PDF', '圖片'], accept: PHOTO,
     keywords: '照片 相片 手機 拍文件 文件掃描 身分證掃描 掃描器 掃描機 掃描成pdf 去除陰影 照片去陰影 拉直 透視 梯形 校正 歪斜 歪掉 影子 收據 發票 筆記 白板 合約 考卷 影本 證件 scan scanner document deskew perspective shadow' },
   { title: '圖片合成 GIF', desc: '多張圖片做成動圖', tool: 'gif-maker', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
-    keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif make animation slideshow' },
+    keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif 圖片做成gif 照片做成gif 圖片變gif make animation slideshow' },
+  { title: '合併 GIF', desc: '好幾個 GIF 接成一個，也能插入圖片', tool: 'gif-maker', groups: ['影片與 GIF'], accept: `${GIF},${PHOTO}`,
+    keywords: '動圖 接起來 接在一起 串接 串起來 拼接 結合 組合 合成一個 片尾 merge join combine concat gifs' },
 
   { title: '清理與壓縮 SVG', desc: '移除多餘內容與不安全的程式碼', tool: 'svg', groups: ['網站素材'], accept: SVG,
     keywords: '向量圖 圖示 最佳化 變小 vector icon optimize' },

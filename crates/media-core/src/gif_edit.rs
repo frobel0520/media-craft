@@ -413,7 +413,7 @@ fn write_table(out: &mut Vec<u8>, palette: &[[u8; 3]], bits: usize) {
 }
 
 /// The smallest area that holds every included pixel.
-fn bounds(width: usize, height: usize, included: impl Fn(usize) -> bool) -> Option<GifArea> {
+pub(crate) fn bounds(width: usize, height: usize, included: impl Fn(usize) -> bool) -> Option<GifArea> {
     let (mut left, mut right, mut top, mut bottom) = (width, 0, height, 0);
     for y in 0..height {
         for x in (0..width).filter(|x| included(y * width + x)) {
