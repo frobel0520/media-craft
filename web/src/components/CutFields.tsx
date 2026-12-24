@@ -40,6 +40,12 @@ export function CutFields({ selected, whole, cuts, disabled, note, onCut, onRest
       </p>
       {cuts.length > 0 && (
         <>
+          {cuts.length > 1 && (
+            <div className="cut-list__tools">
+              <span>剪掉 {cuts.length} 段</span>
+              <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} onClick={() => onRestore([])}>全部還原</button>
+            </div>
+          )}
           <ul className="cut-list" aria-label="剪掉的部分">
             {cuts.map((cut) => {
               const label = `${formatTime(cut.startSec)} – ${formatTime(cut.endSec)}`;

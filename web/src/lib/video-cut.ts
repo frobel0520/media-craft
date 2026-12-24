@@ -1,5 +1,5 @@
 import { AudioSample, type VideoSample } from 'mediabunny';
-import { joinGain, toSampleSpans, type Timeline } from './cuts';
+import { joinGain, toSampleSpans, type SampleSpan, type Timeline } from './cuts';
 
 /** 差不到一毫秒的格是時間的誤差，不是真的畫面。 */
 const MIN_FRAME_SEC = 0.001;
@@ -38,10 +38,13 @@ export function cutFrames({ pieces }: Timeline): (sample: VideoSample) => VideoS
 
 /** 只留下時間軸上的聲音，後面的往前移，接合處淡出淡入。 */
 export function cutSound({ pieces }: Timeline): (sample: AudioSample) => AudioSample[] {
+  let spans: { rate: number; list: SampleSpan[] } | null = null;
   return (sample) => {
     const { sampleRate, numberOfChannels, numberOfFrames, timestamp } = sample;
     const start = Math.round(timestamp * sampleRate);
-    return toSampleSpans(pieces, sampleRate).flatMap((span) => {
+    // 可能有上百段，不必每一小塊聲音都重算一次。
+    if (spans?.rate !== sampleRate) spans = { rate: sampleRate, list: toSampleSpans(pieces, sampleRate) };
+    return spans.list.flatMap((span) => {
       const from = Math.max(start, span.first);
       const count = Math.min(start + numberOfFrames, span.last) - from;
       if (count <= 0) return [];
