@@ -1,5 +1,6 @@
 import { AudioSample, type VideoSample } from 'mediabunny';
 import { joinGain, toSampleSpans, type SampleSpan, type Timeline } from './cuts';
+import { fadePlanes, type FadeTimes } from './video-fade';
 
 /** 差不到一毫秒的格是時間的誤差，不是真的畫面。 */
 const MIN_FRAME_SEC = 0.001;
@@ -56,5 +57,21 @@ export function cutSound({ pieces }: Timeline): (sample: AudioSample) => AudioSa
       }
       return [new AudioSample({ data, format: 'f32-planar', numberOfChannels, sampleRate, timestamp: (span.at + from - span.first) / sampleRate })];
     });
+  };
+}
+
+/** 開頭淡入、結尾淡出；時間從輸出的開頭算起。 */
+export function fadeSound(fade: FadeTimes, totalSec: number): (sample: AudioSample) => AudioSample[] {
+  return (sample) => {
+    const { sampleRate, numberOfChannels, numberOfFrames, timestamp } = sample;
+    if (timestamp >= fade.inSec && timestamp + numberOfFrames / sampleRate <= totalSec - fade.outSec) return [sample];
+    const data = new Float32Array(numberOfFrames * numberOfChannels);
+    const planes = Array.from({ length: numberOfChannels }, (_, planeIndex) => {
+      const plane = data.subarray(planeIndex * numberOfFrames, (planeIndex + 1) * numberOfFrames);
+      sample.copyTo(plane, { planeIndex, format: 'f32-planar' });
+      return plane;
+    });
+    fadePlanes(planes, fade, timestamp, sampleRate, totalSec);
+    return [new AudioSample({ data, format: 'f32-planar', numberOfChannels, sampleRate, timestamp })];
   };
 }

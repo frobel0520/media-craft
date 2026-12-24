@@ -154,7 +154,7 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, sca
       const sourceSec = length * request.speed;
       // 有剪掉中間時，試壓的片段照原本的影片連續取，不跨過接合處；只是估算，不必完全一樣。
       const from = Math.min(timeline.toSource((clipDurationSec - sourceSec) * position), trim.endSec - sourceSec);
-      const sample = await encode(current, { trimStartSec: from, trimEndSec: from + sourceSec, kept: undefined, onProgress: () => undefined });
+      const sample = await encode(current, { trimStartSec: from, trimEndSec: from + sourceSec, kept: undefined, fade: null, soundFade: null, onProgress: () => undefined });
       if (!sample) return null;
       URL.revokeObjectURL(sample.url);
       bytes += sample.byteLength;

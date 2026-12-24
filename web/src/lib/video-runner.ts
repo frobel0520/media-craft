@@ -2,6 +2,7 @@ import { createAudioClip, joinSpans } from './audio-clip';
 import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
 import { Timeline, type Span } from './cuts';
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
+import { fadeLevel, fadePainter, type FadeTimes, type VideoFade } from './video-fade';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
   MAX_GIF_FRAMES,
@@ -49,6 +50,10 @@ export interface TranscodeRequest extends PictureOptions {
   trimEndSec: number;
   /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
   kept?: readonly Span[];
+  /** 畫面的淡入與淡出。 */
+  fade?: VideoFade | null;
+  /** 聲音的淡入與淡出；和畫面分開，配樂才能在畫面排好順序之後再加。 */
+  soundFade?: FadeTimes | null;
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
   /** 幾秒放一張完整影格；不給就用一般的間隔。 */
@@ -234,9 +239,15 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
     const overlays = overlayPainter(req, sourceSize, canvas);
+    const outputSec = trim.clipDurationSec / req.speed;
+    const fade = fadePainter(req.fade, outputSec);
+    let volume: GainNode | null = null;
     const drawFrame = () => {
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
       overlays?.paint(ctx, hiddenVideo.currentTime);
+      const at = (hiddenVideo.currentTime - trim.startSec) / req.speed;
+      fade?.paint(ctx, at, at);
+      if (volume && req.soundFade) volume.gain.value = fadeLevel(req.soundFade, at, outputSec);
     };
     // 開始錄之前先畫好第一格，影片開頭才不會是黑的。
     drawFrame();
@@ -249,7 +260,8 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
       try {
         const source = audioCtx.createMediaElementSource(hiddenVideo);
         const dest = audioCtx.createMediaStreamDestination();
-        source.connect(dest);
+        volume = audioCtx.createGain();
+        source.connect(volume).connect(dest);
         for (const track of dest.stream.getAudioTracks()) {
           stream.addTrack(track);
         }
