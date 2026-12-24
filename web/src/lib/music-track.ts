@@ -16,7 +16,6 @@ export interface VideoMusic {
 /** AAC 與 Opus 編碼器都支援的取樣率。 */
 export const MUSIC_RATE = 48_000;
 export const FADE_OUT_SEC = 2;
-export const MUSIC_ACCEPT = 'audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac';
 export const MUSIC_MAX_BYTES = 32 * 1024 * 1024;
 
 /** 解碼整首音樂，並換成輸出用的取樣率。 */

@@ -1,9 +1,10 @@
 import {
-  AudioSample, AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSink,
+  AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSink,
   Output, Quality, VideoSampleSink, VideoSampleSource, type Input,
 } from 'mediabunny';
 import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import { packetFrames } from './audio-packets';
+import { packSample, takePlanes } from './audio-sample';
 import type { ClipTrim } from './video-merge-plan';
 import { getVideoFormatSpec, type VideoOutputFormatId } from './video-compress';
 import { CODECS, createFormat, openVideo } from './video-fast';
@@ -149,13 +150,10 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     const blocks = new FixedBlocks(packetFrames(audioCodec, sampleRate));
     let audioFrame = 0;
     const encodeAudio = async (pieces: Iterable<Stereo>) => {
-      for (const [left, right] of pieces) {
+      for (const piece of pieces) {
         if (stopped) return;
-        const data = new Float32Array(left.length * 2);
-        data.set(left);
-        data.set(right, left.length);
-        const sample = new AudioSample({ data, format: 'f32-planar', numberOfChannels: 2, sampleRate, timestamp: audioFrame / sampleRate });
-        audioFrame += left.length;
+        const sample = packSample(piece, 2, sampleRate, audioFrame);
+        audioFrame += piece[0].length;
         try {
           await audioSource!.add(sample);
         } finally {
@@ -195,13 +193,8 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
         joiner.begin(length);
         if (sound) {
           for await (const sample of new AudioSampleSink(sound).samples(start, end)) {
-            const planes = Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
-              const plane = new Float32Array(sample.numberOfFrames);
-              sample.copyTo(plane, { planeIndex, format: 'f32-planar' });
-              return plane;
-            });
             const { sampleRate: sourceRate, timestamp } = sample;
-            sample.close();
+            const planes = takePlanes(sample);
             if (stopped) break;
             await addAudio(joiner.push(planes, sourceRate, timestamp - start));
           }

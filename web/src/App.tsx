@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionBar } from './components/ActionBar';
+import { AudioMerge } from './components/AudioMerge';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CollageWorkbench } from './components/CollageWorkbench';
 import { CompareModal } from './components/CompareModal';
@@ -720,6 +721,7 @@ export function App() {
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'video-merge': <VideoMerge />,
+    'audio-merge': <AudioMerge />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
     video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} unsupported={unsupported} />,
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,

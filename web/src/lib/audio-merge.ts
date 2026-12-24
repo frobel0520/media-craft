@@ -1,0 +1,130 @@
+import {
+  ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, MP3, MP4, Mp4OutputFormat, OGG,
+  OggOutputFormat, Output, QTFF, Quality, WAVE, WavOutputFormat, WEBM,
+} from 'mediabunny';
+import type { AudioFormatId } from './audio-format';
+import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
+import type { AudioInfo } from './audio-merge-plan';
+import { packetFrames } from './audio-packets';
+import { packSample, takePlanes } from './audio-sample';
+
+export interface AudioMergeRequest {
+  clips: ReadonlyArray<{ file: File; info: AudioInfo }>;
+  gapSec: number;
+  format: AudioFormatId;
+  /** WAV 不使用。 */
+  bitrate: number;
+  sampleRate: number;
+  channels: 1 | 2;
+  onProgress: (percent: number) => void;
+  registerAbort: (stop: () => void) => void;
+}
+
+const CODECS: Record<AudioFormatId, AudioCodec> = { wav: 'pcm-s16', m4a: 'aac', opus: 'opus' };
+
+const openAudio = (file: File) =>
+  new Input({ source: new BlobSource(file), formats: [MP3, WAVE, MP4, QTFF, OGG, FLAC, ADTS, WEBM, MATROSKA] });
+
+const createFormat = (format: AudioFormatId) =>
+  (format === 'wav' ? new WavOutputFormat() : format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat());
+
+async function openTrack(input: Input) {
+  const track = await input.getPrimaryAudioTrack();
+  if (!track) throw new Error('檔案裡沒有聲音');
+  if (!(await track.canDecode())) throw new Error('這個瀏覽器不支援它的格式');
+  const start = Math.max(0, await track.getFirstTimestamp());
+  return { track, start };
+}
+
+/** 讀出長度與規格；不能合併時丟出原因。 */
+export async function inspectAudio(file: File): Promise<AudioInfo> {
+  const input = openAudio(file);
+  try {
+    const { track, start } = await openTrack(input);
+    const [end, sampleRate, channels] = await Promise.all([track.computeDuration(), track.getSampleRate(), track.getNumberOfChannels()]);
+    if (!(end > start)) throw new Error('檔案裡沒有聲音');
+    return { durationSec: end - start, sampleRate, channels };
+  } finally {
+    input.dispose();
+  }
+}
+
+/** 依序讀出整段聲音，時間從開頭算起。 */
+async function* readSound(file: File) {
+  const input = openAudio(file);
+  try {
+    const { track, start } = await openTrack(input);
+    for await (const sample of new AudioSampleSink(track).samples()) {
+      const { sampleRate, timestamp } = sample;
+      yield { planes: takePlanes(sample), sampleRate, atSec: timestamp - start };
+    }
+  } catch (error) {
+    throw new Error(`${file.name}：讀到一半失敗，檔案可能損壞`, { cause: error });
+  } finally {
+    input.dispose();
+  }
+}
+
+/** 依序解碼每段聲音，換成同樣的規格再接起來。一次只處理一小段，只有輸出檔會整個放在記憶體。取消時回傳 null。 */
+export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | null> {
+  const { sampleRate, channels, gapSec } = req;
+  const codec = CODECS[req.format];
+  const target = new BufferTarget();
+  const output = new Output({ format: createFormat(req.format), target });
+  const source = new AudioSampleSource({ codec, ...(req.format !== 'wav' && { quality: new Quality({ bitrate: req.bitrate }) }) });
+  output.addAudioTrack(source);
+  let cancelled = false;
+  req.registerAbort(() => {
+    cancelled = true;
+    void output.cancel().catch(() => undefined);
+  });
+
+  const totalFrames = (req.clips.reduce((sum, { info }) => sum + info.durationSec, 0) + gapSec * (req.clips.length - 1)) * sampleRate;
+  const joiner = new AudioJoiner(sampleRate);
+  // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間；WAV 不壓縮，一次送一秒比較快。
+  const blocks = new FixedBlocks(req.format === 'wav' ? sampleRate : packetFrames(codec, sampleRate));
+  let written = 0;
+  const encode = async (pieces: Iterable<Stereo>) => {
+    for (const piece of pieces) {
+      if (cancelled) return;
+      const sample = packSample(piece, channels, sampleRate, written);
+      written += piece[0].length;
+      try {
+        await source.add(sample);
+      } finally {
+        sample.close();
+      }
+    }
+    if (!cancelled) req.onProgress(Math.min(99, Math.floor((written / totalFrames) * 100)));
+  };
+  const addSound = async (pieces: Iterable<Stereo>) => {
+    for (const piece of pieces) await encode(blocks.push(piece));
+  };
+
+  try {
+    await output.start();
+    for (const [index, { file, info }] of req.clips.entries()) {
+      if (index > 0 && gapSec > 0) {
+        joiner.begin(gapSec);
+        await addSound(joiner.end());
+      }
+      joiner.begin(info.durationSec);
+      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file)) {
+        if (cancelled) return null;
+        await addSound(joiner.push(planes, sourceRate, atSec));
+      }
+      await addSound(joiner.end());
+    }
+    await encode(blocks.end());
+    if (cancelled) return null;
+    source.close();
+    await output.finalize();
+    if (cancelled) return null;
+    req.onProgress(100);
+    return target.buffer;
+  } catch (error) {
+    if (cancelled) return null;
+    await output.cancel().catch(() => undefined);
+    throw error;
+  }
+}

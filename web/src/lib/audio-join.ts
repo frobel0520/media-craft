@@ -31,6 +31,8 @@ export class AudioJoiner {
   /** 下一段要放在第幾格。 */
   private cursor = 0;
   private resampler: Resampler | null = null;
+  /** 單聲道左右相同，只算一次。 */
+  private mono = false;
   /** 目前這段連續的聲音到幾秒為止。 */
   private heardUntil = 0;
 
@@ -45,15 +47,17 @@ export class AudioJoiner {
 
   /** 放進一段聲音；`atSec` 從這部影片的開頭算起。 */
   *push(planes: readonly Float32Array[], sourceRate: number, atSec: number): Generator<Stereo> {
-    if (this.resampler && atSec - this.heardUntil > GAP_SEC) yield* this.flush();
+    const mono = planes.length === 1;
+    if (this.resampler && (atSec - this.heardUntil > GAP_SEC || mono !== this.mono)) yield* this.flush();
     if (!this.resampler) {
-      this.resampler = new Resampler(sourceRate, this.sampleRate, 2);
+      this.resampler = new Resampler(sourceRate, this.sampleRate, mono ? 1 : 2);
+      this.mono = mono;
       this.heardUntil = atSec;
       this.cursor = this.clipStart + Math.round(atSec * this.sampleRate);
       yield* this.fillSilence(Math.min(this.cursor, this.clipEnd));
     }
     this.heardUntil += planes[0]!.length / sourceRate;
-    yield* this.place(this.resampler.push(toStereo(planes)) as Stereo);
+    yield* this.place(this.resampler.push(mono ? planes : toStereo(planes)));
   }
 
   /** 這部影片結束：補滿到約定的長度。 */
@@ -63,16 +67,17 @@ export class AudioJoiner {
   }
 
   private *flush(): Generator<Stereo> {
-    if (this.resampler) yield* this.place(this.resampler.finish() as Stereo);
+    if (this.resampler) yield* this.place(this.resampler.finish());
     this.resampler = null;
   }
 
   /** 超出這部影片範圍的部分不要。 */
-  private *place(planes: Stereo): Generator<Stereo> {
+  private *place(planes: readonly Float32Array[]): Generator<Stereo> {
     const from = this.cursor;
-    this.cursor += planes[0].length;
+    const { length } = planes[0]!;
+    this.cursor += length;
     const first = Math.max(0, this.written - from);
-    const last = Math.min(planes[0].length, this.clipEnd - from);
+    const last = Math.min(length, this.clipEnd - from);
     if (last <= first) return;
     const edge = EDGE_SEC * this.sampleRate;
     const faded = planes.map((plane) => plane.slice(first, last).map((value, index) => {
@@ -80,7 +85,7 @@ export class AudioJoiner {
       return value * Math.min(1, (frame - this.clipStart) / edge, (this.clipEnd - frame) / edge);
     }));
     this.written = from + last;
-    yield faded as Stereo;
+    yield [faded[0]!, faded[1] ?? faded[0]!];
   }
 
   /** 一次最多一秒，很長的靜音才不會一口氣占滿記憶體。 */

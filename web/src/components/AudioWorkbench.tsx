@@ -1,11 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
-import {
-  AUDIO_BITRATES, AUDIO_FORMATS, estimateAudioBytes, findSupportedFormats, type AudioFormatId,
-} from '../lib/audio-format';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { ActionBar } from './ActionBar';
+import { AudioFormatFields } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
@@ -176,7 +175,6 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const selected = source
     ? Math.max(0, Math.min(source.duration, readSeconds(end, source.duration)) - Math.max(0, readSeconds(start, 0)))
     : 0;
-  const missing = AUDIO_FORMATS.filter(({ id }) => !supported.has(id)).map(({ name }) => name).join('、');
 
   return (
     <>
@@ -184,7 +182,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         <h1 className="hero__title">音訊剪輯</h1>
         <p className="hero__desc">在波形上拖曳選取片段，可以淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
       </section>
-      <FilePicker what="音訊" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
+      <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
         onFiles={([file]) => void decode(file)} />
       {source && (
@@ -237,26 +235,12 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             </label>
           </div>
           <div className="controls-grid">
-            <div className="field">
-              <label htmlFor="audio-format" className="field__label">輸出格式</label>
-              <select id="audio-format" className="field__input" value={formatId} disabled={busy}
-                aria-describedby={missing ? 'audio-format-hint' : undefined}
-                onChange={(event) => { setFormatId(event.currentTarget.value as AudioFormatId); clearResult(); }}>
-                {AUDIO_FORMATS.map(({ id, label }) => (
-                  <option key={id} value={id} disabled={!supported.has(id)}>{label}</option>
-                ))}
-              </select>
-              {missing && <span id="audio-format-hint" className="field__hint">這個瀏覽器無法輸出 {missing}</span>}
-            </div>
-            {formatId !== 'wav' && (
-              <label className="field">
-                <span className="field__label">音質</span>
-                <select className="field__input" value={bitrate} disabled={busy}
-                  onChange={(event) => { setBitrate(Number(event.currentTarget.value)); clearResult(); }}>
-                  {AUDIO_BITRATES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-            )}
+            <AudioFormatFields id="audio-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy}
+              onChange={(next) => {
+                if (next.formatId) setFormatId(next.formatId);
+                if (next.bitrate) setBitrate(next.bitrate);
+                clearResult();
+              }} />
           </div>
           {preview && <audio controls preload="metadata" src={preview.url} aria-label="試聽成品" className="video-result__audio" />}
         </section>

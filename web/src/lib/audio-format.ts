@@ -1,5 +1,7 @@
 import type { AudioClip } from './audio-clip';
 
+export const AUDIO_INPUT_ACCEPT = 'audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac';
+
 export type AudioFormatId = 'wav' | 'm4a' | 'opus';
 export type CompressedFormatId = Exclude<AudioFormatId, 'wav'>;
 

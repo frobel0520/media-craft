@@ -46,6 +46,16 @@ describe('AudioJoiner', () => {
     expect(heard(samples)).toBe('3-197');
   });
 
+  it('keeps every sample when the sound turns from mono to stereo halfway', () => {
+    const joiner = new AudioJoiner(RATE);
+    joiner.begin(0.4);
+    const pieces = [...joiner.push([flat(200)], RATE, 0), ...joiner.push([flat(200), flat(200, 0)], RATE, 0.2), ...joiner.end()];
+    expect(heard(join(pieces))).toBe('3-397');
+    const right = pieces.flatMap(([, plane]) => [...plane]);
+    expect(right).toHaveLength(400);
+    expect(heard(right)).toBe('3-199');
+  });
+
   it('realigns after a gap instead of pulling later sound forward', () => {
     const joiner = new AudioJoiner(RATE);
     joiner.begin(1);
