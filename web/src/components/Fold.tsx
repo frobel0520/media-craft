@@ -6,13 +6,14 @@ interface FoldProps {
   value: string;
   /** 一開始是否展開。之後由使用者自己開關，這個值改變時才會重設。 */
   open?: boolean;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }
 
 /** 可以收合的一組設定。 */
-export function Fold({ title, value, open = false, children }: FoldProps) {
+export function Fold({ title, value, open = false, onToggle, children }: FoldProps) {
   return (
-    <details className="fold" open={open}>
+    <details className="fold" open={open} onToggle={(event) => onToggle?.(event.currentTarget.open)}>
       <summary className="fold__head">
         <strong>{title}</strong>
         <span className="muted">{value}</span>

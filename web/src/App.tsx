@@ -8,6 +8,7 @@ import { CropDialog } from './components/CropDialog';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FeatureHome } from './components/FeatureHome';
 import { FilePicker } from './components/FilePicker';
+import { ImageColorFields } from './components/ImageColorFields';
 import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
 import { GifMaker } from './components/GifMaker';
@@ -19,6 +20,7 @@ import { ModuleIcon } from './components/ModuleIcon';
 import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
+import { NO_ADJUSTMENT } from './lib/adjust-color';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
@@ -140,6 +142,7 @@ export function App() {
     flipH: false,
     flipV: false,
     cropRatio: 'original',
+    ...NO_ADJUSTMENT,
     fileNameTemplate: '{name}-craft',
   });
 
@@ -739,7 +742,7 @@ export function App() {
       <section className="hero">
         <h1 className="hero__title">圖片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小檔案、轉換格式、裁切與旋轉，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張，檔案不會離開你的裝置。
+          縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張，檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -894,6 +897,10 @@ export function App() {
               </span>
             </div>
           </div>
+        )}
+        {options.mode === 'compress' && (
+          <ImageColorFields options={options} tasks={tasks} open={entries.image?.part === 'color'}
+            onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
         )}
       </section>
 

@@ -1,3 +1,4 @@
+import { adjustCanvas } from '../lib/adjust-color';
 import { errorMessage } from '../lib/error-message';
 import { formatOutputFileName, planOutput, type OutputPlan } from '../lib/image-file';
 import { decodeImage } from '../lib/decode-image';
@@ -47,13 +48,17 @@ function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: numb
     throw new Error('這個瀏覽器無法在背景處理圖片，請更新瀏覽器');
   }
 
+  drawPlan(ctx, bitmap, plan, options);
+  ctx.resetTransform();
+  adjustCanvas(ctx, options);
+
   // Fill white background when converting transparent images to JPEG or BMP.
+  // It goes in last, behind the picture, so that the colour settings leave it white.
   if (options.outputFormat === 'image/jpeg' || options.outputFormat === 'image/bmp') {
+    ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, width, height);
   }
-
-  drawPlan(ctx, bitmap, plan, options);
   return { canvas, ctx };
 }
 
