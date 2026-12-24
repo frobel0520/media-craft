@@ -1,5 +1,5 @@
-import type { Box } from './crop-box';
 import { formatBytes } from './format';
+import type { GifEdit } from './gif-edit';
 import { startGifFrames } from './gif-job';
 
 export type GifImageType = 'image/png' | 'image/jpeg';
@@ -15,8 +15,7 @@ export interface GifImagesRequest {
   buffer: ArrayBuffer;
   /** 檔名去掉 .gif 的部分。 */
   baseName: string;
-  /** null 是整個畫面。 */
-  area: Box | null;
+  edit: Pick<GifEdit, 'area' | 'layers'>;
   type: GifImageType;
   /** JPEG 不能透明，透明的地方填這個顏色。 */
   background: string;
@@ -33,11 +32,11 @@ export function gifImageName(baseName: string, index: number, count: number, typ
 }
 
 /** 把每一格各存成一張圖片。`signal` 中止時丟出錯誤。 */
-export async function gifToImages({ wasmUrl, buffer, baseName, area, type, background, onProgress }: GifImagesRequest, signal: AbortSignal): Promise<GifImage[]> {
+export async function gifToImages({ wasmUrl, buffer, baseName, edit, type, background, onProgress }: GifImagesRequest, signal: AbortSignal): Promise<GifImage[]> {
   const images: GifImage[] = [];
   let bytes = 0;
   let canvas: OffscreenCanvas | null = null;
-  for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit: { area, order: 'forward', speed: 1 } }, signal)) {
+  for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit: { ...edit, order: 'forward', speed: 1 } }, signal)) {
     canvas ??= new OffscreenCanvas(image.width, image.height);
     const context = canvas.getContext('2d')!;
     // 直接放進像素，顏色和透明都和 GIF 一模一樣。

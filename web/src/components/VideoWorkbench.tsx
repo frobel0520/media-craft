@@ -1010,10 +1010,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               <>
                 {color && <VideoColorPreview color={color} source={meta} transform={transform} player={videoRef} />}
                 {cropChoice && <CropShade frame={frame} crop={cropChoice} />}
-                {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
-                {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {cropChoice && <CropBox frame={frame} crop={cropChoice} onChange={setCrop} />}
                 {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
+                {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
               </>
             ) : null}
           </VideoPreview>

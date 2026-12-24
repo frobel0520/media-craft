@@ -48,8 +48,8 @@ export const clipSeconds = ({ info, trim }: Pick<MergeClip, 'info' | 'trim'>): n
  * 把一端設在某個時間。超過另一端時，另一端退回影片的開頭或結尾，
  * 這樣先設哪一端都可以。
  */
-export function setTrimEdge({ startSec, endSec }: ClipTrim, edge: 'start' | 'end', atSec: number, durationSec: number): ClipTrim {
-  const span = Math.min(MIN_CLIP_SEC, durationSec);
+export function setTrimEdge({ startSec, endSec }: ClipTrim, edge: 'start' | 'end', atSec: number, durationSec: number, shortestSec = MIN_CLIP_SEC): ClipTrim {
+  const span = Math.min(shortestSec, durationSec);
   const round = (value: number) => Number(value.toFixed(2));
   if (edge === 'start') {
     const start = round(Math.min(Math.max(0, atSec), durationSec - span));

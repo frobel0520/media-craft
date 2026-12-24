@@ -62,6 +62,8 @@ describe('setTrimEdge', () => {
   it('always leaves something to play, even at the very ends or in a tiny video', () => {
     expect(setTrimEdge(range, 'start', 10, 10)).toEqual({ startSec: 9.8, endSec: 10 });
     expect(setTrimEdge(range, 'end', 0, 10)).toEqual({ startSec: 0, endSec: 0.2 });
+    // GIF 只選一格也可以。
+    expect(setTrimEdge(range, 'end', 2.05, 10, 0.01)).toEqual({ startSec: 2, endSec: 2.05 });
     expect(setTrimEdge({ startSec: 0, endSec: 0.1 }, 'start', 0.05, 0.1)).toEqual({ startSec: 0, endSec: 0.1 });
   });
 });

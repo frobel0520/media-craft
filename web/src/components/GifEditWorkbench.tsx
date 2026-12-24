@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { GIF_SPEEDS, GIF_VIDEO_FORMATS, type GifEdit } from '../lib/gif-edit';
 import type { GifImage, GifImageType } from '../lib/gif-frames';
 import { startGifJob, type GifJob } from '../lib/gif-job';
+import { gifLayers } from '../lib/gif-layers';
+import { loadGifPlayer, type GifPlayer } from '../lib/gif-player';
 import { describeGif, type GifInfo } from '../lib/gif-target';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { saveFile } from '../lib/save-file';
@@ -11,13 +13,18 @@ import { detectFastFormats, type VideoOutputFormatId } from '../lib/video-compre
 import { exactCrop, type VideoCrop } from '../lib/video-crop';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
+import { GIF_TIMELINE } from './ClipRangeFields';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { GifImageList } from './GifImageList';
+import { GifCanvas, GifSeek } from './GifPlayerView';
 import { ModeSwitch } from './ModeSwitch';
-import { useEntryMode } from './ToolPane';
+import { CurrentEntry, ToolActive, useEntryMode } from './ToolPane';
+import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
+import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 
 type Mode = 'gif' | 'video' | 'frames';
 
@@ -36,16 +43,19 @@ interface Result {
 }
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
+/** GIF 的文字通常是一句話，放在下方中間、大一點才看得清楚。 */
+const MARK_DEFAULTS = { textScale: 10, position: 'bottom' } as const;
+const UPRIGHT = { rotation: 0, flipH: false, flipV: false, crop: null } as const;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'gif', title: '存成 GIF', desc: '裁切、變速或倒著播，顏色不變' },
+  { id: 'gif', title: '存成 GIF', desc: '裁切、變速、倒著播、加文字或打碼' },
   { id: 'video', title: '轉成影片', desc: 'MP4 或 WebM，也能同時裁切與變速' },
   { id: 'frames', title: '拆成圖片', desc: '每一格存成 PNG 或 JPEG' },
 ];
 
 const inspect = (wasmUrl: string, buffer: ArrayBuffer) => startGifJob({ type: 'inspect', wasmUrl, buffer });
 
-/** GIF 裁切、變速、倒著播，或轉成影片與圖片。 */
+/** GIF 裁切、變速、倒著播、加文字、打碼，或轉成影片與圖片。 */
 export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: boolean; wasmUrl: string }) {
   const [mode, setMode] = useState<Mode>('gif');
   const [source, setSource] = useState<Source | null>(null);
@@ -61,11 +71,29 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const [formats, setFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const [images, setImages] = useState<GifImage[]>([]);
+  const [made, setMade] = useState<Result | null>(null);
+  const [madeImages, setMadeImages] = useState<GifImage[]>([]);
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [zipping, setZipping] = useState(false);
   const [error, setError] = useState('');
+  /** 逐格播放的預覽；加文字或打碼時才需要，第一次展開時才讀取。 */
+  const [player, setPlayer] = useState<GifPlayer | null>(null);
+  const [reading, setReading] = useState(0);
+  const [playerError, setPlayerError] = useState('');
+  const playerRef = useRef<GifPlayer | null>(null);
+  const stopReading = useRef<AbortController | null>(null);
+  const videoMark = useVideoMark(playerRef, GIF_TIMELINE, MARK_DEFAULTS);
+  const videoRedact = useVideoRedactions(playerRef, GIF_TIMELINE);
+  const [redactOpen, setRedactOpen] = useState(false);
+  const { mark } = videoMark;
+  const { items: redactions } = videoRedact;
+  /** 蓋在畫面上的內容；改過之後，先前的結果就不算數。 */
+  const covers = useMemo(() => ({ redactions, mark }), [redactions, mark]);
+  const [madeWith, setMadeWith] = useState(covers);
+  const active = useContext(ToolActive);
+  useEffect(() => { if (!active) player?.pause(); }, [active, player]);
+  const entry = useContext(CurrentEntry);
+  const part = entry?.mode === mode ? entry.part : undefined;
   /** 取消或換檔後，先前的工作就不能再更新畫面。 */
   const run = useRef(0);
   const stop = useRef<(() => void) | null>(null);
@@ -80,8 +108,10 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   useEffect(() => () => {
     run.current++;
     stop.current?.();
+    stopReading.current?.abort();
+    playerRef.current?.close();
   }, []);
-  const [sourceUrl, resultUrl] = [source?.url, result?.url];
+  const [sourceUrl, resultUrl] = [source?.url, made?.url];
   useEffect(() => () => { if (sourceUrl) URL.revokeObjectURL(sourceUrl); }, [sourceUrl]);
   useEffect(() => () => { if (resultUrl) URL.revokeObjectURL(resultUrl); }, [resultUrl]);
 
@@ -89,8 +119,8 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   function restart(): number {
     stop.current?.();
     stop.current = null;
-    setResult(null);
-    setImages([]);
+    setMade(null);
+    setMadeImages([]);
     setError('');
     setBusy(false);
     setProgress(null);
@@ -104,8 +134,40 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     restart();
   }
 
+  function closePlayer() {
+    stopReading.current?.abort();
+    stopReading.current = null;
+    playerRef.current?.close();
+    playerRef.current = null;
+    setPlayer(null);
+    setPlayerError('');
+  }
+
+  /** 讀取每一格，之後的預覽可以暫停與選擇某一格。 */
+  async function openPlayer() {
+    if (!source || stopReading.current) return;
+    const abort = new AbortController();
+    stopReading.current = abort;
+    setReading(0);
+    setPlayerError('');
+    try {
+      const loaded = await loadGifPlayer({ wasmUrl, buffer: await source.file.arrayBuffer(), onProgress: (percent) => { if (!abort.signal.aborted) setReading(percent); } }, abort.signal);
+      if (abort.signal.aborted) return loaded.close();
+      playerRef.current = loaded;
+      setPlayer(loaded);
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) loaded.play();
+    } catch (failure) {
+      if (abort.signal.aborted) return;
+      stopReading.current = null;
+      setPlayerError(errorMessage(failure, '無法讀取這個 GIF 的每一格，請收合後再展開一次'));
+    }
+  }
+
   async function open(file: File) {
     const current = restart();
+    closePlayer();
+    videoMark.setRange(null);
+    videoRedact.reset();
     setSource(null);
     setCrop(null);
     setBusy(true);
@@ -123,8 +185,9 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   }
 
   const area = source && exactCrop(crop, source.info);
-  const edit: GifEdit = { area: area ?? null, order, speed };
-  const unchanged = mode === 'gif' && !area && order === 'forward' && speed === 1;
+  const covered = redactions.length > 0 || mark !== null;
+  const unchanged = mode === 'gif' && !area && order === 'forward' && speed === 1 && !covered;
+  const [result, images] = madeWith === covers ? [made, madeImages] : [null, []];
   const noVideo = mode === 'video' && formats !== null && !GIF_VIDEO_FORMATS.some(({ id }) => formats.has(id));
 
   async function build() {
@@ -132,29 +195,36 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     const current = restart();
     setBusy(true);
     const baseName = source.file.name.replace(/\.gif$/i, '');
+    setMadeWith(covers);
+    playerRef.current?.pause();
     try {
+      const { width, height } = source.info;
+      const edit: GifEdit = {
+        area: area ?? null, order, speed,
+        layers: player ? gifLayers({ ...covers, kept: area ?? { x: 0, y: 0, width, height }, frames: player.frames }) : [],
+      };
       const buffer = await source.file.arrayBuffer();
       if (run.current !== current) return;
       if (mode === 'frames') {
         const abort = new AbortController();
         stop.current = () => abort.abort();
         const { gifToImages } = await import('../lib/gif-frames');
-        const made = await gifToImages({
-          wasmUrl, buffer, baseName, area: area ?? null, type: imageType, background, onProgress: (percent) => { if (run.current === current) setProgress(percent); },
+        const pictures = await gifToImages({
+          wasmUrl, buffer, baseName, edit, type: imageType, background, onProgress: (percent) => { if (run.current === current) setProgress(percent); },
         }, abort.signal);
         if (run.current !== current) return;
-        setImages(made);
-        setPicked(new Set(made.keys()));
+        setMadeImages(pictures);
+        setPicked(new Set(pictures.keys()));
         return;
       }
-      let made: Result;
+      let next: Result;
       if (mode === 'gif') {
         const job: GifJob = startGifJob({ type: 'edit', wasmUrl, buffer, edit });
         stop.current = job.cancel;
         const edited = await job.result;
         if (edited.type !== 'edited') throw new Error('無法處理這個 GIF');
         const blob = new Blob([edited.buffer], { type: 'image/gif' });
-        made = { url: URL.createObjectURL(blob), file: new File([blob], `${baseName}-edited.gif`, { type: blob.type }), summary: describeGif(edited.info) };
+        next = { url: URL.createObjectURL(blob), file: new File([blob], `${baseName}-edited.gif`, { type: blob.type }), summary: describeGif(edited.info) };
       } else {
         const abort = new AbortController();
         stop.current = () => abort.abort();
@@ -164,13 +234,13 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
           wasmUrl, buffer, edit, formatId, times, background, onProgress: (percent) => { if (run.current === current) setProgress(percent); },
         }, abort.signal);
         const format = GIF_VIDEO_FORMATS.find(({ id }) => id === formatId)!;
-        made = {
+        next = {
           url: URL.createObjectURL(blob), file: new File([blob], `${baseName}.${format.extension}`, { type: blob.type }), format: format.shortLabel,
           summary: `${width} × ${height} · ${(durationMs / 1000).toFixed(1)} 秒`,
         };
       }
-      if (run.current === current) setResult(made);
-      else URL.revokeObjectURL(made.url);
+      if (run.current === current) setMade(next);
+      else URL.revokeObjectURL(next.url);
     } catch (failure) {
       if (run.current === current) setError(errorMessage(failure, mode === 'video' ? '無法轉成影片，請重試，或改用其他格式' : '無法處理這個 GIF，請重試'));
     } finally {
@@ -181,6 +251,10 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
       }
     }
   }
+
+  const timeline = { player: playerRef, durationSec: player?.frames.at(-1)!.endSec ?? 0, kept: null, disabled: busy };
+  const waiting = playerError ? <p role="alert" className="alert alert--error">{playerError}</p>
+    : <p role="status" className="field__hint">正在讀取每一格 {reading}%</p>;
 
   const chosen = images.filter((_, index) => picked.has(index)).map(({ file }) => file);
   const chosenBytes = chosen.reduce((sum, { size }) => sum + size, 0);
@@ -210,7 +284,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     <>
       <section className="hero">
         <h1 className="hero__title">GIF 編輯與轉檔</h1>
-        <p className="hero__desc">裁切畫面、調整速度、倒著播，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">裁切、變速、倒著播、加文字與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
       </section>
       <ModeSwitch label="輸出成" modes={MODES} value={mode} disabled={busy} onChange={changeMode} />
       {noVideo && <p role="alert" className="alert alert--error">這個瀏覽器無法輸出影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
@@ -219,16 +293,21 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
 
       {source && (
         <section className="panel gif-edit" aria-label="GIF 設定" aria-busy={busy}>
-          <div className="gif-compare">
+          <div className={`gif-compare ${player && !result ? 'gif-compare--pinned' : ''}`}>
             <figure>
               <div className="gif-stage" style={{
                 aspectRatio: `${source.info.width} / ${source.info.height}`,
-                width: `min(100%, ${Math.max(source.info.width, 280)}px, calc(min(46vh, 420px) * ${source.info.width / source.info.height}))`,
+                width: `min(100%, ${Math.max(source.info.width, 280)}px, calc(var(--gif-height) * ${source.info.width / source.info.height}))`,
               }}>
-                <img src={source.url} alt="原始 GIF" draggable={false} />
+                {player ? <GifCanvas player={player} covered={redactions.length > 0} /> : <img src={source.url} alt="原始 GIF" draggable={false} />}
+                {player && redactions.length > 0 && (
+                  <VideoRedactPreview videoRedact={videoRedact} color={null} source={source.info} transform={UPRIGHT} player={playerRef} editing={redactOpen && !busy} />
+                )}
                 {crop && <CropShade frame={source.info} crop={crop} />}
+                {player && mark && <VideoMarkPreview mark={mark} area={area ?? { ...source.info, x: 0, y: 0 }} frame={source.info} player={playerRef} />}
                 {crop && !busy && <CropBox frame={source.info} crop={crop} onChange={changeCrop} />}
               </div>
+              {player && <GifSeek player={player} />}
               <figcaption>
                 <strong>原始 {formatBytes(source.file.size)}</strong>
                 <span>{describeGif(source.info)}</span>
@@ -250,6 +329,16 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
             <CropChoices frame={source.info} crop={crop} disabled={busy} onChange={changeCrop} />
             {crop && <p className="field__hint">拖曳原始 GIF 上的方框，選擇要留下的部分。</p>}
           </div>
+
+          <Fold title="打碼" value={videoRedact.summary} open={part === 'redact'} onToggle={(opened) => {
+            setRedactOpen(opened);
+            if (opened) void openPlayer();
+          }}>
+            {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline} /> : waiting}
+          </Fold>
+          <Fold title="文字或商標" value={videoMark.summary} open={part === 'mark'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+            {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
+          </Fold>
 
           <fieldset className="field-grid" disabled={busy}>
             {mode !== 'frames' && <>
@@ -302,10 +391,10 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         <ActionBar error={error} progress={progress} status={
           busy ? (progress === null ? '處理中…' : `處理中 ${progress}%`) : result ? `完成，${formatBytes(source.file.size)} → ${formatBytes(result.file.size)}`
             : zipping ? '正在打包 ZIP…' : images.length > 0 ? `完成 ${images.length} 張。${chosen.length ? `已選 ${chosen.length} 張，合計 ${formatBytes(chosenBytes)}` : '請勾選要下載的圖片'}`
-            : unchanged ? '先選裁切、速度或播放順序' : describeGif(source.info)
+            : videoMark.missing || (unchanged ? '先選裁切、速度或播放順序，或打碼、加文字' : describeGif(source.info))
         }>
           <button type="button" className={`btn ${result || images.length > 0 ? 'btn--secondary' : 'btn--primary'}`}
-            disabled={busy || zipping || unchanged || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
+            disabled={busy || zipping || unchanged || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
             {{ gif: '產生 GIF', video: '轉成影片', frames: '拆成圖片' }[mode]}
           </button>
           {busy && <button type="button" className="btn btn--secondary" onClick={restart}>取消</button>}

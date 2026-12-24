@@ -1,4 +1,5 @@
 import type { Box } from './crop-box';
+import type { GifLayer } from './gif-layers';
 import type { PlayOrder } from './play-order';
 import { VIDEO_OUTPUT_FORMATS } from './video-compress';
 
@@ -8,6 +9,7 @@ export interface GifEdit {
   area: Box | null;
   order: PlayOrder;
   speed: number;
+  layers: readonly GifLayer[];
 }
 
 export const GIF_SPEEDS = [

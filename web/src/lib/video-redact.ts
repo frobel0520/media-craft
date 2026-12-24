@@ -25,9 +25,12 @@ const ROUNDING_SEC = 0.006;
 export const hiddenDuring = ({ startSec, endSec }: VideoRedaction, fromSec: number, toSec: number) =>
   startSec < toSec + MARGIN_SEC && endSec > fromSec - MARGIN_SEC;
 
-/** 預覽停在這個時間時要不要顯示。照設定的時間，換位置的那一刻才不會前後兩個方框都在。 */
-export const shownAt = ({ startSec, endSec }: VideoRedaction, atSec: number) =>
-  startSec < atSec + ROUNDING_SEC && endSec > atSec + ROUNDING_SEC;
+/**
+ * 預覽停在這個時間時要不要顯示。照設定的時間，換位置的那一刻才不會前後兩個方框都在。
+ * 知道這一格什麼時候結束時，只要有一部分在時間內就顯示。
+ */
+export const shownAt = ({ startSec, endSec }: Pick<VideoRedaction, 'startSec' | 'endSec'>, atSec: number, frameEnd = atSec) =>
+  startSec < Math.max(atSec + ROUNDING_SEC, frameEnd - ROUNDING_SEC) && endSec > atSec + ROUNDING_SEC;
 
 const asCrop = (box: Box): VideoCrop => ({ id: 'free', box });
 
@@ -57,11 +60,13 @@ function mosaicPainter({ x, y, width, height }: Box, cell: number): (context: Co
   const halvings = Math.max(0, Math.floor(Math.log2(Math.min(width / columns, height / rows))));
   const steps = Array.from({ length: halvings + 1 }, (_, index) => {
     const canvas = new OffscreenCanvas(columns << (halvings - index), rows << (halvings - index));
-    const context = canvas.getContext('2d', { alpha: false })!;
+    const context = canvas.getContext('2d')!;
     context.imageSmoothingQuality = 'low';
     return { canvas, context };
   });
   return (context) => {
+    // GIF 會有透明的地方，每次都要先清掉上一格的內容。
+    for (const { canvas, context: step } of steps) step.clearRect(0, 0, canvas.width, canvas.height);
     steps[0].context.drawImage(context.canvas, x, y, width, height, 0, 0, steps[0].canvas.width, steps[0].canvas.height);
     for (let index = 1; index < steps.length; index++) {
       const { canvas, context: smaller } = steps[index];
@@ -70,9 +75,20 @@ function mosaicPainter({ x, y, width, height }: Box, cell: number): (context: Co
     const last = steps[halvings].canvas;
     context.save();
     context.imageSmoothingEnabled = false;
+    context.clearRect(x, y, width, height);
     context.drawImage(last, 0, 0, last.width, last.height, x, y, width, height);
     context.restore();
   };
+}
+
+/** 遮住的範圍在輸出的哪裡，完全被裁掉時是 null。`kept` 是留下的範圍；往外取整數像素，邊緣才不會露出原本的內容。 */
+export function coveredArea(box: Box, kept: Box, output: Size): Box | null {
+  const [scaleX, scaleY] = [output.width / kept.width, output.height / kept.height];
+  const x = Math.max(0, Math.floor((box.x - kept.x) * scaleX));
+  const y = Math.max(0, Math.floor((box.y - kept.y) * scaleY));
+  const width = Math.min(output.width, Math.ceil((box.x + box.width - kept.x) * scaleX)) - x;
+  const height = Math.min(output.height, Math.ceil((box.y + box.height - kept.y) * scaleY)) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
 interface RedactSpot {
@@ -90,19 +106,14 @@ export function redactSpots(items: readonly VideoRedaction[], source: Size, tran
   const [scaleX, scaleY] = [output.width / kept.width, output.height / kept.height];
   return items.flatMap((item) => {
     const box = toTurned(item.box, source, transform);
-    // 往外取整數像素，邊緣才不會露出原本的內容。
-    const x = Math.max(0, Math.floor((box.x - kept.x) * scaleX));
-    const y = Math.max(0, Math.floor((box.y - kept.y) * scaleY));
-    const width = Math.min(output.width, Math.ceil((box.x + box.width - kept.x) * scaleX)) - x;
-    const height = Math.min(output.height, Math.ceil((box.y + box.height - kept.y) * scaleY)) - y;
-    if (width <= 0 || height <= 0) return [];
-    const area = { x, y, width, height };
+    const area = coveredArea(box, kept, output);
+    if (!area) return [];
     const { fill } = item;
     const draw = fill.kind === 'mosaic'
       ? mosaicPainter(area, mosaicCell({ id: item.id, fill, shape: 'box', box }, fill.level) * Math.min(scaleX, scaleY))
       : (context: Context2D) => {
         context.fillStyle = fill.color;
-        context.fillRect(x, y, width, height);
+        context.fillRect(area.x, area.y, area.width, area.height);
       };
     return [{ item, area, draw }];
   });

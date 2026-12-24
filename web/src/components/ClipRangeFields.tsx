@@ -1,35 +1,57 @@
 import type { RefObject } from 'react';
 import type { Span } from '../lib/cuts';
+import type { Playhead } from '../lib/playhead';
+import { formatTimestamp } from '../lib/video-compress';
 import { MIN_CLIP_SEC, setTrimEdge, type ClipTrim } from '../lib/video-merge-plan';
 import { NumberField } from './NumberField';
+
+/** 影片與 GIF 的時間怎麼說、最短能選多長。 */
+export interface Timeline {
+  whole: string;
+  shortestSec: number;
+  format: (sec: number) => string;
+}
+
+export const VIDEO_TIMELINE: Timeline = { whole: '整部影片', shortestSec: MIN_CLIP_SEC, format: formatTimestamp };
+/** GIF 知道每一格的時間，只選一格也可以。 */
+export const GIF_TIMELINE: Timeline = { whole: '整個 GIF', shortestSec: 0.01, format: (sec) => `${sec.toFixed(2)} 秒` };
 
 interface ClipRangeFieldsProps {
   id: string;
   /** 欄位與按鈕的文字，例如「出現時間」「從目前畫面出現」。 */
   words: { label: string; start: string; end: string; fromHere: string; toHere: string };
-  /** 整部影片時是 null。 */
+  timeline: Timeline;
+  /** 結束時包含目前這一格；知道影格長度的播放器才做得到。 */
+  through?: boolean;
+  /** 全長時是 null。 */
   range: ClipTrim | null;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
   durationSec: number;
   /** 影片保留的各段。 */
   kept: readonly Span[] | null;
   disabled: boolean;
-  /** 從「整部影片」換成「只在一段時間」時先給的範圍。 */
+  /** 從全長換成「只在一段時間」時先給的範圍。 */
   initial: (totalSec: number) => ClipTrim;
   onChange: (range: ClipTrim | null) => void;
 }
 
 /** 整部影片，或只在一段時間；時間可以輸入，也可以用目前的畫面。 */
-export function ClipRangeFields({ id, words, range, player, durationSec, kept, disabled, initial, onChange }: ClipRangeFieldsProps) {
+export function ClipRangeFields({
+  id, words, timeline: { whole, shortestSec }, through = false, range, player, durationSec, kept, disabled, initial, onChange,
+}: ClipRangeFieldsProps) {
   const total = Math.floor(durationSec * 100) / 100;
-  const span = Math.min(MIN_CLIP_SEC, total);
+  const span = Math.min(shortestSec, total);
 
   function select(next: ClipTrim) {
     onChange(next);
     // 結束的那一刻已經沒有了，所以停在前一點點。
     if (player.current) player.current.currentTime = next.startSec !== range?.startSec ? next.startSec : Math.max(next.startSec, next.endSec - 0.05);
   }
-  const setToCurrent = (edge: 'start' | 'end') => range && player.current && onChange(setTrimEdge(range, edge, player.current.currentTime, total));
+  function setToCurrent(edge: 'start' | 'end') {
+    if (!range || !player.current) return;
+    const { currentTime, frameEnd } = player.current;
+    onChange(setTrimEdge(range, edge, edge === 'end' && through ? frameEnd ?? currentTime : currentTime, total, shortestSec));
+  }
 
   return (
     <>
@@ -40,7 +62,7 @@ export function ClipRangeFields({ id, words, range, player, durationSec, kept, d
             if (event.currentTarget.value === 'whole') onChange(null);
             else select(initial(total));
           }}>
-            <option value="whole">整部影片</option>
+            <option value="whole">{whole}</option>
             <option value="part">只在一段時間</option>
           </select>
         </label>
