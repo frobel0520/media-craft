@@ -23,6 +23,26 @@ export type CutoutPhoto = {
   height: number;
 };
 
+/** 墊在主體後面的顏色或畫面；null 是透明。 */
+export type CutoutBackground = string | HTMLCanvasElement | null;
+
+/** 把去背後的主體畫到和照片一樣大的畫布上，並墊上背景。 */
+export function drawCutout(ctx: CanvasRenderingContext2D, { subject, mask, width, height }: CutoutPhoto, background: CutoutBackground) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(subject.canvas, 0, 0);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(mask.canvas, 0, 0);
+  ctx.globalCompositeOperation = 'destination-over';
+  if (typeof background === 'string') {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+  } else if (background) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(background, 0, 0, width, height);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 /** view：不畫東西，手機才能在圖片上捲動頁面。 */
 export type CutoutBrush = 'view' | 'erase' | 'restore';
 
@@ -31,8 +51,7 @@ interface CutoutOptions {
   auto: boolean;
   /** 顯示原圖，不套用去背結果。 */
   original: boolean;
-  /** 墊在主體後面的顏色；null 是透明。 */
-  background: string | null;
+  background: CutoutBackground;
   onOpen?: (photo: CutoutPhoto) => void;
 }
 
@@ -73,20 +92,10 @@ export function useCutout({ auto, original, background, onOpen }: CutoutOptions)
     if (!photo || !target || !ctx) return;
     if (target.width !== photo.width) target.width = photo.width;
     if (target.height !== photo.height) target.height = photo.height;
-    ctx.clearRect(0, 0, target.width, target.height);
     if (original || !ready) {
+      ctx.clearRect(0, 0, target.width, target.height);
       ctx.drawImage(photo.source.canvas, 0, 0);
-      return;
-    }
-    ctx.drawImage(photo.subject.canvas, 0, 0);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(photo.mask.canvas, 0, 0);
-    if (background) {
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.fillStyle = background;
-      ctx.fillRect(0, 0, target.width, target.height);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    } else drawCutout(ctx, photo, background);
   }
 
   useLayoutEffect(render, [photo, ready, revision, original, background]);
