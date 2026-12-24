@@ -333,6 +333,21 @@ describe('VideoWorkbench', () => {
       expect(summary()).toBe('文字或商標「片頭」，整部影片');
     });
 
+    it('passes the subtitles on and marks older results as outdated when they change', async () => {
+      openClip();
+      const subtitleSummary = () => fold('字幕').querySelector('summary')!.textContent;
+      expect(subtitleSummary()).toBe('字幕沒有加');
+      fireEvent.click(screen.getByRole('button', { name: '在目前畫面加一句' }));
+      expect(start().disabled).toBe(false);
+      fireEvent.change(screen.getByLabelText('第 1／1 句的文字'), { target: { value: '你好' } });
+      expect(subtitleSummary()).toBe('字幕1 句');
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0].subtitles).toMatchObject({ cues: [{ startSec: 0, endSec: 3, text: '你好' }], style: { look: 'white' } });
+      fireEvent.change(screen.getByLabelText('樣式'), { target: { value: 'box' } });
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
     it('adds nothing when it is switched off or only sound is needed', async () => {
       openClip();
       fireEvent.click(screen.getByRole('radio', { name: '文字' }));

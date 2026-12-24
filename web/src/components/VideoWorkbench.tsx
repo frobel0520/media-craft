@@ -49,6 +49,7 @@ import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { CurrentEntry, useEntryMode } from './ToolPane';
 import { useMusicPreview, useVideoMusic, VideoMusicFields } from './VideoMusicFields';
+import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { VideoPreview } from './VideoPreview';
 
@@ -201,6 +202,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoMark = useVideoMark(videoRef);
+  const videoSubtitles = useSubtitles();
   const videoMusic = useVideoMusic(!keepAudio ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : '');
   const abortRef = useRef<(() => void) | null>(null);
   const runRef = useRef(0);
@@ -289,6 +291,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const kept = crop ?? frame;
   const transform: VideoTransform = { rotation, flipH, flipV, crop };
   const mark = problem ? null : videoMark.mark;
+  const subtitles = problem ? null : videoSubtitles.subtitles;
   const showsPicture = problem === null && mode !== 'extract-wav';
   /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
   const keptBytes = (file?.size ?? 0) * (crop ? (crop.width * crop.height) / (frame.width * frame.height) : 1);
@@ -353,7 +356,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform, mark && videoMark.key, music && videoMusic.key,
+    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform, mark && videoMark.key, subtitles, music && videoMusic.key,
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -426,6 +429,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       trimEndSec: trimRange.endSec,
       ...transform,
       mark,
+      subtitles,
       durationSec: meta?.duration ?? 0,
     };
     const transcode = async (next: TranscodeRequest) => {
@@ -459,6 +463,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       trimEndSec: trimRange.endSec,
       ...transform,
       mark,
+      subtitles,
       durationSec: meta?.duration ?? 0,
       ...job,
     }), '無法轉成 GIF，請縮短片段再試');
@@ -495,6 +500,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       format: snapshotFormat,
       ...transform,
       mark,
+      subtitles,
     }), '無法擷取畫面，請重試');
   };
 
@@ -751,7 +757,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       <section className="hero">
         <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速、裁切、加文字與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
+          縮小影片、轉換格式、剪片段、變速、裁切、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -893,13 +899,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
             rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-wav'}
-            room={showsPicture && cropChoice !== null} pinned={showsPicture && videoMark.on}
+            room={showsPicture && cropChoice !== null} pinned={showsPicture && (videoMark.on || videoSubtitles.current !== undefined)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropChoice || videoMark.on) ? (
+            {showsPicture && meta && (cropChoice || videoMark.on || videoSubtitles.current) ? (
               <>
                 {cropChoice && <div className="crop-shade" aria-hidden="true"><div style={boxStyle(cropChoice.box, frame)} /></div>}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {cropChoice && <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={cropChoice.box} image={frame}
                   ratio={cropRatio(cropChoice.id)} handles={cropRatio(cropChoice.id) ? CORNERS : [...EDGES, ...CORNERS]}
                   onChange={(box) => setCrop({ ...cropChoice, box })} />}
@@ -1054,6 +1061,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           {meta && meta.width > 0 && showsPicture && (
             <Fold title="文字或商標" value={videoMark.summary} open={isOpen('mark', false)}>
               <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : trimRange} disabled={busy} />
+            </Fold>
+          )}
+
+          {meta && meta.width > 0 && showsPicture && (
+            <Fold title="字幕" value={videoSubtitles.summary} open={isOpen('subtitles', false)}>
+              <SubtitleFields videoSubtitles={videoSubtitles} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : trimRange}
+                baseName={baseName} disabled={busy} />
             </Fold>
           )}
 
