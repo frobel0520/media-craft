@@ -160,7 +160,9 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 轉圖片', desc: '每頁存成 JPEG 或 PNG', tool: 'pdf', mode: 'export', groups: ['PDF'], accept: PDF,
     keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png pdf to image' },
   { title: '圖片轉 PDF', desc: '每張圖片做成一頁', tool: 'pdf', mode: 'images', groups: ['PDF', '圖片'], accept: '.jpg,.jpeg,.png,image/jpeg,image/png',
-    keywords: '照片 文件 掃描 轉檔 轉換 合併 jpg轉pdf image to pdf' },
+    keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf image to pdf' },
+  { title: '拍照轉掃描檔', desc: '拉正斜拍的文件、去掉陰影，存成 PDF', tool: 'scan', groups: ['PDF', '圖片'], accept: PHOTO,
+    keywords: '照片 相片 手機 拍文件 文件掃描 身分證掃描 掃描器 掃描機 掃描成pdf 去除陰影 照片去陰影 拉直 透視 梯形 校正 歪斜 歪掉 影子 收據 發票 筆記 白板 合約 考卷 影本 證件 scan scanner document deskew perspective shadow' },
   { title: '圖片合成 GIF', desc: '多張圖片做成動圖', tool: 'gif-maker', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
     keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif make animation slideshow' },
 
@@ -177,7 +179,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|watermark|collage|photo-video|gif-maker|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|collage|photo-video|gif-maker|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

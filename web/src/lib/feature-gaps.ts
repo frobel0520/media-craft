@@ -18,11 +18,10 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(解鎖|解密|解除|移除|去除|取消|破解|忘記).*(密碼|加密|保護)|(pdf.*(解鎖|解密)|(解鎖|解密).*pdf|unlock)/, note: '不能解除 PDF 的密碼。', instead: [] },
   { match: both(`(${IMAGE}|${VIDEO}|${AUDIO}|壓縮檔|zip|資料夾)`, '(加密|密碼|上鎖|password|encrypt)'), note: '只有 PDF 能加密碼。圖片可以先轉成 PDF，再加上密碼。', instead: ['圖片轉 PDF', 'PDF 加密碼'] },
   { match: /(禁止|防止|不能|不讓|限制|防)(人)?(列印|複製|編輯|修改|下載)/, note: '不能限制列印、複製或修改。加上密碼後，不知道密碼的人打不開檔案。', instead: ['PDF 加密碼', 'PDF 加浮水印'] },
-  // password 裡面也有 word。
-  { match: /(^|[^s]|ms)word|docx?|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
+  // password 裡面也有 word，document 裡面也有 doc。
+  { match: /(^|[^s]|ms)word|docx?(?!u)|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識文字|轉(成)?(純)?文字|轉txt|擷取文字|取出文字|複製.*文字/, note: '不能把圖片、文件或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },
-  { match: /掃描(成|器|app)|轉掃描|拉正|拉直|透視|梯形|歪斜校正|scanner/, note: '還不能把斜拍的文件拉正。', instead: ['裁切與旋轉圖片', '圖片調色', '圖片轉 PDF'] },
   { match: both('pdf', '(每頁|拆成多|分成多|分批|一頁一)'), note: '還不能一次拆成多份，可以一次留下需要的頁。', instead: ['擷取 PDF 頁面'] },
   { match: /多頁合一|(一頁|一張).*(兩|二|四|多)(面|頁)|n合1|小冊子|(二|兩|四)合一/, note: '不能把好幾頁排在同一張紙上。列印時，多數印表機的設定裡有「每張頁數」。', instead: [] },
   { match: both('pdf', '(裁切|裁邊|裁剪|白邊|crop)'), note: '不能裁切 PDF 的頁面。', instead: ['擷取 PDF 頁面', 'PDF 轉圖片'] },
@@ -63,7 +62,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /背景(模糊|虛化)|(模糊|虛化)背景|(換|改|更換)(別的|成)?背景(?!音)/, note: '還不能換背景，也不能把背景變模糊。可以先去背；證件照可以換底色。', instead: ['圖片去背', '製作證件照'] },
   { match: /(提高|提升|增強|加強|放大|改善|修復).*(解析度|畫質)|(變|更|弄)清(晰|楚)|無損放大|銳利|清晰化|upscale|sharpen/, note: '不能提高畫質或讓模糊的照片變清楚。', instead: ['圖片調色'] },
   { match: /舊照片|老照片|修復|上色|色溫|復古/, note: '不能修復或替舊照片上色，可以調整亮度、對比與飽和度。', instead: ['圖片調色', '移除雜物與修圖'] },
-  { match: both(IMAGE, '(圓角|圓形|邊框|加框|外框|陰影)'), note: '不能替圖片加邊框、圓角或陰影。', instead: [] },
+  { match: both(IMAGE, '(圓角|圓形|邊框|加框|外框|加陰影|陰影效果)'), note: '不能替圖片加邊框、圓角或陰影。', instead: [] },
   { match: /^(圓角|圓形裁切|圓形頭像|邊框|相框)$/, note: '不能替圖片加邊框、圓角或陰影。', instead: [] },
   { match: /(轉|變)(成)?(svg|向量)|向量化|vectorize/, note: '不能把圖片變成 SVG 向量圖。', instead: [] },
   { match: /取色|吸色|色碼|colorpicker/, note: '不能查圖片的色碼。', instead: [] },

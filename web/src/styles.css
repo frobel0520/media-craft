@@ -1548,7 +1548,8 @@ input[type='range']::-moz-range-thumb {
   color: var(--text-muted);
 }
 
-.crop-notes .crop-notes__warn {
+.crop-notes .crop-notes__warn,
+.pdf-page__name .crop-notes__warn {
   color: var(--warn);
 }
 
@@ -3116,6 +3117,117 @@ input[type='range']::-moz-range-thumb {
 
 @media (max-width: 720px) {
   .id-photo__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 拍照轉掃描檔 */
+.scan > * {
+  margin: 0;
+}
+
+.scan:not([hidden]),
+.scan__editor {
+  display: grid;
+  gap: 16px;
+}
+
+/* 從清單按「調整」捲上來時，不要被頂列蓋住。 */
+.scan__editor {
+  scroll-margin-top: 72px;
+}
+
+.scan__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.scan__columns .transform-toolbar {
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.scan__columns .crop-notes {
+  margin-top: 10px;
+}
+
+.scan-stage .crop-stage__image img {
+  display: block;
+  max-height: min(56vh, 520px);
+}
+
+.scan-stage__outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scan-stage__outline path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.scan-stage__outline .scan-stage__shade {
+  fill: rgba(10, 12, 16, 0.5);
+  fill-rule: evenodd;
+}
+
+.scan-stage__halo {
+  stroke: #ffffff;
+  stroke-width: 5;
+}
+
+.scan-stage__line {
+  stroke: #1a73e8;
+  stroke-width: 2;
+}
+
+.scan-corner {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: move;
+}
+
+.scan-lens {
+  position: absolute;
+  top: 8px;
+  width: 132px;
+  height: 132px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1f2329;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.scan-lens[data-side='left'] {
+  left: 8px;
+}
+
+.scan-lens[data-side='right'] {
+  right: 8px;
+}
+
+.scan-preview {
+  max-width: 100%;
+  max-height: min(56vh, 520px);
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.pdf-page__thumb .scan-preview {
+  max-height: 100%;
+}
+
+@media (max-width: 720px) {
+  .scan__columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
