@@ -433,6 +433,79 @@ describe('VideoWorkbench', () => {
     });
   });
 
+  describe('cutting out the middle', () => {
+    const done = { url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1, blob: new Blob(['x']) };
+    const openClip = async (supported = true) => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.stubGlobal('AudioEncoder', class {});
+      vi.stubGlobal('VideoDecoder', class {});
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported }) });
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      await act(async () => undefined);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, 10);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+    };
+    const select = (from: string, to: string) => {
+      fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: from } });
+      fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: to } });
+    };
+    const cutButton = () => screen.getByRole<HTMLButtonElement>('button', { name: /剪掉這段/ });
+    const cut = (from: string, to: string) => {
+      select(from, to);
+      fireEvent.click(cutButton());
+    };
+    const summary = () => fold('時間裁切').querySelector('summary')!.textContent;
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(重新)?輸出 MP4/ });
+
+    it('keeps everything else, and goes back to selecting the whole video', async () => {
+      await openClip();
+      expect(cutButton().disabled).toBe(true);
+      cut('3', '5');
+      cut('7', '8');
+      expect(summary()).toBe('時間裁切剪掉 2 段，共 7.0 秒');
+      expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('10');
+      transcodeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0]).toMatchObject({
+        trimStartSec: 0, trimEndSec: 10, kept: [{ startSec: 0, endSec: 3 }, { startSec: 5, endSec: 7 }, { startSec: 8, endSec: 10 }],
+      });
+      fireEvent.click(screen.getByRole('button', { name: '還原 0:07.0 – 0:08.0' }));
+      expect(summary()).toBe('時間裁切剪掉 1 段，共 8.0 秒');
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('is an ordinary trim when only one part is left', async () => {
+      await openClip();
+      cut('0', '4');
+      transcodeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ trimStartSec: 4, trimEndSec: 10 });
+      expect(transcodeVideo.mock.calls[0][0]).not.toHaveProperty('kept');
+    });
+
+    it('explains why nothing would be left, and clears the cuts for the next video', async () => {
+      await openClip();
+      cut('3', '8');
+      select('4', '6');
+      expect(cutButton().disabled).toBe(true);
+      expect(screen.getByText('選取的這段已經剪掉了。')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toMatch(/^選取的範圍全部剪掉了/);
+      expect(start().disabled).toBe(true);
+      pickVideo(document.body, 'next.mp4');
+      loadMetadata(document.body, 6);
+      expect(summary()).toBe('時間裁切整部 6.0 秒');
+    });
+
+    it('needs a browser that can encode the format directly', async () => {
+      await openClip(false);
+      expect(start().disabled).toBe(false);
+      cut('3', '5');
+      expect(screen.getByRole('alert').textContent).toMatch(/^這個瀏覽器用這個格式不能剪掉中間/);
+      expect(start().disabled).toBe(true);
+    });
+  });
+
   describe('playing backwards and repeating', () => {
     const done = { url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1, blob: new Blob(['x']) };
     const openClip = async (duration = 10, supported = true) => {

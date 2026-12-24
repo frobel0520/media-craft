@@ -1,0 +1,57 @@
+import { AudioSample, type VideoSample } from 'mediabunny';
+import { joinGain, toSampleSpans, type Timeline } from './cuts';
+
+/** 差不到一毫秒的格是時間的誤差，不是真的畫面。 */
+const MIN_FRAME_SEC = 0.001;
+
+/** 依序套用兩個步驟，並釋放中間產生、最後沒有用到的內容。沒有的步驟就略過。 */
+export function chain<T extends { close: () => void }>(
+  first: ((sample: T) => T[]) | null | undefined, second: ((sample: T) => T[]) | null | undefined,
+): ((sample: T) => T[]) | undefined {
+  if (!first || !second) return first ?? second ?? undefined;
+  return (sample) => first(sample).flatMap((part) => {
+    const parts = second(part);
+    if (part !== sample && !parts.includes(part)) part.close();
+    return parts;
+  });
+}
+
+/** 只留下時間軸上的畫面，後面的往前移補上空隙。停在畫面上很久的一格可能跨過好幾段。 */
+export function cutFrames({ pieces }: Timeline): (sample: VideoSample) => VideoSample[] {
+  return (sample) => {
+    const { timestamp, duration } = sample;
+    const shown = pieces.flatMap(({ startSec, endSec, at }) => {
+      const from = Math.max(timestamp, startSec);
+      const length = Math.min(timestamp + duration, endSec) - from;
+      // 有些檔案沒有記錄每一格多長，只看它的時間在不在範圍裡。
+      const isShown = duration > 0 ? length >= MIN_FRAME_SEC : timestamp >= startSec && timestamp < endSec;
+      return isShown ? [{ at: at + from - startSec, length: Math.max(0, length) }] : [];
+    });
+    return shown.map(({ at, length }, index) => {
+      const part = index === 0 ? sample : sample.clone();
+      part.setTimestamp(at);
+      part.setDuration(length);
+      return part;
+    });
+  };
+}
+
+/** 只留下時間軸上的聲音，後面的往前移，接合處淡出淡入。 */
+export function cutSound({ pieces }: Timeline): (sample: AudioSample) => AudioSample[] {
+  return (sample) => {
+    const { sampleRate, numberOfChannels, numberOfFrames, timestamp } = sample;
+    const start = Math.round(timestamp * sampleRate);
+    return toSampleSpans(pieces, sampleRate).flatMap((span) => {
+      const from = Math.max(start, span.first);
+      const count = Math.min(start + numberOfFrames, span.last) - from;
+      if (count <= 0) return [];
+      const data = new Float32Array(count * numberOfChannels);
+      for (let planeIndex = 0; planeIndex < numberOfChannels; planeIndex++) {
+        const plane = data.subarray(planeIndex * count, (planeIndex + 1) * count);
+        sample.copyTo(plane, { planeIndex, format: 'f32-planar', frameOffset: from - start, frameCount: count });
+        for (let index = 0; index < count; index++) plane[index]! *= joinGain(span, from + index, sampleRate);
+      }
+      return [new AudioSample({ data, format: 'f32-planar', numberOfChannels, sampleRate, timestamp: (span.at + from - span.first) / sampleRate })];
+    });
+  };
+}

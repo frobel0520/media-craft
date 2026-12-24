@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MIN_CLIP_SEC, setTrimEdge, type ClipTrim } from '../lib/video-merge-plan';
+import { Filmstrip } from './Filmstrip';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
@@ -24,7 +25,6 @@ export function TrimDialog({ file, durationSec, trim, onApply, onClose }: TrimDi
   const [unplayable, setUnplayable] = useState(false);
   const [playing, setPlaying] = useState(false);
   const player = useRef<HTMLVideoElement>(null);
-  const film = useRef<HTMLCanvasElement>(null);
   const { startSec, endSec } = range;
   const span = Math.min(MIN_CLIP_SEC, total);
 
@@ -33,15 +33,6 @@ export function TrimDialog({ file, durationSec, trim, onApply, onClose }: TrimDi
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
-
-  // 畫不出來時只是少了參考畫面，仍然可以選範圍。
-  useEffect(() => {
-    const job = new AbortController();
-    void import('../lib/video-merge')
-      .then(({ drawFilmstrip }) => (job.signal.aborted ? undefined : drawFilmstrip(file, film.current!, durationSec, job.signal)))
-      .catch(() => undefined);
-    return () => job.abort();
-  }, [file, durationSec]);
 
   // 播放器回報時間的間隔太長，自己逐格檢查才會準時停下。
   useEffect(() => {
@@ -90,7 +81,7 @@ export function TrimDialog({ file, durationSec, trim, onApply, onClose }: TrimDi
       )}
       <RangeSelector duration={total} start={startSec} end={endSec} minSeconds={span}
         onChange={(start, end) => select({ startSec: start, endSec: end })}>
-        <canvas ref={film} className="trim-film" aria-hidden="true" />
+        <Filmstrip file={file} durationSec={durationSec} />
       </RangeSelector>
       <div className="trim-fields">
         <NumberField id="trim-start" label="開始秒數" decimals={2} value={startSec} min={0} max={Number((endSec - span).toFixed(2))}

@@ -124,6 +124,10 @@ describe('searchFeatures', () => {
     ['avif轉jpg', '圖片轉檔'],
     ['影片怎麼剪', '剪影片與變速'],
     ['如何合併 PDF', '合併 PDF'],
+    ['剪掉中間', '剪掉影片中間'],
+    ['影片刪除片段', '剪掉影片中間'],
+    ['錄音剪掉中間', '剪輯音訊'],
+    ['影片去片頭', '剪影片與變速'],
   ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
 
   it.each([

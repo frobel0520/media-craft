@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
@@ -46,10 +47,13 @@ import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { CropBox, CropChoices, CropShade } from './CropFields';
+import { CutFields, useSkipCuts } from './CutFields';
 import { FilePicker } from './FilePicker';
+import { Filmstrip } from './Filmstrip';
 import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
+import { RangeSelector } from './RangeSelector';
 import { CurrentEntry, useEntryMode } from './ToolPane';
 import { useMusicPreview, useVideoMusic, VideoMusicFields } from './VideoMusicFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
@@ -118,6 +122,9 @@ const GIF_FPS_PRESETS = [
 ] as const;
 
 const NONE: readonly OutputFormat[] = [];
+const NO_CUTS: readonly Span[] = [];
+/** 最短可以選取的片段。 */
+const MIN_TRIM_SEC = 0.2;
 
 export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: VideoWorkbenchProps) {
   const formatSupport = useMemo(() => {
@@ -169,6 +176,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const [trimStart, setTrimStart] = useState<number>(0);
   const [trimEnd, setTrimEnd] = useState<number>(0);
+  const [cuts, setCuts] = useState(NO_CUTS);
+  /** 展開「時間裁切」之後才讀取各個時間的畫面。 */
+  const [trimOpen, setTrimOpen] = useState(false);
   const [rotation, setRotation] = useState<VideoRotation>(0);
   const [flipH, setFlipH] = useState<boolean>(false);
   const [flipV, setFlipV] = useState<boolean>(false);
@@ -234,6 +244,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setProgress(0);
     setTrimStart(0);
     setTrimEnd(0);
+    setCuts(NO_CUTS);
     setRotation(0);
     setFlipH(false);
     setFlipV(false);
@@ -267,10 +278,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setProblem(describeVideoProblem(info));
   };
 
-  /** 倒轉或重複時聲音要重新編碼；較舊的 Safari 只能編碼畫面。 */
-  const cannotArrangeSound = isArranged(arrangement) && typeof AudioEncoder === 'undefined';
+  /** 剪掉中間、倒轉或重複時聲音要重新編碼；較舊的 Safari 只能編碼畫面。 */
+  const cannotEncodeSound = (cuts.length > 0 || isArranged(arrangement)) && typeof AudioEncoder === 'undefined';
   // 指定大小時要知道有沒有聲音，才能把空間都用在畫面上；加配樂時要說明沒有原本的聲音可以調。
-  const needsAudioInfo = compressionMode === 'size' || videoMusic.song !== null || cannotArrangeSound;
+  const needsAudioInfo = compressionMode === 'size' || videoMusic.song !== null || cannotEncodeSound;
   useEffect(() => {
     setSilent(false);
     if (!file || !needsAudioInfo) return;
@@ -290,6 +301,15 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     () => normalizeTrimRange(trimStart, trimEnd, meta?.duration ?? 0),
     [trimStart, trimEnd, meta?.duration],
   );
+  /** 留下的各段；全部剪掉時是空的。 */
+  const spans = useMemo(() => keptSpans(trimRange, cuts), [trimRange, cuts]);
+  const clip = {
+    trimStartSec: spans[0]?.startSec ?? trimRange.startSec,
+    trimEndSec: spans.at(-1)?.endSec ?? trimRange.endSec,
+    ...(spans.length > 1 && { kept: spans }),
+  };
+  const clipSec = new Timeline(spans).length;
+  useSkipCuts(videoRef, cuts);
 
   /** 轉好方向之後的畫面。 */
   const frame = turnedSize(meta ?? { width: 0, height: 0 }, rotation);
@@ -305,14 +325,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 輸出是影片的模式；配樂與播放順序只用在這裡。 */
   const encodesVideo = mode === 'transcode' || mode === 'edit';
   const music = encodesVideo ? videoMusic.music : null;
-  useMusicPreview(videoRef, music, trimRange);
+  useMusicPreview(videoRef, music, spans);
   const wantsAudio = keepAudio || music !== null;
 
   const planInput = {
     fileSizeBytes: keptBytes,
     durationSec: meta?.duration ?? 0,
-    trimStartSec: trimRange.startSec,
-    trimEndSec: trimRange.endSec,
+    ...clip,
     speed,
     keepAudio: wantsAudio,
   };
@@ -321,7 +340,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const targetBytes = Math.round(targetMb * MB);
   const sourceBps = meta?.duration ? (keptBytes * 8) / meta.duration : 0;
-  const outputSec = trimRange.clipDurationSec / speed;
+  const outputSec = clipSec / speed;
   /** 倒回來或重複播放時，輸出是片段的幾倍長。 */
   const scale = lengthScale(arrangement);
   const arranged = isArranged(arrangement);
@@ -338,7 +357,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   });
   const sizePlan = compressionMode === 'size' && meta ? sizePlanFor() : null;
   const minimumBytes = minimumTargetBytes(outputSec * scale, hasAudio, sourceBps);
-  const clipBytes = ((sourceBps * trimRange.clipDurationSec) / 8) * scale;
+  const clipBytes = ((sourceBps * clipSec) / 8) * scale;
   const sizeProblem = sizePlan && encodesVideo && targetBytes < Math.min(minimumBytes, clipBytes)
     ? `${minimumBytes < clipBytes ? `這段影片至少要 ${(Math.ceil((minimumBytes / MB) * 10) / 10).toFixed(1)} MB 才看得清楚` : `這段影片本來就只有約 ${formatBytes(clipBytes)}，很難再縮小`}。請提高檔案大小上限${hasAudio ? '、剪短片段，或取消「保留聲音」' : '或剪短片段'}。`
     : null;
@@ -346,19 +365,36 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const plannedBps = { source: sourcePlan, percent: compressionPlan, size: sizePlan, bitrate: null }[compressionMode]?.videoBitsPerSecond ?? bitrate;
   const arrangeProblem = !arranged || !meta || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能倒著播或重複播放。請改選其他輸出格式，或在「倒轉與重複」改回原本的順序'
-    : cannotArrangeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「更多設定」取消「保留聲音」'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「更多設定」取消「保留聲音」'
     : outputSec > ARRANGE_MAX_SEC ? '倒著播或重複播放時，片段最長 5 分鐘。請先在「時間裁切」剪短'
     : (plannedBps * outputSec * scale) / 8 > ARRANGE_MAX_BYTES ? '輸出的影片會超過 1.5 GB。請減少重複次數，或剪短片段'
     : null;
 
+  const cutProblem = spans.length === 0 && meta && mode !== 'snapshot' ? '選取的範圍全部剪掉了。請在「時間裁切」還原其中一段，或改選其他範圍'
+    : !clip.kept || !encodesVideo ? null
+    : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能剪掉中間。請改選其他輸出格式，或在「時間裁切」還原剪掉的部分'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「更多設定」取消「保留聲音」'
+    : null;
+
   const estimatedGifFrames = useMemo(() => {
-    if (!meta || trimRange.clipDurationSec <= 0) return 0;
-    const outputSec = Math.max(0.2, trimRange.clipDurationSec / speed);
+    if (!meta || clipSec <= 0) return 0;
+    const outputSec = Math.max(0.2, clipSec / speed);
     return Math.min(MAX_GIF_FRAMES, Math.max(1, Math.round(outputSec * gifFps)));
-  }, [meta, trimRange.clipDurationSec, speed, gifFps]);
+  }, [meta, clipSec, speed, gifFps]);
 
   /** 這個模式要用到畫面，但瀏覽器解不開。 */
   const noPicture = problem !== null && mode !== 'extract-wav' && !(problem.canTranscode && encodesVideo);
+
+  /** 改了範圍就把畫面移到剛改的那一端，看得到剪在哪裡。 */
+  const selectRange = (start: number, end: number) => {
+    const next = { start: Number(start.toFixed(2)), end: Number(end.toFixed(2)) };
+    setTrimStart(next.start);
+    setTrimEnd(next.end);
+    const video = videoRef.current;
+    if (!video) return;
+    video.pause();
+    video.currentTime = next.start !== trimRange.startSec ? next.start : next.end;
+  };
 
   const hasTransform = rotation !== 0 || flipH || flipV;
   const turnRight = (times: 1 | 3) => {
@@ -374,7 +410,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, encodesVideo && arrangement, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform, mark && videoMark.key, subtitles, music && videoMusic.key,
+    mode, formatId, encode[purpose], speed, keepAudio, encodesVideo && arrangement, gifMaxWidth, gifFps, snapshotFormat, spans, transform, mark && videoMark.key, subtitles, music && videoMusic.key,
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -443,8 +479,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       audioBitsPerSecond,
       keepAudio,
       speed,
-      trimStartSec: trimRange.startSec,
-      trimEndSec: trimRange.endSec,
+      ...clip,
       ...transform,
       mark,
       subtitles,
@@ -464,7 +499,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       }, arrangement, convert);
       if (!picture) return null;
       return transcodeWithMusic({
-        ...next, file: new File([picture.blob!], picture.fileName), speed: 1, trimStartSec: 0,
+        ...next, file: new File([picture.blob!], picture.fileName), speed: 1, trimStartSec: 0, kept: undefined,
         onProgress: (percent) => next.onProgress(Math.round(80 + percent * 0.2)),
       }, music, async () => picture);
     };
@@ -489,8 +524,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       maxWidth: gifMaxWidth,
       fps: gifFps,
       speed,
-      trimStartSec: trimRange.startSec,
-      trimEndSec: trimRange.endSec,
+      ...clip,
       ...transform,
       mark,
       subtitles,
@@ -507,8 +541,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       const output = await runExtractWav({
         file,
         baseName,
-        trimStartSec: trimRange.startSec,
-        trimEndSec: trimRange.endSec,
+        ...clip,
         durationSec: meta?.duration ?? 0,
         encodeWav,
         onProgress: setProgress,
@@ -547,8 +580,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 每個模式只列收在裡面的設定。
   const moreSummary = [mode === 'edit' && compressionLabel, maxWidthLabel, fpsLabel, mode !== 'edit' && speedLabel, !wantsAudio && '靜音'].filter(Boolean).join(' · ');
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
-  const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒` : '';
-  const trimSummary = `${trimmed ? `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}，共` : '整部'} ${trimRange.clipDurationSec.toFixed(1)} 秒${outputSeconds}`;
+  const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(clipSec / speed).toFixed(1)} 秒` : '';
+  const cutCount = cuts.filter(({ startSec, endSec }) => startSec < trimRange.endSec && endSec > trimRange.startSec).length;
+  const trimSummary = `${[
+    trimmed && `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}`,
+    cutCount > 0 && `剪掉 ${cutCount} 段`,
+  ].filter(Boolean).join('，')}${trimmed || cutCount ? '，共' : '整部'} ${clipSec.toFixed(1)} 秒${outputSeconds}`;
   const arrangeSummary = [
     arrangement.order !== 'forward' && PLAY_ORDERS.find(({ id }) => id === arrangement.order)!.label,
     arrangement.times > 1 && timesLabel(arrangement.times),
@@ -565,14 +602,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       ? `壓縮到 ${compressionPlan.targetPercent}%（${currentSpec.shortLabel}）`
       : compressionMode === 'size' ? `壓縮到 ${targetMb} MB 以內（${currentSpec.shortLabel}）`
       : mode === 'edit' ? `輸出 ${currentSpec.shortLabel}` : `轉成 ${currentSpec.shortLabel}`,
-    blocked: noPicture || !meta || sizeProblem !== null || arrangeProblem !== null || markBlocked,
+    blocked: noPicture || !meta || sizeProblem !== null || arrangeProblem !== null || cutProblem !== null || markBlocked,
     start: handleTranscode,
   };
   const action = {
     transcode: encodeAction,
     edit: encodeAction,
-    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta || markBlocked, start: handleToGif },
-    'extract-wav': { label: '取出音訊（WAV）', blocked: !wasmReady, start: () => void handleExtractWav() },
+    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta || markBlocked || cutProblem !== null, start: handleToGif },
+    'extract-wav': { label: '取出音訊（WAV）', blocked: !wasmReady || cutProblem !== null, start: () => void handleExtractWav() },
     snapshot: { label: '擷取目前畫面', blocked: noPicture || markBlocked, start: handleSnapshot },
   }[mode];
   const extension = result?.fileName.split('.').pop();
@@ -948,7 +985,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </VideoPreview>
 
           {meta && mode !== 'snapshot' && !noPicture && (
-            <Fold title="時間裁切" value={trimSummary} open={isOpen('trim', mode !== 'transcode')}>
+            <Fold title="時間裁切" value={trimSummary} open={isOpen('trim', mode !== 'transcode')} onToggle={setTrimOpen}>
+              <RangeSelector duration={meta.duration} start={trimRange.startSec} end={trimRange.endSec} cuts={cuts}
+                minSeconds={Math.min(MIN_TRIM_SEC, meta.duration)} disabled={busy} onChange={selectRange}>
+                {trimOpen && file && meta.width > 0 && <Filmstrip file={file} durationSec={meta.duration} />}
+              </RangeSelector>
               <div className="video-trim-row">
                 <div className="video-trim-field">
                   <label htmlFor="video-trim-start" className="field__label">
@@ -1019,6 +1060,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   </button>
                 )}
               </div>
+              <CutFields selected={trimRange} whole={{ startSec: 0, endSec: meta.duration }} cuts={cuts} disabled={busy}
+                note={problem ? undefined : '上面的預覽播放時會跳過剪掉的部分。'} onRestore={setCuts}
+                onCut={(next) => {
+                  setCuts(next);
+                  setTrimStart(0);
+                  setTrimEnd(Number(meta.duration.toFixed(2)));
+                }} />
             </Fold>
           )}
 
@@ -1082,13 +1130,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
           {meta && meta.width > 0 && showsPicture && (
             <Fold title="文字或商標" value={videoMark.summary} open={isOpen('mark', false)}>
-              <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : trimRange} disabled={busy} />
+              <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
             </Fold>
           )}
 
           {meta && meta.width > 0 && showsPicture && (
             <Fold title="字幕" value={videoSubtitles.summary} open={isOpen('subtitles', false)}>
-              <SubtitleFields videoSubtitles={videoSubtitles} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : trimRange}
+              <SubtitleFields videoSubtitles={videoSubtitles} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans}
                 baseName={baseName} disabled={busy} />
             </Fold>
           )}
@@ -1160,7 +1208,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       )}
 
       {file && (
-        <ActionBar error={error ?? sizeProblem ?? arrangeProblem} progress={busy ? progress : null} status={
+        <ActionBar error={error ?? cutProblem ?? sizeProblem ?? arrangeProblem} progress={busy ? progress : null} status={
           <>
             <strong>{busy ? `${STAGE_LABELS[stage]}${stage === 'sampling' ? '' : ` ${progress}%`}` : outdated ? '設定已改，下載的是先前的結果' : result ? (result.overTarget ? '完成，但超過上限' : '完成') : file.name}</strong>
             <span className="muted">{busy ? file.name : markMissing || (result ? resultSummary : fileSummary)}</span>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { Span } from '../lib/cuts';
 import { computePeaks, waveformPath } from '../lib/waveform';
 import { RangeSelector } from './RangeSelector';
 
@@ -6,6 +7,7 @@ interface WaveformSelectorProps {
   source: AudioBuffer;
   start: number;
   end: number;
+  cuts: readonly Span[];
   disabled: boolean;
   onChange: (start: number, end: number) => void;
 }

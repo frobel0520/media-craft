@@ -3,6 +3,7 @@ import {
   MAX_VIDEO_BPS,
   MIN_VIDEO_BPS,
   computeCompressionPlan,
+  clipLength,
   computeSourcePlan,
   computeOutputDimensions,
   drawTransformedFrame,
@@ -30,6 +31,14 @@ describe('video-compress format detection', () => {
   it('selects the first supported format as default', () => {
     const format = getDefaultSupportedFormat((m) => m.startsWith('video/webm;codecs=vp8'));
     expect(format).toBe('webm-vp8');
+  });
+});
+
+describe('clipLength', () => {
+  it('counts only the kept parts', () => {
+    const clip = { trimStartSec: 1, trimEndSec: 9, durationSec: 10 };
+    expect(clipLength(clip)).toBe(8);
+    expect(clipLength({ ...clip, kept: [{ startSec: 1, endSec: 3 }, { startSec: 8, endSec: 9 }] })).toBe(3);
   });
 });
 
@@ -202,13 +211,19 @@ describe('sliceAudioToInterleavedPcm16', () => {
     const left = new Float32Array([0, 0.5, 1, -1, 0]);
     const right = new Float32Array([0, -0.5, -1, 1, 0]);
     // sampleRate = 1 Hz -> frames [1, 3) => indices 1 and 2
-    const pcm = sliceAudioToInterleavedPcm16([left, right], 1, 1, 3);
+    const pcm = sliceAudioToInterleavedPcm16([left, right], 1, [{ startSec: 1, endSec: 3 }]);
     expect(Array.from(pcm)).toEqual([
       Math.round(0.5 * 0x7fff),
       Math.round(-0.5 * 0x8000),
       0x7fff,
       -0x8000,
     ]);
+  });
+
+  it('joins the kept parts and fades where they meet', () => {
+    const pcm = sliceAudioToInterleavedPcm16([new Float32Array(3000).fill(1)], 1000, [{ startSec: 0, endSec: 1 }, { startSec: 2, endSec: 9 }]);
+    expect(pcm).toHaveLength(2000);
+    expect([0, 500, 999, 1000, 1500, 1999].map((at) => pcm[at])).toEqual([0x7fff, 0x7fff, 0, 0, 0x7fff, 0x7fff]);
   });
 });
 

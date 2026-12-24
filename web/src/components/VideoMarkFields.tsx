@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Box, Size } from '../lib/crop-box';
+import type { Span } from '../lib/cuts';
 import { formatTimestamp } from '../lib/video-compress';
 import { markVisibleAt, type VideoMark } from '../lib/video-mark';
 import { MIN_CLIP_SEC, setTrimEdge, type ClipTrim } from '../lib/video-merge-plan';
@@ -47,8 +48,8 @@ interface VideoMarkFieldsProps {
   videoMark: ReturnType<typeof useVideoMark>;
   player: RefObject<HTMLVideoElement | null>;
   durationSec: number;
-  /** 影片保留的片段。 */
-  kept: ClipTrim | null;
+  /** 影片保留的各段。 */
+  kept: readonly Span[] | null;
   disabled: boolean;
 }
 
@@ -87,8 +88,8 @@ export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled
               <span className="field__label">出現時間</span>
               <select className="field__input" value={range ? 'part' : 'whole'} disabled={disabled} onChange={(event) => {
                 if (event.currentTarget.value === 'whole') return setRange(null);
-                const startSec = Number((kept?.startSec ?? 0).toFixed(2));
-                select({ startSec, endSec: Number(Math.min(kept?.endSec ?? total, startSec + TITLE_SEC, total).toFixed(2)) });
+                const startSec = Number((kept?.[0]?.startSec ?? 0).toFixed(2));
+                select({ startSec, endSec: Number(Math.min(kept?.[0]?.endSec ?? total, startSec + TITLE_SEC, total).toFixed(2)) });
               }}>
                 <option value="whole">整部影片</option>
                 <option value="part">只在一段時間</option>
@@ -105,7 +106,7 @@ export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled
               </div>
             )}
           </div>
-          {range && kept && (range.startSec >= kept.endSec || range.endSec <= kept.startSec) && (
+          {range && kept && !kept.some(({ startSec, endSec }) => range.startSec < endSec && range.endSec > startSec) && (
             <p className="alert alert--note" role="status">這段時間不在「時間裁切」保留的片段裡，輸出的影片不會出現。</p>
           )}
         </>

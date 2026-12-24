@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Box, Size } from '../lib/crop-box';
+import type { Span } from '../lib/cuts';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
 import {
   CUE_MAX_TEXT, cleanCueText, decodeSubtitleFile, drawSubtitle, parseSubtitles, sortCues, SUBTITLE_ACCEPT, SUBTITLE_MAX_BYTES, textAt, writeSrt,
   type Cue, type Subtitles, type SubtitleStyle,
 } from '../lib/subtitles';
 import { formatTimestamp } from '../lib/video-compress';
-import { MIN_CLIP_SEC, type ClipTrim } from '../lib/video-merge-plan';
+import { MIN_CLIP_SEC } from '../lib/video-merge-plan';
 import { boxStyle } from './AdjustableBox';
 import { NumberField } from './NumberField';
 import { useEdits } from './useEdits';
@@ -44,8 +45,8 @@ interface SubtitleFieldsProps {
   videoSubtitles: ReturnType<typeof useSubtitles>;
   player: RefObject<HTMLVideoElement | null>;
   durationSec: number;
-  /** 影片保留的片段。 */
-  kept: ClipTrim | null;
+  /** 影片保留的各段。 */
+  kept: readonly Span[] | null;
   baseName: string;
   disabled: boolean;
 }
@@ -152,7 +153,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
   }
 
   const late = subtitles?.cues.filter(({ startSec, endSec }) => startSec >= total || endSec <= 0).length ?? 0;
-  const cutAway = kept && subtitles && !subtitles.cues.some(({ startSec, endSec }) => startSec < kept.endSec && endSec > kept.startSec);
+  const cutAway = kept && subtitles && !subtitles.cues.some((cue) => kept.some(({ startSec, endSec }) => cue.startSec < endSec && cue.endSec > startSec));
 
   return (
     <div className="subtitle-fields">

@@ -51,6 +51,14 @@ describe('transcodeVideo', () => {
     await expect(transcodeVideo(req, allFast, engines)).rejects.toThrow('undecodable');
   });
 
+  it('never records a video with the middle cut out, and says what to do instead', async () => {
+    const { req, engines } = setup({ kept: [{ startSec: 0, endSec: 3 }, { startSec: 5, endSec: 9 }] });
+    await expect(transcodeVideo(req, new Set(), engines)).rejects.toThrow('不能剪掉中間，請改選其他輸出格式');
+    engines.fast.mockRejectedValue(new Error('undecodable'));
+    await expect(transcodeVideo(req, allFast, engines)).rejects.toThrow('剪不了這部影片的中間');
+    expect(engines.realtime).not.toHaveBeenCalled();
+  });
+
   it('never starts recording after the user cancels', async () => {
     const { req, engines, abort } = setup();
     engines.fast.mockImplementation(async () => {
