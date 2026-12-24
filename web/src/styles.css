@@ -4214,8 +4214,14 @@ fieldset.trim-fields {
   overflow: hidden;
 }
 
+.batch-thumb:has(> svg) {
+  display: grid;
+  place-items: center;
+}
+
 .batch-thumb > svg {
-  margin: auto;
+  width: 28px;
+  height: 28px;
   color: var(--text-muted);
 }
 

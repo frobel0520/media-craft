@@ -7,6 +7,8 @@ import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import type { AudioInfo } from './audio-merge-plan';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
+import { LoudnessMeter } from './loudness';
+import { Limiter } from './music-mix';
 
 export interface AudioMergeRequest {
   clips: ReadonlyArray<{ file: File; info: AudioInfo }>;
@@ -18,6 +20,8 @@ export interface AudioMergeRequest {
   channels: 1 | 2;
   /** 保留第一段的歌名、演出者、專輯與封面。WAV 存不了中文，不寫。 */
   keepTags?: boolean;
+  /** 每段都調成這個音量（LUFS）；null 是維持原本的音量。 */
+  loudness?: number | null;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -107,9 +111,12 @@ async function* readSound(file: File, info: AudioInfo) {
   }
 }
 
+/** 統一音量要先把每段聽過一遍，大約占全部時間的這麼多。 */
+const MEASURE_SHARE = 0.3;
+
 /** 依序解碼每段聲音，換成同樣的規格再接起來。一次只處理一小段，只有輸出檔會整個放在記憶體。取消時回傳 null。 */
 export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | null> {
-  const { sampleRate, channels, gapSec } = req;
+  const { sampleRate, channels, gapSec, loudness = null } = req;
   const codec = CODECS[req.format];
   const target = new BufferTarget();
   const output = new Output({ format: createFormat(req.format), target });
@@ -125,6 +132,10 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   const joiner = new AudioJoiner(sampleRate);
   // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間；WAV 不壓縮，一次送一秒比較快。
   const blocks = new FixedBlocks(req.format === 'wav' ? sampleRate : packetFrames(codec, sampleRate));
+  const limiter = new Limiter();
+  const limiterBlocks = new FixedBlocks(Math.round(sampleRate / 50));
+  const soundSec = req.clips.reduce((sum, { info }) => sum + info.durationSec, 0);
+  const encodeFrom = loudness === null ? 0 : MEASURE_SHARE;
   let written = 0;
   const encode = async (pieces: Iterable<Stereo>) => {
     for (const piece of pieces) {
@@ -137,14 +148,36 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
         sample.close();
       }
     }
-    if (!cancelled) req.onProgress(Math.min(99, Math.floor((written / totalFrames) * 100)));
+    if (!cancelled) req.onProgress(Math.min(99, Math.floor((encodeFrom + (1 - encodeFrom) * (written / totalFrames)) * 100)));
+  };
+  const pack = async (pieces: Iterable<Stereo>) => {
+    for (const piece of pieces) await encode(blocks.push(piece));
   };
   const addSound = async (pieces: Iterable<Stereo>) => {
-    for (const piece of pieces) await encode(blocks.push(piece));
+    if (loudness === null) return pack(pieces);
+    for (const piece of pieces) for (const block of limiterBlocks.push(piece)) await pack(limiter.push(block));
+  };
+  /** 每段要放大幾倍。 */
+  const gains: number[] = [];
+  const measure = async (target: number) => {
+    let measuredSec = 0;
+    for (const { file, info } of req.clips) {
+      let meter: LoudnessMeter | null = null;
+      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
+        if (cancelled) return;
+        meter ??= new LoudnessMeter(sourceRate);
+        meter.push(planes);
+        req.onProgress(Math.floor(Math.min(1, (measuredSec + atSec) / soundSec) * MEASURE_SHARE * 100));
+      }
+      measuredSec += info.durationSec;
+      gains.push(meter?.gainTo(target) ?? 1);
+    }
   };
 
   try {
     if (req.keepTags && req.format !== 'wav') output.setMetadataTags(await readTags(req.clips[0]!.file));
+    if (cancelled) return null;
+    if (loudness !== null) await measure(loudness);
     if (cancelled) return null;
     await output.start();
     for (const [index, { file, info }] of req.clips.entries()) {
@@ -155,9 +188,14 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
       joiner.begin(info.durationSec);
       for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
         if (cancelled) return null;
-        await addSound(joiner.push(planes, sourceRate, atSec));
+        const gain = gains[index] ?? 1;
+        await addSound(joiner.push(gain === 1 ? planes : planes.map((plane) => plane.map((value) => value * gain)), sourceRate, atSec));
       }
       await addSound(joiner.end());
+    }
+    if (loudness !== null) {
+      for (const block of limiterBlocks.end()) await pack(limiter.push(block));
+      await pack(limiter.end());
     }
     await encode(blocks.end());
     if (cancelled) return null;

@@ -65,3 +65,14 @@ it('leaves out a recording that would be too large as WAV', async () => {
   expect(screen.getByText(/瀏覽器放不下，請改用 M4A 或 Opus/)).toBeTruthy();
   expect(screen.getByRole('button', { name: '開始處理（1 段）' })).toBeTruthy();
 });
+
+it('brings every recording to the same loudness when asked', async () => {
+  await open('a.mp3', 'b.mp3');
+  await start();
+  expect(requests()[0]!.loudness).toBeNull();
+  fireEvent.change(screen.getByLabelText(/^音量/), { target: { value: '-16' } });
+  expect(screen.getByText('適合錄音、訪談、Podcast。每一段會一樣大聲，太大聲的瞬間會自動壓低。')).toBeTruthy();
+  expect(screen.getAllByText('設定已改，下載的是先前的結果')).toHaveLength(2);
+  await start();
+  expect(requests().slice(2).map(({ loudness }) => loudness)).toEqual([-16, -16]);
+});

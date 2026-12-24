@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { LOUDNESS_TARGETS } from '../lib/loudness';
 
 /** 這個瀏覽器能輸出的格式；還沒問到之前只有 WAV。 */
 export function useAudioFormats(): ReadonlySet<AudioFormatId> {
@@ -42,5 +43,30 @@ export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, 
         </label>
       )}
     </>
+  );
+}
+
+export type VolumeChoice = 'original' | 'peak' | number;
+
+/** 維持原本的音量，或調成固定的音量；`peak` 只有剪輯單段聲音時才有。 */
+export function VolumeField({ value, disabled, hint, peak = false, onChange }: {
+  value: VolumeChoice;
+  disabled: boolean;
+  /** 選了統一音量之後的說明。 */
+  hint: string;
+  peak?: boolean;
+  onChange: (value: VolumeChoice) => void;
+}) {
+  return (
+    <label className="field">
+      <span className="field__label">音量</span>
+      <select className="field__input" value={value} disabled={disabled}
+        onChange={({ currentTarget }) => onChange(currentTarget.value === 'original' || currentTarget.value === 'peak' ? currentTarget.value : Number(currentTarget.value))}>
+        <option value="original">維持原本的音量</option>
+        {peak && <option value="peak">調到最大，但不破音</option>}
+        {LOUDNESS_TARGETS.map((target) => <option key={target.value} value={target.value}>統一音量：{target.label}（{target.value} LUFS）</option>)}
+      </select>
+      {typeof value === 'number' && <span className="field__hint">適合{LOUDNESS_TARGETS.find((target) => target.value === value)!.use}。{hint}</span>}
+    </label>
   );
 }

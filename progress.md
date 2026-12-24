@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 統一音量：批次轉換、合併與剪輯音訊時，可以調成一樣大聲（-16 或 -14 LUFS），不會破音。響度和 ffmpeg 量到的一致，Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/loudness-20261224.md)；影片還沒有這個設定，Safari 與實體手機待驗。
   - 影片淡入淡出：開頭漸漸出現、結尾漸漸變暗，聲音與配樂一起；倒轉與重複播放也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-fade-20261224.md)；Safari 與實體手機待驗。
   - 合併 GIF：好幾個 GIF 接成一個，也能插入圖片，每一格維持原本的時間；尺寸相同時像素不變。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-merge-20261224.md)；Safari 與實體手機待驗。
   - 影片補滿比例：橫式改直式時不必裁掉左右，四周補上模糊的畫面或單一顏色；轉 GIF 與擷取畫面也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-fit-20261224.md)；Safari 與實體手機待驗。

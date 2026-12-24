@@ -43,11 +43,17 @@ const CEILING = 0.98;
 /** 每一塊（約 20 毫秒）最多回升這麼多，音量才不會忽大忽小。 */
 const RECOVER = 0.02;
 
-const neededGain = (block: Stereo) => {
+/** 最大音量是 `peak` 時，要乘上多少才不會超過上限。 */
+export const neededGain = (peak: number) => Math.min(1, CEILING / peak);
+
+const peakOf = (block: Stereo) => {
   let peak = 0;
   for (const plane of block) for (const value of plane) peak = Math.max(peak, Math.abs(value));
-  return Math.min(1, CEILING / peak);
+  return peak;
 };
+
+/** 這一塊結束時的音量：下一塊需要更小聲時先降好，變大聲則慢慢回升。 */
+export const limitStep = (from: number, need: number, nextNeed = 1) => Math.min(need, nextNeed, from + RECOVER);
 
 /**
  * 聲音調大或加在一起後可能超過上限而破音，太大聲的地方先平順地調小。
@@ -59,20 +65,19 @@ export class Limiter {
   private gain = 1;
 
   *push(block: Stereo): Generator<Stereo> {
-    const need = neededGain(block);
-    if (this.held) yield this.release(this.held.block, Math.min(this.held.need, need));
+    const need = neededGain(peakOf(block));
+    if (this.held) yield this.release(this.held.block, limitStep(this.gain, this.held.need, need));
     else this.gain = need;
     this.held = { block, need };
   }
 
   *end(): Generator<Stereo> {
-    if (this.held) yield this.release(this.held.block, this.held.need);
+    if (this.held) yield this.release(this.held.block, limitStep(this.gain, this.held.need));
     this.held = null;
   }
 
-  private release(block: Stereo, limit: number): Stereo {
+  private release(block: Stereo, to: number): Stereo {
     const from = this.gain;
-    const to = Math.min(limit, from + RECOVER);
     this.gain = to;
     if (from === 1 && to === 1) return block;
     return block.map((plane) => plane.map((value, index) => value * (from + ((to - from) * (index + 1)) / plane.length))) as Stereo;

@@ -1,4 +1,5 @@
 import { joinGain, toSampleSpans, type Span } from './cuts';
+import { LoudnessMeter, STEPS_PER_SEC } from './loudness';
 
 const MAX_WAV_BYTES = 96 * 1024 * 1024;
 
@@ -14,12 +15,12 @@ export interface AudioClip {
 export interface AudioEffects {
   fadeInSeconds: number;
   fadeOutSeconds: number;
-  /** 把最大音量調到 -1 dB；整段等比例調整，不壓縮動態。 */
-  normalize: boolean;
+  /** `peak` 把最大音量調到 -1 dB，整段等比例調整；數字是調成這個音量（LUFS），太大聲的瞬間會壓低。 */
+  volume: 'original' | 'peak' | number;
   reverse: boolean;
 }
 
-export const NO_AUDIO_EFFECTS: AudioEffects = { fadeInSeconds: 0, fadeOutSeconds: 0, normalize: false, reverse: false };
+export const NO_AUDIO_EFFECTS: AudioEffects = { fadeInSeconds: 0, fadeOutSeconds: 0, volume: 'original', reverse: false };
 
 const NORMALIZED_PEAK = 10 ** (-1 / 20);
 
@@ -80,7 +81,8 @@ export function createAudioClip(
     (frame < fadeIn ? frame / fadeIn : 1) * (frame >= frames - fadeOut ? (frames - 1 - frame) / fadeOut : 1);
 
   let volume = 1;
-  if (effects.normalize) {
+  let limits: Float32Array | null = null;
+  if (effects.volume === 'peak') {
     // 套用淡入淡出後才量最大音量，輸出的峰值才會剛好是 -1 dB。
     let peak = 0;
     for (let frame = 0; frame < frames; frame++) {
@@ -88,14 +90,31 @@ export function createAudioClip(
       for (const samples of channelSamples) peak = Math.max(peak, Math.abs(samples[sourceIndex(frame)]) * gain);
     }
     if (peak > 0) volume = NORMALIZED_PEAK / peak;
+  } else if (effects.volume !== 'original') {
+    const meter = new LoudnessMeter(source.sampleRate);
+    for (let from = 0; from < frames; from += source.sampleRate) {
+      const length = Math.min(source.sampleRate, frames - from);
+      meter.push(channelSamples.map((samples) => Float32Array.from({ length }, (_, index) => samples[sourceIndex(from + index)]! * fadeGain(from + index))));
+    }
+    volume = meter.gainTo(effects.volume);
+    limits = meter.limits(volume);
   }
+  const stepFrames = Math.round(source.sampleRate / STEPS_PER_SEC);
+  /** 太大聲的瞬間要壓低多少；每一小段之間平順地變化。 */
+  const limitAt = (frame: number) => {
+    if (!limits) return 1;
+    const step = Math.floor(frame / stepFrames);
+    const to = limits[step]!;
+    const before = limits[step - 1] ?? to;
+    return before + ((to - before) * (frame - step * stepFrames + 1)) / stepFrames;
+  };
   const read = (from: number, count: number) => {
     const end = Math.min(frames, from + count);
     const pcm = new Int16Array((end - from) * channels);
     let next = 0;
     for (let frame = from; frame < end; frame++) {
       const at = sourceIndex(frame);
-      const gain = volume * fadeGain(frame);
+      const gain = volume * fadeGain(frame) * limitAt(frame);
       for (const samples of channelSamples) {
         const value = Math.max(-1, Math.min(1, samples[at] * gain));
         pcm[next++] = Math.round(value < 0 ? value * 32768 : value * 32767);
