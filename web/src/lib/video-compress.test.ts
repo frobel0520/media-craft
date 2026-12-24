@@ -13,7 +13,6 @@ import {
   getDefaultSupportedFormat,
   normalizeTrimRange,
   pickVideoFormatMime,
-  sliceAudioToInterleavedPcm16,
   toRotateThenFlip,
   type VideoTransform,
 } from './video-compress';
@@ -203,27 +202,6 @@ describe('drawTransformedFrame', () => {
     const at = place({ width: 540, height: 960 }, wide, { rotation: 270, flipH: false, flipV: false, crop: null });
     expect(at(1920, 0)).toEqual([0, 0]);
     expect(at(0, 1080)).toEqual([540, 960]);
-  });
-});
-
-describe('sliceAudioToInterleavedPcm16', () => {
-  it('slices trimmed stereo window into interleaved 16-bit PCM', () => {
-    const left = new Float32Array([0, 0.5, 1, -1, 0]);
-    const right = new Float32Array([0, -0.5, -1, 1, 0]);
-    // sampleRate = 1 Hz -> frames [1, 3) => indices 1 and 2
-    const pcm = sliceAudioToInterleavedPcm16([left, right], 1, [{ startSec: 1, endSec: 3 }]);
-    expect(Array.from(pcm)).toEqual([
-      Math.round(0.5 * 0x7fff),
-      Math.round(-0.5 * 0x8000),
-      0x7fff,
-      -0x8000,
-    ]);
-  });
-
-  it('joins the kept parts and fades where they meet', () => {
-    const pcm = sliceAudioToInterleavedPcm16([new Float32Array(3000).fill(1)], 1000, [{ startSec: 0, endSec: 1 }, { startSec: 2, endSec: 9 }]);
-    expect(pcm).toHaveLength(2000);
-    expect([0, 500, 999, 1000, 1500, 1999].map((at) => pcm[at])).toEqual([0x7fff, 0x7fff, 0, 0, 0x7fff, 0x7fff]);
   });
 });
 

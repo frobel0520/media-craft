@@ -1,13 +1,13 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
-import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields } from './AudioFormatFields';
+import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
@@ -61,18 +61,13 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
   const [formatId, setFormatId] = useState<AudioFormatId>('wav');
   const [bitrate, setBitrate] = useState<number>(128_000);
-  const [supported, setSupported] = useState<ReadonlySet<AudioFormatId>>(() => new Set(['wav']));
+  const supported = useAudioFormats();
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
 
   useEffect(() => () => { revision.current++; }, []);
-  useEffect(() => {
-    let stopped = false;
-    void findSupportedFormats().then((formats) => { if (!stopped) setSupported(formats); });
-    return () => { stopped = true; };
-  }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   async function decode(file: File): Promise<void> {

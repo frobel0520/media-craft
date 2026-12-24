@@ -1,12 +1,12 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_MERGE_GAPS, AUDIO_MERGE_MAX_FILES, AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { formatDuration } from '../lib/video-compress';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields } from './AudioFormatFields';
+import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { ModuleIcon } from './ModuleIcon';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
@@ -22,7 +22,7 @@ export function AudioMerge() {
   const active = useContext(ToolActive);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [options, setOptions] = useState<Options>({ gapSec: 0, formatId: null, bitrate: 128_000 });
-  const [supported, setSupported] = useState<ReadonlySet<AudioFormatId>>(() => new Set(['wav']));
+  const supported = useAudioFormats();
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -47,11 +47,6 @@ export function AudioMerge() {
     setPlaying(null);
   }
 
-  useEffect(() => {
-    let stopped = false;
-    void findSupportedFormats().then((formats) => { if (!stopped) setSupported(formats); });
-    return () => { stopped = true; };
-  }, []);
   useEffect(() => () => {
     run.current++;
     abort.current?.();

@@ -80,7 +80,7 @@ it('fits the photos to a song and forgets the old result', async () => {
   expect(screen.getByText('每張改成 7.5 秒')).toBeTruthy();
   await build();
   expect(request().slides.map(({ seconds }) => seconds)).toEqual([7.5, 7.5, 7.5, 7.5]);
-  expect(request().music).toMatchObject({ volume: 1, originalVolume: 0 });
+  expect(request().music).toMatchObject({ volume: 1 });
 });
 
 it('stops when cancelled and explains a failure', async () => {

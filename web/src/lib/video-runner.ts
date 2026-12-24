@@ -1,3 +1,5 @@
+import { createAudioClip, joinSpans } from './audio-clip';
+import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
 import { Timeline, type Span } from './cuts';
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
@@ -10,7 +12,6 @@ import {
   getVideoFormatSpec,
   normalizeTrimRange,
   pickVideoFormatMime,
-  sliceAudioToInterleavedPcm16,
 } from './video-compress';
 
 export interface VideoRunResult {
@@ -71,15 +72,19 @@ export interface GifConvertRequest extends PictureOptions {
   registerAbort: (abortFn: () => void) => void;
 }
 
-export interface ExtractWavRequest {
+export interface ExtractAudioRequest {
   file: File;
   baseName: string;
   trimStartSec: number;
   trimEndSec: number;
   kept?: readonly Span[];
   durationSec: number;
+  formatId: AudioFormatId;
+  /** WAV 沒有壓縮，用不到。 */
+  bitrate: number;
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
   onProgress: (percent: number) => void;
+  registerAbort: (abortFn: () => void) => void;
 }
 
 export interface SnapshotRequest extends PictureOptions {
@@ -428,37 +433,57 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
   }
 }
 
-export async function runExtractWav(req: ExtractWavRequest): Promise<VideoRunResult> {
+export async function runExtractAudio(req: ExtractAudioRequest): Promise<VideoRunResult | null> {
   const startTime = performance.now();
+  let cancelled = false;
+  req.registerAbort(() => {
+    cancelled = true;
+  });
   const audioCtx = new AudioContext();
   try {
-    req.onProgress(20);
+    req.onProgress(10);
     const arrayBuf = await req.file.arrayBuffer();
-    req.onProgress(45);
+    req.onProgress(20);
     const audioBuf = await audioCtx.decodeAudioData(arrayBuf).catch(() => {
       throw new Error('這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
     });
-    const channels = Math.min(2, audioBuf.numberOfChannels);
-    const channelData = Array.from({ length: channels }, (_, ch) => audioBuf.getChannelData(ch));
+    if (cancelled) return null;
 
     const totalSec = req.durationSec > 0 ? req.durationSec : audioBuf.duration;
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, totalSec);
-    const pcm = sliceAudioToInterleavedPcm16(channelData, audioBuf.sampleRate, req.kept ?? [trim]);
-    if (pcm.length === 0) {
-      throw new Error('選取的這段沒有聲音');
-    }
+    // 聲音可能比畫面早結束。
+    const spans = (req.kept ?? [trim]).filter(({ startSec }) => startSec < audioBuf.duration);
+    if (spans.length === 0) throw new Error('選取的這段沒有聲音');
+    const joined = spans.length > 1 ? joinSpans(audioBuf, spans) : audioBuf;
+    const { startSec, endSec } = spans.length > 1 ? { startSec: 0, endSec: joined.duration } : spans[0]!;
+    const clip = createAudioClip(joined, String(startSec), String(Math.min(endSec, joined.duration)));
 
-    req.onProgress(80);
-    const wavBuffer = await req.encodeWav(pcm.buffer as ArrayBuffer, audioBuf.sampleRate, channels);
-    const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+    const { extension, mimeType, name } = AUDIO_FORMATS.find(({ id }) => id === req.formatId)!;
+    const encode = async (formatId: CompressedFormatId) => {
+      // 壓縮格式的元件較大，用到時才載入。
+      const { encodeCompressedAudio } = await import('./audio-encode');
+      return encodeCompressedAudio(clip, formatId, req.bitrate, (percent) => {
+        if (cancelled) throw new Error('已取消');
+        req.onProgress(50 + Math.floor(percent / 2));
+      }).catch(() => {
+        if (cancelled) return null;
+        throw new Error(`無法輸出 ${name}，請改用其他格式再試一次`);
+      });
+    };
+    req.onProgress(50);
+    const buffer = req.formatId === 'wav'
+      ? await req.encodeWav(clip.read(0, clip.frames).buffer, clip.sampleRate, clip.channels)
+      : await encode(req.formatId);
+    if (cancelled || !buffer) return null;
+    const blob = new Blob([buffer], { type: mimeType });
     req.onProgress(100);
 
     return {
-      blob: wavBlob,
-      url: URL.createObjectURL(wavBlob),
-      fileName: `${req.baseName}-audio.wav`,
-      byteLength: wavBlob.size,
-      mimeType: 'audio/wav',
+      blob,
+      url: URL.createObjectURL(blob),
+      fileName: `${req.baseName}-audio.${extension}`,
+      byteLength: blob.size,
+      mimeType,
       durationMs: Math.max(1, Math.round(performance.now() - startTime)),
     };
   } finally {

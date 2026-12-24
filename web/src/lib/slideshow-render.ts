@@ -4,7 +4,7 @@ import { SlidePainter, type Slide, type SlideLook } from './slideshow-draw';
 import { SLIDE_FPS } from './slideshow-plan';
 import { getVideoFormatSpec, type VideoOutputFormatId } from './video-compress';
 import { CODECS, createFormat } from './video-fast';
-import { transcodeWithMusic } from './video-music';
+import { transcodeWithSound } from './video-sound';
 import type { VideoRunResult } from './video-runner';
 
 export interface SlideshowRequest {
@@ -91,5 +91,5 @@ async function renderPictures(req: SlideshowRequest): Promise<VideoRunResult | n
 /** 把照片依序做成影片，有選音樂時再加上去。取消時回傳 null。 */
 export function buildSlideshow(req: SlideshowRequest): Promise<VideoRunResult | null> {
   if (!req.music) return renderPictures(req);
-  return transcodeWithMusic({ ...req, file: req.slides[0]!.file, speed: 1, trimStartSec: 0 }, { ...req.music, originalVolume: 0 }, renderPictures);
+  return transcodeWithSound({ ...req, file: req.slides[0]!.file, speed: 1, trimStartSec: 0 }, { music: req.music, originalVolume: 0 }, renderPictures);
 }

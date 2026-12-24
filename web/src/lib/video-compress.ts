@@ -1,5 +1,5 @@
 import type { Box, Size } from './crop-box';
-import { joinGain, Timeline, toSampleSpans, type Span } from './cuts';
+import { Timeline, type Span } from './cuts';
 
 export type VideoOutputFormatId =
   | 'mp4-h264'
@@ -400,27 +400,4 @@ export function formatTimestamp(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = (sec % 60).toFixed(1).padStart(4, '0');
   return `${m}:${s}`;
-}
-
-/** 取出留下的各段並接起來，存成 16-bit 交錯 PCM；最多雙聲道。 */
-export function sliceAudioToInterleavedPcm16(
-  channelData: readonly Float32Array[],
-  sampleRate: number,
-  spans: readonly Span[],
-): Int16Array {
-  const channels = Math.min(2, channelData.length);
-  if (channels === 0 || sampleRate <= 0) return new Int16Array(0);
-  const pieces = toSampleSpans(spans, sampleRate, channelData[0].length);
-  const pcm = new Int16Array(pieces.reduce((sum, { first, last }) => sum + last - first, 0) * channels);
-  let next = 0;
-  for (const piece of pieces) {
-    for (let at = piece.first; at < piece.last; at++) {
-      const gain = joinGain(piece, at, sampleRate);
-      for (let ch = 0; ch < channels; ch++) {
-        const sample = Math.max(-1, Math.min(1, channelData[ch][at] * gain));
-        pcm[next++] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
-      }
-    }
-  }
-  return pcm;
 }
