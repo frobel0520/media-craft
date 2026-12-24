@@ -31,7 +31,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // 影片
   { match: both(VIDEO, '(自動|追蹤|跟著|跟隨).*(打碼|馬賽克|遮)|(打碼|馬賽克|遮).*(自動|追蹤|跟著|跟隨)'), note: '打碼的方框不會自動跟著移動，可以在東西移動的時候換位置。', instead: ['影片打碼'] },
-  { match: both(VIDEO, '(分割|切割|切段|分段|切成|拆成)'), note: '還不能一次切成好幾段，可以一次剪出一段。', instead: ['剪影片與變速'] },
   { match: both(VIDEO, '(穩定|防手震|晃動|降噪|雜訊|去背|(換|改)背景(?!音)|背景(模糊|虛化|變)|綠幕|並排|子母|分割畫面|特效|淡入|淡出|轉場)'), note: '目前沒有這個功能。', instead: [] },
   { match: /子母畫面|綠幕|防手震/, note: '目前沒有這個功能。', instead: [] },
   { match: /縮時|timelapse/, note: '影片最快 2 倍速，還不能做成縮時影片。', instead: ['剪影片與變速'] },
@@ -49,7 +48,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(轉(成)?|存成|輸出|變成?)mp3|tomp3/, note: '不能輸出 MP3，可以改存 M4A，手機和電腦都能播。', instead: ['音訊轉檔'] },
   { match: /(去|消|降|除)(除|掉)?(雜音|噪音|噪|底噪|回音|風聲)|denoise/, note: '不能去除雜音。', instead: [] },
   { match: /去人聲|去除人聲|人聲分離|伴奏|去背景音|變調|升key|降key|升降調|變聲/, note: '不能分離人聲或改變音調。', instead: [] },
-  { match: both(AUDIO, '(分割|切割|切段|分段|切成|拆成)'), note: '還不能一次切成好幾段，可以一次剪出一段。', instead: ['剪輯音訊'] },
 
   // 圖片
   { match: /heic|heif/, note: '不能開 HEIC 照片。在 iPhone 的「設定」→「相機」→「格式」選「最相容」，之後拍的照片就會是 JPEG。', instead: [] },

@@ -131,6 +131,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '多部影片 很多影片 一次 整批 批量 大量 同時 多個 全部 影片批次壓縮 批次轉檔 批次取出音訊 batch bulk multiple' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
+  { title: '影片切成好幾段', desc: '依長度、段數、檔案大小或章節分段，畫質不變', tool: 'video-split', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '影片分割 影片切割 影片分段 切段 切開 拆成 拆分 分成 限時動態 一分鐘 60秒 30秒 長影片 太長 太大 寄信 章節 split cut divide parts segments chapters story' },
   { title: '照片做成影片', desc: '配上音樂與淡入淡出', tool: 'photo-video', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
     keywords: '圖片做成影片 圖片轉影片 照片轉影片 相片 幻燈片 投影片 回憶 紀念 生日 婚禮 相簿 輪播 配樂 音樂 直式 reels slideshow photo to video montage' },
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
@@ -164,6 +166,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '聲音 音樂 錄音 音檔 變小 太大 瘦身 縮小 降低音質 位元率 mp3壓縮 壓縮mp3 wav太大 compress audio smaller' },
   { title: '合併音訊', desc: '把多段錄音接成一段', tool: 'audio-merge', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多段 聲音 音樂 歌曲 組曲 mp3合併 合併mp3 merge join combine concat audio' },
+  { title: '音訊切成好幾段', desc: '長錄音依長度、大小或章節分段，音質不變', tool: 'audio-split', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    keywords: '音檔分割 音檔切割 音訊分段 切段 切開 拆成 拆分 分成 分割錄音 長錄音 會議 課程 podcast 播客 專輯 有聲書 章節 太長 太大 split cut divide parts segments chapters' },
   { title: '取出影片的聲音', desc: '存成 M4A、Opus 或無損 WAV', tool: 'video', mode: 'extract-audio', groups: ['音訊', '影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '影片轉音訊 影片轉mp3 mp4轉mp3 影片轉m4a 影片轉wav mp4轉m4a mp4轉wav 抽出 擷取 提取 音樂 音檔 extract audio' },
 

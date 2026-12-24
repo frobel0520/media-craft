@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -32,6 +32,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'video', label: '影片壓縮與轉檔' },
       { id: 'video-batch', label: '批次處理影片' },
       { id: 'video-merge', label: '合併影片' },
+      { id: 'video-split', label: '影片分段' },
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'gif', label: 'GIF 壓縮' },
       { id: 'gif-edit', label: 'GIF 編輯與轉影片' },
@@ -43,6 +44,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     modules: [
       { id: 'audio', label: '音訊剪輯' },
       { id: 'audio-merge', label: '合併音訊' },
+      { id: 'audio-split', label: '音訊分段' },
     ],
   },
   {

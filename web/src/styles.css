@@ -748,6 +748,97 @@ summary:focus-visible {
 }
 
 /* 清單上方：左邊數量，右邊排序與清空。 */
+/* 影片與音訊分段 */
+.media-split {
+  display: grid;
+  gap: 16px;
+}
+
+.split-timeline {
+  position: relative;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  cursor: pointer;
+}
+
+.split-timeline__part {
+  position: absolute;
+  inset-block: 0;
+  border-left: 2px solid var(--accent);
+  box-shadow: -1px 0 0 var(--surface);
+}
+
+.split-timeline__part:nth-of-type(even) {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.split-timeline__part:first-of-type {
+  border-left: 0;
+}
+
+.split-timeline__part b {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.split-timeline__head {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.media-split__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.media-split__cuts {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.media-split__cuts .field {
+  width: 100%;
+}
+
+.media-split__cuts textarea {
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+.media-split__length {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.media-split .download-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
 /* 圖片分割 */
 .split-viewport {
   margin-top: 16px;
