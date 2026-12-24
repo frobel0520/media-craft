@@ -70,6 +70,12 @@ describe('searchFeatures', () => {
     ['圖片加字', '圖片加文字'],
     ['梗圖', '圖片加文字'],
     ['圖片畫箭頭', '截圖標註'],
+    ['gif轉mp4', 'GIF 轉影片'],
+    ['mp4轉gif', '影片轉 GIF'],
+    ['動圖轉影片', 'GIF 轉影片'],
+    ['gif裁切', '裁切 GIF'],
+    ['gif倒轉', 'GIF 變速與倒轉'],
+    ['gif加速', 'GIF 變速與倒轉'],
     ['錄音加速', '音訊變速'],
     ['倍速', '音訊變速'],
     ['影片靜音', '影片靜音'],
@@ -107,7 +113,7 @@ describe('searchFeatures', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 變速與倒轉', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');

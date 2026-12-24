@@ -43,6 +43,9 @@
     - 「照片」以 Floyd–Steinberg 混色，把顏色誤差分給旁邊的像素，減少漸層的色塊；「插圖、截圖」不混色，檔案較小。
     - 圖片逐張送入（`gif_begin`、`gif_add_frame`、`gif_finish`），記憶體只保留一張原圖與已壓縮的內容。
     - 找最接近的顏色時，依綠色由近往外找並提早停止，結果與逐一比對相同。`media-core` 以 `opt-level = 2` 編譯：1600 × 1200 一張由約 1.7 秒降到 0.75 秒，WASM 傳輸大小增加約 6 KB。
+  - `gif_edit.rs`：GIF 裁切、變速與倒轉。
+    - `GifFrames` 依編輯後的順序一次給一格完整畫面，重新編碼 GIF 和轉成影片共用。倒著播時每隔幾格留一份畫面，不必把全部影格放進記憶體。
+    - 不減色：全部影格合計不到 256 色就共用一份調色盤，否則每格各用一份。只有單一影格就變動超過 255 色時才會選最接近的顏色，一般的 GIF 和原檔完全相同。
   - `svg.rs`：SVG 安全清理與最佳化（嚴格 XML tokenizer → 白名單清理 → 序列化，輸出前再以同一 tokenizer 重新解析確認合法）。
     - 移除整個子樹：`script`、`foreignObject`、`iframe`／`embed`／`object`、`metadata`、帶命名空間前綴（Inkscape／Sodipodi 等）與白名單外的元素；`use`／`image`／`feImage` 的 href 被移除後一併刪除。
     - 移除屬性：`on*` 事件、含 `javascript:`／`vbscript:` 的值、`xml:base`、非 `xlink`／`xml` 的命名空間屬性；`attributeName` 指向 `href`／`on*`／`style` 的動畫元素整個移除。
@@ -54,7 +57,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 161 KiB（gzip 約 73 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 179 KiB（gzip 約 83 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -238,7 +241,7 @@
 
 ## 首頁與功能分類
 
-- 使用者想的是「要做什麼」，不是「哪個工具」。18 個工具能做 48 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能（`features.ts`），側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片與 GIF、音訊、PDF、網站素材。跨類型的功能兩邊都列，例如圖片轉 PDF。
+- 使用者想的是「要做什麼」，不是「哪個工具」。19 個工具能做 51 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能（`features.ts`），側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片與 GIF、音訊、PDF、網站素材。跨類型的功能兩邊都列，例如圖片轉 PDF。
 - **新增功能時**，要在 `features.ts` 加一筆：用動詞開頭的名稱、一句說明、可處理的檔案類型、其他說法。測試會檢查每個工具都有列到、名稱不重複。
 - 進入方式有三種：直接點、搜尋、先放檔案再選。放檔案後只列出能處理「每一個」檔案的功能，選了就把檔案交給那個工具。
 - 網址 `#pdf/export` 代表工具與模式。`ToolPane` 把模式、檔案與操作提示傳進工具：`useEntryMode` 在繪製時切換模式，`FilePicker` 等工具可以使用後才加入檔案，而且只加入一次。幾個功能共用同一個畫面時，上方會用一句話說明在哪個欄位操作。
@@ -267,6 +270,15 @@
 - 尺寸比例以第一張為準，最長邊 16–1600 px，不放大第一張。比例不同的圖片可以留邊或裁切；留邊與透明處填入選定的顏色，或保持透明。
 - 解碼、縮放與編碼都在 `gif.worker.ts` 執行，一次只解碼一張，取消時直接終止 Worker。張數乘以輸出像素超過 1 億時，先請使用者縮小尺寸或減少張數。
 - 任何一張讀不到就停止，並顯示檔名。瀏覽器不套用 WebP 的旋轉標記，GIF 也依畫面看到的方向輸出。
+
+## GIF 編輯與轉影片
+
+- `GifEditWorkbench.tsx` 收一個 32 MB 以內的 GIF。裁切、播放速度（0.25–3 倍）與播放順序（正常、倒著播、播完再倒回來）兩種輸出共用；裁切的按鈕與方框和影片工具共用 `CropFields.tsx`。
+- 存成 GIF 在 `gif.worker.ts` 完成，保留透明與重播次數。GIF 的時間單位是 0.01 秒，加速後每格最短 0.02 秒（再短的瀏覽器會放慢），放不下的影格略過，總長度不變。
+- 轉成影片由 `gif-video.ts` 逐格編碼（WebCodecs），用完一格才向 Worker 要下一格。
+  - 停留較久的影格拆成幾格相同畫面，每格最長 0.04 秒，總長度不變。
+  - 影片不能透明，透明處填入選定的顏色；原檔沒有透明就不顯示這個設定。
+  - 影片的寬高必須是偶數，奇數時少一排像素。影片不會自己重播，可以選擇重複 1、2、3、5 或 10 次。
 
 ## 照片做成影片
 

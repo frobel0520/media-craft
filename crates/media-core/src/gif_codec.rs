@@ -27,12 +27,15 @@ struct Control {
     transparent: Option<u8>,
 }
 
+#[derive(Clone)]
 enum Disposal {
     Keep,
     Clear(Rect),
     Restore(Vec<Rgba>),
 }
 
+/// Cloning saves the place, so playback can continue from there again.
+#[derive(Clone)]
 pub struct GifPlayer<'a> {
     reader: Reader<'a>,
     pub width: usize,
@@ -171,6 +174,7 @@ fn interlaced_row(stored: usize, height: usize) -> usize {
     height
 }
 
+#[derive(Clone)]
 struct LzwDecoder {
     prefix: Vec<u16>,
     suffix: Vec<u8>,

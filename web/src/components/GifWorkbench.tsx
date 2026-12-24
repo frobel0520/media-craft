@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import { startGifJob, type GifJob } from '../lib/gif-job';
-import type { GifInfo, GifSettings } from '../lib/gif-target';
+import { describeGif, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
@@ -57,10 +57,6 @@ function saveFile(url: string, fileName: string): void {
   link.href = url;
   link.download = fileName;
   link.click();
-}
-
-function describe(info: GifInfo): string {
-  return `${info.width} × ${info.height} · ${info.frames} 張影格 · ${(info.durationMs / 1000).toFixed(1)} 秒`;
 }
 
 export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps) {
@@ -326,7 +322,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
               <img src={source.url} alt="原始 GIF" />
               <figcaption>
                 <strong>原始 {formatBytes(source.file.size)}</strong>
-                {source.info && <span>{describe(source.info)}</span>}
+                {source.info && <span>{describeGif(source.info)}</span>}
               </figcaption>
             </figure>
             {output && (
@@ -336,7 +332,7 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
                   <strong>
                     壓縮後 {formatBytes(output.blob.size)}
                   </strong>
-                  {(output.info ?? source.info) && <span>{describe((output.info ?? source.info)!)}</span>}
+                  {(output.info ?? source.info) && <span>{describeGif((output.info ?? source.info)!)}</span>}
                   {output.applied && <span>{output.applied.settings.colors} 色以內</span>}
                 </figcaption>
               </figure>

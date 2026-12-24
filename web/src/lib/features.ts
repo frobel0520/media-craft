@@ -96,6 +96,14 @@ export const FEATURES: readonly Feature[] = [
     keywords: '截圖 封面 縮圖 影格 影片轉圖片 snapshot thumbnail frame' },
   { title: '壓縮 GIF', desc: '縮小動圖，可指定大小', tool: 'gif', groups: ['影片與 GIF'], accept: GIF,
     keywords: '動畫 變小 太大 瘦身 最佳化 貼圖 compress optimize' },
+  { title: 'GIF 轉影片', desc: '轉成 MP4，可重複播幾次', tool: 'gif-edit', mode: 'video', groups: ['影片與 GIF'], accept: GIF,
+    keywords: '動圖 動畫 轉檔 轉換 gif轉mp4 webm 限時動態 instagram reels line convert gif to video' },
+  { title: '裁切 GIF', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
+    hint: '裁切 GIF：加入後在「裁切畫面」選比例，再拖曳方框。',
+    keywords: '動圖 動畫 剪裁 裁剪 正方形 直式 crop' },
+  { title: 'GIF 變速與倒轉', desc: '加快、放慢、倒著播或來回播', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
+    hint: 'GIF 變速與倒轉：加入後選「播放速度」與「播放順序」。',
+    keywords: '動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 循環 boomerang reverse speed loop' },
 
   { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
@@ -176,10 +184,13 @@ export function searchFeatures(query: string, features: readonly Feature[] = FEA
   const indexed = features.map((feature) => ({
     feature, title: normalize(feature.title), text: normalize(`${feature.title}|${feature.desc}|${feature.keywords}`),
   }));
+  const whole = normalize(query);
   const rank = (wanted: string[], least: number) => {
     const scored = indexed.map(({ feature, title, text }) => {
       const found = wanted.filter((term) => text.includes(term)).length / wanted.length;
-      return { feature, found, score: found + wanted.filter((term) => title.includes(term)).length / wanted.length };
+      const inTitle = wanted.filter((term) => title.includes(term)).length / wanted.length;
+      // 整句相符的優先，才分得出「gif轉mp4」和「mp4轉gif」。
+      return { feature, found, score: found + inTitle + (text.includes(whole) ? 0.5 : 0) };
     }).filter(({ found }) => found >= least);
     return scored.sort((a, b) => b.score - a.score);
   };

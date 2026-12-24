@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
+use media_core::gif_edit::{GifArea, GifEditOptions, GifFrames, GifOrder, edit_gif};
 use media_core::strip::strip_metadata;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -16,6 +17,7 @@ thread_local! {
     static SVG_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
     static SVG_ERROR: RefCell<u32> = const { RefCell::new(0) };
     static GIF_BUILDER: RefCell<Option<GifBuilder>> = const { RefCell::new(None) };
+    static GIF_FRAMES: RefCell<Option<GifFrames<'static>>> = const { RefCell::new(None) };
     static ZIP_ENTRIES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -287,11 +289,12 @@ pub unsafe extern "C" fn inspect_gif_wasm(ptr: *const u8, len: usize) -> usize {
     let input = unsafe { core::slice::from_raw_parts(ptr, len) };
     let json = media_core::gif_compress::inspect_gif(input).map(|info| {
         format!(
-            "{{\"width\":{},\"height\":{},\"frames\":{},\"durationMs\":{}}}",
+            "{{\"width\":{},\"height\":{},\"frames\":{},\"durationMs\":{},\"transparent\":{}}}",
             info.width,
             info.height,
             info.frames,
-            u64::from(info.duration) * 10
+            u64::from(info.duration) * 10,
+            info.transparent
         )
     });
     set_output(json.unwrap_or_default().into_bytes())
@@ -352,6 +355,73 @@ pub unsafe extern "C" fn gif_add_frame(ptr: *const u8, len: usize, delay: u32) -
 pub extern "C" fn gif_finish() -> usize {
     let builder = GIF_BUILDER.with(|cell| cell.borrow_mut().take());
     set_output(builder.and_then(GifBuilder::finish).unwrap_or_default())
+}
+
+/// A width of 0 keeps the whole picture. `order`: 0 forward, 1 backward, 2 back and forth.
+fn gif_edit_options(left: u32, top: u32, width: u32, height: u32, order: u32, speed_percent: u32) -> GifEditOptions {
+    let area = GifArea { left: left as usize, top: top as usize, width: width as usize, height: height as usize };
+    GifEditOptions {
+        area: (width > 0).then_some(area),
+        order: match order {
+            1 => GifOrder::Backward,
+            2 => GifOrder::BackAndForth,
+            _ => GifOrder::Forward,
+        },
+        speed_percent,
+    }
+}
+
+/// Crops a GIF, changes its speed or order. Returns the new byte length (0 on failure).
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn edit_gif_wasm(
+    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, order: u32, speed_percent: u32,
+) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let input = unsafe { core::slice::from_raw_parts(ptr, len) };
+    set_output(edit_gif(input, gif_edit_options(left, top, width, height, order, speed_percent)).unwrap_or_default())
+}
+
+/// Starts reading edited frames as RGBA pictures. Returns the number of frames (0 on failure).
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory. It must stay
+/// allocated and unchanged until `gif_frames_end` is called.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn gif_frames_begin(
+    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, order: u32, speed_percent: u32,
+) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let input: &'static [u8] = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let frames = GifFrames::new(input, gif_edit_options(left, top, width, height, order, speed_percent));
+    let count = frames.as_ref().map_or(0, GifFrames::count);
+    GIF_FRAMES.with(|cell| *cell.borrow_mut() = frames);
+    count
+}
+
+/// Copies the next frame into the output buffer. Returns how long it stays in hundredths of a second (0 at the end).
+#[unsafe(no_mangle)]
+pub extern "C" fn gif_frames_next() -> u32 {
+    GIF_FRAMES.with(|cell| {
+        let mut frames = cell.borrow_mut();
+        let Some((pixels, delay)) = frames.as_mut().and_then(GifFrames::next_frame) else { return 0 };
+        set_output(pixels.as_flattened().to_vec());
+        delay
+    })
+}
+
+/// Stops reading frames; the input may be freed afterwards.
+#[unsafe(no_mangle)]
+pub extern "C" fn gif_frames_end() {
+    GIF_FRAMES.with(|cell| *cell.borrow_mut() = None);
 }
 
 /// Error code of the last `clean_svg_wasm` call (0 = success).

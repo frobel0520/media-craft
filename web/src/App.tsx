@@ -51,6 +51,7 @@ import type {
 const GIF_WORKER_TIMEOUT_MS = 30_000;
 const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 const AnnotateWorkbench = lazy(() => import('./components/AnnotateWorkbench'));
+const GifEditWorkbench = lazy(() => import('./components/GifEditWorkbench'));
 const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
@@ -725,6 +726,7 @@ export function App() {
     collage: <CollageWorkbench />,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
+    'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'video-merge': <VideoMerge />,
     'audio-merge': <AudioMerge />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,

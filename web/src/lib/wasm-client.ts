@@ -1,7 +1,14 @@
 import type { InspectReport, SvgCleanReport } from '../types';
 import { encodeSvgFlags, type SvgSettings } from './svg-settings';
 import type { GifBuildOptions } from './gif-build';
+import type { GifEdit } from './gif-edit';
 import type { GifInfo, GifSettings } from './gif-target';
+
+/** 左、上、寬、高（寬 0 是整個畫面）、順序、速度百分比。 */
+type GifEditArguments = [left: number, top: number, width: number, height: number, order: number, speedPercent: number];
+
+const gifEditArguments = ({ area, order, speed }: GifEdit): GifEditArguments =>
+  [area?.x ?? 0, area?.y ?? 0, area?.width ?? 0, area?.height ?? 0, ['forward', 'backward', 'both'].indexOf(order), Math.round(speed * 100)];
 
 interface MediaWasmExports {
   memory: WebAssembly.Memory;
@@ -30,6 +37,10 @@ interface MediaWasmExports {
   gif_begin(width: number, height: number, transparent: number, dither: number, repeat: number): number;
   gif_add_frame(ptr: number, len: number, delay: number): number;
   gif_finish(): number;
+  edit_gif_wasm(ptr: number, len: number, ...edit: GifEditArguments): number;
+  gif_frames_begin(ptr: number, len: number, ...edit: GifEditArguments): number;
+  gif_frames_next(): number;
+  gif_frames_end(): void;
   clean_svg_wasm(ptr: number, len: number, flags: number): number;
   svg_last_error(): number;
   svg_last_report(): number;
@@ -235,6 +246,31 @@ export class MediaWasmEngine {
   finishGif(): Uint8Array {
     if (this.exports.gif_finish() === 0) throw new Error('無法產生 GIF');
     return this.readLastOutput();
+  }
+
+  editGif(bytes: Uint8Array, edit: GifEdit): Uint8Array {
+    const { ptr, len } = this.writeBytes(bytes);
+    try {
+      if (this.exports.edit_gif_wasm(ptr, len, ...gifEditArguments(edit)) === 0) throw new Error('無法處理這個 GIF');
+      return this.readLastOutput();
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
+  }
+
+  /** 依編輯後的順序逐格取出畫面；`delay` 的單位是 1/100 秒。同時只能讀一個 GIF。 */
+  *gifFrames(bytes: Uint8Array, edit: GifEdit): Generator<{ pixels: Uint8Array; delay: number; count: number }, void> {
+    const { ptr, len } = this.writeBytes(bytes);
+    try {
+      const count = this.exports.gif_frames_begin(ptr, len, ...gifEditArguments(edit));
+      if (count === 0) throw new Error('無法處理這個 GIF');
+      for (let delay = this.exports.gif_frames_next(); delay > 0; delay = this.exports.gif_frames_next()) {
+        yield { pixels: this.readLastOutput(), delay, count };
+      }
+    } finally {
+      this.exports.gif_frames_end();
+      this.exports.dealloc(ptr, len);
+    }
   }
 
   cleanSvg(bytes: Uint8Array, settings: SvgSettings): { svg: Uint8Array; report: SvgCleanReport } {

@@ -3,6 +3,7 @@
 const MAX_INPUT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_SUB_BLOCK_LEN: usize = 255;
 
+#[derive(Clone)]
 pub(crate) struct Reader<'a> {
     pub(crate) remaining: &'a [u8],
 }
