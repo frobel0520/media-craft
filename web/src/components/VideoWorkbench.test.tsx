@@ -697,6 +697,25 @@ describe('VideoWorkbench', () => {
     const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(重新)?輸出 MP4/ });
 
+    it('fades the picture and the sound, and only shows it while playing', async () => {
+      await openClip();
+      const cover = () => document.querySelector<HTMLElement>('.video-mark[style*="box-shadow"]');
+      expect(fold('淡入淡出').querySelector('summary')!.textContent).toBe('淡入淡出無');
+      expect(cover()).toBeNull();
+      choose('開頭淡入', '1');
+      choose('結尾淡出', '2');
+      expect(fold('淡入淡出').querySelector('summary')!.textContent).toBe('淡入淡出淡入 1 秒，淡出 2 秒');
+      expect(screen.getByText('按「播放」可以看到效果，聲音會一起淡入淡出。')).toBeTruthy();
+      expect(cover()!.style.opacity).toBe('0');
+      transcodeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      const fade = { inSec: 1, outSec: 2, color: '#000000' };
+      expect(transcodeVideo.mock.lastCall![0]).toMatchObject({ fade, soundFade: fade });
+      choose('播放順序', 'backward');
+      expect(cover()).toBeNull();
+      expect(screen.getByText(/^完成後才看得到效果/)).toBeTruthy();
+    });
+
     it('passes the order on and marks older results as outdated when it changes', async () => {
       await openClip();
       expect(summary()).toBe('倒轉與重複照原本的順序播一次');

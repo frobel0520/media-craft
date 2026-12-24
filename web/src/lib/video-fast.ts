@@ -26,7 +26,8 @@ import { wholeFrame, type Box, type Size } from './crop-box';
 import { Timeline, type Span } from './cuts';
 import { computeOutputDimensions, getVideoFormatSpec, MAX_SOUND_SPEED, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
-import { chain, cutFrames, cutSound } from './video-cut';
+import { chain, cutFrames, cutSound, fadeSound } from './video-cut';
+import { fadePainter, type FadePainter } from './video-fade';
 import type { VideoInfo } from './video-problem';
 import { MAX_FPS, retimedFps, retimeFrames, stretchAudio } from './video-speed';
 import { overlayPainter, splitFrame, type OverlayPainter } from './video-overlay';
@@ -124,20 +125,20 @@ async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: numb
 const toEven = (length: number) => Math.max(2, Math.round(length / 2) * 2);
 
 /**
- * 重畫每一格：裁切畫面、遮住要打碼的地方，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。
+ * 重畫每一格：裁切畫面、遮住要打碼的地方，並蓋上文字、商標與字幕，最後淡入淡出。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。
  *
  * 裁切是把整格畫上去、讓不要的部分落在畫布外面。WebKit 只畫影格的一部分時會忽略範圍，
  * 把整個畫面壓扁塞進來，所以不能交給轉檔元件裁切。
  */
 function paintFrames(
-  overlays: OverlayPainter | null, { width, height }: Size, whole: Box, startSec: number, timeline: Timeline, speed: number,
+  overlays: OverlayPainter | null, fade: FadePainter | null, { width, height }: Size, whole: Box, startSec: number, timeline: Timeline, speed: number,
   retime?: (sample: VideoSample) => VideoSample[],
 ): (sample: VideoSample) => VideoSample[] {
   const { paint, changes } = overlays ?? { paint: null, changes: [] };
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { alpha: false })!;
   context.imageSmoothingQuality = 'high';
-  const outputChanges = changes.map((at) => timeline.toOutput(at - startSec) / speed);
+  const outputChanges = [...changes.map((at) => timeline.toOutput(at - startSec) / speed), ...(fade?.changes ?? [])];
   return (sample) => (retime ? retime(sample) : [sample]).flatMap((frame) => {
     const { timestamp, duration } = frame;
     const starts = splitFrame(timestamp, duration, outputChanges);
@@ -147,7 +148,9 @@ function paintFrames(
       // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
       frame.draw(context, whole.x, whole.y, whole.width, whole.height);
       paint?.(context, timeline.toSource(start * speed) + startSec, shown);
-      return new VideoSample(canvas, { timestamp: start, duration: (starts[index + 1] ?? timestamp + duration) - start });
+      const end = starts[index + 1] ?? timestamp + duration;
+      fade?.paint(context, start, end);
+      return new VideoSample(canvas, { timestamp: start, duration: end - start });
     });
     if (frame !== sample) frame.close();
     return painted;
@@ -204,7 +207,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles) {
+    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles && !req.fade && !(req.keepAudio && req.soundFade)) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -221,7 +224,9 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       const overlays = overlayPainter(req, upright, { width, height });
       const frame = turnedSize(upright, req.rotation);
       const whole = wholeFrame(frame, req.crop, { width, height });
-      const paints = overlays !== null || req.crop !== null;
+      const outputSec = timeline.length / req.speed;
+      const fade = fadePainter(req.fade, outputSec);
+      const paints = overlays !== null || fade !== null || req.crop !== null;
       const video = {
         codec: CODECS[req.formatId],
         quality: new Quality({ bitrate: req.videoBitsPerSecond }),
@@ -234,7 +239,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       if (req.speed > MAX_SOUND_SPEED) {
         const fps = timelapseFps(req.speed, averagePacketRate, req.fps);
         expectedFps = fps;
-        const process = paints ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed) : undefined;
+        const process = paints ? paintFrames(overlays, fade, { width, height }, whole, startSec, timeline, req.speed) : undefined;
         await encodeTimelapse({
           track, output: shared.output, video: { ...video, transform: { ...(size ?? frame), fit: 'fill', ...turn, process } },
           timeline, startSec, speed: req.speed, fps, onProgress: req.onProgress, isCancelled: () => cancelled,
@@ -242,7 +247,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       } else {
         const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
         const retime = chain(req.kept && cutFrames(timeline), change?.retime);
-        const process = paints ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed, retime) : retime;
+        const process = paints ? paintFrames(overlays, fade, { width, height }, whole, startSec, timeline, req.speed, retime) : retime;
         const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
         const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
         // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
@@ -259,7 +264,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
             ...(process && { process }),
             ...(reducesFps && { frameRate: req.fps }),
           },
-          audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(req.kept && cutSound(timeline), change?.stretch)) : { discard: true },
+          audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(chain(req.kept && cutSound(timeline), change?.stretch), req.soundFade && fadeSound(req.soundFade, outputSec))) : { discard: true },
         });
       }
     }

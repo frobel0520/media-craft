@@ -10,6 +10,7 @@ import { addMusic, Limiter, scaleSound } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
 import { getVideoFormatSpec } from './video-compress';
 import { chain, cutSound } from './video-cut';
+import { fadePlanes } from './video-fade';
 import { createFormat, openVideo } from './video-fast';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 import { stretchAudio } from './video-speed';
@@ -45,7 +46,7 @@ const planMix = ({ buffer, startSec, loop, volume, fadeOut }: VideoMusic, origin
 });
 
 /** 處理聲音用得到的部分；`file` 只用來讀原本的聲音。 */
-type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'onProgress' | 'registerAbort'>;
+type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'soundFade' | 'onProgress' | 'registerAbort'>;
 
 /**
  * 調整音量或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
@@ -144,7 +145,9 @@ export async function transcodeWithSound<T extends SoundRequest>(
     const mixBlock = async (block: Stereo) => {
       const from = mixed;
       mixed += block[0].length;
-      await encode(limiter.push(mix ? addMusic(block, from, mix) : scaleSound(block, originalVolume)));
+      const loud = mix ? addMusic(block, from, mix) : scaleSound(block, originalVolume);
+      if (req.soundFade) fadePlanes(loud, req.soundFade, from / MUSIC_RATE, MUSIC_RATE, seconds);
+      await encode(limiter.push(loud));
     };
     const addSound = async (pieces: Iterable<Stereo>) => {
       for (const piece of pieces) for (const block of blocks.push(piece)) await mixBlock(block);

@@ -44,6 +44,7 @@ import { ARRANGE_MAX_BYTES, ARRANGE_MAX_SEC, isArranged, lengthScale, type Arran
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { paddedArea, type VideoBackdrop } from '../lib/video-backdrop';
 import { exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
+import { FADE_SECONDS, type VideoFade } from '../lib/video-fade';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { VideoRedaction } from '../lib/video-redact';
@@ -69,6 +70,7 @@ import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields'
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 import { VideoBackdropPreview } from './VideoBackdropPreview';
+import { VideoFadePreview } from './VideoFadePreview';
 import { VideoColorPreview } from './VideoColorPreview';
 import { VideoPreview } from './VideoPreview';
 import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFields';
@@ -186,6 +188,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const audioFormats = useAudioFormats();
   const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav')))!;
   const [arrangement, setArrangement] = useState<Arrangement>({ order: 'forward', times: 1 });
+  const [fadeChoice, setFade] = useState<VideoFade>({ inSec: 0, outSec: 0, color: '#000000' });
 
   const [gifMaxWidth, setGifMaxWidth] = useState<number>(480);
   const [gifFps, setGifFps] = useState<number>(8);
@@ -334,7 +337,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     trimEndSec: spans.at(-1)?.endSec ?? trimRange.endSec,
     ...(spans.length > 1 && { kept: spans }),
   };
-  const clipSec = new Timeline(spans).length;
+  const timeline = useMemo(() => new Timeline(spans), [spans]);
+  const clipSec = timeline.length;
   useSkipCuts(videoRef, cuts);
 
   /** 轉好方向之後的畫面。 */
@@ -359,6 +363,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   /** 輸出是影片的模式；聲音與播放順序的設定只用在這裡。 */
   const encodesVideo = mode === 'transcode' || mode === 'edit';
+  const fade = encodesVideo && (fadeChoice.inSec > 0 || fadeChoice.outSec > 0) ? fadeChoice : null;
   useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, spans);
   const wantsAudio = videoSound.wanted;
 
@@ -435,7 +440,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -511,6 +516,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       redactions,
       mark,
       subtitles,
+      fade,
+      soundFade: fade,
       durationSec: meta?.duration ?? 0,
     };
     const transcode = async (next: TranscodeRequest) => {
@@ -524,7 +531,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       // 先排好順序再處理聲音：原本的聲音跟著畫面倒轉，配樂照常往前播。
       const { arrangeVideo } = await import('../lib/video-arrange');
       const picture = await arrangeVideo({
-        ...next, keepAudio: sound.originalVolume > 0, onProgress: (percent) => next.onProgress(Math.round(percent * 0.9)),
+        ...next, keepAudio: sound.originalVolume > 0, soundFade: null, onProgress: (percent) => next.onProgress(Math.round(percent * 0.9)),
       }, arrangement, convert);
       if (!picture) return null;
       return transcodeWithSound({
@@ -620,7 +627,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     arrangement.times > 1 && timesLabel(arrangement.times),
     arranged && `共約 ${(outputSec * scale).toFixed(1)} 秒`,
   ].filter(Boolean).join('，') || '照原本的順序播一次';
+  const fadeSummary = [
+    fadeChoice.inSec > 0 && `淡入 ${fadeChoice.inSec} 秒`, fadeChoice.outSec > 0 && `淡出 ${fadeChoice.outSec} 秒`,
+  ].filter(Boolean).join('，') || '無';
   const cropSummary = padded ? `${cropChoice!.id}，四周補${filling === 'color' ? '單一顏色' : '模糊的畫面'}` : crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
+
+  /** 倒著播時開頭與結尾對調，預覽是照原本的順序，所以不顯示。 */
+  const showsFade = fade !== null && arrangement.order === 'forward';
 
   const markBlocked = showsPicture && !videoMark.ready;
   const markMissing = showsPicture ? videoMark.missing : '';
@@ -1007,10 +1020,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             backdrop={showsPicture && meta && padded && backdrop && (
               <VideoBackdropPreview backdrop={backdrop} area={padded} color={color} redactions={redactions} source={meta} transform={transform} player={videoRef} />
             )}
-            room={showsPicture && (cropBox !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
+            room={showsPicture && (cropBox !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || showsFade || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropBox || color || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
+            {showsPicture && meta && (cropBox || color || showsFade || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
               <>
                 {color && <VideoColorPreview color={color} source={meta} transform={transform} player={videoRef} />}
                 {cropBox && <CropShade frame={frame} crop={cropBox} />}
@@ -1018,6 +1031,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {showsFade && <VideoFadePreview fade={fade} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} timeline={timeline} speed={speed} player={videoRef} />}
               </>
             ) : null}
           </VideoPreview>
@@ -1186,6 +1200,34 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               </div>
               {arranged && <p className="field__hint">
                 上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「聲音與配樂」取消「保留聲音」。'}
+              </p>}
+            </Fold>
+          )}
+
+          {meta && encodesVideo && !noPicture && (
+            <Fold title="淡入淡出" value={fadeSummary} open={isOpen('fade', false)}>
+              <div className="controls-grid">
+                {([['inSec', '開頭淡入', '不淡入'], ['outSec', '結尾淡出', '不淡出']] as const).map(([side, label, none]) => (
+                  <label key={side} className="field">
+                    <span className="field__label">{label}</span>
+                    <select className="field__input" value={fadeChoice[side]}
+                      onChange={(event) => setFade({ ...fadeChoice, [side]: Number(event.currentTarget.value) })}>
+                      {FADE_SECONDS.map((seconds) => <option key={seconds} value={seconds}>{seconds ? `${seconds} 秒` : none}</option>)}
+                    </select>
+                  </label>
+                ))}
+                {fade && (
+                  <label className="field">
+                    <span className="field__label">顏色</span>
+                    <select className="field__input" value={fadeChoice.color} onChange={(event) => setFade({ ...fadeChoice, color: event.currentTarget.value })}>
+                      <option value="#000000">黑色</option>
+                      <option value="#ffffff">白色</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+              {fade && <p className="field__hint">
+                {showsFade ? '按「播放」可以看到效果' : '完成後才看得到效果'}{wantsAudio ? '，聲音會一起淡入淡出。' : '。'}{arrangement.times > 1 && '重複播放時，每一次都會淡入淡出。'}{fade.inSec + fade.outSec > outputSec * scale / arrangement.times && '影片比淡入加淡出還短，時間會自動縮短。'}
               </p>}
             </Fold>
           )}
