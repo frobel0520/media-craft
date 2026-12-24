@@ -13,6 +13,8 @@ pub struct GifInfo {
     pub frames: u32,
     /// Hundredths of a second.
     pub duration: u32,
+    /// Some frame lets the page behind show through.
+    pub transparent: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,10 +31,11 @@ pub struct GifCompressOptions {
 
 pub fn inspect_gif(input: &[u8]) -> Option<GifInfo> {
     let mut player = GifPlayer::new(input)?;
-    let mut info = GifInfo { width: player.width, height: player.height, frames: 0, duration: 0 };
+    let mut info = GifInfo { width: player.width, height: player.height, frames: 0, duration: 0, transparent: false };
     while let Some(delay) = player.next_frame() {
         info.frames += 1;
         info.duration = info.duration.saturating_add(delay);
+        info.transparent |= player.canvas.iter().any(|pixel| pixel[3] == 0);
     }
     (info.frames > 0).then_some(info)
 }

@@ -2,6 +2,7 @@
 
 import { errorMessage } from '../lib/error-message';
 import { buildGif, type GifBuildOptions, type GifFrameSource } from '../lib/gif-build';
+import type { GifEdit } from '../lib/gif-edit';
 import { compressToTarget, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
@@ -10,12 +11,18 @@ export type GifWorkerRequest = { wasmUrl: string } & (
   | { type: 'compress'; buffer: ArrayBuffer; settings: GifSettings }
   | { type: 'target'; buffer: ArrayBuffer; targetBytes: number; frameStep: number }
   | { type: 'build'; frames: GifFrameSource[]; options: GifBuildOptions }
+  | { type: 'edit'; buffer: ArrayBuffer; edit: GifEdit }
+  /** 每收到一次 `next` 就送出一格，不會一次佔用太多記憶體。 */
+  | { type: 'frames'; buffer: ArrayBuffer; edit: GifEdit }
 );
 
 export type GifWorkerResponse =
   | { type: 'inspected'; info: GifInfo }
   /** 壓縮時是第幾次嘗試，合成時是完成了幾張。 */
   | { type: 'progress'; count: number }
+  | { type: 'frame'; image: ImageData; delay: number; count: number }
+  | { type: 'end' }
+  | { type: 'edited'; buffer: ArrayBuffer; info: GifInfo }
   | { type: 'built'; buffer: ArrayBuffer; info: GifInfo }
   | { type: 'compressed'; buffer: ArrayBuffer; info: GifInfo; settings: GifSettings; reached: boolean }
   | { type: 'error'; message: string };
@@ -35,7 +42,31 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
       return;
     }
     const source = new Uint8Array(request.buffer);
+    if (request.type === 'edit') {
+      const bytes = engine.editGif(source, request.edit);
+      const buffer = bytes.buffer as ArrayBuffer;
+      post({ type: 'edited', buffer, info: engine.inspectGif(bytes) }, [buffer]);
+      return;
+    }
     const sourceInfo = engine.inspectGif(source);
+    if (request.type === 'frames') {
+      const width = request.edit.area?.width ?? sourceInfo.width;
+      const frames = engine.gifFrames(source, request.edit);
+      const next = () => {
+        try {
+          const frame = frames.next();
+          if (frame.done) return post({ type: 'end' });
+          const { pixels, delay, count } = frame.value;
+          const image = new ImageData(new Uint8ClampedArray(pixels.buffer as ArrayBuffer), width);
+          post({ type: 'frame', image, delay, count }, [image.data.buffer]);
+        } catch (failure) {
+          post({ type: 'error', message: errorMessage(failure, '無法處理這個 GIF，請重試') });
+        }
+      };
+      ctx.onmessage = next;
+      next();
+      return;
+    }
     if (request.type === 'inspect') {
       post({ type: 'inspected', info: sourceInfo });
       return;

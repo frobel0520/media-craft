@@ -12,7 +12,12 @@ export interface GifInfo {
   height: number;
   frames: number;
   durationMs: number;
+  /** 有透明的地方；合成的 GIF 沒有這一項。 */
+  transparent?: boolean;
 }
+
+export const describeGif = ({ width, height, frames, durationMs }: GifInfo) =>
+  `${width} × ${height} · ${frames} 張影格 · ${(durationMs / 1000).toFixed(1)} 秒`;
 
 export interface GifTargetResult<T> {
   output: T;

@@ -36,13 +36,13 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
-import { chooseCrop, cropRatio, exactCrop, mirrorCrop, turnCrop, turnedSize, VIDEO_CROP_PRESETS, type VideoCrop } from '../lib/video-crop';
+import { chooseCrop, exactCrop, mirrorCrop, turnCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
-import { AdjustableBox, boxStyle, CORNERS, EDGES } from './AdjustableBox';
+import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
@@ -904,12 +904,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             onError={() => void explainNoPicture(file)}>
             {showsPicture && meta && (cropChoice || videoMark.on || videoSubtitles.current) ? (
               <>
-                {cropChoice && <div className="crop-shade" aria-hidden="true"><div style={boxStyle(cropChoice.box, frame)} /></div>}
+                {cropChoice && <CropShade frame={frame} crop={cropChoice} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
-                {cropChoice && <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={cropChoice.box} image={frame}
-                  ratio={cropRatio(cropChoice.id)} handles={cropRatio(cropChoice.id) ? CORNERS : [...EDGES, ...CORNERS]}
-                  onChange={(box) => setCrop({ ...cropChoice, box })} />}
+                {cropChoice && <CropBox frame={frame} crop={cropChoice} onChange={setCrop} />}
               </>
             ) : null}
           </VideoPreview>
@@ -991,18 +989,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
           {meta && meta.width > 0 && showsPicture && (
             <Fold title="裁切畫面" value={cropSummary} open={isOpen('crop', mode === 'edit')}>
-              <div className="transform-toolbar" role="radiogroup" aria-label="裁切比例" onKeyDown={moveRadio}>
-                {[{ id: null, label: '不裁切' }, ...VIDEO_CROP_PRESETS].map(({ id, label }) => {
-                  const chosen = (cropChoice?.id ?? null) === id;
-                  return (
-                    <button key={label} type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1}
-                      className={`btn btn--secondary btn--compact ${chosen ? 'btn--active' : ''}`}
-                      onClick={() => setCrop(id && chooseCrop(id, frame, cropChoice))}>
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+              <CropChoices frame={frame} crop={cropChoice} onChange={setCrop} />
               {cropChoice && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
             </Fold>
           )}
