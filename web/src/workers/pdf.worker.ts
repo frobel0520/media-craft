@@ -1,19 +1,24 @@
 import { errorMessage } from '../lib/error-message';
 import { compressPdf } from '../lib/pdf-compress';
-import { arrangePdf, composePdf } from '../lib/pdf-files';
+import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
-import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { stampPdf } from '../lib/pdf-stamp';
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfEditRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfEditRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
       const compressed = await compressPdf(data.file, data.level, progress);
       self.postMessage({ ok: true, ...compressed } satisfies PdfCompressResponse, { transfer: [compressed.buffer] });
+      return;
+    }
+    if (data.type === 'split') {
+      const buffers = await splitPdf(data.file, data.parts, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfSplitResponse));
+      self.postMessage({ ok: true, buffers } satisfies PdfSplitResponse, { transfer: buffers });
       return;
     }
     const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);

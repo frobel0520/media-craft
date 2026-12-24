@@ -22,7 +22,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(^|[^s]|ms)word|docx?(?!u)|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識文字|轉(成)?(純)?文字|轉txt|擷取文字|取出文字|複製.*文字/, note: '不能把圖片、文件或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },
-  { match: both('pdf', '(每頁|拆成多|分成多|分批|一頁一)'), note: '還不能一次拆成多份，可以一次留下需要的頁。', instead: ['擷取 PDF 頁面'] },
   { match: /多頁合一|(一頁|一張).*(兩|二|四|多)(面|頁)|n合1|小冊子|(二|兩|四)合一/, note: '不能把好幾頁排在同一張紙上。列印時，多數印表機的設定裡有「每張頁數」。', instead: [] },
   { match: both('pdf', '(裁切|裁邊|裁剪|白邊|crop)'), note: '不能裁切 PDF 的頁面。', instead: ['擷取 PDF 頁面', 'PDF 轉圖片'] },
   { match: both('pdf', '(螢光筆|註解|註記|畫線|標註|標記|畫重點|手寫筆記)'), note: '不能在 PDF 上畫螢光筆或加註解。', instead: ['在 PDF 上填寫文字'] },

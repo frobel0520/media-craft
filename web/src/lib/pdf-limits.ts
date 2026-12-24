@@ -1,4 +1,5 @@
 import type { PdfMark } from './pdf-marks';
+import type { PdfPart } from './pdf-range';
 import type { PdfRedactedPage } from './pdf-redact';
 import type { PdfStamp } from './pdf-stamp';
 
@@ -9,6 +10,9 @@ export const PDF_MAX_OUTPUT_PAGES = 400;
 export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_STAMP_MAX_BYTES = 100 * 1024 * 1024;
+export const PDF_SPLIT_MAX_BYTES = 100 * 1024 * 1024;
+export const PDF_SPLIT_MAX_PARTS = 400;
+export const PDF_SPLIT_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 /** 一次輸出的圖片總量，避免打包 ZIP 時記憶體不足。 */
 export const PDF_TO_IMAGE_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 export const PDF_IMAGE_MAX_PIXELS = 16_000_000;
@@ -30,6 +34,11 @@ export type PdfCompressLevel = 'clear' | 'balanced' | 'small';
 export type PdfCompressRequest = { type: 'compress'; file: File; level: PdfCompressLevel };
 export type PdfCompressResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number; signed: boolean }
+  | { ok: false; error: string }
+  | { ok: null; done: number; total: number };
+export type PdfSplitRequest = { type: 'split'; file: File; parts: PdfPart[] };
+export type PdfSplitResponse =
+  | { ok: true; buffers: ArrayBuffer[] }
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
 /** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。 */

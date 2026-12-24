@@ -1,8 +1,9 @@
 import {
-  decodePDFRawStream, PDFArray, PDFDict, PDFFlateStream, PDFName, PDFRawStream, PDFRef, PDFStream,
+  PDFArray, PDFDict, PDFName, PDFRef, PDFStream,
   type PDFContext, type PDFDocument, type PDFObject, type PDFPage,
 } from 'pdf-lib';
 import { PdfProblem } from './pdf-files';
+import { borrowsResources, keepKeys, NAMED_RESOURCES, namesIn, RESOURCES } from './pdf-resources';
 import { editPdf, shownSize, stampPage } from './pdf-stamp';
 
 /** 塗黑後的一頁：`image` 是整頁的 JPEG，黑塊已經畫在上面。 */
@@ -11,7 +12,6 @@ export type PdfRedactedPage = { page: number; image: ArrayBuffer };
 const name = (value: string) => PDFName.of(value);
 const names = (...values: string[]) => new Set(values.map(name));
 
-const RESOURCES = name('Resources');
 /**
  * 只留下顯示文件需要的項目，其他一律拿掉。書籤、附件、結構文字與編輯軟體的私有資料都可能藏著被塗黑的內容，
  * 列出要留的比列出要刪的安全。
@@ -23,45 +23,12 @@ const PAGE_KEYS = names(
 const PAGE_TREE_KEYS = names('Type', 'Parent', 'Kids', 'Count');
 const FORM_KEYS = names('Fields', 'DA', 'Q', 'NeedAppearances');
 const INHERITED_KEYS = ['Resources', 'MediaBox', 'CropBox', 'Rotate'].map(name);
-/** 頁面用名稱取用的資源。很多軟體讓所有頁面共用同一份清單，沒用到的名稱可能就是被塗黑那一頁的圖片。 */
-const NAMED_RESOURCES = names('XObject', 'Font', 'ExtGState', 'Pattern', 'Shading', 'Properties');
 
-function keepKeys(dict: PDFDict, allowed: ReadonlySet<PDFName>) {
-  for (const key of dict.keys()) if (!allowed.has(key)) dict.delete(key);
-}
-
-/** 內容裡出現過的名稱，例如 `/Im1 Do` 的 Im1。 */
-function namesIn(holder: PDFObject, context: PDFContext): Set<PDFName> {
-  const listOf = (value: PDFObject | undefined): PDFObject[] => {
-    const found = value && context.lookup(value);
-    if (found instanceof PDFArray) return found.asArray();
-    return found ? [found] : [];
-  };
-  let streams: PDFObject[] = [holder];
-  if (holder instanceof PDFDict) {
-    const glyphs = holder.lookup(name('CharProcs'));
-    streams = glyphs instanceof PDFDict ? glyphs.values() : listOf(holder.get(name('Contents')));
-  }
-  const found = new Set<PDFName>();
-  for (const entry of streams) {
-    const stream = context.lookup(entry);
-    if (!(stream instanceof PDFStream)) continue;
-    let bytes: Uint8Array;
-    try {
-      bytes = stream instanceof PDFFlateStream ? stream.getUnencodedContents() : decodePDFRawStream(stream as PDFRawStream).decode();
-    } catch {
-      throw new PdfProblem('有頁面的內容無法檢查，不能確定被塗黑的部分已經移除，所以沒有輸出');
-    }
-    for (const [, token] of new TextDecoder('latin1').decode(bytes).matchAll(/\/([^\s/<>[\](){}%]+)/g)) found.add(name(token));
-  }
+/** 內容讀不出來，就不能確定被塗黑的部分已經移除。 */
+function namesUsed(holder: PDFObject, context: PDFContext): Set<PDFName> {
+  const found = namesIn(holder, context);
+  if (!found) throw new PdfProblem('有頁面的內容無法檢查，不能確定被塗黑的部分已經移除，所以沒有輸出');
   return found;
-}
-
-/** 沒有自己的資源清單，用的是頁面的清單。 */
-function borrowsResources(target: PDFObject | undefined): target is PDFDict | PDFStream {
-  const dict = target instanceof PDFStream ? target.dict : target;
-  return dict instanceof PDFDict && !dict.has(RESOURCES)
-    && (dict.lookup(name('Subtype')) === name('Form') || dict.has(name('CharProcs')) || (target instanceof PDFStream && dict.has(name('PatternType'))));
 }
 
 /** 從文件根部走一遍，找出真正用到的物件，並從資源清單拿掉沒有頁面用到的名稱。 */
@@ -103,7 +70,7 @@ function findUsed(context: PDFContext, root: PDFObject): Set<PDFRef> {
         pending.push(value);
         needed.get(group)!.add(key);
         const target = context.lookup(value);
-        if (borrowsResources(target)) for (const each of namesIn(target, context)) wanted.add(each);
+        if (borrowsResources(target)) for (const each of namesUsed(target, context)) wanted.add(each);
       }
     }
   };
@@ -121,7 +88,7 @@ function findUsed(context: PDFContext, root: PDFObject): Set<PDFRef> {
     const dict = value instanceof PDFStream ? value.dict : value;
     if (!(dict instanceof PDFDict) || isStructure(dict)) continue;
     for (const [key, entry] of dict.entries()) if (key !== RESOURCES) pending.push(entry);
-    if (dict.has(RESOURCES)) visitResources(dict.get(RESOURCES), namesIn(value!, context));
+    if (dict.has(RESOURCES)) visitResources(dict.get(RESOURCES), namesUsed(value!, context));
   }
   for (const [group, wanted] of needed) keepKeys(group, wanted);
   return used;

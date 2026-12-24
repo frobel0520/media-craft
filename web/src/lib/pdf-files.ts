@@ -1,15 +1,17 @@
 import { degrees, PDFDocument, PDFName, type PDFPage } from 'pdf-lib';
-import { PDF_MAX_OUTPUT_PAGES, type PdfInput, type PdfPageEdit } from './pdf-limits';
-import { parsePdfPages } from './pdf-range';
+import { formatBytes } from './format';
+import { PDF_MAX_OUTPUT_PAGES, PDF_SPLIT_MAX_OUTPUT_BYTES, type PdfInput, type PdfPageEdit } from './pdf-limits';
+import { parsePdfPages, type PdfPart } from './pdf-range';
+import { trimResources } from './pdf-resources';
 
 const openSource = async (file: File) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
 
 function copyPages(output: PDFDocument, source: PDFDocument, indices: number[]): Promise<PDFPage[]> {
   const pages = source.getPages();
   for (const index of indices) {
-    // Drop these references before copying so their objects aren't imported.
-    pages[index].node.delete(PDFName.of('Annots'));
-    pages[index].node.delete(PDFName.of('AA'));
+    // 這幾項會連到別的頁面，不先拿掉就會整份一起複製。
+    for (const key of ['Annots', 'AA', 'B']) pages[index].node.delete(PDFName.of(key));
+    if (indices.length < pages.length) trimResources(pages[index].node);
   }
   return output.copyPages(source, indices);
 }
@@ -45,6 +47,30 @@ export async function composePdf(inputs: PdfInput[]) {
     }
   }
   return finish(output);
+}
+
+/** 把一份 PDF 拆成好幾份。原檔只開一次。 */
+export async function splitPdf(file: File, parts: PdfPart[], onProgress: (done: number, total: number) => void): Promise<ArrayBuffer[]> {
+  try {
+    const source = await openSource(file);
+    const buffers: ArrayBuffer[] = [];
+    let bytes = 0;
+    for (const { first, last } of parts) {
+      const output = await PDFDocument.create();
+      const indices = Array.from({ length: last - first + 1 }, (_, index) => first + index);
+      for (const page of await copyPages(output, source, indices)) output.addPage(page);
+      const { buffer } = await finish(output);
+      bytes += buffer.byteLength;
+      if (bytes > PDF_SPLIT_MAX_OUTPUT_BYTES) {
+        throw new PdfProblem(`拆開後合計超過 ${formatBytes(PDF_SPLIT_MAX_OUTPUT_BYTES)}，請先壓縮，或分幾次拆`);
+      }
+      buffers.push(buffer);
+      onProgress(buffers.length, parts.length);
+    }
+    return buffers;
+  } catch (error) {
+    throw describePdfFailure(file, error);
+  }
 }
 
 /** 依指定的順序與角度輸出，頁面可以來自不同檔案。 */
