@@ -15,7 +15,7 @@ export interface GifImagesRequest {
   buffer: ArrayBuffer;
   /** 檔名去掉 .gif 的部分。 */
   baseName: string;
-  edit: Pick<GifEdit, 'area' | 'frames' | 'layers'>;
+  edit: Pick<GifEdit, 'area' | 'turn' | 'frames' | 'layers'>;
   type: GifImageType;
   /** JPEG 不能透明，透明的地方填這個顏色。 */
   background: string;

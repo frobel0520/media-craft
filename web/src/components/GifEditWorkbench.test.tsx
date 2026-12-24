@@ -72,6 +72,24 @@ it('crops, changes the speed and plays backwards in one go', async () => {
   expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
 });
 
+it('turns the picture, and the crop goes along', async () => {
+  await openGif();
+  fireEvent.click(screen.getByRole('radio', { name: '9:16 直式' }));
+  fireEvent.click(button('↻ 右轉 90°'));
+  // 直式的範圍放在轉好方向之後的畫面裡。
+  expect(screen.getByText('裁切畫面：留下 226 × 400')).toBeTruthy();
+  fireEvent.click(button('⇄ 水平翻轉'));
+  expect(button('⇄ 水平翻轉').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByText('旋轉 90° · 水平翻轉')).toBeTruthy();
+  await act(async () => void fireEvent.click(button('產生 GIF')));
+  await vi.waitFor(() => expect(editing()?.request).toMatchObject({
+    edit: { area: { x: 0, width: 400, height: 226 }, turn: { rotation: 90, flipH: false, flipV: true } },
+  }));
+  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 226, height: 400, frames: 12, durationMs: 1200 } }));
+  fireEvent.click(button('重設方向'));
+  expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
+});
+
 it('turns the whole GIF into a video and asks for a colour only when it is see-through', async () => {
   mocks.info.transparent = true;
   await openGif();

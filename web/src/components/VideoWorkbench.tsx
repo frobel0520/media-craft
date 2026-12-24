@@ -19,7 +19,6 @@ import {
   MAX_SOUND_SPEED,
   type CompressionMode,
   type VideoOutputFormatId,
-  type VideoRotation,
   type VideoTransform,
   computeCompressionPlan,
   computeOutputDimensions,
@@ -40,9 +39,10 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { describeTurn, UPRIGHT } from '../lib/turn';
 import { ARRANGE_MAX_BYTES, ARRANGE_MAX_SEC, isArranged, lengthScale, type Arrangement } from '../lib/video-arrange-plan';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
-import { chooseCrop, exactCrop, mirrorCrop, turnCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
+import { exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { VideoRedaction } from '../lib/video-redact';
@@ -62,6 +62,7 @@ import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
 import { SilenceFields } from './SilenceFields';
 import { CurrentEntry, useEntryMode } from './ToolPane';
+import { TurnFields } from './TurnFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
@@ -193,12 +194,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [cuts, setCuts] = useState(NO_CUTS);
   /** 展開「時間裁切」之後才讀取各個時間的畫面。 */
   const [trimOpen, setTrimOpen] = useState(false);
-  const [rotation, setRotation] = useState<VideoRotation>(0);
+  const [turn, setTurn] = useState(UPRIGHT);
   const [colorChoice, setColorChoice] = useState(NO_ADJUSTMENT);
   /** 展開時預覽就留在上方，拖曳滑桿才看得到效果。 */
   const [colorOpen, setColorOpen] = useState(false);
-  const [flipH, setFlipH] = useState<boolean>(false);
-  const [flipV, setFlipV] = useState<boolean>(false);
   const [cropChoice, setCrop] = useState<VideoCrop | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
@@ -265,9 +264,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setTrimStart(0);
     setTrimEnd(0);
     setCuts(NO_CUTS);
-    setRotation(0);
-    setFlipH(false);
-    setFlipV(false);
+    setTurn(UPRIGHT);
     setCrop(null);
     setColorChoice(NO_ADJUSTMENT);
     videoMark.setRange(null);
@@ -334,10 +331,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   useSkipCuts(videoRef, cuts);
 
   /** 轉好方向之後的畫面。 */
-  const frame = turnedSize(meta ?? { width: 0, height: 0 }, rotation);
+  const frame = turnedSize(meta ?? { width: 0, height: 0 }, turn.rotation);
   const crop = problem ? null : exactCrop(cropChoice, frame);
   const kept = crop ?? frame;
-  const transform: VideoTransform = { rotation, flipH, flipV, crop };
+  const transform: VideoTransform = { ...turn, crop };
   const color = problem || !hasAdjustment(colorChoice) ? null : colorChoice;
   const redactions = problem ? NO_REDACTIONS : videoRedact.items;
   const mark = problem ? null : videoMark.mark;
@@ -371,7 +368,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const sizePlanFor = () => planForSize({
     targetBytes,
     seconds: outputSec * scale,
-    ...computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, maxWidth, rotation, crop),
+    ...computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, maxWidth, turn.rotation, crop),
     fps,
     hasAudio,
     formatId,
@@ -421,19 +418,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     if (!video) return;
     video.pause();
     video.currentTime = next.start !== trimRange.startSec ? next.start : next.end;
-  };
-
-  const hasTransform = rotation !== 0 || flipH || flipV;
-  const turnRight = (times: 1 | 3) => {
-    if (cropChoice) setCrop(turnCrop(cropChoice, frame, times));
-    setRotation(((rotation + 90 * times) % 360) as VideoRotation);
-  };
-  /** 先翻轉再旋轉，所以轉成直的之後，水平翻轉在畫面上是上下對調。 */
-  const flip = (axis: 'x' | 'y') => {
-    const upright = rotation % 180 === 0;
-    if (cropChoice) setCrop(mirrorCrop(cropChoice, frame, upright ? axis : axis === 'x' ? 'y' : 'x'));
-    if (axis === 'x') setFlipH(!flipH);
-    else setFlipV(!flipV);
   };
 
   const settings = JSON.stringify([
@@ -620,7 +604,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     arranged && `共約 ${(outputSec * scale).toFixed(1)} 秒`,
   ].filter(Boolean).join('，') || '照原本的順序播一次';
   const cropSummary = crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
-  const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
 
   const markBlocked = showsPicture && !videoMark.ready;
   const markMissing = showsPicture ? videoMark.missing : '';
@@ -1002,7 +985,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       {file && videoUrl && (
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
-            rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-audio'}
+            {...turn} hidden={problem !== null && mode !== 'extract-audio'}
             room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
@@ -1114,53 +1097,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           )}
 
           {meta && mode !== 'extract-audio' && !noPicture && (
-            <Fold title="旋轉與翻轉" value={transformSummary} open={isOpen('turn', mode === 'edit')}>
-              <div className="transform-toolbar">
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--compact"
-                  onClick={() => turnRight(3)}
-                >
-                  ↺ 左轉 90°
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--compact"
-                  onClick={() => turnRight(1)}
-                >
-                  ↻ 右轉 90°
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--secondary btn--compact ${flipH ? 'btn--active' : ''}`}
-                  aria-pressed={flipH}
-                  onClick={() => flip('x')}
-                >
-                  ⇄ 水平翻轉
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--secondary btn--compact ${flipV ? 'btn--active' : ''}`}
-                  aria-pressed={flipV}
-                  onClick={() => flip('y')}
-                >
-                  ⇅ 垂直翻轉
-                </button>
-                {hasTransform && (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--compact"
-                    onClick={() => {
-                      setRotation(0);
-                      setFlipH(false);
-                      setFlipV(false);
-                      if (cropChoice) setCrop(chooseCrop(cropChoice.id, turnedSize(frame, rotation), null));
-                    }}
-                  >
-                    重設方向
-                  </button>
-                )}
-              </div>
+            <Fold title="旋轉與翻轉" value={describeTurn(turn)} open={isOpen('turn', mode === 'edit')}>
+              <TurnFields value={{ turn, crop: cropChoice }} source={meta} onChange={(next) => {
+                setTurn(next.turn);
+                setCrop(next.crop);
+              }} />
             </Fold>
           )}
 

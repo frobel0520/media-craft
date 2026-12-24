@@ -1,6 +1,7 @@
 import type { FrameRange } from './gif-edit';
 import { startGifFrames } from './gif-job';
 import type { Playhead } from './playhead';
+import { UPRIGHT } from './turn';
 
 export interface GifFrame {
   picture: ImageBitmap;
@@ -97,7 +98,7 @@ interface GifPlayerRequest {
 export async function loadGifPlayer({ wasmUrl, buffer, onProgress }: GifPlayerRequest, signal: AbortSignal): Promise<GifPlayer> {
   const frames: GifFrame[] = [];
   let elapsed = 0;
-  const edit = { area: null, frames: null, order: 'forward', speed: 1, layers: [] } as const;
+  const edit = { area: null, turn: UPRIGHT, frames: null, order: 'forward', speed: 1, layers: [] } as const;
   try {
     for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal)) {
       const scale = previewScale(image.width, image.height, count);

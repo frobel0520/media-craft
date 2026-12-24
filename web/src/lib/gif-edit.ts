@@ -1,6 +1,7 @@
 import type { Box } from './crop-box';
 import type { GifLayer } from './gif-layers';
 import type { PlayOrder } from './play-order';
+import type { Turn } from './turn';
 import { VIDEO_OUTPUT_FORMATS } from './video-compress';
 
 /** 第幾格到第幾格，從 0 開始，不含 end。 */
@@ -11,8 +12,9 @@ export interface FrameRange {
 
 /** 對應 Rust 的 GifEditOptions。 */
 export interface GifEdit {
-  /** null 是整個畫面。 */
+  /** 留下的範圍，以原本的方向為準；null 是整個畫面。 */
   area: Box | null;
+  turn: Turn;
   /** null 是全部保留。 */
   frames: FrameRange | null;
   order: PlayOrder;

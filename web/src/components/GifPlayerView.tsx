@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
 import type { GifPlayer } from '../lib/gif-player';
 import { formatTimestamp } from '../lib/video-compress';
 
@@ -15,7 +15,7 @@ function useGifPlayer(player: GifPlayer): { index: number; paused: boolean } {
 }
 
 /** 目前這一格的畫面。`covered`：打碼的預覽會畫出整格，這裡就不顯示。 */
-export function GifCanvas({ player, covered }: { player: GifPlayer; covered: boolean }) {
+export function GifCanvas({ player, covered, style }: { player: GifPlayer; covered: boolean; style: CSSProperties | undefined }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { index } = useGifPlayer(player);
   useEffect(() => {
@@ -27,7 +27,7 @@ export function GifCanvas({ player, covered }: { player: GifPlayer; covered: boo
     context.clearRect(0, 0, width, height);
     context.drawImage(picture, 0, 0);
   }, [player, index]);
-  return <canvas ref={canvas} role="img" aria-label="原始 GIF" style={covered ? { opacity: 0 } : undefined} />;
+  return <canvas ref={canvas} role="img" aria-label="原始 GIF" style={{ ...style, opacity: covered ? 0 : 1 }} />;
 }
 
 /** 播放、暫停與選擇某一格。 */

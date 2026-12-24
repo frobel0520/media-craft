@@ -1,5 +1,6 @@
 import type { Box, Size } from './crop-box';
 import { mosaicCell, type RedactFill } from './redact';
+import type { Turn } from './turn';
 import type { VideoTransform } from './video-compress';
 import { mirrorCrop, turnCrop, turnedSize, type VideoCrop } from './video-crop';
 
@@ -14,7 +15,6 @@ export interface VideoRedaction {
 }
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-type Direction = Omit<VideoTransform, 'crop'>;
 
 /** 輸出時前後各多遮一點。瀏覽器回報的時間和畫面可能差一兩格，寧可多遮，也不能露出來。 */
 const MARGIN_SEC = 0.1;
@@ -35,7 +35,7 @@ export const shownAt = ({ startSec, endSec }: Pick<VideoRedaction, 'startSec' | 
 const asCrop = (box: Box): VideoCrop => ({ id: 'free', box });
 
 /** 原本畫面上的範圍，轉好方向之後在哪裡。先翻轉再旋轉，和畫影片時一樣。 */
-export function toTurned(box: Box, source: Size, { rotation, flipH, flipV }: Direction): Box {
+export function toTurned(box: Box, source: Size, { rotation, flipH, flipV }: Turn): Box {
   let crop = asCrop(box);
   if (flipH) crop = mirrorCrop(crop, source, 'x');
   if (flipV) crop = mirrorCrop(crop, source, 'y');
@@ -43,7 +43,7 @@ export function toTurned(box: Box, source: Size, { rotation, flipH, flipV }: Dir
 }
 
 /** `toTurned` 的反向。 */
-export function fromTurned(box: Box, source: Size, { rotation, flipH, flipV }: Direction): Box {
+export function fromTurned(box: Box, source: Size, { rotation, flipH, flipV }: Turn): Box {
   let crop = turnCrop(asCrop(box), turnedSize(source, rotation), ((360 - rotation) % 360) / 90);
   if (flipV) crop = mirrorCrop(crop, source, 'y');
   if (flipH) crop = mirrorCrop(crop, source, 'x');

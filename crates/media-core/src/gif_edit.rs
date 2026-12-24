@@ -1,4 +1,4 @@
-//! Edits a GIF without lowering its quality: crop, trim, change the speed, play backwards or back and
+//! Edits a GIF without lowering its quality: crop, turn, trim, change the speed, play backwards or back and
 //! forth, and cover parts of it with a picture or a mosaic.
 //!
 //! `GifFrames` hands out the edited frames one by one. The same frames become a new GIF here,
@@ -27,6 +27,14 @@ pub struct GifArea {
     pub height: usize,
 }
 
+/// Which way up the picture goes: mirrored first, then turned to the right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GifTurn {
+    pub mirror_x: bool,
+    pub mirror_y: bool,
+    pub quarter_turns: u8,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GifCover {
     /// One RGBA pixel for every pixel of the area.
@@ -38,7 +46,7 @@ pub enum GifCover {
 /// Something drawn over the frames. Layers are drawn in order, so the last one is on top.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GifLayer {
-    /// Position inside the picture that is left after cropping.
+    /// Position inside the picture that is left after cropping and turning.
     pub area: GifArea,
     /// The source frames that show it, from `first` up to but not including `end`.
     pub first: usize,
@@ -48,8 +56,9 @@ pub struct GifLayer {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GifEditOptions {
-    /// The part to keep; `None` keeps the whole picture.
+    /// The part to keep, as it is in the source; `None` keeps the whole picture.
     pub area: Option<GifArea>,
+    pub turn: GifTurn,
     /// The source frames to keep; `None` keeps all of them.
     pub frames: Option<Range<usize>>,
     pub order: GifOrder,
@@ -68,6 +77,7 @@ pub struct GifFrames<'a> {
     pub loops: Option<u16>,
     source_width: usize,
     area: GifArea,
+    turn: GifTurn,
     /// Which source frame to show and for how long, in hundredths of a second.
     plan: Vec<(usize, u32)>,
     next: usize,
@@ -92,7 +102,8 @@ impl<'a> GifFrames<'a> {
         if !fits(area.left, area.width, start.width) || !fits(area.top, area.height, start.height) || options.speed_percent == 0 {
             return None;
         }
-        if !options.layers.iter().all(|layer| layer.fits(area.width, area.height)) {
+        let (width, height) = options.turn.size(area);
+        if !options.layers.iter().all(|layer| layer.fits(width, height)) {
             return None;
         }
         let mut delays = Vec::new();
@@ -117,11 +128,12 @@ impl<'a> GifFrames<'a> {
             }
         }
         Some(GifFrames {
-            width: area.width,
-            height: area.height,
+            width,
+            height,
             loops,
             source_width: start.width,
             area,
+            turn: options.turn,
             plan: plan(&delays, frames, options.order, options.speed_percent),
             next: 0,
             player: start,
@@ -154,7 +166,7 @@ impl<'a> GifFrames<'a> {
                 self.position += 1;
             }
             self.pixels.clear();
-            crop(&self.player.canvas, self.source_width, self.area, &mut self.pixels);
+            cut_out(&self.player.canvas, self.source_width, self.area, self.turn, &mut self.pixels);
         }
         for layer in self.layers.iter().filter(|layer| (layer.first..layer.end).contains(&index)) {
             layer.draw(&mut self.pixels, self.width);
@@ -171,7 +183,7 @@ impl<'a> GifFrames<'a> {
             for _ in from..=index {
                 player.next_frame()?;
                 let mut pixels = Vec::with_capacity(self.width * self.height);
-                crop(&player.canvas, self.source_width, self.area, &mut pixels);
+                cut_out(&player.canvas, self.source_width, self.area, self.turn, &mut pixels);
                 self.kept.push(pixels);
             }
             self.kept_from = from;
@@ -248,9 +260,38 @@ fn average(frame: &mut [Rgba], width: usize, lines: Range<usize>, cells: Range<u
     }
 }
 
-fn crop(canvas: &[Rgba], width: usize, area: GifArea, out: &mut Vec<Rgba>) {
-    for line in canvas.chunks(width).skip(area.top).take(area.height) {
-        out.extend_from_slice(&line[area.left..area.left + area.width]);
+impl GifTurn {
+    /// Width and height of an area after turning it.
+    fn size(self, area: GifArea) -> (usize, usize) {
+        if self.quarter_turns.is_multiple_of(2) { (area.width, area.height) } else { (area.height, area.width) }
+    }
+
+    /// Where a pixel of the turned picture comes from, as column and row inside the area.
+    fn source(self, area: GifArea, x: usize, y: usize) -> (usize, usize) {
+        let (right, bottom) = (area.width - 1, area.height - 1);
+        let (x, y) = match self.quarter_turns % 4 {
+            0 => (x, y),
+            1 => (y, bottom - x),
+            2 => (right - x, bottom - y),
+            _ => (right - y, x),
+        };
+        (if self.mirror_x { right - x } else { x }, if self.mirror_y { bottom - y } else { y })
+    }
+}
+
+fn cut_out(canvas: &[Rgba], canvas_width: usize, area: GifArea, turn: GifTurn, out: &mut Vec<Rgba>) {
+    if turn == GifTurn::default() {
+        for line in canvas.chunks(canvas_width).skip(area.top).take(area.height) {
+            out.extend_from_slice(&line[area.left..area.left + area.width]);
+        }
+        return;
+    }
+    let (width, height) = turn.size(area);
+    for y in 0..height {
+        out.extend((0..width).map(|x| {
+            let (column, row) = turn.source(area, x, y);
+            canvas[(area.top + row) * canvas_width + area.left + column]
+        }));
     }
 }
 
@@ -391,7 +432,7 @@ mod tests {
     use crate::gif_build::{GifBuildOptions, GifBuilder};
 
     fn as_is() -> GifEditOptions {
-        GifEditOptions { area: None, frames: None, order: GifOrder::Forward, speed_percent: 100, layers: Rc::new([]) }
+        GifEditOptions { area: None, turn: GifTurn::default(), frames: None, order: GifOrder::Forward, speed_percent: 100, layers: Rc::new([]) }
     }
 
     /// Frame `n` is a gradient with 256 levels that shifts by `n`, or one colour when `flat`.
@@ -456,6 +497,48 @@ mod tests {
         ] {
             assert_eq!(edit_gif(&input, GifEditOptions { area: Some(area), ..as_is() }), None);
         }
+    }
+
+    /// Turns a picture one step at a time, the slow and obvious way.
+    fn turned(picture: &[Rgba], width: usize, turn: GifTurn) -> Vec<Rgba> {
+        let mut rows: Vec<Vec<Rgba>> = picture.chunks(width).map(<[Rgba]>::to_vec).collect();
+        if turn.mirror_x {
+            rows.iter_mut().for_each(|row| row.reverse());
+        }
+        if turn.mirror_y {
+            rows.reverse();
+        }
+        for _ in 0..turn.quarter_turns {
+            rows = (0..rows[0].len()).map(|x| rows.iter().rev().map(|row| row[x]).collect()).collect();
+        }
+        rows.concat()
+    }
+
+    #[test]
+    fn turns_and_mirrors_the_part_that_is_kept() {
+        let input = source(5, 4, true);
+        let area = GifArea { left: 2, top: 1, width: 7, height: 4 };
+        let cropped = edited(&input, GifEditOptions { area: Some(area), ..as_is() });
+        for quarter_turns in 0..4 {
+            for (mirror_x, mirror_y) in [(false, false), (true, false), (false, true), (true, true)] {
+                let turn = GifTurn { mirror_x, mirror_y, quarter_turns };
+                for order in [GifOrder::Forward, GifOrder::Backward] {
+                    let options = GifEditOptions { area: Some(area), turn, order, ..as_is() };
+                    let frames = GifFrames::new(&input, options.clone()).unwrap();
+                    assert_eq!((frames.width, frames.height), if quarter_turns % 2 == 0 { (7, 4) } else { (4, 7) });
+                    let mut expected: Vec<_> = cropped.iter().map(|(pixels, delay)| (turned(pixels, 7, turn), *delay)).collect();
+                    if order == GifOrder::Backward {
+                        expected.reverse();
+                    }
+                    assert_eq!(edited(&input, options), expected, "{turn:?} {order:?}");
+                }
+            }
+        }
+        // Layers are placed on the turned picture.
+        let turn = GifTurn { quarter_turns: 1, ..GifTurn::default() };
+        let layer = |width, height| GifLayer { area: GifArea { left: 0, top: 0, width, height }, first: 0, end: 5, cover: GifCover::Mosaic { columns: 1, rows: 1 } };
+        assert!(edit_gif(&input, GifEditOptions { area: Some(area), turn, layers: [layer(4, 7)].into(), ..as_is() }).is_some());
+        assert!(edit_gif(&input, GifEditOptions { area: Some(area), turn, layers: [layer(7, 4)].into(), ..as_is() }).is_none());
     }
 
     #[test]
