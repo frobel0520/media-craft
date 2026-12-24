@@ -5,6 +5,7 @@
 ## 現況
 
 - **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 圖片邊框與圓角：一次替多張圖片加上圓角、邊框、背景或陰影，也能裁成圓形頭像；圖片浮水印共用同一套批次流程，上限提高到 50 張、合計 200 MB。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/image-frame-20261224.md)；Safari 與實體手機待驗。
   - 自動剪掉停頓：依每段錄音自己的音量找出安靜的地方，一次剪掉，可以逐段還原；影片與音訊都能用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/remove-silence-20261224.md)；真人錄音、Safari 與實體手機待驗。
 - **第五輪功能（2026-12-24 起）**：Owner 選定先補測、修好搜尋，再做[後續功能候選](docs/05-roadmap.md#2-後續功能候選)的前三項，接著做第 4 至 6 項，再做第 7 至 10 項。
   - 批次處理影片：多部影片用同一組設定壓縮、轉檔或取出音訊，可以取消後繼續、只重做失敗的，再打包成 ZIP。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-batch-20261224.md)；Safari 與實體手機待驗。

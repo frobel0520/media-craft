@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'scan';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -21,6 +21,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'redact', label: '圖片打碼' },
       { id: 'annotate', label: '圖片加文字與標註' },
       { id: 'watermark', label: '圖片浮水印' },
+      { id: 'frame', label: '圖片邊框與圓角' },
       { id: 'collage', label: '圖片拼貼與長圖' },
       { id: 'split', label: '圖片分割' },
     ],

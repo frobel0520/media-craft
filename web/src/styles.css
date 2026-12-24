@@ -3046,14 +3046,17 @@ input[type='range']::-moz-range-thumb {
   color: inherit;
 }
 
-.watermark-preview {
+.batch-image-preview {
   display: block;
   max-width: 100%;
-  max-height: 60vh;
+  max-height: 50vh;
   margin: 0 auto 16px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  outline: 1px solid var(--border);
   background: repeating-conic-gradient(var(--border) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+}
+
+.field-grid + .field__hint {
+  margin-top: 12px;
 }
 
 /* 長圖在框內捲動，不會把下面的圖片清單推得很遠。 */

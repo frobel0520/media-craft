@@ -34,7 +34,7 @@ export type WatermarkSettings = {
 let logoCount = 0;
 
 /** 浮水印的設定與商標；圖片、PDF 和影片共用。`shadow`：文字要不要加陰影，照片上才需要。 */
-export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onChange: () => void) {
+export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onChange?: () => void) {
   const [settings, setSettings] = useState(defaults);
   const [logo, setLogo] = useState<Logo | null>(null);
   const [logoLoading, setLogoLoading] = useState(false);
@@ -56,7 +56,7 @@ export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onCha
     ready: !!options && !(settings.kind === 'image' && logoLoading),
     change(patch: Partial<WatermarkSettings>) {
       setSettings((previous) => ({ ...previous, ...patch }));
-      onChange();
+      onChange?.();
     },
     async chooseLogo(files: File[]) {
       const { accepted: [file], notice } = sortFiles(files, {
@@ -68,7 +68,7 @@ export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onCha
       try {
         const bitmap = await decodeLogo(file);
         setLogo({ id: ++logoCount, name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
-        onChange();
+        onChange?.();
       } catch (failure) {
         setLogoError(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
       } finally {

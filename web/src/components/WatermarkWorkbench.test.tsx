@@ -17,7 +17,7 @@ class FakeCanvas {
       drawImage: (...call: (typeof drawn)[number]) => drawn.push(call),
     };
   }
-  convertToBlob = async ({ type }: { type: string }) => ({ type, arrayBuffer: async () => new ArrayBuffer(2048) });
+  convertToBlob = async ({ type }: { type: string }) => new Blob([new Uint8Array(2048)], { type });
 }
 
 beforeEach(() => {
@@ -29,7 +29,7 @@ beforeEach(() => {
     return { name: file.name, width, height, close: () => closed.push(file.name) };
   });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  render(<WatermarkWorkbench wasmReady buildZip={async () => new ArrayBuffer(1)} />);
+  render(<WatermarkWorkbench />);
 });
 
 afterEach(() => {
