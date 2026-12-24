@@ -57,6 +57,7 @@ import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
+import { SilenceFields } from './SilenceFields';
 import { CurrentEntry, useEntryMode } from './ToolPane';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
@@ -1080,6 +1081,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   setTrimStart(0);
                   setTrimEnd(Number(meta.duration.toFixed(2)));
                 }} />
+              <SilenceFields source={file} selected={trimRange} cuts={cuts} disabled={busy} onCut={setCuts}
+                measure={(onProgress, signal) => import('../lib/video-levels').then(({ measureVideo }) => measureVideo(file, meta.duration, onProgress, signal))} />
             </Fold>
           )}
 

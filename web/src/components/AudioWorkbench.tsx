@@ -5,11 +5,13 @@ import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, stretchPieces } from '../li
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
+import { measureBuffer } from '../lib/silence';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
+import { SilenceFields } from './SilenceFields';
 import { ToolActive } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
 
@@ -224,7 +226,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     <>
       <section className="hero">
         <h1 className="hero__title">音訊剪輯</h1>
-        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
@@ -254,6 +256,8 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
               setEnd(secondsText(source.duration));
               clearResult();
             }} />
+          <SilenceFields source={source} measure={(onProgress, signal) => measureBuffer(source, onProgress, signal)} selected={selected} cuts={cuts} disabled={busy}
+            onCut={(next) => { setCuts(next); clearResult(); }} />
           <div className="controls-grid audio-options">
             <label className="field">
               <span className="field__label">開始秒數</span>

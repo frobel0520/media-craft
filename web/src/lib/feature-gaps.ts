@@ -48,7 +48,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },
   { match: both(VIDEO, '(轉(成)?|存成|輸出|變成?)mp3'), note: '不能輸出 MP3，可以把聲音存成 M4A，手機和電腦都能播。', instead: ['取出影片的聲音'] },
   { match: /(轉(成)?|存成|輸出|變成?)mp3|tomp3/, note: '不能輸出 MP3，可以改存 M4A，手機和電腦都能播。', instead: ['音訊轉檔'] },
-  { match: /(去|刪|移|剪)(除|掉)?(靜音|空白片段|停頓)/, note: '不能自動剪掉安靜的地方。', instead: ['剪輯音訊'] },
   { match: /(去|消|降|除)(除|掉)?(雜音|噪音|噪|底噪|回音|風聲)|denoise/, note: '不能去除雜音。', instead: [] },
   { match: /去人聲|去除人聲|人聲分離|伴奏|去背景音|變調|升key|降key|升降調|變聲/, note: '不能分離人聲或改變音調。', instead: [] },
   { match: both(AUDIO, '(分割|切割|切段|分段|切成|拆成)'), note: '還不能一次切成好幾段，可以一次剪出一段。', instead: ['剪輯音訊'] },

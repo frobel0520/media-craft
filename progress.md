@@ -4,6 +4,8 @@
 
 ## 現況
 
+- **第六輪功能（2026-12-24 起）**：依[第四次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 自動剪掉停頓：依每段錄音自己的音量找出安靜的地方，一次剪掉，可以逐段還原；影片與音訊都能用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/remove-silence-20261224.md)；真人錄音、Safari 與實體手機待驗。
 - **第五輪功能（2026-12-24 起）**：Owner 選定先補測、修好搜尋，再做[後續功能候選](docs/05-roadmap.md#2-後續功能候選)的前三項，接著做第 4 至 6 項，再做第 7 至 10 項。
   - 批次處理影片：多部影片用同一組設定壓縮、轉檔或取出音訊，可以取消後繼續、只重做失敗的，再打包成 ZIP。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-batch-20261224.md)；Safari 與實體手機待驗。
   - LINE 貼圖製作：自動去背（照片找主體、手繪圖去底色）、白色外框與文字，打包成規定尺寸與檔名的 ZIP。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/line-stickers-20261224.md)；實際上傳到 LINE、Safari 與實體手機待驗。
