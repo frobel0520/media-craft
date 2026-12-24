@@ -216,6 +216,14 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
 
   fireEvent.change(search, { target: { value: '沒有這個' } });
   expect(screen.getByText('找不到符合的功能，換個說法試試')).toBeTruthy();
+
+  // 做不到的事：先說明，按 Enter 不會直接跳去別的功能。
+  fireEvent.change(search, { target: { value: '影片打碼' } });
+  expect(screen.getByText(/還不能替影片打碼/)).toBeTruthy();
+  fireEvent.submit(search.closest('form')!);
+  expect(window.location.hash).toBe('#audio');
+  fireEvent.click(screen.getByRole('button', { name: '裁切影片畫面' }));
+  expect(window.location.hash).toBe('#video/edit');
 });
 
 it('opens the tool named in the address and follows back navigation', () => {

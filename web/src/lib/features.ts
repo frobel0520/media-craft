@@ -1,5 +1,6 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { matchesAccept } from './file-accept';
+import { FEATURE_GAPS } from './feature-gaps';
 import { MODULE_GROUPS, type GroupTitle, type Place } from './modules';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
@@ -34,10 +35,10 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg convert format' },
   { title: '調整圖片尺寸', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', groups: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '調整圖片尺寸：在「輸出尺寸」選最長邊、寬、高或百分比。',
-    keywords: '照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize' },
+    keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize' },
   { title: '裁切與旋轉圖片', desc: '自由裁切，或選常用比例', tool: 'image', mode: 'compress', groups: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '裁切與旋轉：加入圖片後，按圖片旁的「裁切」自己選範圍；也能用下面的設定整批裁切或旋轉。',
-    keywords: '照片 剪裁 裁剪 大頭照 翻轉 轉正 鏡像 頭像 crop rotate flip' },
+    keywords: '頭貼 大頭貼 照片 剪裁 裁剪 大頭照 翻轉 轉正 鏡像 頭像 crop rotate flip' },
   { title: '圖片調色', desc: '亮度、對比、飽和度與黑白', tool: 'image', mode: 'compress', part: 'color', groups: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '圖片調色：加入圖片後，在「調色」選風格或拖曳滑桿，滿意後按「開始處理」。',
     keywords: '照片 濾鏡 調亮 變亮 太暗 過曝 變暗 明亮 鮮豔 色彩 顏色 灰階 黑白照片 修圖 brightness contrast saturation filter grayscale' },
@@ -52,16 +53,16 @@ export const FEATURES: readonly Feature[] = [
   { title: '圖片打碼', desc: '遮住臉、車牌、地址與號碼', tool: 'redact', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 截圖 馬賽克 遮住 遮蓋 遮臉 隱藏 個資 人臉 塗黑 色塊 模糊 霧化 姓名 電話 mosaic blur censor redact pixelate' },
   { title: '圖片加文字', desc: '標題、對白，也能做迷因圖', tool: 'annotate', groups: ['圖片'], accept: PHOTO,
-    keywords: '照片 截圖 文字 打字 寫字 字幕 標題 迷因 梗圖 貼文 text caption meme' },
+    keywords: '加字 照片 截圖 文字 打字 寫字 字幕 標題 迷因 梗圖 貼文 text caption meme' },
   { title: '截圖標註', desc: '畫箭頭、方框與螢光筆', tool: 'annotate', groups: ['圖片'], accept: PHOTO,
     hint: '截圖標註：加入圖片後，選「箭頭」、「方框」或「螢光筆」，在圖片上拖曳。',
     keywords: '照片 圖片標註 標記 註記 註解 圈起來 畫線 畫圖 塗鴉 手寫 紅框 重點 教學 annotate arrow markup draw highlight screenshot' },
   { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
-    keywords: '圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
+    keywords: '圖片加圖片 疊圖 圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
   { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 長截圖 聊天 對話 拼接 合併 接圖 捲動 直向 stitch screenshot' },
   { title: '拼貼與並排', desc: '左右對照，或排成格子', tool: 'collage', mode: 'grid', groups: ['圖片'], accept: PHOTO,
-    keywords: '圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge' },
+    keywords: '接在一起 放在一起 圖片合併 合併圖片 照片合併 合併照片 圖片拼接 圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge' },
   { title: '圖片切九宮格', desc: '切成格子，或把全景照切成連續貼文', tool: 'split', mode: 'grid', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 分割 切割 切圖 裁切 拆分 宮格 格子 拼圖 輪播 滑動 ig instagram split slice tile grid carousel' },
   { title: '長圖切成多張', desc: '避開文字，切在空白處', tool: 'split', mode: 'long', groups: ['圖片'], accept: PHOTO,
@@ -69,12 +70,12 @@ export const FEATURES: readonly Feature[] = [
 
   { title: '壓縮影片', desc: '壓到指定大小，或依比例縮小', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '壓縮影片：在「壓縮方式」選比例，或用「指定大小」輸入檔案上限。',
-    keywords: '變小 太大 容量 檔案大小 指定大小 上限 MB 附件 寄信 瘦身 解析度 compress video' },
+    keywords: '1080轉720 4k轉1080 1080p 720p 傳不出去 line影片 whatsapp messenger 變小 太大 容量 檔案大小 指定大小 上限 MB 附件 寄信 瘦身 解析度 compress video' },
   { title: '影片轉檔', desc: '轉成 MP4、WebM 或 MKV', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片轉檔：在「輸出格式」選要轉成的格式；不想壓縮的話，「壓縮方式」改選「原畫質」。',
-    keywords: '轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },
+    keywords: 'iphone影片 打不開 轉換 格式 mov轉mp4 avi h264 vp9 av1 convert video' },
   { title: '剪影片與變速', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'edit', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    keywords: '剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
+    keywords: '調速 剪掉頭尾 剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },
   { title: '影片倒轉', desc: '倒著播，或播完再倒回來', tool: 'video', mode: 'edit', part: 'order', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片倒轉：加入影片後，在「倒轉與重複」選播放順序。',
     keywords: '反轉 倒放 倒帶 倒著播 逆向 來回 迴力鏡 boomerang reverse rewind backwards' },
@@ -86,13 +87,13 @@ export const FEATURES: readonly Feature[] = [
     keywords: '橫向 直向 直的 橫的 比例 正方形 黑邊 裁剪 尺寸 短影音 限時動態 手機 reels shorts tiktok story crop vertical portrait 9:16' },
   { title: '影片加文字或商標', desc: '加標題、來源或浮水印', tool: 'video', mode: 'edit', part: 'mark', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片加文字或商標：加入影片後，在「文字或商標」輸入文字或選圖片，位置與大小會直接顯示在預覽上。',
-    keywords: '影片浮水印 標誌 圖案 版權 署名 片頭 打字 字 logo title caption text overlay watermark' },
+    keywords: '影片加圖片 影片放圖片 影片浮水印 標誌 圖案 版權 署名 片頭 打字 字 logo title caption text overlay watermark' },
   { title: '影片上字幕', desc: '用 SRT 字幕檔，或逐句輸入', tool: 'video', mode: 'edit', part: 'subtitles', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片上字幕：加入影片後，在「字幕」選取字幕檔，或邊播放邊逐句輸入。',
     keywords: '影片字幕 上字 加字幕 燒字幕 內嵌字幕 硬字幕 字幕檔 srt vtt 歌詞 台詞 對白 翻譯 逐字稿 subtitle caption burn' },
   { title: '影片換配樂', desc: '加背景音樂，或換掉原本的聲音', tool: 'video', mode: 'edit', part: 'music', groups: ['影片與 GIF', '音訊'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片換配樂：加入影片後，在「配樂」選取音樂並調整音量，播放影片就能試聽。',
-    keywords: '影片加音樂 背景音樂 歌曲 蓋掉 雜音 混音 聲音 bgm music soundtrack replace audio' },
+    keywords: '影片加聲音 配音 影片加音樂 背景音樂 歌曲 蓋掉 雜音 混音 聲音 bgm music soundtrack replace audio' },
   { title: '影片靜音', desc: '去掉聲音，畫質不變', tool: 'video', mode: 'edit', part: 'more', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '影片靜音：加入影片後，在「更多設定」取消勾選「保留聲音」，再輸出。',
     keywords: '消音 無聲 去聲音 去掉聲音 移除聲音 刪除聲音 關聲音 音軌 mute silent remove sound audio' },
@@ -103,23 +104,23 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片轉 GIF', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
   { title: '擷取影片畫面', desc: '把某一格存成圖片', tool: 'video', mode: 'snapshot', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
-    keywords: '截圖 封面 縮圖 影格 影片轉圖片 snapshot thumbnail frame' },
+    keywords: '影片縮圖 影片封面 截圖 封面 縮圖 影格 影片轉圖片 snapshot thumbnail frame' },
   { title: '壓縮 GIF', desc: '縮小動圖，可指定大小', tool: 'gif', groups: ['影片與 GIF'], accept: GIF,
     keywords: '動畫 變小 太大 瘦身 最佳化 貼圖 compress optimize' },
   { title: 'GIF 轉影片', desc: '轉成 MP4，可重複播幾次', tool: 'gif-edit', mode: 'video', groups: ['影片與 GIF'], accept: GIF,
-    keywords: '動圖 動畫 轉檔 轉換 gif轉mp4 webm 限時動態 instagram reels line convert gif to video' },
+    keywords: '動圖轉影片 動圖 動畫 轉檔 轉換 gif轉mp4 webm 限時動態 instagram reels line convert gif to video' },
   { title: '裁切 GIF', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
     hint: '裁切 GIF：加入後在「裁切畫面」選比例，再拖曳方框。',
     keywords: '動圖 動畫 剪裁 裁剪 正方形 直式 crop' },
   { title: 'GIF 變速與倒轉', desc: '加快、放慢、倒著播或來回播', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
     hint: 'GIF 變速與倒轉：加入後選「播放速度」與「播放順序」。',
-    keywords: '動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 循環 boomerang reverse speed loop' },
+    keywords: '調速 動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 循環 boomerang reverse speed loop' },
 
   { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
-    keywords: '聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
+    keywords: '聲音太小 太小聲 變大聲 手機鈴聲 來電鈴聲 聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
   { title: '音訊變速', desc: '加快或放慢，聲音不會變尖', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '音訊變速：加入音訊後，在「播放速度」選速度，按「播放選取的片段」可以先聽。',
-    keywords: '聲音 音樂 錄音 加速 快轉 放慢 慢速 倍速 1.5倍 2倍 速度 課程 會議 有聲書 podcast speed tempo faster slower' },
+    keywords: '調速 聲音 音樂 錄音 加速 快轉 放慢 慢速 倍速 1.5倍 2倍 速度 課程 會議 有聲書 podcast speed tempo faster slower' },
   { title: '音訊轉檔', desc: '轉成 WAV、M4A 或 Opus', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '音訊轉檔：加入音訊後，在「輸出格式」選 WAV、M4A 或 Opus。',
     keywords: '聲音 音樂 錄音 轉換 格式 mp3轉wav ogg flac aac convert audio' },
@@ -145,12 +146,12 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 加頁碼', desc: '選格式與位置，可以跳過封面', tool: 'pdf', mode: 'number', groups: ['PDF'], accept: PDF,
     keywords: '文件 頁碼 頁數 頁次 編號 頁尾 頁首 報告 page number numbering footer' },
   { title: 'PDF 加浮水印', desc: '標示用途，或放上商標', tool: 'pdf', mode: 'watermark', groups: ['PDF'], accept: PDF,
-    keywords: '文件 水印 僅供使用 影本 身分證影本 草稿 機密 商標 logo watermark draft confidential' },
+    keywords: '加圖片 放圖片 插入圖片 文件 水印 僅供使用 影本 身分證影本 草稿 機密 商標 logo watermark draft confidential' },
   { title: '擷取 PDF 頁面', desc: '只留下需要的頁', tool: 'pdf', mode: 'pages', groups: ['PDF'], accept: PDF,
     hint: '擷取 PDF 頁面：加入檔案後，在「頁碼」輸入要留下的頁，例如 1,3-5。',
     keywords: '文件 分割 拆分 拆開 抽頁 頁碼 split extract' },
   { title: '旋轉與排序 PDF 頁面', desc: '看縮圖轉正、刪除、換順序', tool: 'pdf', mode: 'arrange', groups: ['PDF'], accept: PDF,
-    keywords: '文件 刪除頁面 刪頁 調整 重新排列 掃描 rotate reorder delete' },
+    keywords: '橫直 轉向 橫向 直向 方向 文件 刪除頁面 刪頁 調整 重新排列 掃描 rotate reorder delete' },
   { title: 'PDF 轉圖片', desc: '每頁存成 JPEG 或 PNG', tool: 'pdf', mode: 'export', groups: ['PDF'], accept: PDF,
     keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png pdf to image' },
   { title: '圖片轉 PDF', desc: '每張圖片做成一頁', tool: 'pdf', mode: 'images', groups: ['PDF', '圖片'], accept: '.jpg,.jpeg,.png,image/jpeg,image/png',
@@ -187,16 +188,40 @@ const splitPairs = (term: string) => (
 
 const MIN_MATCH = 1 / 3;
 
+/** 搜尋的對象。說了「影片」就只找影片的功能，不會用圖片的功能充數。 */
+const KINDS: ReadonlyArray<{ name: string; words: RegExp; includes: (feature: Feature) => boolean }> = [
+  { name: 'PDF', words: /pdf/g, includes: ({ groups }) => groups.includes('PDF') },
+  { name: 'GIF', words: /gif|動圖/g, includes: ({ title }) => title.includes('GIF') },
+  { name: 'SVG', words: /svg|向量圖/g, includes: ({ title }) => title.includes('SVG') },
+  { name: '影片', words: /影片|視頻|短片|video|mp4|mov|mkv|webm|avi(?!f)/g, includes: ({ title, accept }) => title.includes('影片') || accept === VIDEO_INPUT_ACCEPT },
+  { name: '音訊', words: /音訊|音檔|錄音|audio|mp3|wav|m4a|aac|flac|ogg/g, includes: ({ groups }) => groups.includes('音訊') },
+  { name: '圖片', words: /圖片|照片|相片|image|photo|jpe?g|png|webp|avif/g, includes: ({ groups }) => groups.includes('圖片') },
+];
+
+const SOUND = /音樂|聲音|歌/;
+/** 不影響意思的字，留著會比對到不相干的功能。 */
+const FILLER = /怎麼|如何|可以|幫我|想要?|製作|把|[做變轉改弄]成|轉(?=\s|$)|的|嗎/g;
+
+export interface SearchResult {
+  features: readonly Feature[];
+  /** 做不到，或只找到接近的功能時的說明。 */
+  note?: string;
+}
+
 /** 沒有輸入時回傳全部；標題相符的排在前面。 */
-export function searchFeatures(query: string, features: readonly Feature[] = FEATURES): readonly Feature[] {
+export function searchFeatures(query: string, features: readonly Feature[] = FEATURES): SearchResult {
+  const whole = normalize(query);
   const terms = splitTerms(query);
-  if (terms.length === 0) return features;
+  if (terms.length === 0) return { features };
+  // 要先看做不到的事，不然「圖片轉svg」會找到「圖片轉檔」。
+  const gap = FEATURE_GAPS.find(({ match }) => match.test(whole));
+  if (gap) return { features: gap.instead.flatMap((title) => features.filter((feature) => feature.title === title)), note: gap.note };
+
   const indexed = features.map((feature) => ({
     feature, title: normalize(feature.title), text: normalize(`${feature.title}|${feature.desc}|${feature.keywords}`),
   }));
-  const whole = normalize(query);
-  const rank = (wanted: string[], least: number) => {
-    const scored = indexed.map(({ feature, title, text }) => {
+  const rank = (wanted: string[], least: number, among = indexed) => {
+    const scored = among.map(({ feature, title, text }) => {
       const found = wanted.filter((term) => text.includes(term)).length / wanted.length;
       const inTitle = wanted.filter((term) => title.includes(term)).length / wanted.length;
       // 整句相符的優先，才分得出「gif轉mp4」和「mp4轉gif」。
@@ -204,9 +229,32 @@ export function searchFeatures(query: string, features: readonly Feature[] = FEA
     }).filter(({ found }) => found >= least);
     return scored.sort((a, b) => b.score - a.score);
   };
-  const exact = rank(terms, 1);
-  if (exact.length > 0) return exact.map(({ feature }) => feature);
-  const close = rank([...new Set(terms.flatMap(splitPairs))], MIN_MATCH);
   // 只留下最接近的幾個，不然模糊比對會列出一長串。
-  return close.filter(({ score }) => score >= close[0].score * 0.75).map(({ feature }) => feature);
+  const closest = (ranked: ReturnType<typeof rank>) => (
+    ranked.filter(({ score }) => score >= ranked[0].score * 0.75).map(({ feature }) => feature)
+  );
+
+  const exact = rank(terms, 1);
+  if (exact.length > 0) return { features: exact.map(({ feature }) => feature) };
+
+  // 「音樂」和「聲音」常用來說影片的配樂，沒有提到其他對象時才當成音訊。
+  const named = KINDS.filter(({ words }) => whole.search(words) >= 0);
+  const kinds = named.length > 0 || !SOUND.test(whole) ? named : KINDS.filter(({ name }) => name === '音訊');
+  // 「壓到 200KB」要比對的是單位，不是數字。
+  const pairs = (text: string) => [...new Set(splitTerms(text.replace(/\d+(?=[km]b)/gi, ' ').replace(FILLER, ' ')).flatMap(splitPairs))];
+  if (kinds.length === 0) {
+    const close = closest(rank(pairs(query), MIN_MATCH));
+    return close.length > 0 ? { features: close } : { features: [], note: '找不到符合的功能，換個說法試試' };
+  }
+
+  const among = indexed.filter(({ feature }) => kinds.every(({ includes }) => includes(feature)));
+  const rest = pairs([...kinds.map(({ words }) => words), ...(named.length ? [] : [SOUND])].reduce((text, words) => text.replace(words, ' '), whole));
+  const close = rest.length > 0 ? closest(rank(rest, MIN_MATCH, among)) : among.map(({ feature }) => feature);
+  if (close.length > 0) return { features: close };
+  // 對象認得、要做的事不認得：列出這個對象能做的事，並說明不是搜尋到的結果。
+  const about = `和${kinds.map(({ name }) => name).join('、')}有關`.replace(/(?<=[\u4e00-\u9fff])(?=[A-Z])|(?<=[A-Z])(?=[\u4e00-\u9fff])/g, ' ');
+  return {
+    features: among.map(({ feature }) => feature),
+    note: `找不到「${query.trim()}」${among.length > 0 ? `，以下是${about}的功能` : '，換個說法試試'}`,
+  };
 }
