@@ -115,8 +115,3 @@ export function drawRedactions(ctx: CanvasRenderingContext2D, items: readonly Re
     ctx.drawImage(layer, area.x, area.y);
   }
 }
-
-export function redactedName(name: string, type: string): string {
-  const extension = { 'image/jpeg': 'jpg', 'image/webp': 'webp' }[type] ?? 'png';
-  return `${name.replace(/\.[^.]+$/, '') || 'image'}-redacted.${extension}`;
-}

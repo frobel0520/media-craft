@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxBetween, coveredPixels, mosaicCell, pixelate, redactedName, type Redaction } from './redact';
+import { boxBetween, coveredPixels, mosaicCell, pixelate, type Redaction } from './redact';
 
 const canvas = { width: 100, height: 80 };
 const box = (x: number, y: number, width: number, height: number): Redaction =>
@@ -44,9 +44,4 @@ describe('mosaic', () => {
     pixelate(data, 2, 1, 0, 0, 2);
     expect([...data.slice(0, 4)]).toEqual([200, 0, 0, 128]);
   });
-});
-
-it('names the file after the format it was saved in', () => {
-  expect(redactedName('id.card.JPEG', 'image/jpeg')).toBe('id.card-redacted.jpg');
-  expect(redactedName('a.webp', 'image/png')).toBe('a-redacted.png');
 });
