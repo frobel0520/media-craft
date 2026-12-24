@@ -150,6 +150,8 @@ export const FEATURES: readonly Feature[] = [
     hint: 'GIF 變速與倒轉：加入後選「播放速度」與「播放順序」。',
     keywords: '調速 動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 循環 boomerang reverse speed loop' },
 
+  { title: 'GIF 拆成圖片', desc: '取出每一格，存成 PNG 或 JPEG', tool: 'gif-edit', mode: 'frames', groups: ['影片與 GIF', '圖片'], accept: GIF,
+    keywords: '拆解 分解 分割 拆開 逐格 每一格 單格 某一格 抽出 擷取畫面 影格 gif轉圖片 gif轉png gif轉jpg gif轉照片 動圖轉圖片 動圖變照片 split extract frames' },
   { title: '剪輯音訊', desc: '剪片段、剪掉中間、淡入淡出', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '調音量 音量 去頭去尾 刪掉 刪除 移除 去掉 中段 片段 保留多段 留下多段 聲音太小 太小聲 變大聲 手機鈴聲 來電鈴聲 聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
   { title: '自動剪掉停頓', desc: '找出錄音裡安靜的地方，一次剪掉', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,

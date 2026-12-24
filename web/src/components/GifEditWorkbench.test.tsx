@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GifImagesRequest } from '../lib/gif-frames';
 import type { GifVideoRequest } from '../lib/gif-video';
 import type { GifWorkerRequest, GifWorkerResponse } from '../workers/gif.worker';
 import GifEditWorkbench from './GifEditWorkbench';
 
-const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
+const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
 vi.mock('../lib/gif-video', () => ({ gifToVideo: mocks.toVideo }));
+vi.mock('../lib/gif-frames', () => ({ gifToImages: mocks.toImages }));
 vi.mock('../lib/video-compress', async (original) => ({ ...await original<object>(), detectFastFormats: async () => new Set(['mp4-h264']) }));
 
 let workers: FakeWorker[] = [];
@@ -97,4 +99,30 @@ it('stops when cancelled and explains a failure', async () => {
   mocks.toVideo.mockRejectedValueOnce(new Error('EncodingError'));
   await act(async () => void fireEvent.click(button('轉成影片')));
   expect((await screen.findByRole('alert')).textContent).toContain('無法轉成影片');
+});
+
+it('saves the chosen frames as pictures', async () => {
+  mocks.info.transparent = true;
+  mocks.toImages.mockReset().mockImplementation(async ({ type }: GifImagesRequest) =>
+    [1, 2, 3].map((number) => ({ file: new File([new Uint8Array(1024)], `cat-${number}.png`, { type }), delay: 10 })));
+  const saved: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(this: HTMLAnchorElement) { saved.push(this.download); });
+  await openGif();
+  fireEvent.click(screen.getByRole('radio', { name: /^拆成圖片/ }));
+  expect(screen.queryByLabelText(/^播放速度/)).toBeNull();
+  expect(screen.queryByText('透明處的顏色')).toBeNull();
+  await act(async () => void fireEvent.click(button('拆成圖片')));
+  expect(mocks.toImages.mock.calls[0]![0]).toMatchObject({ baseName: 'cat', type: 'image/png', area: null });
+  expect(screen.getByText('完成 3 張。已選 3 張，合計 3.0 KB')).toBeTruthy();
+  await act(async () => void fireEvent.click(button('下載 3 張（ZIP）')));
+  await vi.waitFor(() => expect(saved).toEqual(['cat-images.zip']));
+  fireEvent.click(button('取消全選'));
+  expect(button('下載圖片').disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText('第 2 格'));
+  fireEvent.click(button('下載圖片'));
+  expect(saved.at(-1)).toBe('cat-2.png');
+  set(/^圖片格式/, 'image/jpeg');
+  expect(screen.getByText('透明處的顏色')).toBeTruthy();
+  expect(screen.queryByText('已選 1／3 張')).toBeNull();
+  click.mockRestore();
 });
