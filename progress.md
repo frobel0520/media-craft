@@ -18,6 +18,7 @@
 - **第四輪功能（2026-12-24 起）**：依更新後的[後續功能候選](docs/05-roadmap.md#2-後續功能候選)，Owner 選定先做前三項。
   - 圖片加文字與標註：在截圖或照片上加文字、箭頭、方框、螢光筆與手繪，每一個都能再移動與修改。Chromium 驗收通過，見[驗收](docs/evidence/image-annotate-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 圖片調色：亮度、對比、飽和度與黑白，直接比較調色前後，可以整批套用。Chromium 驗收通過，見[驗收](docs/evidence/image-adjust-20261224.md)；Safari、Firefox 與實體手機待驗。
+  - PDF 塗黑個資：頁面換成圖片，被塗掉的內容從檔案裡刪除；預設整份都換，避免共用的字型洩漏用過的字。Chromium 驗收通過，見[驗收](docs/evidence/pdf-redact-20261224.md)；Safari、Firefox 與實體手機待驗。
 - **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。

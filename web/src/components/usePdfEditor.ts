@@ -26,9 +26,12 @@ export function usePdfEditor() {
   const worker = useRef<Worker | null>(null);
   /** 每次輸出加一；還在準備資料時就取消的，準備好也不再開始。 */
   const run = useRef(0);
+  /** 準備資料要花時間時，取消後立刻停下來。 */
+  const preparing = useRef<AbortController | null>(null);
 
   function stop() {
     run.current++;
+    preparing.current?.abort();
     worker.current?.terminate();
     worker.current = null;
     setProgress(null);
@@ -36,6 +39,7 @@ export function usePdfEditor() {
 
   useEffect(() => () => {
     run.current++;
+    preparing.current?.abort();
     worker.current?.terminate();
     open.current?.close();
   }, []);
@@ -70,14 +74,15 @@ export function usePdfEditor() {
         setLoading(false);
       }
     },
-    /** `prepare` 組出要做的事；圖片等資料可以在這時才讀。 */
-    async download({ file }: PdfSource, { suffix, failed, done }: Job, prepare: () => PdfEditRequest | Promise<PdfEditRequest>) {
+    /** `prepare` 組出要做的事；圖片等資料可以在這時才讀，並用 `report`（0–100）回報進度。 */
+    async download({ file }: PdfSource, { suffix, failed, done }: Job, prepare: (report: (percent: number) => void, signal: AbortSignal) => PdfEditRequest | Promise<PdfEditRequest>) {
       const current = ++run.current;
+      const { signal } = preparing.current = new AbortController();
       setProgress(0);
       setStatus('');
       setError('');
       try {
-        const request = await prepare();
+        const request = await prepare((percent) => { if (!signal.aborted) setProgress(Math.round(percent)); }, signal);
         if (run.current !== current) return;
         const running = new Worker(new URL('../workers/pdf.worker.ts', import.meta.url), { type: 'module' });
         worker.current = running;

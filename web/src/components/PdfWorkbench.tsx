@@ -12,6 +12,7 @@ import { ModeSwitch } from './ModeSwitch';
 import { PdfCompress } from './PdfCompress';
 import { PdfMarks } from './PdfMarks';
 import { PdfPageGrid } from './PdfPageGrid';
+import { PdfRedact } from './PdfRedact';
 import { PdfSign } from './PdfSign';
 import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
 import { ListTools, sortByName } from './SortableCards';
@@ -19,7 +20,7 @@ import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
-type Mode = PdfRequest['type'] | 'export' | 'compress' | 'sign' | 'number' | 'watermark';
+type Mode = PdfRequest['type'] | 'export' | 'compress' | 'sign' | 'redact' | 'number' | 'watermark';
 type Result = { url: string; name: string; pageCount: number };
 const TIMEOUT_MS = 30_000;
 /** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
@@ -30,6 +31,7 @@ const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'arrange', title: '調整頁面', desc: '看著縮圖旋轉、刪除或重新排序' },
   { id: 'compress', title: '壓縮 PDF', desc: '縮小圖片，文字不變' },
   { id: 'sign', title: '簽名', desc: '手寫，或放上簽名圖' },
+  { id: 'redact', title: '塗黑個資', desc: '真的移除底下的文字' },
   { id: 'number', title: '加頁碼', desc: '可以跳過封面' },
   { id: 'watermark', title: '加浮水印', desc: '標示用途或放上商標' },
   { id: 'images', title: '圖片轉 PDF', desc: '每張圖片做成一頁，可調整順序' },
@@ -40,7 +42,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   const toolActive = useContext(ToolActive);
   const entry = useContext(CurrentEntry);
   const [mode, setMode] = useState<Mode>('pages');
-  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], compress: [], sign: [], number: [], watermark: [] });
+  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], compress: [], sign: [], redact: [], number: [], watermark: [] });
   const arranged = usePdfPages();
   const [message, setMessage] = useState('');
   const [size, setSize] = useState<PdfImageSize>('a4');
@@ -286,6 +288,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'export'} entry={entry}><PdfToImages {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'compress'} entry={entry}><PdfCompress /></ToolPane>
       <ToolPane active={toolActive && mode === 'sign'} entry={entry}><PdfSign /></ToolPane>
+      <ToolPane active={toolActive && mode === 'redact'} entry={entry}><PdfRedact /></ToolPane>
       <ToolPane active={toolActive && mode === 'number'} entry={entry}><PdfMarks kind="number" /></ToolPane>
       <ToolPane active={toolActive && mode === 'watermark'} entry={entry}><PdfMarks kind="watermark" /></ToolPane>
     </>

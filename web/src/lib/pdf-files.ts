@@ -14,10 +14,13 @@ function copyPages(output: PDFDocument, source: PDFDocument, indices: number[]):
   return output.copyPages(source, indices);
 }
 
+/** 訊息可以直接顯示給使用者的問題。 */
+export class PdfProblem extends Error {}
+
 export function describePdfFailure(file: File, error: unknown): Error {
   const message = error instanceof EncryptedPDFError
     ? '不支援加密 PDF'
-    : error instanceof Error && /^(頁碼|輸出頁數)/.test(error.message)
+    : error instanceof PdfProblem || (error instanceof Error && /^(頁碼|輸出頁數)/.test(error.message))
       ? error.message : '無法讀取 PDF，請檢查檔案是否完整';
   return new Error(`${file.name}：${message}`);
 }

@@ -4,6 +4,7 @@ import { arrangePdf, composePdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
+import { redactPdf } from '../lib/pdf-redact';
 import { stampPdf } from '../lib/pdf-stamp';
 
 self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfEditRequest>) => {
@@ -22,7 +23,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
           ? await stampPdf(data.file, data.images, data.stamps)
           : data.type === 'mark'
             ? await markPdf(data.file, data.mark, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse))
-            : await composePdf(data.inputs);
+            : data.type === 'redact'
+              ? await redactPdf(data.file, data.pages)
+              : await composePdf(data.inputs);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {
