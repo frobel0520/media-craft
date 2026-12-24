@@ -3160,6 +3160,19 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+.pdf-protect {
+  display: grid;
+  gap: 12px;
+}
+
+.pdf-protect > * {
+  margin-block: 0;
+}
+
+.pdf-protect .checkbox-row {
+  justify-self: start;
+}
+
 .pdf-stage {
   display: grid;
   gap: 12px;

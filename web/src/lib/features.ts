@@ -150,6 +150,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '文件 頁碼 頁數 頁次 編號 頁尾 頁首 報告 page number numbering footer' },
   { title: 'PDF 加浮水印', desc: '標示用途，或放上商標', tool: 'pdf', mode: 'watermark', groups: ['PDF'], accept: PDF,
     keywords: '加圖片 放圖片 插入圖片 文件 水印 僅供使用 影本 身分證影本 草稿 機密 商標 logo watermark draft confidential' },
+  { title: 'PDF 加密碼', desc: '打開檔案時要輸入密碼', tool: 'pdf', mode: 'protect', groups: ['PDF'], accept: PDF,
+    keywords: '文件 加密 上鎖 鎖住 鎖定 保護 設密碼 設定密碼 密碼保護 防止偷看 機密 合約 薪資單 password encrypt lock protect secure' },
   { title: '擷取 PDF 頁面', desc: '只留下需要的頁', tool: 'pdf', mode: 'pages', groups: ['PDF'], accept: PDF,
     hint: '擷取 PDF 頁面：加入檔案後，在「頁碼」輸入要留下的頁，例如 1,3-5。',
     keywords: '文件 分割 拆分 拆開 抽頁 頁碼 split extract' },

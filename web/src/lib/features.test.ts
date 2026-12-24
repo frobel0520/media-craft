@@ -124,6 +124,10 @@ describe('searchFeatures', () => {
     ['avif轉jpg', '圖片轉檔'],
     ['影片怎麼剪', '剪影片與變速'],
     ['如何合併 PDF', '合併 PDF'],
+    ['pdf 加密', 'PDF 加密碼'],
+    ['幫 PDF 設密碼', 'PDF 加密碼'],
+    ['上鎖', 'PDF 加密碼'],
+    ['encrypt pdf', 'PDF 加密碼'],
     ['剪掉中間', '剪掉影片中間'],
     ['影片刪除片段', '剪掉影片中間'],
     ['錄音剪掉中間', '剪輯音訊'],
@@ -191,7 +195,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 變速與倒轉', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
