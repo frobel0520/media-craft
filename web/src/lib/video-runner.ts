@@ -1,5 +1,5 @@
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
-import { markPainter, type VideoMark } from './video-mark';
+import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
   MAX_GIF_FRAMES,
   type VideoOutputFormatId,
@@ -27,10 +27,7 @@ export interface VideoRunResult {
 }
 
 /** 畫面要怎麼改；轉檔、GIF 與擷取畫面都一樣。 */
-export interface PictureOptions extends VideoTransform {
-  /** 加在畫面上的文字或商標。 */
-  mark: VideoMark | null;
-}
+export interface PictureOptions extends VideoTransform, VideoOverlays {}
 
 export interface TranscodeRequest extends PictureOptions {
   /** 維持原畫質：不需要重新編碼時直接複製。 */
@@ -222,7 +219,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
-    const paintMark = markPainter(req.mark, targetW, targetH);
+    const overlays = overlayPainter(req, targetW, targetH);
     const stream = canvas.captureStream(req.fps || 60);
     if (req.keepAudio) {
       audioCtx = new AudioContext();
@@ -274,7 +271,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     const drawLoop = () => {
       if (cancelled || stopping) return;
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
-      paintMark?.(ctx, hiddenVideo.currentTime);
+      overlays?.paint(ctx, hiddenVideo.currentTime);
 
       if (trim.clipDurationSec > 0) {
         const elapsed = Math.max(0, hiddenVideo.currentTime - trim.startSec);
@@ -375,7 +372,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     const frameCount = Math.min(MAX_GIF_FRAMES, desiredFrames);
     const delayCs = Math.max(2, Math.round((outputDuration / frameCount) * 100));
 
-    const paintMark = markPainter(req.mark, width, height);
+    const overlays = overlayPainter(req, width, height);
     const frames: GifFrameInput[] = [];
     for (let i = 0; i < frameCount; i++) {
       if (cancelled) return null;
@@ -388,7 +385,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
       if (cancelled) return null;
 
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
-      paintMark?.(ctx, sampleTime);
+      overlays?.paint(ctx, sampleTime);
       const imageData = ctx.getImageData(0, 0, width, height);
       frames.push({ rgba: imageData.data, delayCs });
       req.onProgress(Math.min(90, Math.round(((i + 1) / frameCount) * 90)));
@@ -476,7 +473,7 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
   if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
   drawTransformedFrame(ctx, req.videoEl, { width: srcW, height: srcH }, req);
-  markPainter(req.mark, width, height)?.(ctx, req.videoEl.currentTime);
+  overlayPainter(req, width, height)?.paint(ctx, req.videoEl.currentTime);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

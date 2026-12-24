@@ -1772,6 +1772,115 @@ input[type='range']::-moz-range-thumb {
   margin-top: 16px;
 }
 
+.subtitle-fields,
+.subtitle-paste,
+.subtitle-editor {
+  display: grid;
+  gap: 12px;
+}
+
+.subtitle-fields > *,
+.subtitle-fields .field-grid {
+  margin: 0;
+}
+
+.subtitle-paste .btn,
+.subtitle-editor > .btn {
+  justify-self: start;
+}
+
+.subtitle-fields textarea {
+  resize: vertical;
+  /* 游標移過去時，不要停在底部的操作列後面。 */
+  scroll-margin-bottom: 160px;
+}
+
+.subtitle-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.subtitle-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cue-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  list-style: none;
+}
+
+.cue-list__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cue-list__item:hover {
+  background: var(--surface-subtle);
+}
+
+.cue-list__item[aria-current] {
+  background: var(--accent-soft);
+}
+
+.cue-list__time {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cue-list__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle-shift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.subtitle-shift .field {
+  flex: 0 1 280px;
+}
+
+@media (max-width: 720px) {
+  .subtitle-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 清單放在編輯欄下面：打字的地方離預覽近一點。 */
+  .cue-list {
+    order: 1;
+    max-height: 200px;
+  }
+}
+
 /* 裁切的控制點有一半在畫面外，留空間才不會被切掉。 */
 .video-player-wrap--room {
   padding: 14px;
