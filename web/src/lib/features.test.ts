@@ -132,6 +132,9 @@ describe('searchFeatures', () => {
     ['影片刪除片段', '剪掉影片中間'],
     ['錄音剪掉中間', '剪輯音訊'],
     ['影片去片頭', '剪影片與變速'],
+    ['掃描文件', '拍照轉掃描檔'],
+    ['照片去陰影', '拍照轉掃描檔'],
+    ['document scanner', '拍照轉掃描檔'],
   ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
 
   it.each([
@@ -207,7 +210,7 @@ describe('featuresFor', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面']);
     expect(suggest('a.mp4', 'b.mov')).toEqual(['合併影片']);
     expect(suggest('a.mp3', 'b.m4a')).toEqual(['合併音訊']);
-    expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF']));
+    expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });
 });

@@ -17,9 +17,9 @@ interface PhotoLimits {
 const EDIT_LIMITS: PhotoLimits = { bytes: RETOUCH_MAX_BYTES, pixels: 24_000_000, side: 8192 };
 
 /** 檢查實際格式與大小後解碼；`type` 依檔案內容判斷，不看副檔名。 */
-export async function readPhoto(file: File, limits = EDIT_LIMITS): Promise<{ bitmap: ImageBitmap; type: string }> {
+export async function readPhoto(file: File, limits = EDIT_LIMITS, wasmUrl = currentWasmUrl()): Promise<{ bitmap: ImageBitmap; type: string }> {
   if (!file.size || file.size > limits.bytes) throw new Error(`請選取 ${limits.bytes / 1024 / 1024} MB 以內的圖片`);
-  engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
+  engine ??= MediaWasmEngine.load(wasmUrl).catch((error) => {
     engine = undefined;
     throw error;
   });

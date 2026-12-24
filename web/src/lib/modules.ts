@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage' | 'split' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -42,7 +42,13 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'audio-merge', label: '合併音訊' },
     ],
   },
-  { title: 'PDF', modules: [{ id: 'pdf', label: 'PDF 工具' }] },
+  {
+    title: 'PDF',
+    modules: [
+      { id: 'pdf', label: 'PDF 工具' },
+      { id: 'scan', label: '拍照轉掃描檔' },
+    ],
+  },
   {
     title: '網站素材',
     modules: [
