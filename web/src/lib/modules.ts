@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'colors' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -24,6 +24,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'frame', label: '圖片邊框與圓角' },
       { id: 'collage', label: '圖片拼貼與長圖' },
       { id: 'split', label: '圖片分割' },
+      { id: 'colors', label: '查圖片色碼' },
     ],
   },
   {

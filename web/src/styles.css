@@ -3154,6 +3154,137 @@ input[type='range']::-moz-range-thumb {
   flex: 1;
 }
 
+/* 圓角會蓋住圖片的四個角，那裡就點不到。 */
+.colors-viewport {
+  border-radius: 0;
+}
+
+.colors-image {
+  background: repeating-conic-gradient(#e8eaed 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+}
+
+.field-grid.colors-settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.colors-image:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* 跟著指標，但不擋住指到的地方；觸控時離手指遠一點。 */
+.colors-lens {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  width: 132px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(10, 12, 16, 0.28);
+  pointer-events: none;
+  translate:
+    calc(var(--side) * 100% + (var(--side) * 2 + 1) * var(--gap))
+    calc(var(--up) * 100% + (var(--up) * 2 + 1) * var(--gap));
+}
+
+.colors-lens[hidden] {
+  display: none;
+}
+
+.colors-lens__view {
+  position: relative;
+  background: repeating-conic-gradient(#e8eaed 0% 25%, #fff 0% 50%) 50% / 24px 24px;
+}
+
+.colors-lens canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+/* 目前取色的範圍。 */
+.colors-lens__view::after {
+  content: '';
+  position: absolute;
+  inset: calc((1 - var(--sample)) * 50%);
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 3px #1d1d1f;
+}
+
+.colors-lens span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.colors-lens i {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.colors-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: 12px;
+}
+
+.colors-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.color-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.color-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.color-list__swatch {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.color-list__code {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.color-list code {
+  font-family: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .qr-text,
 .qr-text + .field__hint {
   margin-top: 16px;

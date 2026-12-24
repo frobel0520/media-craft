@@ -53,7 +53,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(提高|提升|增強|加強|放大|改善|修復).*(解析度|畫質)|(變|更|弄)清(晰|楚)|無損放大|銳利|清晰化|upscale|sharpen/, note: '不能提高畫質或讓模糊的照片變清楚。', instead: ['圖片調色'] },
   { match: /舊照片|老照片|修復|上色|色溫|復古/, note: '不能修復或替舊照片上色，可以調整亮度、對比與飽和度。', instead: ['圖片調色', '移除雜物與修圖'] },
   { match: /(轉|變)(成)?(svg|向量)|向量化|vectorize/, note: '不能把圖片變成 SVG 向量圖。', instead: [] },
-  { match: /取色|吸色|色碼|colorpicker/, note: '不能查圖片的色碼。', instead: [] },
   { match: /(讀取|讀|掃描?|辨識|解碼|解析|scan|read|decode).*(qrcode|條碼|二維碼|barcode)|(qrcode|條碼|二維碼|barcode).*(讀取|掃描|辨識|解碼|解析|是什麼|scan|read|decode)/, note: '不能讀取 QR Code 或條碼，手機的相機通常可以直接掃。', instead: ['產生 QR Code'] },
   { match: /一維條碼|商品條碼|barcode|ean13|code128|^條碼$|(產生|做).*(?<!二維)條碼/, note: '不能產生商品用的一維條碼，只能產生 QR Code。', instead: ['產生 QR Code'] },
 ];

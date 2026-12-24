@@ -18,6 +18,7 @@
 | 圖片分割 | 切成九宮格或任意格數，可選每張的形狀；長截圖切成多張，自動避開文字；維持原格式與原尺寸，ZIP 下載 | 一次一張，50 MB、6,400 萬像素；最多 100 張 |
 | 圖片浮水印 | 文字、圖片或商標（PNG、SVG、JPEG、WebP），9 個位置或斜向平鋪，一次 50 張，ZIP | 一次一種浮水印 |
 | 圖片邊框與圓角 | 圓角、圓形、邊框、單色或漸層背景、陰影、縮到指定的最長邊；一次 50 張，ZIP | 所有圖片用同一組設定 |
+| 查圖片色碼 | 點圖片查 HEX、RGB、HSL，有放大鏡；自動列出最多 8 種主要顏色；一次複製 | JPEG、PNG、WebP，20 MB、2,400 萬像素；不能取圖片以外的畫面 |
 | SVG 清理與壓縮 | 安全清理、選用最佳化、gzip 後大小、前後比較、ZIP | |
 | 網站圖示 Favicon | 一張圖片（含 SVG）產生整組圖示、`site.webmanifest` 與 HTML，附平台預覽 | |
 | QR Code 產生 | 網址或文字、Wi-Fi、聯絡人；顏色、透明背景、中間放商標、四種大小、容錯；PNG 與 SVG | 不能讀取 QR Code；沒有一維條碼；一次一個 |
@@ -44,7 +45,6 @@
 
 | 順序 | 功能 | 補上什麼 | 做法與規模 |
 | --- | --- | --- | --- |
-| 10 | 查圖片色碼 | 點一下就知道顏色 | 小 |
 | 11 | GIF 直接加文字與打碼 | 不必先轉成影片 | 中 |
 
 暫時不做：
@@ -56,7 +56,7 @@
 
 ### 已完成（2026-12-24 第四次盤點）
 
-自動剪掉停頓（[驗收](evidence/remove-silence-20261224.md)）、圖片邊框、圓角、圓形與陰影（[驗收](evidence/image-frame-20261224.md)）、影片調色（[驗收](evidence/video-color-20261224.md)）、影片與音訊分段（[驗收](evidence/media-split-20261224.md)）、批次轉換音訊（[驗收](evidence/audio-batch-20261224.md)）、GIF 拆成圖片（[驗收](evidence/gif-frames-20261224.md)）、縮時影片（[驗收](evidence/timelapse-20261224.md)）、PDF 多頁合一與小冊子（[驗收](evidence/pdf-sheets-20261224.md)）、QR Code 產生（[驗收](evidence/qr-code-20261224.md)）。
+自動剪掉停頓（[驗收](evidence/remove-silence-20261224.md)）、圖片邊框、圓角、圓形與陰影（[驗收](evidence/image-frame-20261224.md)）、影片調色（[驗收](evidence/video-color-20261224.md)）、影片與音訊分段（[驗收](evidence/media-split-20261224.md)）、批次轉換音訊（[驗收](evidence/audio-batch-20261224.md)）、GIF 拆成圖片（[驗收](evidence/gif-frames-20261224.md)）、縮時影片（[驗收](evidence/timelapse-20261224.md)）、PDF 多頁合一與小冊子（[驗收](evidence/pdf-sheets-20261224.md)）、QR Code 產生（[驗收](evidence/qr-code-20261224.md)）、查圖片色碼（[驗收](evidence/color-picker-20261224.md)）。
 
 ### 已完成（2026-12-24 第三次盤點）
 
