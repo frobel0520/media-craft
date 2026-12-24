@@ -2552,6 +2552,21 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+/* 拆成多份：縮圖不能拖曳；不輸出的頁變淡。份數很多時，清單自己捲動，不把縮圖推太遠。 */
+.pdf-split .pdf-page__thumb {
+  cursor: default;
+}
+
+.pdf-split .pdf-page--left .pdf-page__thumb {
+  opacity: 0.35;
+}
+
+.pdf-split .download-list {
+  max-height: 280px;
+  margin-top: 16px;
+  overflow-y: auto;
+}
+
 /* 聲音沒有縮圖，用較矮的圖示。 */
 .pdf-page__thumb:has(> .audio-card) {
   aspect-ratio: 2;

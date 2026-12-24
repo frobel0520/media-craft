@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { degrees, PDFDocument, PDFName } from 'pdf-lib';
-import { arrangePdf, composePdf } from './pdf-files';
+import { arrangePdf, composePdf, splitPdf } from './pdf-files';
 
 async function fixture(name: string, widths: number[]) {
   const doc = await PDFDocument.create();
@@ -31,6 +31,18 @@ describe('PDF composition', () => {
     await expect(composePdf([{ file: a, range: '3' }])).rejects.toThrow(/a\.pdf：頁碼/);
     await expect(composePdf([{ file: new File(['invalid'], 'invalid.pdf'), range: '' }]))
       .rejects.toThrow(/invalid\.pdf：無法讀取/);
+  });
+});
+
+describe('PDF splitting', () => {
+  it('writes one file per part, in order, and reports each one', async () => {
+    const a = await fixture('a.pdf', [100, 110, 120, 130]);
+    const progress: string[] = [];
+    const buffers = await splitPdf(a, [{ first: 0, last: 1 }, { first: 3, last: 3 }, { first: 1, last: 2 }], (done, total) => progress.push(`${done}/${total}`));
+    const widths = await Promise.all(buffers.map(async (buffer) => (await PDFDocument.load(buffer)).getPages().map((page) => page.getWidth())));
+    expect(widths).toEqual([[100, 110], [130], [110, 120]]);
+    expect(progress).toEqual(['1/3', '2/3', '3/3']);
+    await expect(splitPdf(new File(['invalid'], 'invalid.pdf'), [{ first: 0, last: 0 }], () => undefined)).rejects.toThrow(/invalid\.pdf：無法讀取/);
   });
 });
 

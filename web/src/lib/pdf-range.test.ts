@@ -15,6 +15,10 @@ describe('PDF selection', () => {
     expect(() => parsePdfPages('1-3', 3, 2)).toThrow(/上限/);
   });
 
+  it('accepts what a Chinese keyboard types', () => {
+    expect(parsePdfPages('１，３～５、７－８', 9, 9)).toEqual([0, 2, 3, 4, 6, 7]);
+  });
+
   it('writes selected pages back in the notation it reads', () => {
     expect(formatPdfPages([])).toBe('');
     expect(formatPdfPages([0, 2, 3, 4, 7, 8])).toBe('1,3-5,8-9');
