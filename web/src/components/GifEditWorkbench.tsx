@@ -10,7 +10,9 @@ import { describeGif, type GifInfo } from '../lib/gif-target';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { saveFile } from '../lib/save-file';
 import { detectFastFormats, type VideoOutputFormatId } from '../lib/video-compress';
-import { exactCrop, type VideoCrop } from '../lib/video-crop';
+import { describeTurn, isTurned, UPRIGHT, type TurnedCrop } from '../lib/turn';
+import { exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
+import { fromTurned } from '../lib/video-redact';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
 import { GIF_TIMELINE } from './ClipRangeFields';
@@ -24,6 +26,7 @@ import { GifCanvas, GifSeek } from './GifPlayerView';
 import { GifTrimFields } from './GifTrimFields';
 import { ModeSwitch } from './ModeSwitch';
 import { CurrentEntry, ToolActive, useEntryMode } from './ToolPane';
+import { TurnFields } from './TurnFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 
@@ -46,21 +49,21 @@ interface Result {
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
 /** GIF 的文字通常是一句話，放在下方中間、大一點才看得清楚。 */
 const MARK_DEFAULTS = { textScale: 10, position: 'bottom' } as const;
-const UPRIGHT = { rotation: 0, flipH: false, flipV: false, crop: null } as const;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'gif', title: '存成 GIF', desc: '裁切、剪短、變速、加文字或打碼' },
+  { id: 'gif', title: '存成 GIF', desc: '裁切、旋轉、剪短、變速、加文字或打碼' },
   { id: 'video', title: '轉成影片', desc: 'MP4 或 WebM，也能同時裁切與變速' },
   { id: 'frames', title: '拆成圖片', desc: '每一格存成 PNG 或 JPEG' },
 ];
 
 const inspect = (wasmUrl: string, buffer: ArrayBuffer) => startGifJob({ type: 'inspect', wasmUrl, buffer });
 
-/** GIF 裁切、剪頭尾、變速、倒著播、加文字、打碼，或轉成影片與圖片。 */
+/** GIF 裁切、旋轉、剪頭尾、變速、倒著播、加文字、打碼，或轉成影片與圖片。 */
 export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: boolean; wasmUrl: string }) {
   const [mode, setMode] = useState<Mode>('gif');
   const [source, setSource] = useState<Source | null>(null);
   const [crop, setCrop] = useState<VideoCrop | null>(null);
+  const [turn, setTurn] = useState(UPRIGHT);
   const [trim, setTrim] = useState<FrameRange | null>(null);
   const [speed, setSpeed] = useState(1);
   const [order, setOrder] = useState<PlayOrder>('forward');
@@ -173,6 +176,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     videoRedact.reset();
     setSource(null);
     setCrop(null);
+    setTurn(UPRIGHT);
     setTrim(null);
     setBusy(true);
     try {
@@ -188,9 +192,12 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     }
   }
 
-  const area = source && exactCrop(crop, source.info);
+  /** 轉好方向之後的畫面。 */
+  const frame = turnedSize(source?.info ?? { width: 0, height: 0 }, turn.rotation);
+  const area = exactCrop(crop, frame);
+  const kept = area ?? { x: 0, y: 0, ...frame };
   const covered = redactions.length > 0 || mark !== null;
-  const unchanged = mode === 'gif' && !area && !trim && order === 'forward' && speed === 1 && !covered;
+  const unchanged = mode === 'gif' && !area && !isTurned(turn) && !trim && order === 'forward' && speed === 1 && !covered;
   const [result, images] = madeWith === covers ? [made, madeImages] : [null, []];
   const noVideo = mode === 'video' && formats !== null && !GIF_VIDEO_FORMATS.some(({ id }) => formats.has(id));
 
@@ -202,10 +209,9 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     setMadeWith(covers);
     playerRef.current?.pause();
     try {
-      const { width, height } = source.info;
       const edit: GifEdit = {
-        area: area ?? null, frames: trim, order, speed,
-        layers: player ? gifLayers({ ...covers, kept: area ?? { x: 0, y: 0, width, height }, frames: player.frames }) : [],
+        area: area && fromTurned(area, source.info, turn), turn, frames: trim, order, speed,
+        layers: player ? gifLayers({ ...covers, source: source.info, turn, kept, frames: player.frames }) : [],
       };
       const buffer = await source.file.arrayBuffer();
       if (run.current !== current) return;
@@ -256,8 +262,14 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     }
   }
 
-  const kept = player && trim ? [{ startSec: player.frames[trim.first]!.startSec, endSec: player.frames[trim.end - 1]!.endSec }] : null;
-  const timeline = { player: playerRef, durationSec: player?.frames.at(-1)!.endSec ?? 0, kept, disabled: busy };
+  const keptTime = player && trim ? [{ startSec: player.frames[trim.first]!.startSec, endSec: player.frames[trim.end - 1]!.endSec }] : null;
+  /** 和影片的預覽一樣，先轉方向再放滿畫面。 */
+  const turnedStyle = source ? {
+    width: `${(source.info.width / frame.width) * 100}%`,
+    height: `${(source.info.height / frame.height) * 100}%`,
+    transform: `translate(-50%, -50%) rotate(${turn.rotation}deg) scale(${turn.flipH ? -1 : 1}, ${turn.flipV ? -1 : 1})`,
+  } : undefined;
+  const timeline = { player: playerRef, durationSec: player?.frames.at(-1)!.endSec ?? 0, kept: keptTime, disabled: busy };
   const waiting = playerError ? <p role="alert" className="alert alert--error">{playerError}</p>
     : <p role="status" className="field__hint">正在讀取每一格 {reading}%</p>;
 
@@ -289,7 +301,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     <>
       <section className="hero">
         <h1 className="hero__title">GIF 編輯與轉檔</h1>
-        <p className="hero__desc">裁切、剪短、變速、倒著播、加文字與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">裁切、旋轉、剪短、變速、加文字與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
       </section>
       <ModeSwitch label="輸出成" modes={MODES} value={mode} disabled={busy} onChange={changeMode} />
       {noVideo && <p role="alert" className="alert alert--error">這個瀏覽器無法輸出影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
@@ -301,16 +313,16 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
           <div className={`gif-compare ${player && !result ? 'gif-compare--pinned' : ''}`}>
             <figure>
               <div className="gif-stage" style={{
-                aspectRatio: `${source.info.width} / ${source.info.height}`,
-                width: `min(100%, ${Math.max(source.info.width, 280)}px, calc(var(--gif-height) * ${source.info.width / source.info.height}))`,
+                aspectRatio: `${frame.width} / ${frame.height}`,
+                width: `min(100%, ${Math.max(frame.width, 280)}px, calc(var(--gif-height) * ${frame.width / frame.height}))`,
               }}>
-                {player ? <GifCanvas player={player} covered={redactions.length > 0} /> : <img src={source.url} alt="原始 GIF" draggable={false} />}
+                {player ? <GifCanvas player={player} covered={redactions.length > 0} style={turnedStyle} /> : <img src={source.url} alt="原始 GIF" draggable={false} style={turnedStyle} />}
                 {player && redactions.length > 0 && (
-                  <VideoRedactPreview videoRedact={videoRedact} color={null} source={source.info} transform={UPRIGHT} player={playerRef} editing={redactOpen && !busy} />
+                  <VideoRedactPreview videoRedact={videoRedact} color={null} source={source.info} transform={{ ...turn, crop: null }} player={playerRef} editing={redactOpen && !busy} />
                 )}
-                {crop && <CropShade frame={source.info} crop={crop} />}
-                {player && mark && <VideoMarkPreview mark={mark} area={area ?? { ...source.info, x: 0, y: 0 }} frame={source.info} player={playerRef} />}
-                {crop && !busy && <CropBox frame={source.info} crop={crop} onChange={changeCrop} />}
+                {crop && <CropShade frame={frame} crop={crop} />}
+                {player && mark && <VideoMarkPreview mark={mark} area={kept} frame={frame} player={playerRef} />}
+                {crop && !busy && <CropBox frame={frame} crop={crop} onChange={changeCrop} />}
               </div>
               {player && <GifSeek player={player} />}
               <figcaption>
@@ -331,10 +343,16 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
 
           <div className="field">
             <span className="field__label">裁切畫面{area ? `：留下 ${area.width} × ${area.height}` : ''}</span>
-            <CropChoices frame={source.info} crop={crop} disabled={busy} onChange={changeCrop} />
+            <CropChoices frame={frame} crop={crop} disabled={busy} onChange={changeCrop} />
             {crop && <p className="field__hint">拖曳原始 GIF 上的方框，選擇要留下的部分。</p>}
           </div>
 
+          <Fold title="旋轉與翻轉" value={describeTurn(turn)} open={part === 'turn'}>
+            <TurnFields value={{ turn, crop }} source={source.info} disabled={busy} onChange={changing((next: TurnedCrop) => {
+              setTurn(next.turn);
+              setCrop(next.crop);
+            })} />
+          </Fold>
           <Fold title="剪頭尾" value={trim ? `留下第 ${trim.first + 1}–${trim.end} 格` : '全部保留'} open={part === 'trim'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
             {player ? <GifTrimFields player={player} range={trim} disabled={busy} onChange={changing(setTrim)} /> : waiting}
           </Fold>

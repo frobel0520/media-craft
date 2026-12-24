@@ -1,13 +1,14 @@
 import { rgbOf } from './color';
 import type { Box, Size } from './crop-box';
 import { mosaicCell } from './redact';
+import type { Turn } from './turn';
 import type { VideoMark } from './video-mark';
-import { coveredArea, type VideoRedaction } from './video-redact';
+import { coveredArea, toTurned, type VideoRedaction } from './video-redact';
 import { drawWatermark } from './watermark';
 
 /** 蓋在 GIF 上的一層，對應 Rust 的 GifLayer；後面的蓋在前面的上面。 */
 export interface GifLayer {
-  /** 在裁切後的畫面上的位置。 */
+  /** 在轉好方向並裁切後的畫面上的位置。 */
   area: Box;
   /** 原本的第幾格開始出現，到第幾格之前。 */
   first: number;
@@ -53,7 +54,7 @@ export function trimPicture({ data, width, height }: ImageData): { area: Box; pi
   return { area, pixels };
 }
 
-function redactionLayer({ id, box, fill }: VideoRedaction, kept: Box): Pick<GifLayer, 'area' | 'cover'> | null {
+function redactionLayer({ id, fill }: VideoRedaction, box: Box, kept: Box): Pick<GifLayer, 'area' | 'cover'> | null {
   const area = coveredArea(box, kept, kept);
   if (!area) return null;
   if (fill.kind === 'mosaic') {
@@ -73,11 +74,11 @@ function markLayer({ options }: VideoMark, { width, height }: Size): Pick<GifLay
   return picture && { area: picture.area, cover: { pixels: picture.pixels } };
 }
 
-/** 先遮再放文字，文字才不會被蓋住。`kept` 是原本的畫面裡留下的範圍，`frames` 是原本每一格的時間。 */
-export function gifLayers({ redactions, mark, kept, frames }: {
-  redactions: readonly VideoRedaction[]; mark: VideoMark | null; kept: Box; frames: readonly Times[];
+/** 先遮再放文字，文字才不會被蓋住。`source` 是原本畫面的大小，`kept` 是轉好方向之後留下的範圍，`frames` 是原本每一格的時間。 */
+export function gifLayers({ redactions, mark, source, turn, kept, frames }: {
+  redactions: readonly VideoRedaction[]; mark: VideoMark | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
 }): GifLayer[] {
-  const layers = redactions.map((item) => ({ ...redactionLayer(item, kept), ...framesDuring(frames, item) }));
+  const layers = redactions.map((item) => ({ ...redactionLayer(item, toTurned(item.box, source, turn), kept), ...framesDuring(frames, item) }));
   if (mark) layers.push({ ...markLayer(mark, kept), ...framesDuring(frames, mark) });
   return layers.filter((layer): layer is GifLayer => !!layer.area && layer.end > layer.first);
 }

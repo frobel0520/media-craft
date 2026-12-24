@@ -3,6 +3,7 @@
 import { errorMessage } from '../lib/error-message';
 import { buildGif, type GifBuildOptions, type GifFrameSource } from '../lib/gif-build';
 import type { GifEdit } from '../lib/gif-edit';
+import { turnedSize } from '../lib/video-crop';
 import { compressToTarget, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
@@ -50,7 +51,7 @@ ctx.onmessage = async (event: MessageEvent<GifWorkerRequest>) => {
     }
     const sourceInfo = engine.inspectGif(source);
     if (request.type === 'frames') {
-      const width = request.edit.area?.width ?? sourceInfo.width;
+      const { width } = turnedSize(request.edit.area ?? sourceInfo, request.edit.turn.rotation);
       const frames = engine.gifFrames(source, request.edit);
       const next = () => {
         try {

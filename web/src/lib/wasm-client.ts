@@ -3,12 +3,16 @@ import { encodeSvgFlags, type SvgSettings } from './svg-settings';
 import type { GifBuildOptions } from './gif-build';
 import type { GifEdit } from './gif-edit';
 import type { GifInfo, GifSettings } from './gif-target';
+import type { Turn } from './turn';
 
-/** 左、上、寬、高（寬 0 是整個畫面）、順序、速度百分比。 */
-type GifEditArguments = [left: number, top: number, width: number, height: number, first: number, end: number, order: number, speedPercent: number];
+/** 左、上、寬、高（寬 0 是整個畫面）、方向、第幾格到第幾格（end 0 是全部）、順序、速度百分比。 */
+type GifEditArguments = [left: number, top: number, width: number, height: number, turn: number, first: number, end: number, order: number, speedPercent: number];
 
-const gifEditArguments = ({ area, frames, order, speed }: GifEdit): GifEditArguments =>
-  [area?.x ?? 0, area?.y ?? 0, area?.width ?? 0, area?.height ?? 0, frames?.first ?? 0, frames?.end ?? 0, ['forward', 'backward', 'both'].indexOf(order), Math.round(speed * 100)];
+/** 往右轉幾次，左右對調加 4，上下對調加 8。 */
+const turnNumber = ({ rotation, flipH, flipV }: Turn) => rotation / 90 + (flipH ? 4 : 0) + (flipV ? 8 : 0);
+
+const gifEditArguments = ({ area, turn, frames, order, speed }: GifEdit): GifEditArguments =>
+  [area?.x ?? 0, area?.y ?? 0, area?.width ?? 0, area?.height ?? 0, turnNumber(turn), frames?.first ?? 0, frames?.end ?? 0, ['forward', 'backward', 'both'].indexOf(order), Math.round(speed * 100)];
 
 interface MediaWasmExports {
   memory: WebAssembly.Memory;

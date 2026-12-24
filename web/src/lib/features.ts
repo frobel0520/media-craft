@@ -151,6 +151,8 @@ export const FEATURES: readonly Feature[] = [
   { title: '裁切 GIF', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
     hint: '裁切 GIF：加入後在「裁切畫面」選比例，再拖曳方框。',
     keywords: '動圖 動畫 剪裁 裁剪 正方形 直式 crop' },
+  { title: 'GIF 旋轉與翻轉', desc: '轉正、轉成直的，或左右對調', tool: 'gif-edit', mode: 'gif', part: 'turn', groups: ['影片與 GIF'], accept: GIF,
+    keywords: '動圖旋轉 動圖翻轉 轉正 轉向 歪掉 上下顛倒 左右相反 鏡像 鏡射 水平翻轉 垂直翻轉 90度 180度 rotate flip mirror' },
   { title: '剪短 GIF', desc: '剪掉開頭或結尾', tool: 'gif-edit', mode: 'gif', part: 'trim', groups: ['影片與 GIF'], accept: GIF,
     keywords: '動圖剪輯 動圖剪短 gif剪輯 gif剪頭尾 剪頭去尾 剪掉開頭 剪掉結尾 擷取片段 留一段 縮短 太長 刪除影格 刪掉幾格 trim cut shorten' },
   { title: 'GIF 加文字', desc: '加標題或商標，也能只出現一段時間', tool: 'gif-edit', mode: 'gif', part: 'mark', groups: ['影片與 GIF'], accept: GIF,

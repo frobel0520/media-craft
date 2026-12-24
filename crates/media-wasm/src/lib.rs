@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
-use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, edit_gif};
+use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, GifTurn, edit_gif};
 use media_core::strip::strip_metadata;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -383,11 +383,13 @@ pub unsafe extern "C" fn gif_add_layer(
 }
 
 /// Uses up the layers added so far. A width of 0 keeps the whole picture and an `end` of 0 keeps every
-/// frame. `order`: 0 forward, 1 backward, 2 back and forth.
+/// frame. `turn`: quarter turns to the right, plus 4 to mirror left and right and 8 for top and bottom, both
+/// before turning. `order`: 0 forward, 1 backward, 2 back and forth.
 #[allow(clippy::too_many_arguments)]
-fn gif_edit_options(left: u32, top: u32, width: u32, height: u32, first: u32, end: u32, order: u32, speed_percent: u32) -> GifEditOptions {
+fn gif_edit_options(left: u32, top: u32, width: u32, height: u32, turn: u32, first: u32, end: u32, order: u32, speed_percent: u32) -> GifEditOptions {
     GifEditOptions {
         area: (width > 0).then(|| gif_area(left, top, width, height)),
+        turn: GifTurn { mirror_x: turn & 4 != 0, mirror_y: turn & 8 != 0, quarter_turns: (turn & 3) as u8 },
         frames: (end > 0).then_some(first as usize..end as usize),
         order: match order {
             1 => GifOrder::Backward,
@@ -406,13 +408,13 @@ fn gif_edit_options(left: u32, top: u32, width: u32, height: u32, first: u32, en
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn edit_gif_wasm(
-    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, first: u32, end: u32, order: u32, speed_percent: u32,
+    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, turn: u32, first: u32, end: u32, order: u32, speed_percent: u32,
 ) -> usize {
     if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
         return 0;
     }
     let input = unsafe { core::slice::from_raw_parts(ptr, len) };
-    set_output(edit_gif(input, gif_edit_options(left, top, width, height, first, end, order, speed_percent)).unwrap_or_default())
+    set_output(edit_gif(input, gif_edit_options(left, top, width, height, turn, first, end, order, speed_percent)).unwrap_or_default())
 }
 
 /// Starts reading edited frames as RGBA pictures. Returns the number of frames (0 on failure).
@@ -423,13 +425,13 @@ pub unsafe extern "C" fn edit_gif_wasm(
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn gif_frames_begin(
-    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, first: u32, end: u32, order: u32, speed_percent: u32,
+    ptr: *const u8, len: usize, left: u32, top: u32, width: u32, height: u32, turn: u32, first: u32, end: u32, order: u32, speed_percent: u32,
 ) -> usize {
     if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
         return 0;
     }
     let input: &'static [u8] = unsafe { core::slice::from_raw_parts(ptr, len) };
-    let frames = GifFrames::new(input, gif_edit_options(left, top, width, height, first, end, order, speed_percent));
+    let frames = GifFrames::new(input, gif_edit_options(left, top, width, height, turn, first, end, order, speed_percent));
     let count = frames.as_ref().map_or(0, GifFrames::count);
     GIF_FRAMES.with(|cell| *cell.borrow_mut() = frames);
     count
