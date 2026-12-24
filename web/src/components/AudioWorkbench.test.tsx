@@ -8,6 +8,9 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
 let duration: number;
 
+const speed = vi.hoisted(() => ({ change: vi.fn() }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeAudioSpeed: speed.change }));
+
 beforeEach(() => {
   duration = 2;
   vi.stubGlobal('AudioContext', class {
@@ -78,4 +81,37 @@ it('keeps a selection dragged close to the end valid', async () => {
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
   await screen.findByRole('link', { name: '下載 WAV' });
   expect(encodeWav).toHaveBeenCalledOnce();
+});
+
+it('changes the speed first, then applies the effects to the shorter sound', async () => {
+  await openFile();
+  speed.change.mockResolvedValue({ length: 100, sampleRate: 100, duration: 1, numberOfChannels: 1, getChannelData: () => new Float32Array(100).fill(0.5) });
+  encodeCompressedAudio.mockResolvedValue(new ArrayBuffer(2048));
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'opus' } });
+  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('淡出'), { target: { value: '0.5' } });
+  expect(screen.getByText('選取 2.0 秒，變速後 1.0 秒')).toBeTruthy();
+  expect(screen.getByText('檔案約 15.6 KB')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '產生 Opus' }));
+  await screen.findByRole('link', { name: '下載 Opus' });
+  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 2, 2]);
+  const clip = encodeCompressedAudio.mock.calls[0][0];
+  expect(clip.frames).toBe(100);
+  expect(clip.read(99, 1)[0]).toBe(0);
+});
+
+it('stops the work when cancelled and can start again', async () => {
+  await openFile();
+  let report = (_percent: number) => undefined as void;
+  speed.change.mockImplementationOnce((_source, _start, _end, _speed, onProgress) => {
+    report = onProgress;
+    return new Promise(() => undefined);
+  });
+  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '1.5' } });
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
+  report(50);
+  fireEvent.click(await screen.findByRole('button', { name: '取消' }));
+  expect(() => report(60)).toThrow('已取消');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 WAV' }).disabled).toBe(false);
+  expect(screen.queryByRole('alert')).toBeNull();
 });

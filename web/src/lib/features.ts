@@ -99,6 +99,9 @@ export const FEATURES: readonly Feature[] = [
 
   { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
+  { title: '音訊變速', desc: '加快或放慢，聲音不會變尖', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    hint: '音訊變速：加入音訊後，在「播放速度」選速度，按「播放選取的片段」可以先聽。',
+    keywords: '聲音 音樂 錄音 加速 快轉 放慢 慢速 倍速 1.5倍 2倍 速度 課程 會議 有聲書 podcast speed tempo faster slower' },
   { title: '音訊轉檔', desc: '轉成 WAV、M4A 或 Opus', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '音訊轉檔：加入音訊後，在「輸出格式」選 WAV、M4A 或 Opus。',
     keywords: '聲音 音樂 錄音 轉換 格式 mp3轉wav ogg flac aac convert audio' },
