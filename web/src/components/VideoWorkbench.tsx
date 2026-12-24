@@ -766,7 +766,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           <>
             {compressionFields}
             <div className="controls-grid">{formatField}</div>
-            <Fold title="更多設定" value={moreSummary}>
+            <Fold title="更多設定" value={moreSummary} open={isOpen('more', false)}>
               <div className="controls-grid">
                 {sizeFields}
                 {speedField}
@@ -783,7 +783,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               {formatField}
             </div>
             {!meta && <p className="field__hint">加入影片後，下面會出現時間裁切與旋轉。</p>}
-            <Fold title="更多設定" value={moreSummary}>
+            <Fold title="更多設定" value={moreSummary} open={isOpen('more', false)}>
               {compressionFields}
               <div className="controls-grid">
                 {sizeFields}
