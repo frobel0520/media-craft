@@ -62,6 +62,10 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 照片 長截圖 聊天 對話 拼接 合併 接圖 捲動 直向 stitch screenshot' },
   { title: '拼貼與並排', desc: '左右對照，或排成格子', tool: 'collage', mode: 'grid', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge' },
+  { title: '圖片切九宮格', desc: '切成格子，或把全景照切成連續貼文', tool: 'split', mode: 'grid', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 分割 切割 切圖 裁切 拆分 宮格 格子 拼圖 輪播 滑動 ig instagram split slice tile grid carousel' },
+  { title: '長圖切成多張', desc: '避開文字，切在空白處', tool: 'split', mode: 'long', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 長截圖分割 長圖切割 切割 切開 分段 拆成 拆開 條漫 列印 split slice screenshot' },
 
   { title: '壓縮影片', desc: '壓到指定大小，或依比例縮小', tool: 'video', mode: 'transcode', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     hint: '壓縮影片：在「壓縮方式」選比例，或用「指定大小」輸入檔案上限。',

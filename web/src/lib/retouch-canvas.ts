@@ -8,9 +8,17 @@ export const RETOUCH_MAX_BYTES = 20 * 1024 * 1024;
 
 let engine: Promise<MediaWasmEngine> | undefined;
 
+interface PhotoLimits {
+  bytes: number;
+  pixels: number;
+  side: number;
+}
+
+const EDIT_LIMITS: PhotoLimits = { bytes: RETOUCH_MAX_BYTES, pixels: 24_000_000, side: 8192 };
+
 /** 檢查實際格式與大小後解碼；`type` 依檔案內容判斷，不看副檔名。 */
-export async function readPhoto(file: File): Promise<{ bitmap: ImageBitmap; type: string }> {
-  if (!file.size || file.size > RETOUCH_MAX_BYTES) throw new Error('請選取 20 MB 以內的圖片');
+export async function readPhoto(file: File, limits = EDIT_LIMITS): Promise<{ bitmap: ImageBitmap; type: string }> {
+  if (!file.size || file.size > limits.bytes) throw new Error(`請選取 ${limits.bytes / 1024 / 1024} MB 以內的圖片`);
   engine ??= MediaWasmEngine.load(currentWasmUrl()).catch((error) => {
     engine = undefined;
     throw error;
@@ -20,8 +28,8 @@ export async function readPhoto(file: File): Promise<{ bitmap: ImageBitmap; type
   if (!width || !height || (format !== 'jpeg' && format !== 'png' && format !== 'webp')) {
     throw new Error('無法讀取這張圖片，請確認是 JPEG、PNG 或 WebP');
   }
-  if (width * height > 24_000_000 || Math.max(width, height) > 8192) {
-    throw new Error('原圖最多 2,400 萬像素，任一邊不得超過 8,192 px');
+  if (width * height > limits.pixels || Math.max(width, height) > limits.side) {
+    throw new Error(`原圖最多 ${(limits.pixels / 10_000).toLocaleString()} 萬像素，任一邊不得超過 ${limits.side.toLocaleString()} px`);
   }
   const type = 'image/' + format;
   return { bitmap: await decodeImage(new Blob([bytes], { type })), type };
