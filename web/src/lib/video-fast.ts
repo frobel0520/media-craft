@@ -130,7 +130,7 @@ export function wholeFrame(frame: Size, crop: Box | null, output: Size): Box {
 }
 
 /**
- * 重畫每一格：裁切畫面，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。
+ * 重畫每一格：裁切畫面、遮住要打碼的地方，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。
  *
  * 裁切是把整格畫上去、讓不要的部分落在畫布外面。WebKit 只畫影格的一部分時會忽略範圍，
  * 把整個畫面壓扁塞進來，所以不能交給轉檔元件裁切。
@@ -147,10 +147,12 @@ function paintFrames(
   return (sample) => (retime ? retime(sample) : [sample]).flatMap((frame) => {
     const { timestamp, duration } = frame;
     const starts = splitFrame(timestamp, duration, outputChanges);
+    const fromSec = timeline.toSource(timestamp * speed) + startSec;
+    const shown = { fromSec, toSec: fromSec + duration * speed };
     const painted = starts.map((start, index) => {
       // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
       frame.draw(context, whole.x, whole.y, whole.width, whole.height);
-      paint?.(context, timeline.toSource(start * speed) + startSec);
+      paint?.(context, timeline.toSource(start * speed) + startSec, shown);
       return new VideoSample(canvas, { timestamp: start, duration: (starts[index + 1] ?? timestamp + duration) - start });
     });
     if (frame !== sample) frame.close();
@@ -208,7 +210,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.mark && !req.subtitles) {
+    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.redactions.length && !req.mark && !req.subtitles) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -224,7 +226,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       const { averagePacketRate } = await track.computePacketStats(120);
       const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
       const retime = chain(req.kept && cutFrames(timeline), change?.retime);
-      const overlays = overlayPainter(req, width, height);
+      const overlays = overlayPainter(req, upright, { width, height });
       const frame = turnedSize(upright, req.rotation);
       const whole = wholeFrame(frame, req.crop, { width, height });
       const process = overlays || req.crop

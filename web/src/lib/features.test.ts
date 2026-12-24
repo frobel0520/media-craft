@@ -137,10 +137,15 @@ describe('searchFeatures', () => {
     ['掃描文件', '拍照轉掃描檔'],
     ['照片去陰影', '拍照轉掃描檔'],
     ['document scanner', '拍照轉掃描檔'],
+    ['影片打碼', '影片打碼'],
+    ['影片遮車牌', '影片打碼'],
+    ['影片臉部模糊', '影片打碼'],
+    ['blur video', '影片打碼'],
+    ['打碼', '圖片打碼'],
   ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
 
   it.each([
-    ['影片打碼', '還不能替影片打碼', ['裁切影片畫面', '影片加文字或商標']],
+    ['影片自動追蹤打碼', '不會自動跟著移動', ['影片打碼']],
     ['pdf轉word', '不能和 Word', []],
     ['圖片轉文字', '變成文字', []],
     ['去雜音', '不能去除雜音', []],
@@ -148,6 +153,7 @@ describe('searchFeatures', () => {
     ['圖片轉svg', '不能把圖片變成 SVG', []],
     ['wav轉mp3', '不能輸出 MP3', ['音訊轉檔']],
     ['影片轉mp3', '不能輸出 MP3', ['取出影片的聲音', '音訊轉檔']],
+    ['gif打碼', '還不能直接在 GIF 上打碼', ['GIF 轉影片', '影片打碼', '影片轉 GIF']],
     ['gif加文字', '還不能直接在 GIF 上加文字', ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF']],
     ['音檔分割', '還不能一次切成好幾段', ['剪輯音訊']],
   ])('says that %j cannot be done and offers what can', (query, message, instead) => {

@@ -1,41 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { minHeight, minWidth, moveBox, roundBox, type Box } from '../lib/crop-box';
 import { formatName } from '../lib/image-encoders';
-import { boxBetween, drawRedactions, type MosaicLevel, type RedactFill, type Redaction } from '../lib/redact';
+import { boxBetween, drawRedactions, type Redaction } from '../lib/redact';
 import type { Point } from '../lib/retouch';
 import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
-import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
+import { DEFAULT_CUSTOM_COLOR, fillOf, RedactFillFields, styleOf, type RedactStyle } from './RedactFillFields';
 import { useEdits } from './useEdits';
 import { pointAt, usePhoto, type Photo } from './usePhoto';
 
 type Mode = 'box' | 'stroke';
-type Style = 'black' | 'white' | 'custom' | MosaicLevel;
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'box', title: '框選', desc: '拉出方框，之後還能移動與調整' },
   { id: 'stroke', title: '塗抹', desc: '用筆刷塗過要遮的地方' },
 ];
-const STYLES: ReadonlyArray<{ id: Style; label: string }> = [
-  { id: 'black', label: '黑色色塊' },
-  { id: 'white', label: '白色色塊' },
-  { id: 'custom', label: '自訂顏色色塊' },
-  { id: 'fine', label: '馬賽克（細）' },
-  { id: 'medium', label: '馬賽克（中）' },
-  { id: 'coarse', label: '馬賽克（粗）' },
-];
-const SOLID: Partial<Record<Style, string>> = { black: '#000000', white: '#ffffff' };
 /** 在畫面上拖曳不到這個距離，視為點一下。 */
 const MIN_DRAG = 5;
-
-const isMosaic = (style: Style): style is MosaicLevel => style === 'fine' || style === 'medium' || style === 'coarse';
-const styleOf = (fill: RedactFill): Style => (fill.kind === 'mosaic' ? fill.level
-  : fill.color === SOLID.black ? 'black' : fill.color === SOLID.white ? 'white' : 'custom');
 
 /** 遮住圖片裡的臉、號碼與個資。每一處都能調整與復原，下載時才真正畫進圖片。 */
 export default function RedactWorkbench() {
@@ -51,14 +37,14 @@ export default function RedactWorkbench() {
     setPanning(false);
   });
   const [mode, setMode] = useState<Mode>('box');
-  const [style, setStyle] = useState<Style>('black');
-  const [color, setColor] = useState('#1a73e8');
+  const [style, setStyle] = useState<RedactStyle>('black');
+  const [color, setColor] = useState(DEFAULT_CUSTOM_COLOR);
   const [brush, setBrush] = useState(5);
   const [zoom, setZoom] = useState('100');
   const [panning, setPanning] = useState(false);
 
   const currentBox = current?.shape === 'box' ? current.box : null;
-  const fill: RedactFill = isMosaic(style) ? { kind: 'mosaic', level: style } : { kind: 'color', color: SOLID[style] ?? color };
+  const fill = fillOf(style, color);
   /** 筆刷半徑，以圖片短邊的百分比調整，大圖小圖的手感才一樣。 */
   const radius = photo ? Math.max(2, (Math.min(photo.width, photo.height) * brush) / 200) : 0;
   const locked = busy !== null || draft !== null;
@@ -88,11 +74,11 @@ export default function RedactWorkbench() {
     if (item.fill.kind === 'color' && styleOf(item.fill) === 'custom') setColor(item.fill.color);
   }
 
-  function restyle(next: Style, nextColor = color) {
+  function restyle(next: RedactStyle, nextColor: string) {
     setStyle(next);
     setColor(nextColor);
     if (!current) return;
-    edits.replace({ ...current, fill: isMosaic(next) ? { kind: 'mosaic', level: next } : { kind: 'color', color: SOLID[next] ?? nextColor } }, 'fill');
+    edits.replace({ ...current, fill: fillOf(next, nextColor) }, 'fill');
   }
 
   function addBox({ width, height }: Photo) {
@@ -172,14 +158,7 @@ export default function RedactWorkbench() {
               edits.select(null);
             }} />
             <div className="field-grid">
-              <label className="field">
-                <span className="field__label">{currentBox ? '選取方框的遮蓋方式' : '遮蓋方式'}</span>
-                <select className="field__input" value={style} disabled={locked} onChange={(event) => restyle(event.currentTarget.value as Style)}>
-                  {STYLES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </select>
-                {isMosaic(style) && <span className="field__hint">文字、號碼與條碼請用色塊，馬賽克有機會被還原。</span>}
-              </label>
-              {style === 'custom' && <ColorField id="redact-color" label="顏色" value={color} disabled={locked} onChange={(next) => restyle('custom', next)} />}
+              <RedactFillFields id="redact-color" label={currentBox ? '選取方框的遮蓋方式' : '遮蓋方式'} style={style} color={color} disabled={locked} onChange={restyle} />
               {mode === 'stroke' && (
                 <label className="field">
                   <span className="field__label">筆刷大小：{brush}%</span>

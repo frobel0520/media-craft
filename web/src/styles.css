@@ -1852,6 +1852,34 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* 只有方框本身能拖曳，其他地方仍然可以操作下面的裁切範圍。 */
+.video-redact-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.video-redact-layer .redact-box {
+  pointer-events: auto;
+}
+
+.video-mark--whole {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.video-redact {
+  display: grid;
+  gap: 16px;
+}
+
+.video-redact__move {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
 /* 按鈕和檔名排成一列，放不下時檔名換到下一行。 */
 .music-file {
   display: flex;

@@ -3,11 +3,11 @@ import type { Box, Size } from '../lib/crop-box';
 import type { Span } from '../lib/cuts';
 import { formatTimestamp } from '../lib/video-compress';
 import { markVisibleAt, type VideoMark } from '../lib/video-mark';
-import { MIN_CLIP_SEC, setTrimEdge, type ClipTrim } from '../lib/video-merge-plan';
+import type { ClipTrim } from '../lib/video-merge-plan';
 import { drawWatermark, normalizeWatermarkText } from '../lib/watermark';
 import { boxStyle } from './AdjustableBox';
+import { ClipRangeFields } from './ClipRangeFields';
 import { moveRadio } from './ModeSwitch';
-import { NumberField } from './NumberField';
 import { useWatermark, WatermarkFields, type WatermarkSettings } from './WatermarkFields';
 
 const DEFAULTS: WatermarkSettings = {
@@ -55,16 +55,7 @@ interface VideoMarkFieldsProps {
 
 export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled }: VideoMarkFieldsProps) {
   const { on, setOn, range, setRange, watermark } = videoMark;
-  const total = Math.floor(durationSec * 100) / 100;
-  const span = Math.min(MIN_CLIP_SEC, total);
   const chosen = on ? watermark.settings.kind : null;
-
-  function select(next: ClipTrim) {
-    setRange(next);
-    // 結束的那一刻已經沒有文字，所以停在前一點點。
-    if (player.current) player.current.currentTime = next.startSec !== range?.startSec ? next.startSec : Math.max(next.startSec, next.endSec - 0.05);
-  }
-  const setToCurrent = (edge: 'start' | 'end') => range && player.current && setRange(setTrimEdge(range, edge, player.current.currentTime, total));
 
   return (
     <>
@@ -83,32 +74,12 @@ export function VideoMarkFields({ videoMark, player, durationSec, kept, disabled
       {on && (
         <>
           <WatermarkFields watermark={watermark} id="video-mark" placeholder="例如：標題、來源或 © 你的名字" textLabel="文字" showKinds={false} disabled={disabled} />
-          <div className="video-mark-time">
-            <label className="field">
-              <span className="field__label">出現時間</span>
-              <select className="field__input" value={range ? 'part' : 'whole'} disabled={disabled} onChange={(event) => {
-                if (event.currentTarget.value === 'whole') return setRange(null);
-                const startSec = Number((kept?.[0]?.startSec ?? 0).toFixed(2));
-                select({ startSec, endSec: Number(Math.min(kept?.[0]?.endSec ?? total, startSec + TITLE_SEC, total).toFixed(2)) });
-              }}>
-                <option value="whole">整部影片</option>
-                <option value="part">只在一段時間</option>
-              </select>
-            </label>
-            {range && (
-              <div className="trim-fields">
-                <NumberField id="video-mark-start" label="出現秒數" decimals={2} value={range.startSec} min={0} max={Number((range.endSec - span).toFixed(2))}
-                  onChange={(startSec) => select({ ...range, startSec })} />
-                <NumberField id="video-mark-end" label="消失秒數" decimals={2} value={range.endSec} min={Number((range.startSec + span).toFixed(2))} max={total}
-                  onChange={(endSec) => select({ ...range, endSec })} />
-                <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => setToCurrent('start')}>從目前畫面出現</button>
-                <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => setToCurrent('end')}>到目前畫面消失</button>
-              </div>
-            )}
-          </div>
-          {range && kept && !kept.some(({ startSec, endSec }) => range.startSec < endSec && range.endSec > startSec) && (
-            <p className="alert alert--note" role="status">這段時間不在「時間裁切」保留的片段裡，輸出的影片不會出現。</p>
-          )}
+          <ClipRangeFields id="video-mark" range={range} player={player} durationSec={durationSec} kept={kept} disabled={disabled} onChange={setRange}
+            words={{ label: '出現時間', start: '出現秒數', end: '消失秒數', fromHere: '從目前畫面出現', toHere: '到目前畫面消失' }}
+            initial={(total) => {
+              const startSec = Number((kept?.[0]?.startSec ?? 0).toFixed(2));
+              return { startSec, endSec: Number(Math.min(kept?.[0]?.endSec ?? total, startSec + TITLE_SEC, total).toFixed(2)) };
+            }} />
         </>
       )}
     </>

@@ -5,6 +5,7 @@
 ## 現況
 
 - **第五輪功能（2026-12-24 起）**：Owner 選定先補測、修好搜尋，再做[後續功能候選](docs/05-roadmap.md#2-後續功能候選)的前三項，接著做第 4 至 6 項。
+  - 影片打碼：用方框遮住臉、車牌或畫面的一部分，可以中途換位置，不會自動跟著移動。同時修正轉 GIF 時第一格是黑的。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-redact-20261224.md)；Safari 與實體手機待驗。
   - PDF 拆成多份：每幾頁一份，或看縮圖選從哪一頁分開。同時修正擷取頁面會把其他頁的圖片一起帶走。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-split-20261224.md)；Safari 與實體手機待驗。
   - 拍照轉掃描檔：自動找出紙張並拉正、去陰影，四個角也能自己拖曳，存成一份 PDF 或好幾張 JPEG。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/document-scan-20261224.md)；Safari 與實體手機待驗。
   - PDF 加密碼：打開檔案時要輸入密碼，整份以 AES-256 加密，不加套件。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-password-20261224.md)；Adobe Acrobat、macOS 預覽程式、Safari 與實體手機待驗。同時修正合併加密的 PDF 時，誤說檔案不完整。
