@@ -126,6 +126,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       await track.getDisplayHeight(),
       req.maxWidth,
       req.rotation,
+      req.crop,
     );
     const duration = await input.computeDuration();
     const trim = normalizeTrimRange(req.trimStartSec, req.trimEndSec, duration);
@@ -146,7 +147,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV) {
+    if (req.keepQuality && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },
@@ -170,6 +171,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           height,
           fit: 'fill',
           ...toRotateThenFlip(req.rotation, req.flipH, req.flipV),
+          ...(req.crop && { crop: { left: req.crop.x, top: req.crop.y, width: req.crop.width, height: req.crop.height } }),
           // 直接轉好畫面，不靠播放器解讀旋轉標記。
           allowTransformationMetadata: false,
           forceTranscode: true,

@@ -16,6 +16,7 @@ import {
   type CompressionMode,
   type VideoOutputFormatId,
   type VideoRotation,
+  type VideoTransform,
   computeCompressionPlan,
   computeOutputDimensions,
   computeSourcePlan,
@@ -34,22 +35,25 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { chooseCrop, cropRatio, exactCrop, mirrorCrop, turnCrop, turnedSize, VIDEO_CROP_PRESETS, type VideoCrop } from '../lib/video-crop';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
+import { AdjustableBox, boxStyle, CORNERS, EDGES } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { useEntryMode } from './ToolPane';
+import { VideoPreview } from './VideoPreview';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
 
 const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
   { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式' },
-  { id: 'edit', title: '剪輯與變速', desc: '剪片段、變速、旋轉，維持原畫質' },
+  { id: 'edit', title: '剪輯與變速', desc: '剪片段、變速、裁切與旋轉，維持原畫質' },
   { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
   { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
   { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
@@ -160,6 +164,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [rotation, setRotation] = useState<VideoRotation>(0);
   const [flipH, setFlipH] = useState<boolean>(false);
   const [flipV, setFlipV] = useState<boolean>(false);
+  const [cropChoice, setCrop] = useState<VideoCrop | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -217,6 +222,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setRotation(0);
     setFlipH(false);
     setFlipV(false);
+    setCrop(null);
     fileRef.current = selected;
     setFile(selected);
     setVideoUrl(URL.createObjectURL(selected));
@@ -266,8 +272,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     [trimStart, trimEnd, meta?.duration],
   );
 
+  /** 轉好方向之後的畫面。 */
+  const frame = turnedSize(meta ?? { width: 0, height: 0 }, rotation);
+  const crop = problem ? null : exactCrop(cropChoice, frame);
+  const kept = crop ?? frame;
+  const transform: VideoTransform = { rotation, flipH, flipV, crop };
+  /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
+  const keptBytes = (file?.size ?? 0) * (crop ? (crop.width * crop.height) / (frame.width * frame.height) : 1);
+
   const planInput = {
-    fileSizeBytes: file?.size ?? 0,
+    fileSizeBytes: keptBytes,
     durationSec: meta?.duration ?? 0,
     trimStartSec: trimRange.startSec,
     trimEndSec: trimRange.endSec,
@@ -275,21 +289,21 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     keepAudio,
   };
   const compressionPlan = computeCompressionPlan({ ...planInput, targetPercent });
-  const sourcePlan = computeSourcePlan({ ...planInput, fps, width: meta?.width ?? 0, height: meta?.height ?? 0 });
+  const sourcePlan = computeSourcePlan({ ...planInput, fps, width: kept.width, height: kept.height });
 
   const targetBytes = Math.round(targetMb * MB);
-  const sourceBps = file && meta?.duration ? (file.size * 8) / meta.duration : 0;
+  const sourceBps = meta?.duration ? (keptBytes * 8) / meta.duration : 0;
   const outputSec = trimRange.clipDurationSec / speed;
   const hasAudio = keepAudio && !silent;
   const sizePlanFor = () => planForSize({
     targetBytes,
     seconds: outputSec,
-    ...computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, maxWidth, rotation),
+    ...computeOutputDimensions(meta?.width ?? 0, meta?.height ?? 0, maxWidth, rotation, crop),
     fps,
     hasAudio,
     formatId,
     maxVideoBitsPerSecond: sourcePlan.videoBitsPerSecond,
-    source: { bitsPerSecond: sourceBps, width: meta?.width ?? 0, height: meta?.height ?? 0 },
+    source: { bitsPerSecond: sourceBps, width: kept.width, height: kept.height },
   });
   const sizePlan = compressionMode === 'size' && meta ? sizePlanFor() : null;
   const minimumBytes = minimumTargetBytes(outputSec, hasAudio, sourceBps);
@@ -308,15 +322,20 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const noPicture = problem !== null && mode !== 'extract-wav' && !(problem.canTranscode && (mode === 'transcode' || mode === 'edit'));
 
   const hasTransform = rotation !== 0 || flipH || flipV;
-  const previewTransform = useMemo(() => {
-    const parts: string[] = [];
-    if (rotation !== 0) parts.push(`rotate(${rotation}deg)`);
-    if (flipH || flipV) parts.push(`scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`);
-    return parts.length > 0 ? parts.join(' ') : undefined;
-  }, [rotation, flipH, flipV]);
+  const turnRight = (times: 1 | 3) => {
+    if (cropChoice) setCrop(turnCrop(cropChoice, frame, times));
+    setRotation(((rotation + 90 * times) % 360) as VideoRotation);
+  };
+  /** 先翻轉再旋轉，所以轉成直的之後，水平翻轉在畫面上是上下對調。 */
+  const flip = (axis: 'x' | 'y') => {
+    const upright = rotation % 180 === 0;
+    if (cropChoice) setCrop(mirrorCrop(cropChoice, frame, upright ? axis : axis === 'x' ? 'y' : 'x'));
+    if (axis === 'x') setFlipH(!flipH);
+    else setFlipV(!flipV);
+  };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, rotation, flipH, flipV,
+    mode, formatId, encode[purpose], speed, keepAudio, gifMaxWidth, gifFps, snapshotFormat, trimRange, transform,
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -387,9 +406,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       trimStartSec: trimRange.startSec,
       trimEndSec: trimRange.endSec,
-      rotation,
-      flipH,
-      flipV,
+      ...transform,
       durationSec: meta?.duration ?? 0,
     };
     void run((job) => {
@@ -414,9 +431,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       trimStartSec: trimRange.startSec,
       trimEndSec: trimRange.endSec,
-      rotation,
-      flipH,
-      flipV,
+      ...transform,
       durationSec: meta?.duration ?? 0,
       ...job,
     }), '無法轉成 GIF，請縮短片段再試');
@@ -451,9 +466,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       videoEl,
       baseName,
       format: snapshotFormat,
-      rotation,
-      flipH,
-      flipV,
+      ...transform,
     }), '無法擷取畫面，請重試');
   };
 
@@ -472,6 +485,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
   const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(trimRange.clipDurationSec / speed).toFixed(1)} 秒` : '';
   const trimSummary = `${trimmed ? `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}，共` : '整部'} ${trimRange.clipDurationSec.toFixed(1)} 秒${outputSeconds}`;
+  const cropSummary = crop ? `${cropChoice!.id === 'free' ? '' : `${cropChoice!.id}，`}留下 ${crop.width} × ${crop.height}` : '整個畫面';
   const transformSummary = [rotation && `旋轉 ${rotation}°`, flipH && '水平翻轉', flipV && '垂直翻轉'].filter(Boolean).join(' · ') || '維持原始方向';
 
   const encodeAction = {
@@ -706,7 +720,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       <section className="hero">
         <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速與旋轉，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
+          縮小影片、轉換格式、剪片段、變速、裁切與旋轉，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -846,22 +860,19 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
       {file && videoUrl && (
         <section className="panel video-stage" aria-label="影片預覽與執行">
-          <div className="video-player-wrap" hidden={problem !== null && mode !== 'extract-wav'}>
-            <video
-              ref={videoRef}
-              src={videoUrl}
-              controls
-              playsInline
-              className="video-player"
-              style={previewTransform ? { transform: previewTransform } : undefined}
-              onLoadedMetadata={(e) => {
-                const v = e.currentTarget;
-                if (v.videoWidth === 0) return void explainNoPicture(file);
-                void applyPlayerMeta(file, v);
-              }}
-              onError={() => void explainNoPicture(file)}
-            />
-          </div>
+          <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
+            rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-wav'}
+            onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
+            onError={() => void explainNoPicture(file)}>
+            {cropChoice && problem === null && mode !== 'extract-wav' && (
+              <>
+                <div className="crop-shade" aria-hidden="true"><div style={boxStyle(cropChoice.box, frame)} /></div>
+                <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={cropChoice.box} image={frame}
+                  ratio={cropRatio(cropChoice.id)} handles={cropRatio(cropChoice.id) ? CORNERS : [...EDGES, ...CORNERS]}
+                  onChange={(box) => setCrop({ ...cropChoice, box })} />
+              </>
+            )}
+          </VideoPreview>
 
           {meta && mode !== 'snapshot' && !noPicture && (
             <Fold title="時間裁切" value={trimSummary} open={mode !== 'transcode'}>
@@ -938,20 +949,38 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
+          {meta && meta.width > 0 && mode !== 'extract-wav' && problem === null && (
+            <Fold title="裁切畫面" value={cropSummary} open={mode === 'edit'}>
+              <div className="transform-toolbar" role="radiogroup" aria-label="裁切比例" onKeyDown={moveRadio}>
+                {[{ id: null, label: '不裁切' }, ...VIDEO_CROP_PRESETS].map(({ id, label }) => {
+                  const chosen = (cropChoice?.id ?? null) === id;
+                  return (
+                    <button key={label} type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1}
+                      className={`btn btn--secondary btn--compact ${chosen ? 'btn--active' : ''}`}
+                      onClick={() => setCrop(id && chooseCrop(id, frame, cropChoice))}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {cropChoice && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
+            </Fold>
+          )}
+
           {meta && mode !== 'extract-wav' && !noPicture && (
             <Fold title="旋轉與翻轉" value={transformSummary} open={mode === 'edit'}>
               <div className="transform-toolbar">
                 <button
                   type="button"
                   className="btn btn--secondary btn--compact"
-                  onClick={() => setRotation((prev) => (((prev + 270) % 360) as VideoRotation))}
+                  onClick={() => turnRight(3)}
                 >
                   ↺ 左轉 90°
                 </button>
                 <button
                   type="button"
                   className="btn btn--secondary btn--compact"
-                  onClick={() => setRotation((prev) => (((prev + 90) % 360) as VideoRotation))}
+                  onClick={() => turnRight(1)}
                 >
                   ↻ 右轉 90°
                 </button>
@@ -959,7 +988,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   type="button"
                   className={`btn btn--secondary btn--compact ${flipH ? 'btn--active' : ''}`}
                   aria-pressed={flipH}
-                  onClick={() => setFlipH((prev) => !prev)}
+                  onClick={() => flip('x')}
                 >
                   ⇄ 水平翻轉
                 </button>
@@ -967,7 +996,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   type="button"
                   className={`btn btn--secondary btn--compact ${flipV ? 'btn--active' : ''}`}
                   aria-pressed={flipV}
-                  onClick={() => setFlipV((prev) => !prev)}
+                  onClick={() => flip('y')}
                 >
                   ⇅ 垂直翻轉
                 </button>
@@ -979,6 +1008,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                       setRotation(0);
                       setFlipH(false);
                       setFlipV(false);
+                      if (cropChoice) setCrop(chooseCrop(cropChoice.id, turnedSize(frame, rotation), null));
                     }}
                   >
                     重設方向

@@ -5,6 +5,7 @@ import {
   computeCompressionPlan,
   computeSourcePlan,
   computeOutputDimensions,
+  drawTransformedFrame,
   detectFastFormats,
   formatDuration,
   formatTimestamp,
@@ -13,6 +14,7 @@ import {
   pickVideoFormatMime,
   sliceAudioToInterleavedPcm16,
   toRotateThenFlip,
+  type VideoTransform,
 } from './video-compress';
 
 describe('video-compress format detection', () => {
@@ -142,6 +144,56 @@ describe('computeOutputDimensions', () => {
 
   it('scales down when exceeding maxWidth and rounds to even dimensions', () => {
     expect(computeOutputDimensions(1921, 1081, 1280, 0)).toEqual({ width: 1280, height: 720 });
+  });
+
+  it('starts from the area that is kept, which is already turned', () => {
+    expect(computeOutputDimensions(1920, 1080, 0, 90, { width: 608, height: 1080 })).toEqual({ width: 608, height: 1080 });
+    expect(computeOutputDimensions(1920, 1080, 304, 0, { width: 608, height: 1080 })).toEqual({ width: 304, height: 540 });
+  });
+});
+
+describe('drawTransformedFrame', () => {
+  /** 記錄座標轉換，回答來源的某一點會畫在畫布的哪裡。 */
+  function place(canvas: { width: number; height: number }, source: { width: number; height: number }, transform: VideoTransform) {
+    let matrix = [1, 0, 0, 1, 0, 0];
+    const apply = ([a, b, c, d, e, f]: number[]) => {
+      const [A, B, C, D, E, F] = matrix;
+      matrix = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F];
+    };
+    let drawn = [0, 0, 0, 0];
+    drawTransformedFrame({
+      canvas, save() {}, restore() {}, clearRect() {},
+      translate: (x: number, y: number) => apply([1, 0, 0, 1, x, y]),
+      rotate: (angle: number) => apply([Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0]),
+      scale: (x: number, y: number) => apply([x, 0, 0, y, 0, 0]),
+      drawImage: (_: unknown, ...box: number[]) => { drawn = box; },
+    } as unknown as CanvasRenderingContext2D, null as unknown as CanvasImageSource, source, transform);
+    const [x, y, width, height] = drawn;
+    return (u: number, v: number) => {
+      const [px, py] = [x + (u / source.width) * width, y + (v / source.height) * height];
+      return [matrix[0] * px + matrix[2] * py + matrix[4], matrix[1] * px + matrix[3] * py + matrix[5]].map((value) => Math.round(value) + 0);
+    };
+  }
+  const wide = { width: 1920, height: 1080 };
+
+  it('fills the canvas with the kept area', () => {
+    const at = place({ width: 304, height: 540 }, wide, { rotation: 0, flipH: false, flipV: false, crop: { x: 100, y: 0, width: 608, height: 1080 } });
+    expect(at(100, 0)).toEqual([0, 0]);
+    expect(at(708, 1080)).toEqual([304, 540]);
+  });
+
+  it('measures the area after flipping and turning', () => {
+    const at = place({ width: 500, height: 400 }, wide, { rotation: 90, flipH: true, flipV: false, crop: { x: 80, y: 20, width: 500, height: 400 } });
+    // 水平翻轉再右轉：來源右上角在畫面的右上角。
+    expect(at(1920, 0)).toEqual([1080 - 80, 0 - 20]);
+    expect(at(1900, 1000)).toEqual([0, 0]);
+    expect(at(1500, 500)).toEqual([500, 400]);
+  });
+
+  it('draws the whole picture when nothing is cropped', () => {
+    const at = place({ width: 540, height: 960 }, wide, { rotation: 270, flipH: false, flipV: false, crop: null });
+    expect(at(1920, 0)).toEqual([0, 0]);
+    expect(at(0, 1080)).toEqual([540, 960]);
   });
 });
 

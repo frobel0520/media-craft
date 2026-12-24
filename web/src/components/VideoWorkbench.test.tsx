@@ -219,6 +219,57 @@ describe('VideoWorkbench', () => {
     expect(screen.queryByText(/late\.gif/)).toBeNull();
   });
 
+  describe('cropping the picture', () => {
+    const openClip = () => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, 10);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      return container;
+    };
+    const summary = () => fold('裁切畫面').querySelector('summary')!.textContent;
+    const frame = () => screen.getByRole('group', { name: /裁切範圍/ });
+
+    it('keeps the chosen area, aims for a smaller file, and marks older results as outdated', async () => {
+      const container = openClip();
+      expect(summary()).toBe('裁切畫面整個畫面');
+      expect(container.querySelector('video')!.controls).toBe(true);
+      const estimate = () => Number(/預估約 ([\d.]+) MB/.exec(container.textContent!)![1]);
+      const whole = estimate();
+
+      fireEvent.click(screen.getByRole('radio', { name: '1:1 正方形' }));
+      expect(summary()).toBe('裁切畫面1:1，留下 360 × 360');
+      // 聲音不會跟著變小，所以比面積的比例多一點。
+      expect(estimate() / whole).toBeGreaterThan(360 / 640);
+      expect(estimate() / whole).toBeLessThan(0.6);
+      // 內建的按鈕會被方框擋住，換成下面自己的。
+      expect(container.querySelector('video')!.controls).toBe(false);
+      expect(screen.getByRole('button', { name: '播放' })).toBeTruthy();
+      fireEvent.keyDown(frame(), { key: 'ArrowLeft', shiftKey: true });
+
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ crop: { x: 76, y: 0, width: 360, height: 360 }, rotation: 0 });
+      fireEvent.keyDown(frame(), { key: 'ArrowLeft' });
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('turns the area together with the video, and is not used for sound', () => {
+      openClip();
+      fireEvent.click(screen.getByRole('radio', { name: '9:16 直式' }));
+      expect(summary()).toBe('裁切畫面9:16，留下 202 × 360');
+      fireEvent.click(screen.getByRole('button', { name: /右轉/ }));
+      expect(summary()).toBe('裁切畫面整個畫面');
+      fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+      expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
+      expect(screen.queryByText('裁切畫面')).toBeNull();
+      fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+      fireEvent.click(screen.getByRole('radio', { name: '不裁切' }));
+      expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
+    });
+  });
+
   describe('limiting the file size', () => {
     const openClip = async (size: number, hasAudio = true) => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });

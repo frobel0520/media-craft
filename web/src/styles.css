@@ -1629,6 +1629,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .mode-switch + .field__hint,
+.fold__body > .transform-toolbar + .field__hint,
 .field__hint + .alert--note {
   margin-top: 14px;
 }
@@ -1712,15 +1713,51 @@ input[type='range']::-moz-range-thumb {
 .video-player {
   display: block;
   width: 100%;
-  max-height: 440px;
+  max-height: var(--video-height);
   background: #000000;
+}
+
+.video-preview {
+  --video-height: 440px;
+  display: grid;
+  gap: 8px;
 }
 
 /* 直拍的影片很高，手機上縮小一點，下面的按鈕才不會太遠。 */
 @media (max-width: 640px) {
-  .video-player {
-    max-height: 38vh;
+  .video-preview {
+    --video-height: 38vh;
   }
+}
+
+/* 裁切的控制點有一半在畫面外，留空間才不會被切掉。 */
+.video-player-wrap--room {
+  padding: 14px;
+}
+
+/* 和轉好方向的畫面一樣大，蓋在上面的東西才會對齊。 */
+.video-frame--fit {
+  position: relative;
+  margin: 0 auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.video-frame--fit .video-player {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
+}
+
+.video-seek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .fold {
