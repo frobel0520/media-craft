@@ -48,6 +48,7 @@ import type {
 
 const GIF_WORKER_TIMEOUT_MS = 30_000;
 const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
+const AnnotateWorkbench = lazy(() => import('./components/AnnotateWorkbench'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
@@ -730,6 +731,7 @@ export function App() {
     retouch: <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>,
     'id-photo': <Suspense fallback={<p role="status">正在載入證件照…</p>}><IdPhotoWorkbench /></Suspense>,
     redact: <Suspense fallback={<p role="status">正在載入圖片打碼…</p>}><RedactWorkbench /></Suspense>,
+    annotate: <Suspense fallback={<p role="status">正在載入圖片標註…</p>}><AnnotateWorkbench /></Suspense>,
   };
 
   const imageWorkbench = (

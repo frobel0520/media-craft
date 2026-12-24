@@ -2565,6 +2565,118 @@ input[type='range']::-moz-range-thumb {
 /* 塗抹與移動畫面時，方框不擋住操作。 */
 .redact-stage--through .redact-box { pointer-events: none; }
 
+/* 圖片加文字與標註 */
+.retouch-panel > .transform-toolbar + .field__hint {
+  margin-top: 8px;
+}
+
+.annotate-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
+  align-items: start;
+  gap: 20px;
+}
+
+.annotate-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.annotate-settings .field-grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.annotate-settings .retouch-actions {
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .annotate-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .annotate-settings .field-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  }
+}
+
+.annotate-text textarea {
+  resize: vertical;
+}
+
+.annotate-colors {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.annotate-color {
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.annotate-color::before {
+  content: '';
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+
+.annotate-color[aria-checked='true']::before {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.annotate-layer { display: contents; }
+
+.annotate-item {
+  position: absolute;
+  pointer-events: none;
+}
+
+.annotate-item:not([data-kind='arrow']).annotate-item--on {
+  outline: 2px dashed #ffffff;
+  box-shadow: 0 0 0 3px #1a73e8;
+}
+
+.annotate-item:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+.annotate-handle {
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* 控制點的觸控範圍往外放，文字很小時中間仍然按得到、可以移動。 */
+.annotate-handle[data-x='-1'] { margin-left: -36px; justify-content: end; }
+.annotate-handle[data-x='1'] { margin-left: -8px; justify-content: start; }
+.annotate-handle[data-y='-1'] { margin-top: -36px; align-content: end; }
+.annotate-handle[data-y='1'] { margin-top: -8px; align-content: start; }
+
+/* 下一段文字會放在這裡。 */
+.annotate-caret {
+  position: absolute;
+  width: 3px;
+  height: 28px;
+  translate: -50% -50%;
+  background: #1a73e8;
+  box-shadow: 0 0 0 2px #ffffff;
+  pointer-events: none;
+}
+
 .retouch-cursor,
 .retouch-source {
   position: absolute;
