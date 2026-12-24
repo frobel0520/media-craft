@@ -80,6 +80,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M8 15h8M12 8v7" />
         </svg>
       );
+    case 'frame':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="6" />
+          <rect x="7" y="7" width="10" height="10" rx="3" />
+        </svg>
+      );
     case 'collage':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

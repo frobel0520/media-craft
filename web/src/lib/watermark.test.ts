@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  WATERMARK_TILE_ANGLE, logoBox, normalizeWatermarkText, textBox, validateWatermarkFiles, watermarkAnchors,
-  watermarkFontSize, watermarkOutputName, type MarkBox,
+  WATERMARK_TILE_ANGLE, logoBox, normalizeWatermarkText, textBox, watermarkAnchors,
+  watermarkFontSize, type MarkBox,
 } from './watermark';
-
-function file(name: string, size = 10): File {
-  return new File([new Uint8Array(size)], name);
-}
 
 describe('watermark layout', () => {
   it('scales the font from the shorter side with a readable floor', () => {
@@ -61,21 +57,7 @@ describe('watermark layout', () => {
   });
 });
 
-describe('watermark inputs and names', () => {
-  it('accepts JPEG, PNG and WebP within the batch limits', () => {
-    expect(validateWatermarkFiles([file('a.JPG'), file('b.png'), file('c.webp')])).toBeNull();
-    expect(validateWatermarkFiles([file('a.gif')])).toMatch(/JPEG/);
-    expect(validateWatermarkFiles([file('a.png', 0)])).toMatch(/非空白/);
-    expect(validateWatermarkFiles(Array.from({ length: 21 }, (_, i) => file(`${i}.png`)))).toMatch(/20/);
-  });
-
-  it('strips control characters and limits text length', () => {
-    expect(normalizeWatermarkText('  a\nb\u0007c  ')).toBe('a b c');
-    expect(normalizeWatermarkText('x'.repeat(200))).toHaveLength(80);
-  });
-
-  it('names outputs by encoded type', () => {
-    expect(watermarkOutputName('photo.jpeg', 'image/jpeg')).toBe('photo-watermark.jpg');
-    expect(watermarkOutputName('scan.webp', 'image/png')).toBe('scan-watermark.png');
-  });
+it('strips control characters and limits text length', () => {
+  expect(normalizeWatermarkText('  a\nb\u0007c  ')).toBe('a b c');
+  expect(normalizeWatermarkText('x'.repeat(200))).toHaveLength(80);
 });

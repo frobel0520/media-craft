@@ -1,4 +1,4 @@
-import { decodeImage } from './decode-image';
+import { decodeBatchImage, saveBatchImage } from './image-batch';
 import { isSvgFile, rasterizeSvg } from './rasterize-svg';
 
 export type WatermarkPosition =
@@ -28,16 +28,6 @@ export interface MarkBox {
   margin: number;
 }
 
-export interface WatermarkOutput {
-  name: string;
-  type: string;
-  buffer: ArrayBuffer;
-}
-
-export const WATERMARK_MAX_FILES = 20;
-export const WATERMARK_MAX_BYTES = 32 * 1024 * 1024;
-export const WATERMARK_MAX_PIXELS = 24_000_000;
-export const WATERMARK_MAX_SIDE = 8192;
 export const WATERMARK_MAX_TEXT = 80;
 export const WATERMARK_TILE_ANGLE = -Math.PI / 6;
 export const LOGO_ACCEPT = '.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml';
@@ -45,15 +35,6 @@ export const LOGO_MAX_BYTES = 20 * 1024 * 1024;
 /** Vector logos are drawn at this size so they stay sharp on large photos. */
 const LOGO_SVG_SIDE = 2048;
 const MAX_TILES = 400;
-const ACCEPTED = /\.(jpe?g|png|webp)$/i;
-
-export function validateWatermarkFiles(files: File[]): string | null {
-  if (!files.length) return null;
-  if (files.length > WATERMARK_MAX_FILES) return `最多 ${WATERMARK_MAX_FILES} 張圖片`;
-  if (files.some((file) => !file.size || !ACCEPTED.test(file.name))) return '請選取非空白的 JPEG、PNG 或 WebP 圖片';
-  if (files.reduce((sum, file) => sum + file.size, 0) > WATERMARK_MAX_BYTES) return '合計不得超過 32 MB';
-  return null;
-}
 
 export function normalizeWatermarkText(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, WATERMARK_MAX_TEXT);
@@ -114,12 +95,6 @@ export function watermarkAnchors(
   const x = [margin + halfWidth, width / 2, width - margin - halfWidth][column];
   const y = [margin + halfHeight, height / 2, height - margin - halfHeight][row];
   return [{ x, y }];
-}
-
-export function watermarkOutputName(name: string, type: string): string {
-  const base = name.replace(/\.[^.]+$/, '') || 'image';
-  const extension = type === 'image/jpeg' ? 'jpg' : type === 'image/webp' ? 'webp' : 'png';
-  return `${base}-watermark.${extension}`;
 }
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -193,34 +168,20 @@ function prepareLogo(box: MarkBox, image: ImageBitmap): Prepared {
 
 /** Reads a PNG, JPEG, WebP or SVG logo. */
 export async function decodeLogo(file: File): Promise<ImageBitmap> {
-  if (!isSvgFile(file)) return decodeWatermarkSource(file);
+  if (!isSvgFile(file)) return decodeBatchImage(file);
   const png = await rasterizeSvg(file, ({ width, height }) => LOGO_SVG_SIDE / Math.max(width, height));
-  return decodeWatermarkSource(new Blob([png], { type: 'image/png' }));
+  return decodeBatchImage(new Blob([png], { type: 'image/png' }));
 }
 
-export async function decodeWatermarkSource(file: Blob): Promise<ImageBitmap> {
-  const bitmap = await decodeImage(file);
-  if (bitmap.width > WATERMARK_MAX_SIDE || bitmap.height > WATERMARK_MAX_SIDE
-    || bitmap.width * bitmap.height > WATERMARK_MAX_PIXELS) {
-    bitmap.close();
-    throw new Error('單張不得超過 2,400 萬像素，任一邊不得超過 8,192 px');
-  }
-  return bitmap;
-}
-
-export async function renderWatermark(file: File, options: WatermarkOptions): Promise<WatermarkOutput> {
-  const bitmap = await decodeWatermarkSource(file);
+export async function renderWatermark(file: File, options: WatermarkOptions): Promise<File> {
+  const bitmap = await decodeBatchImage(file);
   try {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext('2d');
     if (!context) throw new Error('瀏覽器無法繪製圖片');
     context.drawImage(bitmap, 0, 0);
     drawWatermark(context, bitmap.width, bitmap.height, options);
-    const wanted = /\.jpe?g$/i.test(file.name) ? 'image/jpeg' : /\.webp$/i.test(file.name) ? 'image/webp' : 'image/png';
-    // Re-encoding from canvas also drops the source EXIF and GPS metadata.
-    let blob = await canvas.convertToBlob({ type: wanted, quality: 0.92 });
-    if (blob.type !== wanted) blob = await canvas.convertToBlob({ type: 'image/png' });
-    return { name: watermarkOutputName(file.name, blob.type), type: blob.type, buffer: await blob.arrayBuffer() };
+    return await saveBatchImage(canvas, file, 'watermark');
   } finally {
     bitmap.close();
   }

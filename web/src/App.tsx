@@ -59,6 +59,7 @@ const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
 const ScanWorkbench = lazy(() => import('./components/ScanWorkbench'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
+const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
 const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
@@ -733,9 +734,10 @@ export function App() {
 
   const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
-    watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
+    watermark: <WatermarkWorkbench />,
     collage: <CollageWorkbench />,
     sticker: <Suspense fallback={<p role="status">正在載入貼圖製作…</p>}><StickerWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
+    frame: <Suspense fallback={<p role="status">正在載入邊框與圓角…</p>}><FrameWorkbench /></Suspense>,
     split: <Suspense fallback={<p role="status">正在載入圖片分割…</p>}><SplitWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,

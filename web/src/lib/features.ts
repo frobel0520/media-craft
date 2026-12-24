@@ -54,7 +54,7 @@ export const FEATURES: readonly Feature[] = [
   { title: '製作證件照', desc: '裁成 1 吋、2 吋，排成 4 × 6 吋沖印', tool: 'id-photo', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 大頭照 護照照片 身分證照片 護照 身分證 簽證 履歷 學生證 健保卡 駕照 換底色 換背景 白底 藍底 紅底 列印 相片 排版 id photo passport visa' },
   { title: '製作 LINE 貼圖', desc: '自動去背、加文字，打包成可上傳的 ZIP', tool: 'sticker', groups: ['圖片'], accept: PHOTO,
-    keywords: '圖片 照片 line貼圖 貼圖製作 原創貼圖 上架貼圖 自製貼圖 手繪 白邊 外框 描邊 creators market sticker stamp' },
+    keywords: '圖片 照片 line貼圖 貼圖製作 原創貼圖 上架貼圖 自製貼圖 手繪 描邊 creators market sticker stamp' },
   { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能推移變形', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
   { title: '圖片打碼', desc: '遮住臉、車牌、地址與號碼', tool: 'redact', groups: ['圖片'], accept: PHOTO,
@@ -64,6 +64,14 @@ export const FEATURES: readonly Feature[] = [
   { title: '截圖標註', desc: '畫箭頭、方框與螢光筆', tool: 'annotate', groups: ['圖片'], accept: PHOTO,
     hint: '截圖標註：加入圖片後，選「箭頭」、「方框」或「螢光筆」，在圖片上拖曳。',
     keywords: '照片 圖片標註 標記 註記 註解 圈起來 畫線 畫圖 塗鴉 手寫 紅框 重點 教學 annotate arrow markup draw highlight screenshot' },
+  { title: '圖片加圓角', desc: '四個角變圓，外面是透明的', tool: 'frame', mode: 'rounded', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 截圖 圓角 導圓角 四角 倒角 角變圓 rounded corner radius' },
+  { title: '裁成圓形', desc: '做頭像與大頭貼，外面是透明的', tool: 'frame', mode: 'circle', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 圓形裁切 圓形頭像 圓形照片 圓形圖片 變圓形 大頭照 circle round avatar crop' },
+  { title: '圖片加邊框', desc: '加上白邊或彩色外框', tool: 'frame', mode: 'border', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 相框 加框 外框 框線 白框 黑框 描邊 留白 白邊 border frame' },
+  { title: '圖片加背景與陰影', desc: '讓截圖與商品照更好看', tool: 'frame', mode: 'card', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 美化截圖 截圖美化 漸層背景 加陰影 影子 留白 螢幕截圖 商品圖 shadow gradient padding screenshot mockup' },
   { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片加圖片 疊圖 圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
   { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,
@@ -202,7 +210,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|collage|photo-video|gif-maker|video-batch|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

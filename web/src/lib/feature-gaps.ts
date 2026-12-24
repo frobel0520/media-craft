@@ -58,8 +58,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /表情貼|(動態|會動|動畫|有聲|訊息|全螢幕).*貼圖|貼圖.*(會動|動畫|動態)/, note: '只能做靜態的 LINE 貼圖，還不能做表情貼或會動的貼圖。', instead: ['製作 LINE 貼圖'] },
   { match: /(提高|提升|增強|加強|放大|改善|修復).*(解析度|畫質)|(變|更|弄)清(晰|楚)|無損放大|銳利|清晰化|upscale|sharpen/, note: '不能提高畫質或讓模糊的照片變清楚。', instead: ['圖片調色'] },
   { match: /舊照片|老照片|修復|上色|色溫|復古/, note: '不能修復或替舊照片上色，可以調整亮度、對比與飽和度。', instead: ['圖片調色', '移除雜物與修圖'] },
-  { match: both(IMAGE, '(圓角|圓形|邊框|加框|外框|加陰影|陰影效果)'), note: '不能替圖片加邊框、圓角或陰影。', instead: [] },
-  { match: /^(圓角|圓形裁切|圓形頭像|邊框|相框)$/, note: '不能替圖片加邊框、圓角或陰影。', instead: [] },
   { match: /(轉|變)(成)?(svg|向量)|向量化|vectorize/, note: '不能把圖片變成 SVG 向量圖。', instead: [] },
   { match: /取色|吸色|色碼|colorpicker/, note: '不能查圖片的色碼。', instead: [] },
   { match: /qr ?code|條碼|二維碼|barcode/, note: '不能產生或讀取 QR Code。', instead: [] },
