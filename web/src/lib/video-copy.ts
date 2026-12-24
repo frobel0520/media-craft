@@ -145,6 +145,7 @@ export async function joinVideos(req: CopyRequest): Promise<VideoRunResult | nul
     const mimeType = `video/${extension}`;
     const blob = new Blob([target.buffer], { type: mimeType });
     return {
+      blob,
       url: URL.createObjectURL(blob),
       fileName: `${req.files[0]!.name.replace(/\.[^.]+$/, '') || 'video'}-merged.${extension}`,
       byteLength: blob.size,

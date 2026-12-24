@@ -5,6 +5,7 @@ import { boxBetween, drawRedactions, type MosaicLevel, type RedactFill, type Red
 import type { Point } from '../lib/retouch';
 import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
@@ -242,6 +243,8 @@ export default function RedactWorkbench() {
       {photo || busy ? (
         <ActionBar error={error} status={busy === 'load' ? '正在開啟圖片…' : busy ? '正在產生圖片…'
           : items.length ? `已遮 ${items.length} 處，輸出 ${photo!.width} × ${photo!.height} px` : '還沒有遮任何地方，請在圖片上拖曳'}>
+          {photo && items.length > 0 && <ContinueButton disabled={locked}
+            onUse={(deliver) => void save('redacted', (ctx) => drawRedactions(ctx, items, 1), deliver)} />}
           <button type="button" className="btn btn--primary" disabled={locked || !photo || !items.length}
             onClick={() => void save('redacted', (ctx) => drawRedactions(ctx, items, 1))}>下載 {photo ? formatName(photo.type) : '圖片'}</button>
         </ActionBar>

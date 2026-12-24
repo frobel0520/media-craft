@@ -171,9 +171,14 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
   title, features: FEATURES.filter(({ groups }) => groups.includes(title)),
 }));
 
-/** 每個檔案都能處理的功能；檔案種類不同時可能一個都沒有。 */
+/** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
+const BATCH = /^(image|watermark|collage|photo-video|gif-maker|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+
+/** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
-  return FEATURES.filter(({ accept }) => files.every((file) => matchesAccept(file, accept)));
+  return FEATURES.filter(({ accept, tool, mode }) => (
+    (files.length < 2 || BATCH.test(`${tool}/${mode ?? ''}`)) && files.every((file) => matchesAccept(file, accept))
+  ));
 }
 
 const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');

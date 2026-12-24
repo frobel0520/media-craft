@@ -5,7 +5,9 @@ import { formatName } from '../lib/image-encoders';
 import {
   WATERMARK_MAX_FILES, decodeWatermarkSource, drawWatermark, renderWatermark, validateWatermarkFiles, type WatermarkOutput,
 } from '../lib/watermark';
+import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
 import { ListTools } from './SortableCards';
@@ -23,14 +25,7 @@ const DEFAULT_SETTINGS: WatermarkSettings = {
   kind: 'text', text: '', color: '#ffffff', textScale: 5, logoScale: 25, opacity: 60, position: 'bottom-right',
 };
 
-function save(buffer: ArrayBuffer, type: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([buffer], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
+const toFile = ({ buffer, type, name }: WatermarkOutput) => new File([buffer], name, { type });
 
 export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchProps) {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -132,7 +127,7 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
   async function downloadZip() {
     try {
       const zip = await buildZip(outputs.map(({ name, buffer }) => ({ name, buffer: buffer.slice(0) })));
-      save(zip, 'application/zip', 'watermarked-images.zip');
+      saveFile(new File([zip], 'watermarked-images.zip', { type: 'application/zip' }));
     } catch (failure) {
       setError(errorMessage(failure, '無法打包 ZIP'));
     }
@@ -173,8 +168,8 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             ))}
           </ol>
           {outputs.length > 1 && (
-            <DownloadList label="浮水印輸出" files={outputs.map(({ name, type, buffer }) => ({
-              name, detail: formatBytes(buffer.byteLength), onDownload: () => save(buffer, type, name),
+            <DownloadList label="浮水印輸出" files={outputs.map((output) => ({
+              name: output.name, detail: formatBytes(output.buffer.byteLength), onDownload: () => saveFile(toFile(output)),
             }))} />
           )}
         </section>
@@ -191,10 +186,11 @@ export function WatermarkWorkbench({ wasmReady, buildZip }: WatermarkWorkbenchPr
             run.current++;
             setProgress(null);
           }}>取消</button>}
+          {outputs.length > 0 && <ContinueButton onUse={(deliver) => deliver(...outputs.map(toFile))} />}
           {outputs.length > 0 && (
             <button type="button" className="btn btn--primary" disabled={outputs.length > 1 && !wasmReady} onClick={() => {
               if (outputs.length > 1) void downloadZip();
-              else save(outputs[0].buffer, outputs[0].type, outputs[0].name);
+              else saveFile(toFile(outputs[0]));
             }}>{outputs.length > 1 ? '下載全部（ZIP）' : `下載 ${formatName(outputs[0].type)}`}</button>
           )}
         </ActionBar>

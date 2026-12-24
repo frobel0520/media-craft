@@ -4,6 +4,7 @@ import { formatBytes, formatSavings } from '../lib/format';
 import { PDF_COMPRESS_MAX_BYTES, type PdfCompressLevel, type PdfCompressRequest, type PdfCompressResponse } from '../lib/pdf-limits';
 import type { PdfPreview } from '../lib/pdf-preview';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { PdfCompareModal } from './PdfCompareModal';
@@ -15,7 +16,7 @@ const LEVELS: ReadonlyArray<{ id: PdfCompressLevel; title: string; desc: string 
 ];
 
 type Source = { file: File; preview: PdfPreview };
-type Result = { blob: Blob; url: string; signed: boolean };
+type Result = { file: File; url: string; signed: boolean };
 
 /** 縮小 PDF 裡的圖片，文字與版面不變。 */
 export function PdfCompress() {
@@ -94,9 +95,9 @@ export function PdfCompress() {
           setStatus('這份 PDF 已經很精簡，壓縮後不會更小，請直接使用原檔');
           return;
         }
-        const blob = new Blob([data.buffer], { type: 'application/pdf' });
-        setResult({ blob, url: URL.createObjectURL(blob), signed: data.signed });
-        setStatus(`${formatBytes(file.size)} → ${formatBytes(blob.size)}（${formatSavings(file.size, blob.size).label}）`);
+        const output = new File([data.buffer], file.name.replace(/(\.pdf)?$/i, '-compressed.pdf'), { type: 'application/pdf' });
+        setResult({ file: output, url: URL.createObjectURL(output), signed: data.signed });
+        setStatus(`${formatBytes(file.size)} → ${formatBytes(output.size)}（${formatSavings(file.size, output.size).label}）`);
       };
       running.onerror = running.onmessageerror = () => fail('無法壓縮這份 PDF，檔案可能太大或已損壞');
       running.postMessage({ type: 'compress', file, level } satisfies PdfCompressRequest);
@@ -130,11 +131,12 @@ export function PdfCompress() {
             setStatus('已取消');
           }}>取消</button>}
           {result && <button type="button" className="btn btn--secondary" onClick={() => setComparing(true)}>比較</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={source!.file.name.replace(/(\.pdf)?$/i, '-compressed.pdf')}>下載 PDF</a>}
+          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 PDF</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
       {comparing && source && result && (
-        <PdfCompareModal file={source.file} before={source.preview} output={result.blob} onClose={() => setComparing(false)} />
+        <PdfCompareModal file={source.file} before={source.preview} output={result.file} onClose={() => setComparing(false)} />
       )}
     </>
   );

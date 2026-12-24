@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import type { PdfEditRequest, PdfEditResponse } from '../lib/pdf-limits';
 import type { PdfPreview } from '../lib/pdf-preview';
+import { saveFile, type Deliver } from '../lib/save-file';
 
 export type PdfSource = { file: File; preview: PdfPreview };
 
@@ -11,9 +12,11 @@ interface Job {
   /** 做到一半失敗時的說明。 */
   failed: string;
   done: string;
+  /** 沒有指定就下載。 */
+  deliver?: Deliver;
 }
 
-/** 開啟一份 PDF、逐頁預覽，改好後按一次就下載；簽名、頁碼與浮水印共用。 */
+/** 開啟一份 PDF、逐頁預覽，改好後按一次就下載，或交給其他工具；簽名、頁碼與浮水印共用。 */
 export function usePdfEditor() {
   const [source, setSource] = useState<PdfSource | null>(null);
   const [page, setPage] = useState(0);
@@ -75,7 +78,7 @@ export function usePdfEditor() {
       }
     },
     /** `prepare` 組出要做的事；圖片等資料可以在這時才讀，並用 `report`（0–100）回報進度。 */
-    async download({ file }: PdfSource, { suffix, failed, done }: Job, prepare: (report: (percent: number) => void, signal: AbortSignal) => PdfEditRequest | Promise<PdfEditRequest>) {
+    async download({ file }: PdfSource, { suffix, failed, done, deliver }: Job, prepare: (report: (percent: number) => void, signal: AbortSignal) => PdfEditRequest | Promise<PdfEditRequest>) {
       const current = ++run.current;
       const { signal } = preparing.current = new AbortController();
       setProgress(0);
@@ -96,12 +99,9 @@ export function usePdfEditor() {
             return;
           }
           stop();
-          const url = URL.createObjectURL(new Blob([data.buffer], { type: 'application/pdf' }));
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = file.name.replace(/(\.pdf)?$/i, `-${suffix}.pdf`);
-          link.click();
-          window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+          const output = new File([data.buffer], file.name.replace(/(\.pdf)?$/i, `-${suffix}.pdf`), { type: 'application/pdf' });
+          if (deliver) return deliver(output);
+          saveFile(output);
           setStatus(done);
         };
         running.onerror = running.onmessageerror = () => fail(`${failed}，檔案可能太大或已損壞`);

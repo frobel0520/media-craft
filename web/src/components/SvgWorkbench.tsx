@@ -5,6 +5,7 @@ import { measureGzipSize } from '../lib/gzip-size';
 import { DEFAULT_SVG_SETTINGS, SVG_DECIMAL_CHOICES, type SvgSettings } from '../lib/svg-settings';
 import type { SvgCleanReport } from '../types';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { SvgPreviewModal } from './SvgPreviewModal';
@@ -325,6 +326,10 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
             )}
           </>
         }>
+          {done.length > 0 && <ContinueButton onUse={(deliver) => {
+            const names = uniqueNames(done.map(({ result }) => result!.fileName));
+            deliver(...done.map(({ result }, index) => new File([result!.blob], names[index], { type: result!.blob.type })));
+          }} />}
           {done.length > 0 && <button type="button" className="btn btn--primary" disabled={zipping}
             onClick={() => (done.length === 1 ? triggerDownload(done[0].result!.url, done[0].result!.fileName) : void downloadZip())}>
             {zipping ? '打包中…' : done.length > 1 ? '下載全部（ZIP）' : '下載 SVG'}

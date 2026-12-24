@@ -9,6 +9,7 @@ import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
 import { findOverlap, trimOverlaps, type RowSignature } from '../lib/screenshot-overlap';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
@@ -30,7 +31,7 @@ const RATIOS = [
 ];
 
 type Item = LoadedImage & { id: number; file: File };
-type Result = { url: string; name: string; type: string; byteLength: number; width: number; height: number; reduced: boolean };
+type Result = { url: string; file: File; width: number; height: number; reduced: boolean };
 type Settings = Omit<CollageOptions, 'gap' | 'size'> & {
   /** 每種排法各自記住尺寸（寬或高）與間距。 */
   sizes: Record<CollageLayout, number | null>;
@@ -148,10 +149,8 @@ export function CollageWorkbench() {
       if (!output) throw new Error('無法產生圖片');
       const { blob, ...size } = output;
       const base = items[0].file.name.replace(/\.[^.]+$/, '') || 'image';
-      setResult({
-        ...size, url: URL.createObjectURL(blob), type: blob.type, byteLength: blob.size,
-        name: `${base}-${layout === 'grid' ? 'collage' : 'joined'}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`,
-      });
+      const name = `${base}-${layout === 'grid' ? 'collage' : 'joined'}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`;
+      setResult({ ...size, url: URL.createObjectURL(blob), file: new File([blob], name, { type: blob.type }) });
     } catch (failure) {
       setError(errorMessage(failure, '無法產生圖片'));
     } finally {
@@ -277,7 +276,7 @@ export function CollageWorkbench() {
       {items.length > 0 || busy ? (
         <ActionBar error={error} progress={progress && Math.round((progress.done / progress.total) * 100)}
           status={progress ? `正在${progress.action} ${progress.done}／${progress.total} 張…` : result
-            ? `完成，${result.width} × ${result.height}，${formatBytes(result.byteLength)}${result.reduced ? '（已縮小到可以處理的尺寸）' : ''}`
+            ? `完成，${result.width} × ${result.height}，${formatBytes(result.file.size)}${result.reduced ? '（已縮小到可以處理的尺寸）' : ''}`
             : message || (items.length === 1 ? '請再加入至少一張圖片' : `${items.length} 張圖片`)}>
           <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || items.length < 2}
             onClick={() => void render()}>產生圖片</button>
@@ -286,7 +285,8 @@ export function CollageWorkbench() {
             setProgress(null);
             setMessage('已取消');
           }}>取消</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 {formatName(result.type)}</a>}
+          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 {formatName(result.file.type)}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error collage-errors">{error}</p>}
     </>

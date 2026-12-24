@@ -16,7 +16,7 @@ vi.mock('../lib/video-merge', () => ({ mergeVideos, videoThumbnail: vi.fn(), dra
 
 const info: VideoInfo = { codec: 'avc', decodable: true, hasAudio: true, audioDecodable: true, width: 1280, height: 720, durationSec: 60 };
 const merged: VideoRunResult = {
-  url: 'blob:merged', fileName: 'a-merged.mp4', byteLength: 2048, mimeType: 'video/mp4', durationMs: 1, outputWidth: 1280, outputHeight: 720,
+  blob: new Blob(['video']), url: 'blob:merged', fileName: 'a-merged.mp4', byteLength: 2048, mimeType: 'video/mp4', durationMs: 1, outputWidth: 1280, outputHeight: 720,
 };
 
 beforeEach(() => {

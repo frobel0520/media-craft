@@ -5,6 +5,7 @@ import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, stretchPieces } from '../li
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
@@ -17,9 +18,8 @@ interface AudioWorkbenchProps {
 
 interface Preview {
   url: string;
-  name: string;
+  file: File;
   format: string;
-  bytes: number;
   seconds: number;
 }
 
@@ -128,11 +128,11 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
       }
       const encoded = await encode(clip, (percent) => report(speed === 1 ? percent : 50 + percent / 2));
       if (revision.current === current) {
+        const file = new File([encoded], `${sourceName.replace(/\.[^/.]+$/, '')}-clip.${format.extension}`, { type: format.mimeType });
         setPreview({
-          url: URL.createObjectURL(new Blob([encoded], { type: format.mimeType })),
-          name: `${sourceName.replace(/\.[^/.]+$/, '')}-clip.${format.extension}`,
+          url: URL.createObjectURL(file),
+          file,
           format: format.name,
-          bytes: encoded.byteLength,
           seconds: clip.frames / clip.sampleRate,
         });
       }
@@ -283,7 +283,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
           <>
             <strong>選取 {selected.toFixed(1)} 秒{speed !== 1 && `，變速後 ${outputSeconds.toFixed(1)} 秒`}</strong>
             <span className="muted">
-              {preview ? `完成，${formatBytes(preview.bytes)}` : `檔案約 ${formatBytes(estimateAudioBytes(formatId, outputSeconds, bitrate, {
+              {preview ? `完成，${formatBytes(preview.file.size)}` : `檔案約 ${formatBytes(estimateAudioBytes(formatId, outputSeconds, bitrate, {
                 sampleRate: source.sampleRate, channels: source.numberOfChannels,
               }))}`}
             </span>
@@ -294,7 +294,8 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
               onClick={() => void preparePreview()}>產生 {format.name}</button>
           )}
           {source && busy && <button className="btn btn--secondary" type="button" onClick={cancel}>取消</button>}
-          {preview && <a className="btn btn--primary" href={preview.url} download={preview.name}>下載 {preview.format}</a>}
+          {preview && <ContinueButton onUse={(deliver) => deliver(preview.file)} />}
+          {preview && <a className="btn btn--primary" href={preview.url} download={preview.file.name}>下載 {preview.format}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

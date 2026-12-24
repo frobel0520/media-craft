@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
 import { useCutout, type CutoutBrush } from './useCutout';
@@ -16,18 +18,13 @@ export default function CutoutWorkbench() {
     load, cutout, cancel, undo, setBrush, setRadius, setBusy, setError, brushHandlers,
   } = useCutout({ auto: true, original: compare, background: null, onOpen: () => setCompare(false) });
 
-  function downloadPng() {
+  function exportPng(deliver: Deliver) {
     const { name } = photo!;
     setBusy('正在產生 PNG…');
     canvas.current!.toBlob((blob) => {
       setBusy('');
       if (!blob) return setError('無法輸出 PNG，請重試');
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${name.replace(/\.[^.]+$/, '')}-cutout.png`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      deliver(new File([blob], `${name.replace(/\.[^.]+$/, '')}-cutout.png`, { type: blob.type }));
     });
   }
 
@@ -64,7 +61,8 @@ export default function CutoutWorkbench() {
       <ActionBar error={error} status={busy || (photo && `${photo.width} × ${photo.height} px`)}>
         {photo && !ready && !running && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => cutout(photo)}>開始去背</button>}
         {running && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
-        {ready && <button type="button" className="btn btn--primary" disabled={locked} onClick={downloadPng}>下載 PNG</button>}
+        {ready && <ContinueButton disabled={locked} onUse={exportPng} />}
+        {ready && <button type="button" className="btn btn--primary" disabled={locked} onClick={() => exportPng(saveFile)}>下載 PNG</button>}
       </ActionBar>
     ) : error && <p role="alert" className="alert alert--error">{error}</p>}
   </>;

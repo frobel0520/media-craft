@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionBar } from './components/ActionBar';
+import { ContinueButton, ContinueWith } from './components/ContinueButton';
 import { AudioMerge } from './components/AudioMerge';
 import { AudioWorkbench } from './components/AudioWorkbench';
 import { CollageWorkbench } from './components/CollageWorkbench';
@@ -231,6 +232,12 @@ export function App() {
     const hash = place ? hashOf(place) : '';
     if (window.location.hash !== hash) window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
   }, [show]);
+
+  const [handed, setHanded] = useState<File[]>();
+  const continueWith = useCallback((...files: File[]) => {
+    setHanded(files);
+    open(null);
+  }, [open]);
 
   // 桌面收合時看不到搜尋框，不套用還沒清掉的關鍵字，避免工具莫名消失。
   const searching = toolQuery.trim() !== '' && !(sidebarCollapsed && !mobileNavOpen);
@@ -1056,6 +1063,10 @@ export function App() {
             </button>
           )}
           {batchProgress && <button type="button" className="btn btn--secondary" onClick={cancelBatch}>取消</button>}
+          {!batchProgress && finished.length > 0 && <ContinueButton onUse={(deliver) => {
+            const names = uniqueNames(finished.map(({ output }) => output!.fileName));
+            deliver(...finished.map(({ output }, index) => new File([output!.blob], names[index], { type: output!.blob.type })));
+          }} />}
           {!batchProgress && finished.length > 0 && (
             <button type="button" className={`btn ${waitingCount > 0 ? 'btn--secondary' : 'btn--primary'}`} disabled={zipping}
               onClick={() => (finished.length === 1 ? downloadSingle(finished[0]) : void downloadBatchZip())}>
@@ -1221,6 +1232,7 @@ export function App() {
         </aside>
 
         <div className="workspace">
+          <ContinueWith value={continueWith}>
           <main className="main">
             {wasmError && (
               <div className="alert alert--error" role="alert">
@@ -1228,7 +1240,7 @@ export function App() {
               </div>
             )}
             <ToolPane active={activeModule === null}>
-              <FeatureHome onOpen={open} />
+              <FeatureHome given={handed} onOpen={open} />
             </ToolPane>
             {MODULES.filter(({ id }) => openedModules.includes(id)).map(({ id }) => (
               <ToolPane key={id} active={id === activeModule} entry={entries[id]}>
@@ -1237,6 +1249,7 @@ export function App() {
               </ToolPane>
             ))}
           </main>
+          </ContinueWith>
 
           <footer className="footer">
             <p>

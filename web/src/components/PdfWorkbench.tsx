@@ -7,6 +7,7 @@ import {
 import { toArrangement, turnPages, type PdfPageItem } from '../lib/pdf-page-list';
 import { currentWasmUrl } from '../lib/wasm-url';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { PdfCompress } from './PdfCompress';
@@ -22,7 +23,7 @@ import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
 type Mode = PdfRequest['type'] | 'export' | 'compress' | 'fill' | 'sign' | 'redact' | 'number' | 'watermark';
-type Result = { url: string; name: string; pageCount: number };
+type Result = { url: string; file: File; pageCount: number };
 const TIMEOUT_MS = 30_000;
 /** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
 const SUFFIXES: Record<PdfRequest['type'], string> = { pages: 'pages', arrange: 'arranged', images: 'images' };
@@ -158,9 +159,10 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           setError(data.error);
           return;
         }
-        const url = URL.createObjectURL(new Blob([data.buffer], { type: 'application/pdf' }));
         const first = arrange ? arranged.pages[0].file : entries[0].file;
-        setResult({ url, name: `${first.name.replace(/\.[^.]+$/, '')}-${request.type === 'pages' && entries.length > 1 ? 'merged' : SUFFIXES[request.type]}.pdf`, pageCount: data.pageCount });
+        const name = `${first.name.replace(/\.[^.]+$/, '')}-${request.type === 'pages' && entries.length > 1 ? 'merged' : SUFFIXES[request.type]}.pdf`;
+        const file = new File([data.buffer], name, { type: 'application/pdf' });
+        setResult({ url: URL.createObjectURL(file), file, pageCount: data.pageCount });
       };
       worker.onerror = worker.onmessageerror = () => fail('無法產生 PDF，請重試');
       const request: PdfRequest = images
@@ -284,7 +286,8 @@ export function PdfWorkbench(props: PdfToImagesProps) {
               stop();
               setBusy(false);
             }}>取消</button>}
-            {result && <a className="btn btn--primary" href={result.url} download={result.name}>下載 PDF</a>}
+            {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+            {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 PDF</a>}
           </ActionBar>
         ))}
       <ToolPane active={toolActive && mode === 'export'} entry={entry}><PdfToImages {...props} /></ToolPane>

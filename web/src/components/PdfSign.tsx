@@ -3,8 +3,10 @@ import { moveBox, reshapeBox, type Box, type Size } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
+import type { Deliver } from '../lib/save-file';
 import { drawnSignature, readSignature, type Signature, type SignatureImage } from '../lib/signature';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { PdfPageStage } from './PdfPageStage';
@@ -134,7 +136,7 @@ export function PdfSign() {
     setSelected(null);
   }
 
-  function download(from: PdfSource) {
+  function download(from: PdfSource, deliver?: Deliver) {
     setSelected(null);
     const used = signatures.filter(({ id }) => placed.some(({ signature }) => signature === id));
     const stamps = placed.map(({ page: at, signature, box, sheet }) => ({
@@ -142,7 +144,7 @@ export function PdfSign() {
       image: used.findIndex(({ id }) => id === signature),
       x: box.x / sheet.width, y: box.y / sheet.height, width: box.width / sheet.width, height: box.height / sheet.height,
     }));
-    void editor.download(from, { suffix: 'signed', failed: '無法放上簽名', done: `已下載，共放上 ${stamps.length} 個簽名` }, async () => ({
+    void editor.download(from, { suffix: 'signed', failed: '無法放上簽名', done: `已下載，共放上 ${stamps.length} 個簽名`, deliver }, async () => ({
       type: 'stamp', file: from.file, images: await Promise.all(used.map(({ image }) => image.png.arrayBuffer())), stamps,
     }));
   }
@@ -211,6 +213,7 @@ export function PdfSign() {
         <ActionBar error={error} status={loading ? '正在讀取 PDF…' : reading ? '正在讀取簽名圖…' : saving ? '正在放上簽名…'
           : status || (placed.length ? `已放上 ${placed.length} 個簽名` : '先放上簽名，再下載')}>
           {saving && <button type="button" className="btn btn--secondary" onClick={editor.cancel}>取消</button>}
+          {source && placed.length > 0 && <ContinueButton disabled={busy} onUse={(deliver) => download(source, deliver)} />}
           {source && <button type="button" className="btn btn--primary" disabled={busy || !placed.length} onClick={() => download(source)}>下載 PDF</button>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}

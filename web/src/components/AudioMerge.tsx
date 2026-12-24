@@ -5,6 +5,7 @@ import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { formatDuration } from '../lib/video-compress';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { ModuleIcon } from './ModuleIcon';
@@ -14,7 +15,7 @@ import { ToolActive } from './ToolPane';
 type Entry = { id: number; file: File; info: AudioInfo };
 /** `formatId` 是 null 時由瀏覽器支援的格式決定。 */
 type Options = { gapSec: number; formatId: AudioFormatId | null; bitrate: number };
-type Result = { url: string; fileName: string; bytes: number };
+type Result = { url: string; file: File };
 
 /** 把多段聲音依序接成一段。 */
 export function AudioMerge() {
@@ -145,11 +146,8 @@ export function AudioMerge() {
         registerAbort: (stop) => { abort.current = stop; },
       });
       if (run.current !== current || !merged) return;
-      setResult({
-        url: URL.createObjectURL(new Blob([merged], { type: format.mimeType })),
-        fileName: `${entries[0]!.file.name.replace(/\.[^.]+$/, '') || 'audio'}-merged.${format.extension}`,
-        bytes: merged.byteLength,
-      });
+      const file = new File([merged], `${entries[0]!.file.name.replace(/\.[^.]+$/, '') || 'audio'}-merged.${format.extension}`, { type: format.mimeType });
+      setResult({ url: URL.createObjectURL(file), file });
     } catch (failure) {
       if (run.current === current) setError(errorMessage(failure, '無法合併音訊，請重試，或改用其他輸出格式'));
     } finally {
@@ -214,13 +212,14 @@ export function AudioMerge() {
         <ActionBar error={shownError} progress={progress}
           status={reading ? `正在讀取 ${reading.done + 1}／${reading.total} 段…`
             : progress !== null ? `處理中 ${progress}%`
-              : result ? `完成，${formatBytes(result.bytes)}` : message || (entries.length === 1 ? '請再加入至少一段音訊' : summary)}>
+              : result ? `完成，${formatBytes(result.file.size)}` : message || (entries.length === 1 ? '請再加入至少一段音訊' : summary)}>
           {entries.length > 0 && (
             <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`}
               disabled={busy || entries.length < 2 || unsupported || tooLarge} onClick={() => void merge()}>合併音訊</button>
           )}
           {busy && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
-          {result && <a className="btn btn--primary" href={result.url} download={result.fileName}>下載 {format.name}</a>}
+          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
+          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 {format.name}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error merge-errors">{error}</p>}
     </>

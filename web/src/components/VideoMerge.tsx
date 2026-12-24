@@ -10,6 +10,7 @@ import { describeCopyProblem, type CopySpec } from '../lib/video-copy-plan';
 import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
@@ -285,6 +286,7 @@ export function VideoMerge() {
               disabled={busy || entries.length < 2 || formats === null || unsupported || tooLarge} onClick={() => void merge()}>合併影片</button>
           )}
           {busy && <button type="button" className="btn btn--secondary" onClick={cancel}>取消</button>}
+          {result && <ContinueButton onUse={(deliver) => deliver(new File([result.blob], result.fileName, { type: result.blob.type }))} />}
           {result && <a className="btn btn--primary" href={result.url} download={result.fileName}>下載 {result.mimeType === 'video/mp4' ? 'MP4' : 'WebM'}</a>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error merge-errors">{error}</p>}

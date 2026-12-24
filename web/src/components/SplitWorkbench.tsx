@@ -7,6 +7,7 @@ import {
 } from '../lib/image-split';
 import { openSplitSource, splitImage, type SplitSource } from '../lib/image-split-render';
 import { ActionBar } from './ActionBar';
+import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
@@ -281,6 +282,8 @@ export default function SplitWorkbench({ wasmReady, buildZip }: SplitWorkbenchPr
           <button type="button" className={`btn ${finished ? 'btn--secondary' : 'btn--primary'}`} disabled={!photo || busy !== null || problem !== ''}
             onClick={() => void split()}>切成 {problem ? '多' : boxes.length} 張</button>
           {busy === 'split' && <button type="button" className="btn btn--secondary" onClick={outdate}>取消</button>}
+          {finished && <ContinueButton disabled={busy !== null}
+            onUse={(deliver) => deliver(...parts.map(({ name, blob }) => new File([blob], name, { type: blob.type })))} />}
           {finished && <button type="button" className="btn btn--primary" disabled={busy !== null || !wasmReady} onClick={() => void downloadAll()}>
             下載全部（ZIP）
           </button>}
