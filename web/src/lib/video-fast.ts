@@ -210,7 +210,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.redactions.length && !req.mark && !req.subtitles) {
+    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles) {
       conversion = await Conversion.init({
         ...shared,
         copy: { mode: 'forced' },

@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { describeAdjustment, hasAdjustment, NO_ADJUSTMENT } from '../lib/adjust-color';
 import { AUDIO_FORMATS, type AudioFormatId } from '../lib/audio-format';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
@@ -50,6 +51,7 @@ import { ActionBar } from './ActionBar';
 import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { CropBox, CropChoices, CropShade } from './CropFields';
+import { ColorFields } from './ColorFields';
 import { CutFields, useSkipCuts } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { Filmstrip } from './Filmstrip';
@@ -62,6 +64,7 @@ import { CurrentEntry, useEntryMode } from './ToolPane';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
+import { VideoColorPreview } from './VideoColorPreview';
 import { VideoPreview } from './VideoPreview';
 import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFields';
 
@@ -190,6 +193,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 展開「時間裁切」之後才讀取各個時間的畫面。 */
   const [trimOpen, setTrimOpen] = useState(false);
   const [rotation, setRotation] = useState<VideoRotation>(0);
+  const [colorChoice, setColorChoice] = useState(NO_ADJUSTMENT);
+  /** 展開時預覽就留在上方，拖曳滑桿才看得到效果。 */
+  const [colorOpen, setColorOpen] = useState(false);
   const [flipH, setFlipH] = useState<boolean>(false);
   const [flipV, setFlipV] = useState<boolean>(false);
   const [cropChoice, setCrop] = useState<VideoCrop | null>(null);
@@ -262,6 +268,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setFlipH(false);
     setFlipV(false);
     setCrop(null);
+    setColorChoice(NO_ADJUSTMENT);
     videoMark.setRange(null);
     videoRedact.reset();
     fileRef.current = selected;
@@ -330,6 +337,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const crop = problem ? null : exactCrop(cropChoice, frame);
   const kept = crop ?? frame;
   const transform: VideoTransform = { rotation, flipH, flipV, crop };
+  const color = problem || !hasAdjustment(colorChoice) ? null : colorChoice;
   const redactions = problem ? NO_REDACTIONS : videoRedact.items;
   const mark = problem ? null : videoMark.mark;
   const subtitles = problem ? null : videoSubtitles.subtitles;
@@ -424,7 +432,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -495,6 +503,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      color,
       redactions,
       mark,
       subtitles,
@@ -542,6 +551,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      color,
       redactions,
       mark,
       subtitles,
@@ -572,6 +582,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       baseName,
       format: snapshotFormat,
       ...transform,
+      color,
       redactions,
       mark,
       subtitles,
@@ -984,16 +995,17 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
             rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-audio'}
-            room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
+            room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropChoice || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
+            {showsPicture && meta && (cropChoice || color || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
               <>
+                {color && <VideoColorPreview color={color} source={meta} transform={transform} player={videoRef} />}
                 {cropChoice && <CropShade frame={frame} crop={cropChoice} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {cropChoice && <CropBox frame={frame} crop={cropChoice} onChange={setCrop} />}
-                {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
+                {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
               </>
             ) : null}
           </VideoPreview>
@@ -1140,6 +1152,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                     重設方向
                   </button>
                 )}
+              </div>
+            </Fold>
+          )}
+
+          {meta && meta.width > 0 && showsPicture && (
+            <Fold title="調色" value={describeAdjustment(colorChoice)} open={isOpen('color', false)} onToggle={setColorOpen}>
+              <div className="video-color">
+                <ColorFields value={colorChoice} disabled={busy} onChange={(change) => setColorChoice({ ...colorChoice, ...change })} />
               </div>
             </Fold>
           )}

@@ -89,7 +89,7 @@ describe('painting', () => {
     expect(drawImage).toHaveBeenCalledTimes(5);
 
     const size = { width: 640, height: 360 };
-    const nothing = { redactions: [], mark: null, subtitles: null, rotation: 0, flipH: false, flipV: false, crop: null } as const;
+    const nothing = { color: null, redactions: [], mark: null, subtitles: null, rotation: 0, flipH: false, flipV: false, crop: null } as const;
     expect(overlayPainter(nothing, size, size)).toBeNull();
     expect(overlayPainter({ ...nothing, subtitles }, size, size)!.changes).toEqual([1, 2, 2, 3]);
   });
