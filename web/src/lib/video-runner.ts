@@ -13,6 +13,8 @@ import {
 } from './video-compress';
 
 export interface VideoRunResult {
+  /** 轉檔的內容，給後續步驟用；網站的安全設定不允許從網址讀回來。 */
+  blob?: Blob;
   url: string;
   fileName: string;
   byteLength: number;
@@ -310,6 +312,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     }
 
     return {
+      blob: outBlob,
       url,
       fileName: `${req.baseName}-craft.${spec.extension}`,
       byteLength: outBlob.size,

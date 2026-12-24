@@ -13,6 +13,7 @@
   - PDF 加頁碼與浮水印：頁碼可選格式、位置並跳過封面；浮水印可用文字或商標，可指定頁。其他內容都保留。Chromium 驗收通過，見[驗收](docs/evidence/pdf-marks-20261223.md)；Safari、Firefox 與手機待驗。
   - 影片裁切畫面：橫式改直式、正方形或自由調整，直接在預覽上拖曳；轉 GIF 與擷取畫面也能用。Chromium 驗收通過，見[驗收](docs/evidence/video-crop-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 影片加文字或商標：可放標題、來源或浮水印，整部影片或只在一段時間出現，直接顯示在預覽上。Chromium 驗收通過，見[驗收](docs/evidence/video-mark-20261224.md)；Safari、Firefox 與實體手機待驗。
+  - 影片換配樂：加背景音樂或蓋掉原本的聲音，各自調音量，播放預覽就能試聽；只換配樂時畫面不重新壓縮。Chromium 驗收通過，見[驗收](docs/evidence/video-music-20261224.md)；Safari、Firefox 與實體手機待驗。
 - **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。
