@@ -4,6 +4,7 @@ import { arrangePdf, composePdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
+import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { stampPdf } from '../lib/pdf-stamp';
 
@@ -15,6 +16,7 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
       self.postMessage({ ok: true, ...compressed } satisfies PdfCompressResponse, { transfer: [compressed.buffer] });
       return;
     }
+    const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);
     const result = data.type === 'images'
       ? await composeImagePdf(data.files, data.size, data.wasmUrl)
       : data.type === 'arrange'
@@ -22,10 +24,12 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
         : data.type === 'stamp'
           ? await stampPdf(data.file, data.images, data.stamps)
           : data.type === 'mark'
-            ? await markPdf(data.file, data.mark, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse))
+            ? await markPdf(data.file, data.mark, editing)
             : data.type === 'redact'
               ? await redactPdf(data.file, data.pages)
-              : await composePdf(data.inputs);
+              : data.type === 'protect'
+                ? await protectPdf(data.file, data.password, editing)
+                : await composePdf(data.inputs);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {

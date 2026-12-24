@@ -16,8 +16,10 @@ const both = (a: string, b: string) => new RegExp(`${a}.*${b}|${b}.*${a}`);
 export const FEATURE_GAPS: readonly FeatureGap[] = [
   // 文件
   { match: /(解鎖|解密|解除|移除|去除|取消|破解|忘記).*(密碼|加密|保護)|(pdf.*(解鎖|解密)|(解鎖|解密).*pdf|unlock)/, note: '不能解除 PDF 的密碼。', instead: [] },
-  { match: /加密|密碼|上鎖|password|encrypt/, note: '還不能替 PDF 加密碼。', instead: ['PDF 塗黑個資', 'PDF 加浮水印'] },
-  { match: /word|docx?|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
+  { match: both(`(${IMAGE}|${VIDEO}|${AUDIO}|壓縮檔|zip|資料夾)`, '(加密|密碼|上鎖|password|encrypt)'), note: '只有 PDF 能加密碼。圖片可以先轉成 PDF，再加上密碼。', instead: ['圖片轉 PDF', 'PDF 加密碼'] },
+  { match: /(禁止|防止|不能|不讓|限制|防)(人)?(列印|複製|編輯|修改|下載)/, note: '不能限制列印、複製或修改。加上密碼後，不知道密碼的人打不開檔案。', instead: ['PDF 加密碼', 'PDF 加浮水印'] },
+  // password 裡面也有 word。
+  { match: /(^|[^s]|ms)word|docx?|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識文字|轉(成)?(純)?文字|轉txt|擷取文字|取出文字|複製.*文字/, note: '不能把圖片、文件或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },
   { match: /掃描(成|器|app)|轉掃描|拉正|拉直|透視|梯形|歪斜校正|scanner/, note: '還不能把斜拍的文件拉正。', instead: ['裁切與旋轉圖片', '圖片調色', '圖片轉 PDF'] },
