@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan';
 
 export interface ToolModule {
   id: ModuleId;
@@ -43,6 +43,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     title: '音訊',
     modules: [
       { id: 'audio', label: '音訊剪輯' },
+      { id: 'audio-batch', label: '批次轉換音訊' },
       { id: 'audio-merge', label: '合併音訊' },
       { id: 'audio-split', label: '音訊分段' },
     ],

@@ -3933,6 +3933,15 @@ fieldset.field-grid {
   overflow: hidden;
 }
 
+.batch-thumb > svg {
+  margin: auto;
+  color: var(--text-muted);
+}
+
+.field__hint a {
+  color: var(--accent-text);
+}
+
 .batch-thumb .pdf-page__sheet {
   font-size: 0;
 }

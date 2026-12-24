@@ -1,5 +1,5 @@
 import {
-  ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, MP3, MP4, Mp4OutputFormat, OGG,
+  ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, type MetadataTags, MP3, MP4, Mp4OutputFormat, OGG,
   OggOutputFormat, Output, QTFF, Quality, WAVE, WavOutputFormat, WEBM,
 } from 'mediabunny';
 import type { AudioFormatId } from './audio-format';
@@ -16,6 +16,8 @@ export interface AudioMergeRequest {
   bitrate: number;
   sampleRate: number;
   channels: 1 | 2;
+  /** 保留第一段的歌名、演出者、專輯與封面。WAV 存不了中文，不寫。 */
+  keepTags?: boolean;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -49,16 +51,56 @@ export async function inspectAudio(file: File): Promise<AudioInfo> {
   }
 }
 
-/** 依序讀出整段聲音，時間從開頭算起。 */
-async function* readSound(file: File) {
+/** 只留和歌曲有關的欄位；備註與自訂欄位可能有個人資訊，不帶過去。 */
+async function readTags(file: File): Promise<MetadataTags> {
   const input = openAudio(file);
+  try {
+    const { title, artist, album, albumArtist, trackNumber, tracksTotal, discNumber, discsTotal, genre, date, lyrics, images } = await input.getMetadataTags();
+    // 很多檔案把封面標成「其他」，但 M4A 只能存標成封面的圖。
+    const cover = images?.find(({ kind }) => kind === 'coverFront') ?? images?.[0];
+    return {
+      title, artist, album, albumArtist, trackNumber, tracksTotal, discNumber, discsTotal, genre, date, lyrics,
+      ...(cover && { images: [{ data: cover.data, mimeType: cover.mimeType, kind: 'coverFront' }] }),
+    };
+  } catch {
+    return {};
+  } finally {
+    input.dispose();
+  }
+}
+
+/** 整段解開後在記憶體裡最多這麼大，約 25 分鐘的立體聲。 */
+const MAX_WHOLE_BYTES = 512 * 1024 ** 2;
+
+/** 有些瀏覽器說能逐段解碼，實際上會失敗（例如 WebKitGTK 的 FLAC）。短的檔案改成一次解開整段。 */
+async function* decodeWhole(file: File, { sampleRate, channels }: AudioInfo) {
+  const sound = await new OfflineAudioContext(channels, 1, sampleRate).decodeAudioData(await file.arrayBuffer());
+  const planes = Array.from({ length: sound.numberOfChannels }, (_, channel) => sound.getChannelData(channel));
+  for (let first = 0; first < sound.length; first += sound.sampleRate) {
+    yield { planes: planes.map((plane) => plane.slice(first, first + sound.sampleRate)), sampleRate: sound.sampleRate, atSec: first / sound.sampleRate };
+  }
+}
+
+/** 依序讀出整段聲音，時間從開頭算起。 */
+async function* readSound(file: File, info: AudioInfo) {
+  const input = openAudio(file);
+  let started = false;
   try {
     const { track, start } = await openTrack(input);
     for await (const sample of new AudioSampleSink(track).samples()) {
       const { sampleRate, timestamp } = sample;
+      started = true;
       yield { planes: takePlanes(sample), sampleRate, atSec: timestamp - start };
     }
   } catch (error) {
+    if (!started && info.durationSec * info.sampleRate * info.channels * 4 <= MAX_WHOLE_BYTES) {
+      try {
+        yield* decodeWhole(file, info);
+        return;
+      } catch {
+        // 兩種方法都不行，照原本的方式說明。
+      }
+    }
     throw new Error(`${file.name}：讀到一半失敗，檔案可能損壞`, { cause: error });
   } finally {
     input.dispose();
@@ -102,6 +144,8 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   };
 
   try {
+    if (req.keepTags && req.format !== 'wav') output.setMetadataTags(await readTags(req.clips[0]!.file));
+    if (cancelled) return null;
     await output.start();
     for (const [index, { file, info }] of req.clips.entries()) {
       if (index > 0 && gapSec > 0) {
@@ -109,7 +153,7 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
         await addSound(joiner.end());
       }
       joiner.begin(info.durationSec);
-      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file)) {
+      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
         if (cancelled) return null;
         await addSound(joiner.push(planes, sourceRate, atSec));
       }
