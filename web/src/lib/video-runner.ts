@@ -2,7 +2,7 @@ import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
 import {
   MAX_GIF_FRAMES,
   type VideoOutputFormatId,
-  type VideoRotation,
+  type VideoTransform,
   computeOutputDimensions,
   drawTransformedFrame,
   getVideoFormatSpec,
@@ -23,7 +23,7 @@ export interface VideoRunResult {
   overTarget?: boolean;
 }
 
-export interface TranscodeRequest {
+export interface TranscodeRequest extends VideoTransform {
   /** 維持原畫質：不需要重新編碼時直接複製。 */
   keepQuality?: boolean;
   file: File;
@@ -40,14 +40,11 @@ export interface TranscodeRequest {
   trimEndSec: number;
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
-  rotation: VideoRotation;
-  flipH: boolean;
-  flipV: boolean;
   onProgress: (percent: number) => void;
   registerAbort: (abortFn: () => void) => void;
 }
 
-export interface GifConvertRequest {
+export interface GifConvertRequest extends VideoTransform {
   videoUrl: string;
   baseName: string;
   maxWidth: number;
@@ -57,9 +54,6 @@ export interface GifConvertRequest {
   trimEndSec: number;
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
-  rotation: VideoRotation;
-  flipH: boolean;
-  flipV: boolean;
   onProgress: (percent: number) => void;
   registerAbort: (abortFn: () => void) => void;
 }
@@ -74,13 +68,10 @@ export interface ExtractWavRequest {
   onProgress: (percent: number) => void;
 }
 
-export interface SnapshotRequest {
+export interface SnapshotRequest extends VideoTransform {
   videoEl: HTMLVideoElement;
   baseName: string;
   format: 'image/webp' | 'image/png' | 'image/jpeg';
-  rotation: VideoRotation;
-  flipH: boolean;
-  flipV: boolean;
 }
 
 function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
@@ -94,7 +85,8 @@ function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
 
 function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (Math.abs(video.currentTime - timeSec) < 0.01) {
+    const isThere = Math.abs(video.currentTime - timeSec) < 0.01;
+    if (isThere && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
       resolve();
       return;
     }
@@ -110,7 +102,8 @@ function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
     };
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('error', onError);
-    video.currentTime = timeSec;
+    // 剛讀到影片資訊時還沒有畫面，直接畫會是空白的；移動一點點，瀏覽器才會把畫面準備好。
+    video.currentTime = isThere ? timeSec + 0.001 : timeSec;
   });
 }
 
@@ -203,6 +196,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
       hiddenVideo.videoHeight,
       req.maxWidth,
       req.rotation,
+      req.crop,
     );
 
     if (trim.startSec > 0.01) {
@@ -212,6 +206,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
 
     hiddenVideo.playbackRate = req.speed;
 
+    const sourceSize = { width: hiddenVideo.videoWidth, height: hiddenVideo.videoHeight };
     const canvas = document.createElement('canvas');
     canvas.width = targetW;
     canvas.height = targetH;
@@ -268,7 +263,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
 
     const drawLoop = () => {
       if (cancelled || stopping) return;
-      drawTransformedFrame(ctx, hiddenVideo, targetW, targetH, req.rotation, req.flipH, req.flipV);
+      drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
 
       if (trim.clipDurationSec > 0) {
         const elapsed = Math.max(0, hiddenVideo.currentTime - trim.startSec);
@@ -353,8 +348,10 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
       hiddenVideo.videoHeight,
       req.maxWidth,
       req.rotation,
+      req.crop,
     );
 
+    const sourceSize = { width: hiddenVideo.videoWidth, height: hiddenVideo.videoHeight };
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -377,7 +374,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
       await seekVideo(hiddenVideo, sampleTime);
       if (cancelled) return null;
 
-      drawTransformedFrame(ctx, hiddenVideo, width, height, req.rotation, req.flipH, req.flipV);
+      drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
       const imageData = ctx.getImageData(0, 0, width, height);
       frames.push({ rgba: imageData.data, delayCs });
       req.onProgress(Math.min(90, Math.round(((i + 1) / frameCount) * 90)));
@@ -457,14 +454,14 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
     throw new Error('請等待影片載入完成後再擷取畫面');
   }
 
-  const { width, height } = computeOutputDimensions(srcW, srcH, 0, req.rotation);
+  const { width, height } = computeOutputDimensions(srcW, srcH, 0, req.rotation, req.crop);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
-  drawTransformedFrame(ctx, req.videoEl, width, height, req.rotation, req.flipH, req.flipV);
+  drawTransformedFrame(ctx, req.videoEl, { width: srcW, height: srcH }, req);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

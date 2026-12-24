@@ -1,3 +1,5 @@
+import type { Box, Size } from './crop-box';
+
 export type VideoOutputFormatId =
   | 'mp4-h264'
   | 'webm-vp9'
@@ -9,6 +11,14 @@ export type VideoOutputFormatId =
 /** source：維持原畫質，不刻意縮小。 */
 export type CompressionMode = 'source' | 'percent' | 'size' | 'bitrate';
 export type VideoRotation = 0 | 90 | 180 | 270;
+
+export interface VideoTransform {
+  rotation: VideoRotation;
+  flipH: boolean;
+  flipV: boolean;
+  /** 要留下的範圍，以轉好方向之後的畫面為準；null 是整個畫面。 */
+  crop: Box | null;
+}
 
 export interface VideoOutputFormatSpec {
   id: VideoOutputFormatId;
@@ -320,10 +330,11 @@ export function computeOutputDimensions(
   sourceHeight: number,
   maxWidth: number,
   rotation: VideoRotation,
+  crop: Size | null = null,
 ): { width: number; height: number } {
-  const baseW = Math.max(2, Math.round(sourceWidth || 1280));
-  const baseH = Math.max(2, Math.round(sourceHeight || 720));
-  const rotated = rotation === 90 || rotation === 270;
+  const baseW = Math.max(2, Math.round(crop?.width ?? (sourceWidth || 1280)));
+  const baseH = Math.max(2, Math.round(crop?.height ?? (sourceHeight || 720)));
+  const rotated = !crop && (rotation === 90 || rotation === 270);
   let width = rotated ? baseH : baseW;
   let height = rotated ? baseW : baseH;
 
@@ -339,27 +350,32 @@ export function computeOutputDimensions(
   return { width, height };
 }
 
+/** 依旋轉、翻轉與裁切，把一格畫滿整個畫布。 */
 export function drawTransformedFrame(
   ctx: CanvasRenderingContext2D,
   source: CanvasImageSource,
-  canvasWidth: number,
-  canvasHeight: number,
-  rotation: VideoRotation,
-  flipH: boolean,
-  flipV: boolean,
+  sourceSize: Size,
+  { rotation, flipH, flipV, crop }: VideoTransform,
 ): void {
+  const { width: canvasWidth, height: canvasHeight } = ctx.canvas;
+  const rotated = rotation === 90 || rotation === 270;
+  const frameWidth = rotated ? sourceSize.height : sourceSize.width;
+  const frameHeight = rotated ? sourceSize.width : sourceSize.height;
+  const { x, y, width, height } = crop ?? { x: 0, y: 0, width: frameWidth, height: frameHeight };
+  const scaleX = canvasWidth / width;
+  const scaleY = canvasHeight / height;
   ctx.save();
   ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-  ctx.translate(canvasWidth / 2, canvasHeight / 2);
+  // 整個畫面的中心落在畫布的哪裡；沒有裁切時就是畫布中心。
+  ctx.translate((frameWidth / 2 - x) * scaleX, (frameHeight / 2 - y) * scaleY);
   if (rotation !== 0) {
     ctx.rotate((rotation * Math.PI) / 180);
   }
   if (flipH || flipV) {
     ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
   }
-  const rotated = rotation === 90 || rotation === 270;
-  const drawW = rotated ? canvasHeight : canvasWidth;
-  const drawH = rotated ? canvasWidth : canvasHeight;
+  const drawW = sourceSize.width * (rotated ? scaleY : scaleX);
+  const drawH = sourceSize.height * (rotated ? scaleX : scaleY);
   ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
 }
