@@ -10,6 +10,10 @@ interface RangeSelectorProps {
   minSeconds: number;
   /** 選取範圍裡剪掉的部分。 */
   cuts?: readonly Span[];
+  /** 方向鍵一次移動多少；按住 Shift 時用 large。 */
+  steps?: { small: number; large: number };
+  /** 不是以時間選取時，兩端與中間的說明。 */
+  words?: { start: string; selected: string; end: string };
   disabled?: boolean;
   /** 顯示在後面的內容，例如波形或影片畫面。 */
   children: ReactNode;
@@ -21,13 +25,17 @@ type Edge = 'start' | 'end';
 const HANDLE_REACH_PX = 22;
 const DRAG_THRESHOLD_PX = 4;
 const NO_CUTS: readonly Span[] = [];
+const TIME_STEPS = { small: 0.1, large: 1 };
 
 /** 在時間軸上選一段：拖曳兩端、拖出新的範圍、點一下移動較近的一端，或用方向鍵。 */
-export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS, disabled = false, children, onChange }: RangeSelectorProps) {
+export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS, steps = TIME_STEPS, words, disabled = false, children, onChange }: RangeSelectorProps) {
   const area = useRef<HTMLDivElement>(null);
   const drag = useRef<{ originX: number; anchor: number; edge: Edge | null } | null>(null);
   const selected = Math.max(0, end - start);
   const left = new Timeline(keptSpans({ startSec: start, endSec: end }, cuts)).length;
+  const said = words ?? {
+    start: formatTime(start), end: formatTime(end), selected: `選取 ${formatTime(selected)}${left < selected - 0.01 ? `，剪掉後 ${formatTime(left)}` : ''}`,
+  };
   const percent = (seconds: number) => `${(Math.min(duration, Math.max(0, seconds)) / duration) * 100}%`;
 
   const secondsAt = (clientX: number) => {
@@ -76,7 +84,7 @@ export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS
   const onKeyDown = (edge: Edge) => (event: KeyboardEvent) => {
     if (disabled) return;
     const value = edge === 'start' ? start : end;
-    const step = event.shiftKey ? 1 : 0.1;
+    const step = event.shiftKey ? steps.large : steps.small;
     const next = {
       ArrowLeft: value - step,
       ArrowDown: value - step,
@@ -119,7 +127,7 @@ export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS
               aria-valuemin={edge === 'start' ? 0 : Number(start.toFixed(3))}
               aria-valuemax={Number((edge === 'start' ? end : duration).toFixed(3))}
               aria-valuenow={Number(value.toFixed(3))}
-              aria-valuetext={formatTime(value)}
+              aria-valuetext={said[edge]}
               aria-disabled={disabled}
               className="waveform__handle"
               style={{ left: percent(value) }}
@@ -129,9 +137,9 @@ export function RangeSelector({ duration, start, end, minSeconds, cuts = NO_CUTS
         })}
       </div>
       <div className="waveform-field__times">
-        <span>{formatTime(start)}</span>
-        <strong>選取 {formatTime(selected)}{left < selected - 0.01 && `，剪掉後 ${formatTime(left)}`}</strong>
-        <span>{formatTime(end)}</span>
+        <span>{said.start}</span>
+        <strong>{said.selected}</strong>
+        <span>{said.end}</span>
       </div>
     </div>
   );

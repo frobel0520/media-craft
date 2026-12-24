@@ -151,6 +151,8 @@ export const FEATURES: readonly Feature[] = [
   { title: '裁切 GIF', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', groups: ['影片與 GIF'], accept: GIF,
     hint: '裁切 GIF：加入後在「裁切畫面」選比例，再拖曳方框。',
     keywords: '動圖 動畫 剪裁 裁剪 正方形 直式 crop' },
+  { title: '剪短 GIF', desc: '剪掉開頭或結尾', tool: 'gif-edit', mode: 'gif', part: 'trim', groups: ['影片與 GIF'], accept: GIF,
+    keywords: '動圖剪輯 動圖剪短 gif剪輯 gif剪頭尾 剪頭去尾 剪掉開頭 剪掉結尾 擷取片段 留一段 縮短 太長 刪除影格 刪掉幾格 trim cut shorten' },
   { title: 'GIF 加文字', desc: '加標題或商標，也能只出現一段時間', tool: 'gif-edit', mode: 'gif', part: 'mark', groups: ['影片與 GIF'], accept: GIF,
     hint: 'GIF 加文字：加入後在「文字或商標」輸入文字或選圖片，位置與大小會直接顯示在預覽上。',
     keywords: '動圖加文字 動圖加字 gif加字 gif上字 打字 標題 對白 台詞 迷因 梗圖 梗 浮水印 logo 標誌 商標 圖案 caption text meme watermark' },

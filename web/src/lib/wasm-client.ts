@@ -5,10 +5,10 @@ import type { GifEdit } from './gif-edit';
 import type { GifInfo, GifSettings } from './gif-target';
 
 /** 左、上、寬、高（寬 0 是整個畫面）、順序、速度百分比。 */
-type GifEditArguments = [left: number, top: number, width: number, height: number, order: number, speedPercent: number];
+type GifEditArguments = [left: number, top: number, width: number, height: number, first: number, end: number, order: number, speedPercent: number];
 
-const gifEditArguments = ({ area, order, speed }: GifEdit): GifEditArguments =>
-  [area?.x ?? 0, area?.y ?? 0, area?.width ?? 0, area?.height ?? 0, ['forward', 'backward', 'both'].indexOf(order), Math.round(speed * 100)];
+const gifEditArguments = ({ area, frames, order, speed }: GifEdit): GifEditArguments =>
+  [area?.x ?? 0, area?.y ?? 0, area?.width ?? 0, area?.height ?? 0, frames?.first ?? 0, frames?.end ?? 0, ['forward', 'backward', 'both'].indexOf(order), Math.round(speed * 100)];
 
 interface MediaWasmExports {
   memory: WebAssembly.Memory;

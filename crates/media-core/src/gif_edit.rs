@@ -1,5 +1,5 @@
-//! Edits a GIF without lowering its quality: crop, change the speed, play backwards or back and forth,
-//! and cover parts of it with a picture or a mosaic.
+//! Edits a GIF without lowering its quality: crop, trim, change the speed, play backwards or back and
+//! forth, and cover parts of it with a picture or a mosaic.
 //!
 //! `GifFrames` hands out the edited frames one by one. The same frames become a new GIF here,
 //! or a video in the browser. Playing backwards decodes short runs from saved places, so only
@@ -50,6 +50,8 @@ pub struct GifLayer {
 pub struct GifEditOptions {
     /// The part to keep; `None` keeps the whole picture.
     pub area: Option<GifArea>,
+    /// The source frames to keep; `None` keeps all of them.
+    pub frames: Option<Range<usize>>,
     pub order: GifOrder,
     /// 100 keeps the speed, 200 plays twice as fast.
     pub speed_percent: u32,
@@ -98,7 +100,8 @@ impl<'a> GifFrames<'a> {
         while let Some(delay) = player.next_frame() {
             delays.push(delay);
         }
-        if delays.is_empty() {
+        let frames = options.frames.unwrap_or(0..delays.len());
+        if frames.is_empty() || frames.end > delays.len() {
             return None;
         }
         let loops = player.loops;
@@ -119,7 +122,7 @@ impl<'a> GifFrames<'a> {
             loops,
             source_width: start.width,
             area,
-            plan: plan(&delays, options.order, options.speed_percent),
+            plan: plan(&delays, frames, options.order, options.speed_percent),
             next: 0,
             player: start,
             position: 0,
@@ -253,12 +256,12 @@ fn crop(canvas: &[Rgba], width: usize, area: GifArea, out: &mut Vec<Rgba>) {
 
 /// Every frame ends at its exact scaled time, so rounding never adds up. Frames that would be too
 /// short are left out, and the next one appears in their place.
-fn plan(delays: &[u32], order: GifOrder, speed_percent: u32) -> Vec<(usize, u32)> {
-    let forward = 0..delays.len();
+fn plan(delays: &[u32], forward: Range<usize>, order: GifOrder, speed_percent: u32) -> Vec<(usize, u32)> {
+    let (first, last) = (forward.start, forward.end - 1);
     let order: Vec<usize> = match order {
         GifOrder::Forward => forward.collect(),
         GifOrder::Backward => forward.rev().collect(),
-        GifOrder::BackAndForth => forward.chain((1..delays.len().max(2) - 1).rev()).collect(),
+        GifOrder::BackAndForth => forward.chain((first + 1..last.max(first + 1)).rev()).collect(),
     };
     let speed = u64::from(speed_percent);
     let mut plan: Vec<(usize, u32)> = Vec::with_capacity(order.len());
@@ -388,7 +391,7 @@ mod tests {
     use crate::gif_build::{GifBuildOptions, GifBuilder};
 
     fn as_is() -> GifEditOptions {
-        GifEditOptions { area: None, order: GifOrder::Forward, speed_percent: 100, layers: Rc::new([]) }
+        GifEditOptions { area: None, frames: None, order: GifOrder::Forward, speed_percent: 100, layers: Rc::new([]) }
     }
 
     /// Frame `n` is a gradient with 256 levels that shifts by `n`, or one colour when `flat`.
@@ -452,6 +455,26 @@ mod tests {
             GifArea { left: usize::MAX, ..area },
         ] {
             assert_eq!(edit_gif(&input, GifEditOptions { area: Some(area), ..as_is() }), None);
+        }
+    }
+
+    #[test]
+    fn trims_to_the_chosen_frames_in_every_order() {
+        let input = source(9, 4, false);
+        let whole = play(&input);
+        for range in [0..1, 2..3, 0..4, 3..9, 4..6, 0..9] {
+            let at = |order| edited(&input, GifEditOptions { frames: Some(range.clone()), order, ..as_is() });
+            let kept = whole[range.clone()].to_vec();
+            assert_eq!(at(GifOrder::Forward), kept, "{range:?}");
+            let backward: Vec<_> = kept.iter().rev().cloned().collect();
+            assert_eq!(at(GifOrder::Backward), backward, "{range:?}");
+            let mut both = kept.clone();
+            both.extend(backward.into_iter().skip(1).take(kept.len().saturating_sub(2)));
+            assert_eq!(at(GifOrder::BackAndForth), both, "{range:?}");
+        }
+        #[allow(clippy::reversed_empty_ranges)]
+        for range in [3..3, 5..4, 0..10, 9..12] {
+            assert_eq!(edit_gif(&input, GifEditOptions { frames: Some(range), ..as_is() }), None);
         }
     }
 

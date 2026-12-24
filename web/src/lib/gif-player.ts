@@ -1,3 +1,4 @@
+import type { FrameRange } from './gif-edit';
 import { startGifFrames } from './gif-job';
 import type { Playhead } from './playhead';
 
@@ -23,6 +24,8 @@ export const previewScale = (width: number, height: number, frames: number) =>
 export class GifPlayer extends EventTarget implements Playhead {
   index = 0;
   paused = true;
+  /** 播放時只播這幾格；仍然可以自己選其他格。 */
+  range: FrameRange | null = null;
   readonly frames: readonly GifFrame[];
   #timer = 0;
 
@@ -76,7 +79,9 @@ export class GifPlayer extends EventTarget implements Playhead {
   #wait(): void {
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => {
-      this.show((this.index + 1) % this.frames.length);
+      const { first, end } = this.range ?? { first: 0, end: this.frames.length };
+      const next = this.index + 1;
+      this.show(next < first || next >= end ? first : next);
       this.#wait();
     }, Math.round((this.frameEnd - this.currentTime) * 1000));
   }
@@ -92,7 +97,7 @@ interface GifPlayerRequest {
 export async function loadGifPlayer({ wasmUrl, buffer, onProgress }: GifPlayerRequest, signal: AbortSignal): Promise<GifPlayer> {
   const frames: GifFrame[] = [];
   let elapsed = 0;
-  const edit = { area: null, order: 'forward', speed: 1, layers: [] } as const;
+  const edit = { area: null, frames: null, order: 'forward', speed: 1, layers: [] } as const;
   try {
     for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal)) {
       const scale = previewScale(image.width, image.height, count);

@@ -58,7 +58,7 @@ const editing = () => workers.find(({ request }) => request?.type === 'edit');
 it('crops, changes the speed and plays backwards in one go', async () => {
   await openGif();
   expect(button('產生 GIF').disabled).toBe(true);
-  expect(screen.getByText('先選裁切、速度或播放順序，或打碼、加文字')).toBeTruthy();
+  expect(screen.getByText('先選要怎麼改，例如裁切、剪頭尾或變速')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: '1:1 正方形' }));
   expect(screen.getByText('裁切畫面：留下 300 × 300')).toBeTruthy();
   set(/^播放速度/, '2');
@@ -129,7 +129,7 @@ it('saves the chosen frames as pictures', async () => {
   click.mockRestore();
 });
 
-describe('打碼與文字', () => {
+describe('逐格預覽', () => {
   let player: GifPlayer;
   beforeEach(() => {
     player = new GifPlayer(Array.from({ length: 12 }, (_, index) => ({
@@ -168,6 +168,44 @@ describe('打碼與文字', () => {
     // 改過方框之後，先前的結果就不算數。
     fireEvent.click(button('刪除方框'));
     expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
+  });
+
+  it('keeps only the chosen frames, and plays only those', async () => {
+    await openGif();
+    await unfold('剪頭尾');
+    act(() => player.show(3));
+    fireEvent.click(button('從目前這格開始'));
+    expect(screen.getByText('留下 9 格，0.90 秒')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('到第幾格為止'), { target: { value: '8' } });
+    expect(player.index).toBe(7);
+    expect(screen.getByText('留下第 4–8 格')).toBeTruthy();
+    // 方向鍵一次一格，兩端至少留一格。
+    fireEvent.keyDown(screen.getByRole('slider', { name: '開始位置' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('slider', { name: '開始位置' }).getAttribute('aria-valuetext')).toBe('第 5 格');
+    fireEvent.keyDown(screen.getByRole('slider', { name: '開始位置' }), { key: 'ArrowRight', shiftKey: true });
+    expect(screen.getByText('留下第 8–8 格')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('從第幾格開始'), { target: { value: '5' } });
+    expect(player.range).toEqual({ first: 4, end: 8 });
+    await act(async () => void fireEvent.click(button('產生 GIF')));
+    await vi.waitFor(() => expect(editing()?.request).toMatchObject({ edit: { frames: { first: 4, end: 8 } } }));
+    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 400, height: 300, frames: 4, durationMs: 400 } }));
+    fireEvent.click(button('保留全部'));
+    expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
+    expect(button('產生 GIF').disabled).toBe(true);
+  });
+
+  it('says when the text only appears in frames that are cut away', async () => {
+    await openGif();
+    await unfold('剪頭尾');
+    fireEvent.change(screen.getByLabelText('從第幾格開始'), { target: { value: '7' } });
+    await unfold('文字或商標');
+    fireEvent.click(screen.getByRole('radio', { name: '文字' }));
+    fireEvent.change(screen.getAllByLabelText('文字').at(-1)!, { target: { value: '早安' } });
+    set(/^出現時間/, 'part');
+    expect(screen.getByText('「早安」，0.60 秒 – 1.20 秒')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('出現秒數'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('消失秒數'), { target: { value: '0.5' } });
+    expect(screen.getByText('這段時間已經在「剪頭尾」剪掉，不會出現。')).toBeTruthy();
   });
 
   it('asks for the text first, and starts over with another GIF', async () => {

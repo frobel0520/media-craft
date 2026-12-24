@@ -39,6 +39,19 @@ it('shows every frame as long as the GIF does, and starts over', () => {
   expect(frames.every(({ picture }) => vi.mocked(picture.close).mock.calls.length === 1)).toBe(true);
 });
 
+it('plays only the chosen frames, but can still show the others', () => {
+  const player = new GifPlayer(frames);
+  player.range = { first: 1, end: 2 };
+  player.play();
+  vi.advanceTimersByTime(100);
+  expect(player.index).toBe(1);
+  vi.advanceTimersByTime(50);
+  expect(player.index).toBe(1);
+  player.show(2);
+  expect(player.index).toBe(2);
+  player.close();
+});
+
 it('shrinks the preview only when the frames would not fit in memory', () => {
   expect(previewScale(480, 320, 40)).toBe(1);
   expect(previewScale(2560, 1000, 1)).toBe(0.5);
