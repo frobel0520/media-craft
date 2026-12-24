@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
 const { inspectVideo, runVideoToGif, transcodeVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn() }));
@@ -16,6 +17,7 @@ const pickVideo = (container: HTMLElement, name: string, size = 1) => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   inspectVideo.mockReset();
   transcodeVideo.mockReset();
 });
@@ -173,7 +175,8 @@ describe('VideoWorkbench', () => {
 
   const loadMetadata = (container: HTMLElement, duration: number) => {
     const video = container.querySelector('video')!;
-    Object.defineProperties(video, { duration: { value: duration }, videoWidth: { value: 640 }, videoHeight: { value: 360 } });
+    const size = { videoWidth: { value: 640, configurable: true }, videoHeight: { value: 360, configurable: true } };
+    Object.defineProperties(video, { duration: { value: duration, configurable: true }, ...size });
     fireEvent.loadedMetadata(video);
   };
 
@@ -268,6 +271,89 @@ describe('VideoWorkbench', () => {
       fireEvent.click(screen.getByRole('radio', { name: '不裁切' }));
       expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
     });
+  });
+
+  describe('adding text', () => {
+    const openClip = () => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, 10);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      return container;
+    };
+    const summary = () => fold('文字或商標').querySelector('summary')!.textContent;
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: '輸出 MP4' });
+    const field = (name: string | RegExp) => within(fold('文字或商標')).getByLabelText<HTMLInputElement>(name);
+    const type = (name: string, value: string) => {
+      fireEvent.change(field(name), { target: { value } });
+      fireEvent.blur(field(name));
+    };
+
+    it('asks for the text before starting, then passes it on with its time', async () => {
+      const container = openClip();
+      expect(summary()).toBe('文字或商標沒有加');
+      fireEvent.click(screen.getByRole('radio', { name: '文字' }));
+      expect(start().disabled).toBe(true);
+      expect(screen.getByText('請輸入要加的文字，或選「不加」')).toBeTruthy();
+
+      type('文字', ' 片頭 ');
+      expect(summary()).toBe('文字或商標「片頭」，整部影片');
+      expect(start().disabled).toBe(false);
+      fireEvent.change(field(/出現時間/), { target: { value: 'part' } });
+      expect(summary()).toBe('文字或商標「片頭」，0:00.0 – 0:05.0');
+      type('消失秒數', '3');
+      type('出現秒數', '1');
+      expect(container.querySelector('video')!.currentTime).toBe(1);
+
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0].mark).toMatchObject({ startSec: 1, endSec: 3, options: { mark: { kind: 'text', text: ' 片頭 ' } } });
+      expect(screen.getByText('完成')).toBeTruthy();
+      fireEvent.change(field(/^不透明度/), { target: { value: '50' } });
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('warns when the text would never be seen, and forgets the time with a new video', () => {
+      const container = openClip();
+      fireEvent.click(screen.getByRole('radio', { name: '文字' }));
+      type('文字', '片頭');
+      fireEvent.change(field(/出現時間/), { target: { value: 'part' } });
+      expect(screen.queryByText(/輸出的影片不會出現/)).toBeNull();
+      fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '6' } });
+      expect(screen.getByText(/輸出的影片不會出現/)).toBeTruthy();
+
+      pickVideo(container, 'other.mp4');
+      loadMetadata(container, 8);
+      expect(summary()).toBe('文字或商標「片頭」，整部影片');
+    });
+
+    it('adds nothing when it is switched off or only sound is needed', async () => {
+      openClip();
+      fireEvent.click(screen.getByRole('radio', { name: '文字' }));
+      fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+      expect(screen.queryByText('請輸入要加的文字，或選「不加」')).toBeNull();
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      type('文字', '片頭');
+      fireEvent.click(screen.getByRole('radio', { name: '不加' }));
+      expect(summary()).toBe('文字或商標沒有加');
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0].mark).toBeNull();
+    });
+  });
+
+  it('opens only the settings that were asked for on the home page', () => {
+    const { container } = render(
+      <ToolPane active entry={{ mode: 'edit', part: 'mark' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,
+    );
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 10);
+    const open = () => ['時間裁切', '裁切畫面', '旋轉與翻轉', '文字或商標'].filter((title) => fold(title).open);
+    expect(open()).toEqual(['文字或商標']);
+    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    expect(open()).toEqual(['時間裁切']);
   });
 
   describe('limiting the file size', () => {

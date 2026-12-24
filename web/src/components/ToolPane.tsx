@@ -8,6 +8,8 @@ export interface ToolEntry {
   mode?: string;
   /** 使用者點的功能和工具名稱不同時，說明在哪裡操作。 */
   hint?: string;
+  /** 工具裡要先展開的那一組設定。 */
+  part?: string;
   /** 加入後會清掉，換模式時才不會重複加入。 */
   files?: File[];
 }

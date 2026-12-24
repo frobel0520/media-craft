@@ -20,7 +20,7 @@ const KINDS = [
   { id: 'image', title: '圖片或商標', desc: '放上自己的 PNG、SVG、JPEG 或 WebP' },
 ] as const;
 
-type Logo = { name: string; detail: string; bitmap: ImageBitmap };
+type Logo = { id: number; name: string; detail: string; bitmap: ImageBitmap };
 export type WatermarkSettings = {
   kind: (typeof KINDS)[number]['id'];
   text: string;
@@ -31,7 +31,9 @@ export type WatermarkSettings = {
   position: WatermarkPosition;
 };
 
-/** 浮水印的設定與商標；圖片和 PDF 共用。`shadow`：文字要不要加陰影，照片上才需要。 */
+let logoCount = 0;
+
+/** 浮水印的設定與商標；圖片、PDF 和影片共用。`shadow`：文字要不要加陰影，照片上才需要。 */
 export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onChange: () => void) {
   const [settings, setSettings] = useState(defaults);
   const [logo, setLogo] = useState<Logo | null>(null);
@@ -65,7 +67,7 @@ export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onCha
       setLogoLoading(true);
       try {
         const bitmap = await decodeLogo(file);
-        setLogo({ name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
+        setLogo({ id: ++logoCount, name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
         onChange();
       } catch (failure) {
         setLogoError(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
@@ -80,20 +82,23 @@ interface WatermarkFieldsProps {
   watermark: ReturnType<typeof useWatermark>;
   id: string;
   placeholder: string;
+  textLabel?: string;
+  /** 文字與圖片的切換；自己做切換時關掉。 */
+  showKinds?: boolean;
   disabled: boolean;
 }
 
-export function WatermarkFields({ watermark, id, placeholder, disabled }: WatermarkFieldsProps) {
+export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮水印文字', showKinds = true, disabled }: WatermarkFieldsProps) {
   const { settings, change, logo, logoLoading, logoError } = watermark;
   const logoInput = useRef<HTMLInputElement>(null);
   return (
     <>
-      <ModeSwitch label="浮水印類型" modes={KINDS} value={settings.kind} disabled={disabled} onChange={(kind) => change({ kind })} />
+      {showKinds && <ModeSwitch label="浮水印類型" modes={KINDS} value={settings.kind} disabled={disabled} onChange={(kind) => change({ kind })} />}
       <div className="field-grid">
         {settings.kind === 'text' ? (
           <>
             <label className="field">
-              <span className="field__label">浮水印文字</span>
+              <span className="field__label">{textLabel}</span>
               <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={disabled} placeholder={placeholder}
                 onChange={(event) => change({ text: event.currentTarget.value })} />
             </label>

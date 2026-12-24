@@ -1730,6 +1730,36 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+/* 調整文字時看得到結果。畫面太矮時不固定，才有地方操作。 */
+@media (min-height: 640px) {
+  .video-preview--pinned {
+    --video-height: min(440px, 42vh);
+    position: sticky;
+    top: 56px;
+    z-index: 5;
+    margin: -12px 0;
+    padding: 12px 0;
+    background: var(--surface);
+  }
+}
+
+@media (min-height: 640px) and (max-width: 640px) {
+  .video-preview--pinned {
+    --video-height: 28vh;
+  }
+}
+
+.video-mark {
+  position: absolute;
+  pointer-events: none;
+}
+
+.video-mark-time {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
 /* 裁切的控制點有一半在畫面外，留空間才不會被切掉。 */
 .video-player-wrap--room {
   padding: 14px;
