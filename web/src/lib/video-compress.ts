@@ -125,7 +125,16 @@ export const VIDEO_SPEED_PRESETS = [
   { label: '1.25x', value: 1.25 },
   { label: '1.5x', value: 1.5 },
   { label: '2x（快轉）', value: 2 },
+  { label: '4x', value: 4 },
+  { label: '8x（縮時）', value: 8 },
+  { label: '15x', value: 15 },
+  { label: '30x（1 分鐘變 2 秒）', value: 30 },
+  { label: '60x（1 小時變 1 分鐘）', value: 60 },
+  { label: '120x', value: 120 },
 ] as const;
+
+/** 比這更快就是縮時：原本的聲音聽不清楚，不保留；放不下的格略過。 */
+export const MAX_SOUND_SPEED = 2;
 
 export const BITRATE_PRESETS = [
   { label: '高畫質（6 Mbps）', value: 6_000_000 },
@@ -287,7 +296,9 @@ export function computeCompressionPlan(input: CompressionPlanInput): Compression
   const clipFraction =
     input.durationSec > 0 ? Math.min(1, Math.max(0.01, clipDurationSec / input.durationSec)) : 1;
   const clipBaselineBytes = Math.max(1024, input.fileSizeBytes * clipFraction);
-  const estimatedBytes = Math.max(1024, Math.round(clipBaselineBytes * (targetPercent / 100)));
+  // 縮時會略過大部分的格，不需要原本那麼多資料；相鄰兩格差得比較多，所以每秒的位元最多給到兩倍。
+  const skipped = Math.max(1, safeSpeed / MAX_SOUND_SPEED);
+  const estimatedBytes = Math.max(1024, Math.round((clipBaselineBytes * (targetPercent / 100)) / skipped));
 
   const totalBps = (estimatedBytes * 8) / outputDurationSec;
   const audioBitsPerSecond = input.keepAudio
@@ -313,7 +324,8 @@ const SOURCE_BITS_PER_PIXEL = 0.15;
 /**
  * 維持原畫質：重新編碼一定有損失，低位元率的影片最明顯，所以最多加到原檔的 1.5 倍來補。
  * 實測見 docs/evidence/video-trim-quality-20261222.md。
- * 加快時每一格都保留，每秒的格數變多、位元也跟著變多，所以檔案不會等比例縮短。
+ * 加快到 2 倍以內時每一格都保留，每秒的格數變多、位元也跟著變多，所以檔案不會等比例縮短。
+ * 縮時略過大部分的格，相鄰兩格差得比較多，同樣的畫質需要更多位元，最多加到原檔的 3 倍。
  */
 export function computeSourcePlan(
   input: Omit<CompressionPlanInput, 'targetPercent'> & { width: number; height: number; fps: number },
@@ -321,11 +333,12 @@ export function computeSourcePlan(
   const clipDurationSec = clipLength(input);
   const sourceBps = input.durationSec > 0 ? (input.fileSizeBytes * 8) / input.durationSec : 0;
   const enoughBps = input.width * input.height * 30 * SOURCE_BITS_PER_PIXEL;
-  const targetBps = Math.max(sourceBps, Math.min(sourceBps * 1.5, enoughBps));
+  const speed = input.speed || 1;
+  const timelapse = speed > MAX_SOUND_SPEED;
+  const targetBps = Math.max(sourceBps, Math.min(sourceBps * (timelapse ? 3 : 1.5), enoughBps));
   const videoBitsPerSecond = Math.round(Math.max(MIN_VIDEO_BPS, Math.min(MAX_SOURCE_VIDEO_BPS, targetBps)));
   const audioBitsPerSecond = input.keepAudio ? 192_000 : 0;
-  const speed = input.speed || 1;
-  const extraFrames = Math.max(1, Math.min(speed, (input.fps || 60) / 30));
+  const extraFrames = timelapse ? 1 : Math.max(1, Math.min(speed, (input.fps || 60) / 30));
   return {
     videoBitsPerSecond,
     audioBitsPerSecond,

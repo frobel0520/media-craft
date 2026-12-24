@@ -1,6 +1,6 @@
 import type { AudioFormatId } from './audio-format';
 import {
-  computeCompressionPlan, computeSourcePlan, type CompressionMode, type VideoOutputFormatId,
+  computeCompressionPlan, computeSourcePlan, MAX_SOUND_SPEED, type CompressionMode, type VideoOutputFormatId,
 } from './video-compress';
 import { describeVideoProblem, type VideoInfo } from './video-problem';
 import { runExtractAudio, transcodeVideo, type TranscodeRequest, type VideoRunResult } from './video-runner';
@@ -47,7 +47,7 @@ const alreadyFits = (file: File, info: VideoInfo, settings: BatchSettings) => (
 function plan(file: File, info: VideoInfo, settings: BatchSettings) {
   const { durationSec, width, height } = info;
   const { fps, speed, maxWidth, formatId } = settings;
-  const hasAudio = settings.keepAudio && info.hasAudio;
+  const hasAudio = settings.keepAudio && info.hasAudio && speed <= MAX_SOUND_SPEED;
   const clip = { trimStartSec: 0, trimEndSec: durationSec };
   const input = { fileSizeBytes: file.size, durationSec, ...clip, speed, keepAudio: hasAudio };
   const source = computeSourcePlan({ ...input, fps, width, height });

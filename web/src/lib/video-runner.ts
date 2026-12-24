@@ -5,6 +5,7 @@ import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
   MAX_GIF_FRAMES,
+  MAX_SOUND_SPEED,
   type VideoOutputFormatId,
   type VideoTransform,
   computeOutputDimensions,
@@ -136,6 +137,7 @@ export async function transcodeVideo(
   // 即時錄製是邊播邊錄，跳著播會錄到停頓，所以不支援剪掉中間。
   if (!fastFormats.has(req.formatId)) {
     if (req.kept) throw new Error('這個瀏覽器用這個格式不能剪掉中間，請改選其他輸出格式');
+    if (req.speed > MAX_SOUND_SPEED) throw new Error('這個瀏覽器用這個格式不能加快超過 2 倍，請改選其他輸出格式');
     return engines.realtime(req);
   }
 
@@ -154,6 +156,7 @@ export async function transcodeVideo(
   } catch (error) {
     if (cancelled) return null;
     if (req.kept) throw new Error('這個瀏覽器剪不了這部影片的中間。請改選其他輸出格式，或還原剪掉的部分', { cause: error });
+    if (req.speed > MAX_SOUND_SPEED) throw new Error('這個瀏覽器不能替這部影片縮時。請改選其他輸出格式，或把播放速度改成 2x 以下', { cause: error });
     if (pickVideoFormatMime(req.formatId) === null) throw error;
     req.onProgress(0);
     return engines.realtime(req);

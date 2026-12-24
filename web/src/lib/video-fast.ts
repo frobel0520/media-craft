@@ -24,12 +24,13 @@ import {
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import type { Box, Size } from './crop-box';
 import { Timeline, type Span } from './cuts';
-import { computeOutputDimensions, getVideoFormatSpec, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
+import { computeOutputDimensions, getVideoFormatSpec, MAX_SOUND_SPEED, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
 import { chain, cutFrames, cutSound } from './video-cut';
 import type { VideoInfo } from './video-problem';
 import { MAX_FPS, retimedFps, retimeFrames, stretchAudio } from './video-speed';
 import { overlayPainter, splitFrame, type OverlayPainter } from './video-overlay';
+import { encodeTimelapse, timelapseFps } from './video-timelapse';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
 export const CODECS: Record<VideoOutputFormatId, VideoCodec> = {
@@ -224,43 +225,58 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     if (!conversion) {
       // 只降不升：原本就低於設定的影格率時，補重複影格只會浪費位元率。
       const { averagePacketRate } = await track.computePacketStats(120);
-      const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
-      const retime = chain(req.kept && cutFrames(timeline), change?.retime);
       const overlays = overlayPainter(req, upright, { width, height });
       const frame = turnedSize(upright, req.rotation);
       const whole = wholeFrame(frame, req.crop, { width, height });
-      const process = overlays || req.crop
-        ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed, retime)
-        : retime;
-      const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
-      const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
-      // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
-      expectedFps = req.keepQuality ? Math.min(30, outputFps) : outputFps;
-      conversion = await Conversion.init({
-        ...shared,
-        video: {
-          codec: CODECS[req.formatId],
-          quality: new Quality({ bitrate: req.videoBitsPerSecond }),
-          // 裁切由 `paintFrames` 做；要縮小時先把整格縮好，轉檔元件縮小的品質比較好。
-          ...(!req.crop ? { width, height, fit: 'fill' }
-            : whole.width < frame.width && { width: toEven(whole.width), height: toEven(whole.height), fit: 'fill' }),
-          ...toRotateThenFlip(req.rotation, req.flipH, req.flipV),
-          // 直接轉好畫面，不靠播放器解讀旋轉標記。
-          allowTransformationMetadata: false,
-          forceTranscode: true,
-          ...(req.keyFrameInterval && { keyFrameInterval: req.keyFrameInterval }),
-          ...(process && { process }),
-          ...(reducesFps && { frameRate: req.fps }),
-        },
-        audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(req.kept && cutSound(timeline), change?.stretch)) : { discard: true },
-      });
+      const paints = overlays !== null || req.crop !== null;
+      const video = {
+        codec: CODECS[req.formatId],
+        quality: new Quality({ bitrate: req.videoBitsPerSecond }),
+        ...(req.keyFrameInterval && { keyFrameInterval: req.keyFrameInterval }),
+      };
+      // 裁切由 `paintFrames` 做；要縮小時先把整格縮好，轉檔元件縮小的品質比較好。
+      const size = !req.crop ? { width, height } : whole.width < frame.width ? { width: toEven(whole.width), height: toEven(whole.height) } : null;
+      const turn = toRotateThenFlip(req.rotation, req.flipH, req.flipV);
+
+      if (req.speed > MAX_SOUND_SPEED) {
+        const fps = timelapseFps(req.speed, averagePacketRate, req.fps);
+        expectedFps = fps;
+        const process = paints ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed) : undefined;
+        await encodeTimelapse({
+          track, output: shared.output, video: { ...video, transform: { ...(size ?? frame), fit: 'fill', ...turn, process } },
+          timeline, startSec, speed: req.speed, fps, onProgress: req.onProgress, isCancelled: () => cancelled,
+        });
+      } else {
+        const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
+        const retime = chain(req.kept && cutFrames(timeline), change?.retime);
+        const process = paints ? paintFrames(overlays, { width, height }, whole, startSec, timeline, req.speed, retime) : retime;
+        const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
+        const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
+        // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
+        expectedFps = req.keepQuality ? Math.min(30, outputFps) : outputFps;
+        conversion = await Conversion.init({
+          ...shared,
+          video: {
+            ...video,
+            ...(size && { ...size, fit: 'fill' }),
+            ...turn,
+            // 直接轉好畫面，不靠播放器解讀旋轉標記。
+            allowTransformationMetadata: false,
+            forceTranscode: true,
+            ...(process && { process }),
+            ...(reducesFps && { frameRate: req.fps }),
+          },
+          audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(req.kept && cutSound(timeline), change?.stretch)) : { discard: true },
+        });
+      }
     }
     if (cancelled) return null;
-    const dropped = droppedReason(conversion);
-    if (dropped) throw new Error(`無法快速轉檔：${dropped}`);
-
-    conversion.onProgress = (progress) => req.onProgress(Math.min(99, Math.round(progress * 100)));
-    await conversion.execute();
+    if (conversion) {
+      const dropped = droppedReason(conversion);
+      if (dropped) throw new Error(`無法快速轉檔：${dropped}`);
+      conversion.onProgress = (progress) => req.onProgress(Math.min(99, Math.round(progress * 100)));
+      await conversion.execute();
+    }
     if (cancelled || !target.buffer) return null;
     req.onProgress(100);
 
