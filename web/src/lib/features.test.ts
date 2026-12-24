@@ -53,6 +53,8 @@ describe('searchFeatures', () => {
     ['影片加標題', '影片加文字或商標'],
     ['背景音樂', '影片換配樂'],
     ['影片加音樂', '影片換配樂'],
+    ['pdf填表', '在 PDF 上填寫文字'],
+    ['申請書', '在 PDF 上填寫文字'],
     ['pdf遮個資', 'PDF 塗黑個資'],
     ['pdf打碼', 'PDF 塗黑個資'],
     ['照片太暗', '圖片調色'],
@@ -95,7 +97,7 @@ describe('searchFeatures', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');

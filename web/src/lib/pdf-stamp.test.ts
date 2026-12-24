@@ -1,4 +1,4 @@
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, PDFString } from 'pdf-lib';
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, PDFString, rgb } from 'pdf-lib';
 import { deflateSync, crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { placeOnPage, stampPdf, visibleArea } from './pdf-stamp';
@@ -119,6 +119,67 @@ describe('stampPdf', () => {
     // 原本的內容前後各有一個 q 與 Q，座標變換才不會影響後面畫的圖。
     const at = text.indexOf('0.5 0 0 -0.5 0 700 cm');
     expect([text[at - 1], text[at + 1]]).toEqual(['q', 'Q']);
+  });
+
+  describe('on top of form fields', () => {
+    async function form(turn = 0) {
+      const document = await PDFDocument.create();
+      const page = document.addPage([600, 800]);
+      page.setRotation(degrees(turn));
+      const fields = document.getForm();
+      for (const [index, name] of ['person.name', 'person.city', 'note'].entries()) {
+        const field = fields.createTextField(name);
+        field.setText(name);
+        field.addToPage(page, { x: 60, y: 600 - index * 100, width: 200, height: 40, backgroundColor: rgb(0.8, 0.9, 1) });
+      }
+      const box = fields.createCheckBox('agree');
+      box.check();
+      box.addToPage(page, { x: 60, y: 100, width: 20, height: 20 });
+      fields.acroForm.dict.set(PDFName.of('XFA'), PDFString.of('<xdp/>'));
+      return document;
+    }
+    const names = (document: PDFDocument) => document.getForm().getFields().map((field) => field.getName());
+    const operators = (document: PDFDocument) => {
+      const contents = document.getPage(0).node.Contents() as PDFArray;
+      return contents.asArray().map((_, index) => Buffer.from(decodePDFRawStream(contents.lookup(index) as PDFRawStream).decode()).toString()).join('\n');
+    };
+    /** 蓋在紙張上的 (x, y)；從下往上算。 */
+    const stamp = (x: number, y: number, width: number, height: number) => ({
+      page: 0, image: 0, x: x / 600, y: (800 - y - height) / 800, width: width / 600, height: height / 800,
+    });
+
+    it('turns the covered field into plain content below the new picture', async () => {
+      const { buffer } = await stampPdf(await toFile(await form()), [tinyPng()], [stamp(70, 610, 60, 20), stamp(60, 100, 20, 20)]);
+      const output = await PDFDocument.load(buffer);
+      expect(names(output)).toEqual(['person.city', 'note']);
+      expect(output.getPage(0).node.Annots()!.size()).toBe(2);
+      expect(output.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA'))).toBe(false);
+      const drawn = [...operators(output).matchAll(/\/(\w+)-\d+ Do/g)].map(([, kind]) => kind);
+      expect(drawn).toEqual(['Field', 'Field', 'Mark', 'Mark']);
+      // 外觀畫在欄位原本的位置；外框寬 1 點，所以往外半點。
+      expect(operators(output)).toContain('1 0 0 1 59.5 599.5 cm');
+    });
+
+    it('leaves fields alone that are only touched at the edge', async () => {
+      const { buffer } = await stampPdf(await toFile(await form()), [tinyPng()], [stamp(60, 636, 200, 40)]);
+      expect(names(await PDFDocument.load(buffer))).toHaveLength(4);
+    });
+
+    it('finds the field on a turned page', async () => {
+      // 紙張順時針轉 90 度後，紙上的 (x, y) 顯示在距左 y、距上 x 的地方。
+      const { buffer } = await stampPdf(await toFile(await form(90)), [tinyPng()], [{ page: 0, image: 0, x: 500 / 800, y: 70 / 600, width: 40 / 800, height: 180 / 600 }]);
+      expect(names(await PDFDocument.load(buffer))).toEqual(['person.name', 'note', 'agree']);
+    });
+
+    it('never shows a hidden field', async () => {
+      const document = await form();
+      const [widget] = document.getForm().getTextField('note').acroField.getWidgets();
+      widget.setFlags(2);
+      const { buffer } = await stampPdf(await toFile(document), [tinyPng()], [stamp(60, 400, 200, 40)]);
+      const output = await PDFDocument.load(buffer);
+      expect(names(output)).toHaveLength(4);
+      expect(operators(output)).not.toContain('/Field');
+    });
   });
 
   it('names the file that cannot be read', async () => {
