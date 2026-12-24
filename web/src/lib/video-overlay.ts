@@ -1,8 +1,10 @@
 import type { ColorAdjustment } from './adjust-color';
 import { colorize } from './color-shader';
-import type { Size } from './crop-box';
+import { wholeFrame, type Size } from './crop-box';
 import { subtitlePainter, type Subtitles } from './subtitles';
+import { backdropPainter, type VideoBackdrop } from './video-backdrop';
 import type { VideoTransform } from './video-compress';
+import { turnedSize } from './video-crop';
 import { markPainter, type VideoMark } from './video-mark';
 import { hiddenDuring, redactSpots, type VideoRedaction } from './video-redact';
 
@@ -12,6 +14,8 @@ export interface VideoOverlays {
   color: ColorAdjustment | null;
   /** 要遮住的地方。 */
   redactions: readonly VideoRedaction[];
+  /** 補成指定比例時，畫面以外的地方放什麼；這時 `crop` 比整個畫面大。 */
+  backdrop?: VideoBackdrop | null;
   /** 文字或商標。 */
   mark: VideoMark | null;
   subtitles: Subtitles | null;
@@ -27,18 +31,20 @@ export interface OverlayPainter {
 }
 
 /**
- * 沒有要做的事時回傳 null。時間以原本的影片為準；先調色、再遮、再放文字，字幕在最上面。
+ * 沒有要做的事時回傳 null。時間以原本的影片為準；先調色、再遮、再補滿畫面以外的地方、再放文字，字幕在最上面。
  * `source` 是原本畫面的大小，`output` 是輸出的大小。
  */
-export function overlayPainter({ color, redactions, mark, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
-  if (!color && !redactions.length && !mark && !subtitles) return null;
+export function overlayPainter({ color, redactions, backdrop, mark, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
+  if (!color && !redactions.length && !backdrop && !mark && !subtitles) return null;
   const { width, height } = output;
   const spots = redactSpots(redactions, source, transform, output);
+  const fill = backdrop && backdropPainter(backdrop, wholeFrame(turnedSize(source, transform.rotation), transform.crop, output), output);
   const painters = [markPainter(mark, width, height), subtitles && subtitlePainter(subtitles, width, height)];
   return {
     paint(context, timeSec, { fromSec, toSec } = { fromSec: timeSec, toSec: timeSec }) {
       if (color) colorize(context, color);
       for (const { item, draw } of spots) if (hiddenDuring(item, fromSec, toSec)) draw(context);
+      fill?.(context);
       for (const paint of painters) paint?.(context, timeSec);
     },
     changes: [

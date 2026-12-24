@@ -22,7 +22,7 @@ import {
   WebMOutputFormat,
 } from 'mediabunny';
 import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
-import type { Box, Size } from './crop-box';
+import { wholeFrame, type Box, type Size } from './crop-box';
 import { Timeline, type Span } from './cuts';
 import { computeOutputDimensions, getVideoFormatSpec, MAX_SOUND_SPEED, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
@@ -122,13 +122,6 @@ async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: numb
 }
 
 const toEven = (length: number) => Math.max(2, Math.round(length / 2) * 2);
-
-/** 留下的範圍要填滿輸出時，整格要畫在哪裡、畫多大。 */
-export function wholeFrame(frame: Size, crop: Box | null, output: Size): Box {
-  if (!crop) return { x: 0, y: 0, ...output };
-  const [scaleX, scaleY] = [output.width / crop.width, output.height / crop.height];
-  return { x: 0 - crop.x * scaleX, y: 0 - crop.y * scaleY, width: frame.width * scaleX, height: frame.height * scaleY };
-}
 
 /**
  * 重畫每一格：裁切畫面、遮住要打碼的地方，並蓋上文字、商標與字幕。`startSec` 是輸出的開頭在原本影片的時間，`timeline` 從那裡算起。

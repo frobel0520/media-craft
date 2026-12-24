@@ -236,18 +236,18 @@ describe('VideoWorkbench', () => {
       fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
       return container;
     };
-    const summary = () => fold('裁切畫面').querySelector('summary')!.textContent;
+    const summary = () => fold('裁切與比例').querySelector('summary')!.textContent;
     const frame = () => screen.getByRole('group', { name: /裁切範圍/ });
 
     it('keeps the chosen area, aims for a smaller file, and marks older results as outdated', async () => {
       const container = openClip();
-      expect(summary()).toBe('裁切畫面整個畫面');
+      expect(summary()).toBe('裁切與比例整個畫面');
       expect(container.querySelector('video')!.controls).toBe(true);
       const estimate = () => Number(/預估約 ([\d.]+) MB/.exec(container.textContent!)![1]);
       const whole = estimate();
 
       fireEvent.click(screen.getByRole('radio', { name: '1:1 正方形' }));
-      expect(summary()).toBe('裁切畫面1:1，留下 360 × 360');
+      expect(summary()).toBe('裁切與比例1:1，留下 360 × 360');
       // 聲音不會跟著變小，所以比面積的比例多一點。
       expect(estimate() / whole).toBeGreaterThan(360 / 640);
       expect(estimate() / whole).toBeLessThan(0.6);
@@ -263,15 +263,38 @@ describe('VideoWorkbench', () => {
       expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
     });
 
+    it('keeps the whole picture and fills the sides instead', async () => {
+      vi.stubGlobal('OffscreenCanvas', class { getContext = () => new Proxy({}, { get: () => () => undefined, set: () => true }); });
+      const container = openClip();
+      expect(screen.queryByLabelText('放不下的部分')).toBeNull();
+      fireEvent.click(screen.getByRole('radio', { name: '9:16 直式' }));
+      fireEvent.change(screen.getByLabelText('放不下的部分'), { target: { value: 'blur' } });
+      expect(summary()).toBe('裁切與比例9:16，四周補模糊的畫面');
+      // 沒有可以拖曳的範圍，影片縮在補滿後的畫面中間。
+      expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
+      expect(container.querySelector<HTMLElement>('.video-frame__picture')!.style.width).toBe('100%');
+      expect(parseFloat(container.querySelector<HTMLElement>('.video-frame__picture')!.style.height)).toBeCloseTo((360 / 1138) * 100, 1);
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ crop: { x: 0, y: -389, width: 640, height: 1138 }, backdrop: { kind: 'blur' } });
+      fireEvent.change(screen.getByLabelText('放不下的部分'), { target: { value: 'color' } });
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+      expect(screen.getByLabelText('四周的顏色')).toBeTruthy();
+      // 自由調整沒有固定的比例，只能裁切。
+      fireEvent.click(screen.getByRole('radio', { name: '自由調整' }));
+      expect(screen.queryByLabelText('放不下的部分')).toBeNull();
+      expect(frame()).toBeTruthy();
+    });
+
     it('turns the area together with the video, and is not used for sound', () => {
       openClip();
       fireEvent.click(screen.getByRole('radio', { name: '9:16 直式' }));
-      expect(summary()).toBe('裁切畫面9:16，留下 202 × 360');
+      expect(summary()).toBe('裁切與比例9:16，留下 202 × 360');
       fireEvent.click(screen.getByRole('button', { name: /右轉/ }));
-      expect(summary()).toBe('裁切畫面整個畫面');
+      expect(summary()).toBe('裁切與比例整個畫面');
       fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
       expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
-      expect(screen.queryByText('裁切畫面')).toBeNull();
+      expect(screen.queryByText('裁切與比例')).toBeNull();
       fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
       fireEvent.click(screen.getByRole('radio', { name: '不裁切' }));
       expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
@@ -740,7 +763,7 @@ describe('VideoWorkbench', () => {
     );
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
-    const open = () => ['時間裁切', '裁切畫面', '旋轉與翻轉', '文字或商標'].filter((title) => fold(title).open);
+    const open = () => ['時間裁切', '裁切與比例', '旋轉與翻轉', '文字或商標'].filter((title) => fold(title).open);
     expect(open()).toEqual(['文字或商標']);
     expect(fold('聲音與配樂').open).toBe(false);
     fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
@@ -756,7 +779,7 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
     expect(fold('聲音與配樂').open).toBe(true);
-    expect(fold('裁切畫面').open).toBe(false);
+    expect(fold('裁切與比例').open).toBe(false);
     fireEvent.click(screen.getByLabelText('保留聲音'));
     expect(fold('聲音與配樂').querySelector('summary')!.textContent).toBe('聲音與配樂靜音');
   });

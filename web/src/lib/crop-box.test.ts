@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromSelection, isWholeImage, largestBox, moveBox, presetRatio, reshapeBox, resizeBox, roundBox, toSelection } from './crop-box';
+import { fromSelection, isWholeImage, largestBox, moveBox, presetRatio, reshapeBox, resizeBox, roundBox, toSelection, wholeFrame } from './crop-box';
 
 const image = { width: 400, height: 300 };
 const box = { x: 100, y: 50, width: 200, height: 100 };
@@ -53,4 +53,15 @@ it('handles pictures smaller than the usual minimum', () => {
   const tiny = { width: 3, height: 2 };
   expect(resizeBox({ x: 0, y: 0, ...tiny }, { dx: 1, dy: 1 }, 1, 1, tiny, null)).toEqual({ x: 0, y: 0, width: 2, height: 2 });
   expect(roundBox({ x: 2.9, y: 1.9, width: 0.1, height: 0.1 }, tiny)).toEqual({ x: 2, y: 1, width: 1, height: 1 });
+});
+
+it('places the whole frame so that the kept part fills the output', () => {
+  // 1280 × 720 的中間 406 × 720，尺寸不變。
+  expect(wholeFrame({ width: 1280, height: 720 }, { x: 437, y: 0, width: 406, height: 720 }, { width: 406, height: 720 }))
+    .toEqual({ x: -437, y: 0, width: 1280, height: 720 });
+  // 縮成一半。
+  expect(wholeFrame({ width: 1920, height: 1080 }, { x: 480, y: 270, width: 960, height: 540 }, { width: 480, height: 270 }))
+    .toEqual({ x: -240, y: -135, width: 960, height: 540 });
+  // 沒有裁切：整格填滿輸出，字幕才會蓋在正確的位置。
+  expect(wholeFrame({ width: 1920, height: 1080 }, null, { width: 1280, height: 720 })).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
 });
