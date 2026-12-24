@@ -56,6 +56,7 @@ const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
+const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const IMAGE_ACCEPT =
@@ -724,6 +725,7 @@ export function App() {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
     watermark: <WatermarkWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     collage: <CollageWorkbench />,
+    split: <Suspense fallback={<p role="status">正在載入圖片分割…</p>}><SplitWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,

@@ -680,6 +680,64 @@ summary:focus-visible {
 }
 
 /* 清單上方：左邊數量，右邊排序與清空。 */
+/* 圖片分割 */
+.split-viewport {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.split-viewport--long {
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+}
+
+.split-stage {
+  position: relative;
+  max-width: 560px;
+  margin-inline: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.split-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.split-part {
+  position: absolute;
+  outline: 1px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(10, 12, 16, 0.75), inset 0 0 0 1px rgba(10, 12, 16, 0.75);
+  pointer-events: none;
+}
+
+.split-part b {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(10, 12, 16, 0.78);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.field__hint.split-note {
+  margin: 14px 0 0;
+}
+
+.split-results img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+}
+
 .list-tools {
   display: flex;
   flex-wrap: wrap;
