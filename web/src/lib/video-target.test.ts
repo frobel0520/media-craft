@@ -99,6 +99,21 @@ describe('transcodeToSize', () => {
     expect(stages).toEqual(['encoding']);
   });
 
+  it('counts the repeated length when it lowers the quality', async () => {
+    const bitrates = async (scale: number) => {
+      const calls: number[] = [];
+      const request = { speed: 1, trimStartSec: 0, trimEndSec: 10, durationSec: 10, onProgress: () => {}, registerAbort: () => {} } as unknown as TranscodeRequest;
+      await transcodeToSize({ request, targetBytes: 1 * MB, plan, onStage: () => {}, scale, transcode: async (next) => {
+        calls.push(next.videoBitsPerSecond);
+        return { url: 'v', byteLength: calls.length === 1 ? 2 * MB : 1 } as VideoRunResult;
+      } });
+      return calls;
+    };
+    const [once, repeated] = [await bitrates(1), await bitrates(3)];
+    expect(repeated[0]).toBe(once[0]);
+    expect(repeated[1]).toBeLessThan(once[1]!);
+  });
+
   it('tries again smaller when the result is over the limit', async () => {
     const { calls, stages, run } = setup(20, [4_000_000, 950_000]);
     expect((await run())?.url).toBe('v2');

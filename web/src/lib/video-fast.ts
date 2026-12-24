@@ -203,6 +203,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           // 直接轉好畫面，不靠播放器解讀旋轉標記。
           allowTransformationMetadata: false,
           forceTranscode: true,
+          ...(req.keyFrameInterval && { keyFrameInterval: req.keyFrameInterval }),
           ...(process && { process }),
           ...(!change && req.fps > 0 && averagePacketRate > req.fps + 0.5 && { frameRate: req.fps }),
         },

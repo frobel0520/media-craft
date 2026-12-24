@@ -109,6 +109,8 @@ interface TranscodeToSizeRequest {
   targetBytes: number;
   plan: SizePlan;
   onStage: (stage: SizeStage) => void;
+  /** `transcode` 的輸出是片段的幾倍長；倒回來或重複播放時大於 1。 */
+  scale?: number;
   transcode: (request: TranscodeRequest) => Promise<VideoRunResult | null>;
 }
 
@@ -116,7 +118,7 @@ interface TranscodeToSizeRequest {
  * 壓到不超過指定的大小。長影片先試壓幾個短片段來決定畫質，再處理整部；
  * 結果仍然超過時降低畫質重做。都壓不到時回傳最小的一次，`overTarget` 為 true。取消時回傳 null。
  */
-export async function transcodeToSize({ request, targetBytes, plan, onStage, transcode }: TranscodeToSizeRequest): Promise<VideoRunResult | null> {
+export async function transcodeToSize({ request, targetBytes, plan, onStage, scale = 1, transcode }: TranscodeToSizeRequest): Promise<VideoRunResult | null> {
   let cancelled = false;
   const encode = async (current: SizePlan, change: Partial<TranscodeRequest> = {}) => {
     const result = await transcode({
@@ -139,6 +141,7 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, tra
 
   const { startSec, clipDurationSec } = normalizeTrimRange(request.trimStartSec, request.trimEndSec, request.durationSec);
   const seconds = clipDurationSec / request.speed;
+  const outputSeconds = seconds * scale;
   let current = plan;
 
   /** 在幾個位置各壓一小段，回傳平均大小。 */
@@ -165,7 +168,7 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, tra
       if (long === null) return null;
       const estimate = short + (Math.max(0, long - short) / SAMPLE_SECONDS) * (seconds - SAMPLE_SECONDS);
       if (estimate <= targetBytes) break;
-      current = adjustPlan(current, targetBytes, estimate, seconds);
+      current = adjustPlan(current, targetBytes, estimate, outputSeconds);
     }
   }
 
@@ -184,7 +187,7 @@ export async function transcodeToSize({ request, targetBytes, plan, onStage, tra
       smallest = result;
     }
     if (result.byteLength <= targetBytes) return result;
-    current = adjustPlan(current, targetBytes, result.byteLength, seconds);
+    current = adjustPlan(current, targetBytes, result.byteLength, outputSeconds);
   }
   return smallest && { ...smallest, overTarget: true };
 }

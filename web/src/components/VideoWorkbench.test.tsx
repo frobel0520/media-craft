@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
-const { inspectVideo, runVideoToGif, transcodeVideo, transcodeWithMusic } = vi.hoisted(() => ({
-  inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithMusic: vi.fn(),
+const { arrangeVideo, inspectVideo, runVideoToGif, transcodeVideo, transcodeWithMusic } = vi.hoisted(() => ({
+  arrangeVideo: vi.fn(), inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithMusic: vi.fn(),
 }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+vi.mock('../lib/video-arrange', () => ({ arrangeVideo }));
 vi.mock('../lib/video-music', () => ({ transcodeWithMusic }));
 vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif, transcodeVideo }));
 
@@ -21,6 +22,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  arrangeVideo.mockReset();
   inspectVideo.mockReset();
   transcodeVideo.mockReset();
   transcodeWithMusic.mockReset();
@@ -428,6 +430,67 @@ describe('VideoWorkbench', () => {
       fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
       expect(screen.getByText(/這個瀏覽器無法加配樂/)).toBeTruthy();
       expect(screen.queryByRole('button', { name: '選取音樂' })).toBeNull();
+    });
+  });
+
+  describe('playing backwards and repeating', () => {
+    const done = { url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1, blob: new Blob(['x']) };
+    const openClip = async (duration = 10, supported = true) => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.stubGlobal('AudioEncoder', class {});
+      vi.stubGlobal('VideoDecoder', class {});
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported }) });
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      await act(async () => undefined);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, duration);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+    };
+    const summary = () => fold('倒轉與重複').querySelector('summary')!.textContent;
+    const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(重新)?輸出 MP4/ });
+
+    it('passes the order on and marks older results as outdated when it changes', async () => {
+      await openClip();
+      expect(summary()).toBe('倒轉與重複照原本的順序播一次');
+      choose('播放順序', 'both');
+      choose('重複播放', '3');
+      expect(summary()).toBe('倒轉與重複播完再倒回來，播 3 次，共約 60.0 秒');
+      expect(screen.getByText(/聲音也會倒著播/)).toBeTruthy();
+      arrangeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(arrangeVideo.mock.calls[0][1]).toEqual({ order: 'both', times: 3 });
+      expect(transcodeVideo).not.toHaveBeenCalled();
+      choose('播放順序', 'forward');
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('leaves the usual way alone when nothing is rearranged', async () => {
+      await openClip();
+      transcodeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo).toHaveBeenCalledOnce();
+      expect(arrangeVideo).not.toHaveBeenCalled();
+    });
+
+    it('explains what to change when it cannot be done', async () => {
+      await openClip(400);
+      choose('播放順序', 'backward');
+      expect(screen.getByRole('alert').textContent).toMatch(/片段最長 5 分鐘/);
+      expect(start().disabled).toBe(true);
+      choose('播放速度', '2');
+      expect(start().disabled).toBe(false);
+      cleanup();
+      await openClip(10, false);
+      choose('重複播放', '2');
+      expect(screen.getByRole('alert').textContent).toMatch(/請改選其他輸出格式/);
+      cleanup();
+      await openClip();
+      vi.stubGlobal('AudioEncoder', undefined);
+      choose('重複播放', '2');
+      expect(screen.getByRole('alert').textContent).toMatch(/不能把聲音倒著播或重複播放/);
+      fireEvent.click(screen.getByLabelText('保留聲音'));
+      expect(start().disabled).toBe(false);
     });
   });
 
