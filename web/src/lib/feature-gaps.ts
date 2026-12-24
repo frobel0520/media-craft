@@ -33,7 +33,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: both(VIDEO, '(自動|追蹤|跟著|跟隨).*(打碼|馬賽克|遮)|(打碼|馬賽克|遮).*(自動|追蹤|跟著|跟隨)'), note: '打碼的方框不會自動跟著移動，可以在東西移動的時候換位置。', instead: ['影片打碼'] },
   { match: both(VIDEO, '(穩定|防手震|晃動|降噪|雜訊|去背|(換|改)背景(?!音)|背景(模糊|虛化|變)|綠幕|並排|子母|分割畫面|特效|淡入|淡出|轉場)'), note: '目前沒有這個功能。', instead: [] },
   { match: /子母畫面|綠幕|防手震/, note: '目前沒有這個功能。', instead: [] },
-  { match: /縮時|timelapse/, note: '影片最快 2 倍速，還不能做成縮時影片。', instead: ['剪影片與變速'] },
   { match: /螢幕(錄影|錄製)|錄(螢幕|畫面)|錄影$|screenrecord/, note: '不能錄製螢幕，手機和電腦通常有內建的功能。', instead: [] },
 
   // GIF

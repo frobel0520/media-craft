@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { describeBatchProblem, processBatchVideo, settingsKey, type BatchSettings } from '../lib/video-batch';
 import {
-  COMPRESSION_PERCENT_PRESETS, detectFastFormats, getDefaultSupportedFormat, pickVideoFormatMime, TARGET_MB_PRESETS,
+  COMPRESSION_PERCENT_PRESETS, detectFastFormats, getDefaultSupportedFormat, MAX_SOUND_SPEED, pickVideoFormatMime, TARGET_MB_PRESETS,
   VIDEO_FPS_PRESETS, VIDEO_INPUT_ACCEPT, VIDEO_OUTPUT_FORMATS, VIDEO_RES_PRESETS, VIDEO_SPEED_PRESETS, type VideoOutputFormatId,
 } from '../lib/video-compress';
 import { describeVideoProblem, type VideoInfo } from '../lib/video-problem';
@@ -51,11 +51,14 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
   const thumbnails = useRef(new Map<File, string>());
 
   const applied: BatchSettings = { ...settings, audioFormatId: settings.audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav') };
+  const recordsLive = applied.kind === 'video' && fastFormats !== null && !fastFormats.has(applied.formatId);
+  const timelapse = settings.speed > MAX_SOUND_SPEED;
   const batch = useMediaBatch<VideoInfo>({
     settingsKey: settingsKey(applied), unit: '部', what: '影片', zipName: applied.kind === 'audio' ? 'media-craft-audio.zip' : 'media-craft-videos.zip',
     inspect: (file) => import('../lib/video-fast').then(({ inspectVideo }) => inspectVideo(file)),
     unreadable: describeVideoProblem(null).message,
-    problemOf: (file, info) => describeBatchProblem(file, info, applied),
+    problemOf: (file, info) => (recordsLive && timelapse
+      ? '這個瀏覽器用這個格式不能加快超過 2 倍，請改選其他輸出格式' : describeBatchProblem(file, info, applied)),
     process: (file, info, job) => processBatchVideo(file, info, applied, { ...job, fastFormats: fastFormats!, encodeWav, onStage: (stage) => job.onStage(STAGES[stage]) }),
   });
   const { busy, entries } = batch;
@@ -88,12 +91,11 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
     return url;
   }
 
-  const recordsLive = applied.kind === 'video' && fastFormats !== null && !fastFormats.has(applied.formatId);
   const moreSummary = [
     VIDEO_RES_PRESETS.find(({ value }) => value === settings.maxWidth)!.label.replace(/（.*/, ''),
     settings.fps ? `${settings.fps} fps` : '原影格率',
     settings.speed === 1 ? '原速' : `${settings.speed}x`,
-    !settings.keepAudio && '沒有聲音',
+    (!settings.keepAudio || timelapse) && '沒有聲音',
   ].filter(Boolean).join(' · ');
 
   return (
@@ -167,10 +169,11 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
                   <select className="field__input" value={settings.speed} onChange={(event) => change({ speed: Number(event.currentTarget.value) })}>
                     {VIDEO_SPEED_PRESETS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                   </select>
+                  {timelapse && <span className="field__hint">不保留原本的聲音</span>}
                 </label>
               </div>
               <label className="checkbox-row">
-                <input type="checkbox" checked={settings.keepAudio} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />
+                <input type="checkbox" checked={settings.keepAudio && !timelapse} disabled={timelapse} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />
                 保留聲音
               </label>
             </Fold>

@@ -718,6 +718,22 @@ describe('VideoWorkbench', () => {
     });
   });
 
+  it('drops the original sound of a timelapse and says how long it will be', async () => {
+    vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+    vi.stubGlobal('VideoEncoder', { isConfigSupported: async (config: object) => ({ supported: true, config }) });
+    vi.stubGlobal('VideoDecoder', class {});
+    const { container } = render(<ToolPane active entry={{ mode: 'edit' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>);
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 1200);
+    await act(async () => undefined);
+    transcodeVideo.mockResolvedValue(null);
+    fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '15' } });
+    expect(screen.getByText('完成後約 1:20，不保留原本的聲音')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('保留聲音').disabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^輸出 MP4/ })));
+    expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ speed: 15, keepAudio: false });
+  });
+
   it('opens only the settings that were asked for on the home page', () => {
     const { container } = render(
       <ToolPane active entry={{ mode: 'edit', part: 'mark' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,

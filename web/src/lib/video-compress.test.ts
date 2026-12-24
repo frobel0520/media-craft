@@ -60,6 +60,9 @@ describe('computeSourcePlan', () => {
     // 加快一倍仍保留每一格，大小差不多；限制 30 fps 時只剩一半的格數。
     expect(at(8_000_000, { speed: 2 }).estimatedBytes).toBe(5_000_000);
     expect(at(8_000_000, { speed: 2, fps: 30 }).estimatedBytes).toBe(2_500_000);
+    // 縮時略過大部分的格，每秒的位元給得比較多，檔案仍然小很多。
+    expect(at(1_000_000, { speed: 10 })).toMatchObject({ videoBitsPerSecond: 3_000_000, estimatedBytes: 187_500 });
+    expect(at(8_000_000, { speed: 10 })).toMatchObject({ videoBitsPerSecond: 8_000_000, estimatedBytes: 500_000 });
     expect(at(8_000_000, { keepAudio: true })).toMatchObject({ audioBitsPerSecond: 192_000, estimatedBytes: 5_120_000 });
   });
 });
@@ -100,6 +103,13 @@ describe('computeCompressionPlan', () => {
     expect(plan.estimatedBytes).toBe(3_000_000);
     expect(plan.audioBitsPerSecond).toBe(0);
     expect(plan.videoBitsPerSecond).toBe(9_600_000);
+  });
+
+  it('does not spend the whole target on a timelapse that leaves out most frames', () => {
+    const plan = computeCompressionPlan({
+      fileSizeBytes: 10_000_000, durationSec: 100, trimStartSec: 0, trimEndSec: 100, speed: 10, targetPercent: 50, keepAudio: false,
+    });
+    expect(plan).toMatchObject({ outputDurationSec: 10, estimatedBytes: 1_000_000, videoBitsPerSecond: 800_000 });
   });
 
   it('clamps bitrate to safe min/max bounds', () => {

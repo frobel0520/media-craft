@@ -7,23 +7,23 @@ const MAX_VOLUME = 300;
 /** 背景音樂要讓人聲聽得清楚，所以配樂預設小聲。 */
 const MUSIC_VOLUME = 30;
 
-/** 輸出影片的聲音：要不要保留、多大聲、加不加配樂。`silent` 是影片本來就沒有聲音。 */
-export function useVideoSound(silent: boolean) {
+/** 輸出影片的聲音：要不要保留、多大聲、加不加配樂。`silent` 是影片本來就沒有聲音；`tooFast` 是加快到聽不清楚。 */
+export function useVideoSound(silent: boolean, tooFast: boolean) {
   const [keep, setKeep] = useState(true);
   /** 百分比 */
   const [volume, setVolume] = useState(100);
   const videoMusic = useVideoMusic(MUSIC_VOLUME);
   const { song, music, settings } = videoMusic;
   /** 不能調的原因。 */
-  const locked = !keep ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : '';
+  const locked = !keep ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : tooFast ? '加快超過 2 倍時聽不清楚，不保留原本的聲音。可以加配樂' : '';
   const heard = locked ? 0 : volume;
   const sound = useMemo<VideoSound>(() => ({ originalVolume: heard / 100, music }), [heard, music]);
   /** 本來就沒有聲音時不必特別說明，除非加了配樂。 */
   const original = keep && silent && !song ? '這部影片沒有聲音' : heard === 0 && !song ? '靜音' : heard === 100 && !song ? '照原本的聲音' : `原本的聲音 ${heard}%`;
   return {
-    keep, setKeep, volume, setVolume, locked, heard, sound, videoMusic,
+    keep, setKeep, volume, setVolume, tooFast, locked, heard, sound, videoMusic,
     /** 還不知道影片有沒有聲音時，先當作有。 */
-    wanted: (keep && volume > 0) || music !== null,
+    wanted: (keep && volume > 0 && !tooFast) || music !== null,
     /** 聲音要重新處理，不能照原樣放進去。 */
     changes: music !== null || (heard !== 0 && heard !== 100),
     summary: song ? `${song.name}，配樂 ${settings.volume}%，${original}` : original,
@@ -100,11 +100,11 @@ export function useSoundPreview(player: RefObject<HTMLVideoElement | null>, soun
 }
 
 export function VideoSoundFields({ videoSound, disabled }: { videoSound: VideoSoundState; disabled: boolean }) {
-  const { keep, setKeep, setVolume, locked, heard, videoMusic } = videoSound;
+  const { keep, setKeep, setVolume, tooFast, locked, heard, videoMusic } = videoSound;
   return (
     <div className="video-sound">
       <label className="checkbox-row">
-        <input type="checkbox" checked={keep} disabled={disabled} onChange={(event) => setKeep(event.currentTarget.checked)} />
+        <input type="checkbox" checked={keep && !tooFast} disabled={disabled || tooFast} onChange={(event) => setKeep(event.currentTarget.checked)} />
         <span>保留聲音</span>
       </label>
       {typeof AudioEncoder === 'undefined' ? (

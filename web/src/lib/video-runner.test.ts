@@ -59,6 +59,14 @@ describe('transcodeVideo', () => {
     expect(engines.realtime).not.toHaveBeenCalled();
   });
 
+  it('never records a timelapse, which players cannot play that fast', async () => {
+    const { req, engines } = setup({ speed: 8 });
+    await expect(transcodeVideo(req, new Set(), engines)).rejects.toThrow('不能加快超過 2 倍，請改選其他輸出格式');
+    engines.fast.mockRejectedValue(new Error('undecodable'));
+    await expect(transcodeVideo(req, allFast, engines)).rejects.toThrow('不能替這部影片縮時');
+    expect(engines.realtime).not.toHaveBeenCalled();
+  });
+
   it('never starts recording after the user cancels', async () => {
     const { req, engines, abort } = setup();
     engines.fast.mockImplementation(async () => {
