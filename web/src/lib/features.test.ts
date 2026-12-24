@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURES, featureGroups, featuresFor, searchFeatures } from './features';
+import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
-const find = (query: string) => searchFeatures(query).map(({ title }) => title);
+const find = (query: string) => searchFeatures(query).features.map(({ title }) => title);
+const note = (query: string) => searchFeatures(query).note;
 const first = (query: string) => find(query)[0];
 const file = (name: string, type = '') => new File(['x'], name, { type });
 const suggest = (...names: string[]) => featuresFor(names.map((name) => file(name))).map(({ title }) => title);
@@ -104,7 +106,53 @@ describe('searchFeatures', () => {
     ['合併mp3', '合併音訊'],
     ['音樂接起來', '合併音訊'],
     ['favicon', '產生網站圖示'],
+    ['圖片合併', '拼貼與並排'],
+    ['影片加圖片', '影片加文字或商標'],
+    ['影片加聲音', '影片換配樂'],
+    ['換背景音樂', '影片換配樂'],
+    ['剪音樂', '剪輯音訊'],
+    ['音樂倒轉', '剪輯音訊'],
+    ['手機鈴聲', '剪輯音訊'],
+    ['1080轉720', '壓縮影片'],
+    ['影片壓到25MB', '壓縮影片'],
+    ['圖片壓到200kb', '壓縮圖片'],
+    ['line影片', '壓縮影片'],
+    ['gif調速', 'GIF 變速與倒轉'],
+    ['pdf加圖片', 'PDF 加浮水印'],
+    ['pdf橫直', '旋轉與排序 PDF 頁面'],
+    ['頭貼', '裁切與旋轉圖片'],
+    ['avif轉jpg', '圖片轉檔'],
+    ['影片怎麼剪', '剪影片與變速'],
+    ['如何合併 PDF', '合併 PDF'],
   ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
+
+  it.each([
+    ['影片打碼', '還不能替影片打碼', ['裁切影片畫面', '影片加文字或商標']],
+    ['pdf轉word', '不能和 Word', []],
+    ['圖片轉文字', '變成文字', []],
+    ['去雜音', '不能去除雜音', []],
+    ['heic轉jpg', '不能開 HEIC', []],
+    ['圖片轉svg', '不能把圖片變成 SVG', []],
+    ['wav轉mp3', '不能輸出 MP3', ['音訊轉檔']],
+    ['影片轉mp3', '不能輸出 MP3', ['取出影片的聲音', '音訊轉檔']],
+    ['gif加文字', '還不能直接在 GIF 上加文字', ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF']],
+    ['音檔分割', '還不能一次切成好幾段', ['剪輯音訊']],
+  ])('says that %j cannot be done and offers what can', (query, message, instead) => {
+    expect(note(query)).toContain(message);
+    expect(find(query)).toEqual(instead);
+  });
+
+  it('never offers another kind of file when the wanted kind is known', () => {
+    expect(note('影片做成海報')).toBe('找不到「影片做成海報」，以下是和影片有關的功能');
+    expect(find('影片做成海報')).toEqual(expect.arrayContaining(['壓縮影片', '合併影片', '影片轉 GIF']));
+    expect(find('影片做成海報')).not.toContain('壓縮圖片');
+    expect(note('pdf做成海報')).toBe('找不到「pdf做成海報」，以下是和 PDF 有關的功能');
+    expect(find('影片轉pdf')).toEqual([]);
+  });
+
+  it('has no note when something suitable is found', () => {
+    for (const query of ['', '去背', '影片剪輯', '縮小圖片', '合併錄音']) expect(note(query)).toBeUndefined();
+  });
 
   it('offers both meanings of an unclear phrase', () => {
     expect(find('縮小圖片')).toEqual(expect.arrayContaining(['壓縮圖片', '調整圖片尺寸']));
@@ -115,6 +163,25 @@ describe('searchFeatures', () => {
     expect(find('不存在的工具')).toEqual([]);
     expect(find('試算表')).toEqual([]);
     expect(find('xyz')).toEqual([]);
+    expect(note('xyz')).toBe('找不到符合的功能，換個說法試試');
+  });
+});
+
+describe('FEATURE_GAPS', () => {
+  const titles = FEATURES.map(({ title }) => title);
+
+  it('points only to features that exist', () => {
+    for (const { instead } of FEATURE_GAPS) expect(titles).toEqual(expect.arrayContaining([...instead]));
+  });
+
+  it('does not deny what a feature says it can do', () => {
+    for (const { title, desc, keywords } of FEATURES) {
+      for (const phrase of [title, desc, ...keywords.split(' ')]) {
+        const text = phrase.toLowerCase().replace(/\s+/g, '');
+        const gap = FEATURE_GAPS.find(({ match }) => match.test(text));
+        expect(gap && !gap.instead.includes(title) && `${title}：${phrase} → ${gap.note}`).toBeFalsy();
+      }
+    }
   });
 });
 

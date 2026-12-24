@@ -234,7 +234,7 @@ export function App() {
 
   // 桌面收合時看不到搜尋框，不套用還沒清掉的關鍵字，避免工具莫名消失。
   const searching = toolQuery.trim() !== '' && !(sidebarCollapsed && !mobileNavOpen);
-  const found = searching ? searchFeatures(toolQuery) : [];
+  const { features: found, note: searchNote } = searchFeatures(searching ? toolQuery : '');
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -1152,7 +1152,7 @@ export function App() {
             role="search"
             onSubmit={(event) => {
               event.preventDefault();
-              if (found[0]) open(found[0]);
+              if (searching && found[0] && !searchNote) open(found[0]);
             }}
           >
             <input
@@ -1167,13 +1167,13 @@ export function App() {
 
           {searching ? (
             <div className="sidebar__section" role="group" aria-label="搜尋結果">
+              {searchNote && <p className="sidebar__empty" role="status">{searchNote}</p>}
               {found.map((feature) => (
                 <button key={feature.title} type="button" className="sidebar-item" onClick={() => open(feature)}>
                   <span className="sidebar-item__icon"><ModuleIcon id={feature.tool} /></span>
                   <span className="sidebar-item__text">{feature.title}</span>
                 </button>
               ))}
-              {found.length === 0 && <p className="sidebar__empty" role="status">找不到符合的功能，換個說法試試</p>}
             </div>
           ) : (
             <>

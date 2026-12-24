@@ -9,7 +9,7 @@ export function FeatureHome({ onOpen }: { onOpen: (feature: Feature, files?: Fil
   const [files, setFiles] = useState<File[]>([]);
   const [query, setQuery] = useState('');
   const possible = featuresFor(files);
-  const found = searchFeatures(query, possible);
+  const { features: found, note } = searchFeatures(query, possible);
   const narrowed = files.length > 0 || query.trim() !== '';
 
   function choose(feature: Feature) {
@@ -47,7 +47,8 @@ export function FeatureHome({ onOpen }: { onOpen: (feature: Feature, files?: Fil
       </section>
       <form className="feature-search" role="search" onSubmit={(event) => {
         event.preventDefault();
-        if (query.trim() && found[0]) choose(found[0]);
+        // 做不到或只找到接近的功能時，先看說明再選，不直接打開。
+        if (query.trim() && found[0] && !note) choose(found[0]);
       }}>
         <input type="search" className="field__input" aria-label="搜尋想做的事" placeholder="例如：去背、合併 PDF、影片轉 GIF"
           value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
@@ -59,8 +60,8 @@ export function FeatureHome({ onOpen }: { onOpen: (feature: Feature, files?: Fil
         <section aria-label="符合的功能">
           <div className="feature-heading">
             <h2 className="feature-title" role="status">
-              {found.length ? (files.length ? `可以對${files.length > 1 ? '這些檔案' : '這個檔案'}做的事` : `找到 ${found.length} 個功能`)
-                : files.length && !possible.length ? '沒有功能可以同時處理這幾種檔案，請分開選' : '找不到符合的功能，換個說法試試'}
+              {files.length > 0 && possible.length === 0 ? '沒有功能可以同時處理這幾種檔案，請分開選'
+                : note ?? (files.length ? `可以對${files.length > 1 ? '這些檔案' : '這個檔案'}做的事` : `找到 ${found.length} 個功能`)}
             </h2>
             <button type="button" className="btn btn--ghost" onClick={() => {
               setFiles([]);
