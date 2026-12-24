@@ -1,9 +1,10 @@
 import {
-  type AudioCodec, AudioSample, AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, EncodedPacketSink, EncodedVideoPacketSource,
+  type AudioCodec, AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, EncodedPacketSink, EncodedVideoPacketSource,
   type InputAudioTrack, Output, Quality,
 } from 'mediabunny';
 import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
+import { packSample, takePlanes } from './audio-sample';
 import { addMusic, Limiter } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic } from './music-track';
 import { getVideoFormatSpec } from './video-compress';
@@ -24,14 +25,8 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
     const parts = stretch ? stretch(piece) : [piece];
     if (stretch) piece.close();
     for (const part of parts) {
-      const planes = Array.from({ length: part.numberOfChannels }, (_, planeIndex) => {
-        const plane = new Float32Array(part.numberOfFrames);
-        part.copyTo(plane, { planeIndex, format: 'f32-planar' });
-        return plane;
-      });
       const { sampleRate, timestamp } = part;
-      part.close();
-      yield { planes, sampleRate, timestamp };
+      yield { planes: takePlanes(part), sampleRate, timestamp };
     }
   }
 }
@@ -114,13 +109,10 @@ export async function transcodeWithMusic(
     let mixed = 0;
     let written = 0;
     const encode = async (pieces: Iterable<Stereo>) => {
-      for (const [left, right] of pieces) {
+      for (const piece of pieces) {
         if (stopped) return;
-        const data = new Float32Array(left.length * 2);
-        data.set(left);
-        data.set(right, left.length);
-        const sample = new AudioSample({ data, format: 'f32-planar', numberOfChannels: 2, sampleRate: MUSIC_RATE, timestamp: written / MUSIC_RATE });
-        written += left.length;
+        const sample = packSample(piece, 2, MUSIC_RATE, written);
+        written += piece[0].length;
         try {
           await audioSource.add(sample);
         } finally {

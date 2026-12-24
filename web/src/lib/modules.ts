@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'retouch' | 'redact' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-maker' | 'audio' | 'pdf' | 'watermark' | 'collage';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'retouch' | 'redact' | 'video' | 'svg' | 'favicon' | 'video-merge' | 'gif' | 'gif-maker' | 'audio' | 'audio-merge' | 'pdf' | 'watermark' | 'collage';
 
 export interface ToolModule {
   id: ModuleId;
@@ -31,7 +31,13 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'gif-maker', label: '圖片合成 GIF' },
     ],
   },
-  { title: '音訊', modules: [{ id: 'audio', label: '音訊剪輯' }] },
+  {
+    title: '音訊',
+    modules: [
+      { id: 'audio', label: '音訊剪輯' },
+      { id: 'audio-merge', label: '合併音訊' },
+    ],
+  },
   { title: 'PDF', modules: [{ id: 'pdf', label: 'PDF 工具' }] },
   {
     title: '網站素材',

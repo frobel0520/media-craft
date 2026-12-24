@@ -2335,6 +2335,22 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+/* 聲音沒有縮圖，用較矮的圖示。 */
+.pdf-page__thumb:has(> .audio-card) {
+  aspect-ratio: 2;
+}
+
+.audio-card {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.audio-card svg {
+  width: 32px;
+  height: 32px;
+}
+
 .pdf-page__label {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);

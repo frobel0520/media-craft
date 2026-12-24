@@ -1,3 +1,4 @@
+import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { matchesAccept } from './file-accept';
 import { MODULE_GROUPS, type GroupTitle, type Place } from './modules';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
@@ -22,7 +23,6 @@ const PHOTO = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/vnd.microsoft.icon`;
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
-const AUDIO = 'audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac';
 const PDF = '.pdf,application/pdf';
 
 export const FEATURES: readonly Feature[] = [
@@ -81,11 +81,13 @@ export const FEATURES: readonly Feature[] = [
   { title: '壓縮 GIF', desc: '縮小動圖，可指定大小', tool: 'gif', groups: ['影片與 GIF'], accept: GIF,
     keywords: '動畫 變小 太大 瘦身 最佳化 貼圖 compress optimize' },
 
-  { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO,
+  { title: '剪輯音訊', desc: '剪片段、淡入淡出、調音量', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '聲音 音樂 錄音 剪接 裁切 鈴聲 大聲 倒轉 mp3 trim cut audio' },
-  { title: '音訊轉檔', desc: '轉成 WAV、M4A 或 Opus', tool: 'audio', groups: ['音訊'], accept: AUDIO,
+  { title: '音訊轉檔', desc: '轉成 WAV、M4A 或 Opus', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '音訊轉檔：加入音訊後，在「輸出格式」選 WAV、M4A 或 Opus。',
     keywords: '聲音 音樂 錄音 轉換 格式 mp3轉wav ogg flac aac convert audio' },
+  { title: '合併音訊', desc: '把多段錄音接成一段', tool: 'audio-merge', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    keywords: '結合 拼接 串接 接起來 連接 多段 聲音 音樂 歌曲 組曲 mp3合併 合併mp3 merge join combine concat audio' },
   { title: '取出影片的聲音', desc: '存成無損 WAV', tool: 'video', mode: 'extract-wav', groups: ['音訊', '影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '影片轉音訊 影片轉mp3 mp4轉mp3 抽出 擷取 提取 音樂 音檔 extract audio' },
 

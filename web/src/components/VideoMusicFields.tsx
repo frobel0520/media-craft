@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { AUDIO_INPUT_ACCEPT } from '../lib/audio-format';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
-import { decodeMusic, FADE_OUT_SEC, MUSIC_ACCEPT, MUSIC_MAX_BYTES, type VideoMusic } from '../lib/music-track';
+import { decodeMusic, FADE_OUT_SEC, MUSIC_MAX_BYTES, type VideoMusic } from '../lib/music-track';
 import { formatDuration } from '../lib/video-compress';
 import type { ClipTrim } from '../lib/video-merge-plan';
 import { NumberField } from './NumberField';
@@ -41,7 +42,7 @@ export function useVideoMusic(noOriginal: string) {
     },
     async choose(files: File[]) {
       const { accepted: [file], notice } = sortFiles(files, {
-        accepts: (candidate) => matchesAccept(candidate, MUSIC_ACCEPT), formats: 'MP3、WAV、M4A、OGG', multiple: false, maxBytes: MUSIC_MAX_BYTES,
+        accepts: (candidate) => matchesAccept(candidate, AUDIO_INPUT_ACCEPT), formats: 'MP3、WAV、M4A、OGG', multiple: false, maxBytes: MUSIC_MAX_BYTES,
       });
       setError(notice);
       if (!file) return;
@@ -124,7 +125,7 @@ export function VideoMusicFields({ videoMusic, disabled }: { videoMusic: ReturnT
   const lastStart = song ? Math.max(0, Math.floor((song.buffer.duration - 1) * 10) / 10) : 0;
   return (
     <>
-      <input ref={input} type="file" hidden accept={MUSIC_ACCEPT} aria-label="配樂檔案" onChange={(event) => {
+      <input ref={input} type="file" hidden accept={AUDIO_INPUT_ACCEPT} aria-label="配樂檔案" onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = '';
         void videoMusic.choose(files);

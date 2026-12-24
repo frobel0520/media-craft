@@ -23,11 +23,15 @@ export class Resampler {
   private received = 0;
   private emitted = 0;
 
+  /** 取樣率相同時不用算，原樣交回。 */
+  private readonly same: boolean;
+
   constructor(from: number, to: number, channels: number) {
+    this.same = from === to;
     const shared = gcd(from, to);
     this.phases = to / shared;
     this.step = from / shared;
-    const cutoff = Math.min(1, to / from) * (from === to ? 1 : PASSBAND);
+    const cutoff = Math.min(1, to / from) * PASSBAND;
     this.half = Math.ceil(HALF_WIDTH / Math.min(1, to / from));
     this.base = -this.half;
     this.input = Array.from({ length: channels }, () => new Float32Array(this.half));
@@ -51,12 +55,14 @@ export class Resampler {
 
   /** 放進一段聲音（每個聲道一份），取回目前算得出來的結果；可能是空的。 */
   push(planes: readonly Float32Array[]): Float32Array[] {
+    if (this.same) return [...planes];
     this.received += planes[0]!.length;
     return this.run(planes, Infinity);
   }
 
   /** 沒有更多聲音了，取回剩下的部分。 */
   finish(): Float32Array[] {
+    if (this.same) return this.input.map(() => new Float32Array(0));
     const silence = new Float32Array(this.half + 1);
     return this.run(this.input.map(() => silence), Math.round((this.received * this.phases) / this.step));
   }
@@ -73,19 +79,22 @@ export class Resampler {
     const available = this.base + this.input[0]!.length - this.half;
     const end = Math.min(limit, Math.ceil((available * this.phases) / this.step));
     const count = Math.max(0, end - this.emitted);
-    const output = this.input.map(() => new Float32Array(count));
-    for (let index = 0; index < count; index++) {
-      const position = (this.emitted + index) * this.step;
-      const whole = Math.floor(position / this.phases);
-      const row = (position - whole * this.phases) * width;
-      const first = whole - this.half + 1 - this.base;
-      for (let channel = 0; channel < output.length; channel++) {
-        const source = this.input[channel]!;
+    // 這裡每秒要算上百萬次，先把欄位取出來會快很多。
+    const { weights, phases, step, emitted } = this;
+    const offset = 1 - this.half - this.base;
+    const output = this.input.map((source) => {
+      const plane = new Float32Array(count);
+      for (let index = 0; index < count; index++) {
+        const position = (emitted + index) * step;
+        const whole = Math.floor(position / phases);
+        const row = (position - whole * phases) * width;
+        const first = whole + offset;
         let value = 0;
-        for (let tap = 0; tap < width; tap++) value += source[first + tap]! * this.weights[row + tap]!;
-        output[channel]![index] = value;
+        for (let tap = 0; tap < width; tap++) value += source[first + tap]! * weights[row + tap]!;
+        plane[index] = value;
       }
-    }
+      return plane;
+    });
     this.emitted += count;
     const used = Math.floor((this.emitted * this.step) / this.phases) - this.half + 1 - this.base;
     if (used > 0) {

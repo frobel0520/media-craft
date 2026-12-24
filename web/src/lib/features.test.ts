@@ -61,6 +61,9 @@ describe('searchFeatures', () => {
     ['前後對照', '拼貼與並排'],
     ['logo', '加浮水印'],
     ['鈴聲', '剪輯音訊'],
+    ['合併錄音', '合併音訊'],
+    ['合併mp3', '合併音訊'],
+    ['音樂接起來', '合併音訊'],
     ['favicon', '產生網站圖示'],
   ])('puts the right feature first for %j', (query, expected) => expect(first(query)).toBe(expected));
 
@@ -82,6 +85,7 @@ describe('featuresFor', () => {
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
+    expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
     expect(suggest('a.jpg', 'b.pdf')).toEqual([]);
   });
 });
