@@ -1,10 +1,11 @@
 import {
-  PDFArray, PDFDict, PDFName, PDFRef, PDFStream,
+  PDFArray, PDFDict, PDFName,
   type PDFContext, type PDFDocument, type PDFObject, type PDFPage,
 } from 'pdf-lib';
 import { PdfProblem } from './pdf-files';
-import { borrowsResources, keepKeys, NAMED_RESOURCES, namesIn, RESOURCES } from './pdf-resources';
+import { keepKeys } from './pdf-resources';
 import { editPdf, shownSize, stampPage } from './pdf-stamp';
+import { dropUnused } from './pdf-unused';
 
 /** 塗黑後的一頁：`image` 是整頁的 JPEG，黑塊已經畫在上面。 */
 export type PdfRedactedPage = { page: number; image: ArrayBuffer };
@@ -23,76 +24,6 @@ const PAGE_KEYS = names(
 const PAGE_TREE_KEYS = names('Type', 'Parent', 'Kids', 'Count');
 const FORM_KEYS = names('Fields', 'DA', 'Q', 'NeedAppearances');
 const INHERITED_KEYS = ['Resources', 'MediaBox', 'CropBox', 'Rotate'].map(name);
-
-/** 內容讀不出來，就不能確定被塗黑的部分已經移除。 */
-function namesUsed(holder: PDFObject, context: PDFContext): Set<PDFName> {
-  const found = namesIn(holder, context);
-  if (!found) throw new PdfProblem('有頁面的內容無法檢查，不能確定被塗黑的部分已經移除，所以沒有輸出');
-  return found;
-}
-
-/** 從文件根部走一遍，找出真正用到的物件，並從資源清單拿掉沒有頁面用到的名稱。 */
-function findUsed(context: PDFContext, root: PDFObject): Set<PDFRef> {
-  const used = new Set<PDFRef>();
-  const visited = new Set<PDFRef>();
-  const pending: PDFObject[] = [root];
-  /** 每份資源清單裡用到的名稱。 */
-  const needed = new Map<PDFDict, Set<PDFName>>();
-  /** 標記為要留下，但只看裡面用得到的部分。 */
-  const open = (value: PDFObject | undefined) => {
-    if (value instanceof PDFRef) used.add(value);
-    return value && context.lookup(value);
-  };
-  const isStructure = (value: PDFObject | undefined) => (
-    value instanceof PDFDict && names('StructElem', 'StructTreeRoot').has(value.lookup(name('Type')) as PDFName)
-  );
-
-  const visitResources = (entry: PDFObject | undefined, wanted: Set<PDFName>) => {
-    const resources = open(entry);
-    if (!(resources instanceof PDFDict)) return;
-    const waiting: Array<{ group: PDFDict; key: PDFName; value: PDFObject }> = [];
-    for (const [category, value] of resources.entries()) {
-      if (!NAMED_RESOURCES.has(category)) pending.push(value);
-      else {
-        const group = open(value);
-        if (!(group instanceof PDFDict)) continue;
-        if (!needed.has(group)) needed.set(group, new Set());
-        for (const [key, each] of group.entries()) waiting.push({ group, key, value: each });
-      }
-    }
-    for (let more = true; more;) {
-      more = false;
-      for (let at = waiting.length - 1; at >= 0; at--) {
-        const { group, key, value } = waiting[at];
-        if (!wanted.has(key)) continue;
-        waiting.splice(at, 1);
-        more = true;
-        pending.push(value);
-        needed.get(group)!.add(key);
-        const target = context.lookup(value);
-        if (borrowsResources(target)) for (const each of namesUsed(target, context)) wanted.add(each);
-      }
-    }
-  };
-
-  while (pending.length) {
-    let value: PDFObject | undefined = pending.pop();
-    if (value instanceof PDFRef) {
-      const target = context.lookup(value);
-      if (visited.has(value) || isStructure(target)) continue;
-      visited.add(value);
-      used.add(value);
-      value = target;
-    }
-    if (value instanceof PDFArray) for (const item of value.asArray()) pending.push(item);
-    const dict = value instanceof PDFStream ? value.dict : value;
-    if (!(dict instanceof PDFDict) || isStructure(dict)) continue;
-    for (const [key, entry] of dict.entries()) if (key !== RESOURCES) pending.push(entry);
-    if (dict.has(RESOURCES)) visitResources(dict.get(RESOURCES), namesUsed(value!, context));
-  }
-  for (const [group, wanted] of needed) keepKeys(group, wanted);
-  return used;
-}
 
 /** 只留下畫面上還看得到的表單欄位。填寫的內容存在欄位裡，不在頁面上。 */
 function keepVisibleFields(catalog: PDFDict, pages: readonly PDFPage[], context: PDFContext) {
@@ -178,8 +109,8 @@ export function redactPdf(file: File, redactions: readonly PdfRedactedPage[]) {
     }
     context.trailerInfo.Info = undefined;
     context.trailerInfo.ID = undefined;
-    // 存檔時會寫出所有物件，包括已經沒有人用的，所以要自己刪掉。
-    const used = findUsed(context, context.trailerInfo.Root!);
-    for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref);
+    dropUnused(document, () => {
+      throw new PdfProblem('有頁面的內容無法檢查，不能確定被塗黑的部分已經移除，所以沒有輸出');
+    });
   });
 }

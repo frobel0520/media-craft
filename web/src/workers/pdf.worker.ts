@@ -4,6 +4,7 @@ import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
+import { sheetPdf } from '../lib/pdf-nup';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { stampPdf } from '../lib/pdf-stamp';
@@ -34,7 +35,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
               ? await redactPdf(data.file, data.pages)
               : data.type === 'protect'
                 ? await protectPdf(data.file, data.password, editing)
-                : await composePdf(data.inputs);
+                : data.type === 'sheets'
+                  ? await sheetPdf(data.file, data.plan, editing)
+                  : await composePdf(data.inputs);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {

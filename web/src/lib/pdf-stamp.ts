@@ -62,7 +62,8 @@ function boundsOnPage(place: Placement, page: PDFPage): Box {
   return normalize({ x, y, width: across, height: up });
 }
 
-const areaOf = (page: PDFPage) => visibleArea(page.getCropBox(), page.getMediaBox());
+/** 頁面顯示的範圍，用還沒旋轉的 PDF 座標。 */
+export const areaOf = (page: PDFPage) => visibleArea(page.getCropBox(), page.getMediaBox());
 
 /** 頁面在畫面上的大小，單位是點。 */
 export function shownSize(page: PDFPage): Size {
@@ -93,7 +94,7 @@ export async function editPdf(file: File, edit: (document: PDFDocument, pages: P
     const pages = document.getPages();
     await edit(document, pages);
     const saved = await document.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });
-    return { buffer: new Uint8Array(saved).buffer, pageCount: pages.length };
+    return { buffer: new Uint8Array(saved).buffer, pageCount: document.getPageCount() };
   } catch (error) {
     throw describePdfFailure(file, error);
   }

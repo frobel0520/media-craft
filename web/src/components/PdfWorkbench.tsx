@@ -16,6 +16,7 @@ import { PdfMarks } from './PdfMarks';
 import { PdfPageGrid } from './PdfPageGrid';
 import { PdfProtect } from './PdfProtect';
 import { PdfRedact } from './PdfRedact';
+import { PdfSheets } from './PdfSheets';
 import { PdfSign } from './PdfSign';
 import { PdfSplit } from './PdfSplit';
 import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
@@ -24,7 +25,7 @@ import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
-type Mode = PdfRequest['type'] | 'export' | 'split' | 'compress' | 'fill' | 'sign' | 'redact' | 'number' | 'watermark' | 'protect';
+type Mode = PdfRequest['type'] | 'export' | 'split' | 'sheets' | 'compress' | 'fill' | 'sign' | 'redact' | 'number' | 'watermark' | 'protect';
 type Result = { url: string; file: File; pageCount: number };
 const TIMEOUT_MS = 30_000;
 /** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
@@ -34,6 +35,7 @@ const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'pages', title: '合併／擷取頁面', desc: '合併檔案，或只留需要的頁' },
   { id: 'arrange', title: '調整頁面', desc: '看著縮圖旋轉、刪除或重新排序' },
   { id: 'split', title: '拆成多份', desc: '每幾頁一份，或自己選' },
+  { id: 'sheets', title: '多頁合一', desc: '一張紙放好幾頁，或做成小冊子' },
   { id: 'compress', title: '壓縮 PDF', desc: '縮小圖片，文字不變' },
   { id: 'fill', title: '填寫文字', desc: '填表單、打勾、寫日期' },
   { id: 'sign', title: '簽名', desc: '手寫，或放上簽名圖' },
@@ -49,7 +51,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   const toolActive = useContext(ToolActive);
   const entry = useContext(CurrentEntry);
   const [mode, setMode] = useState<Mode>('pages');
-  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], split: [], compress: [], fill: [], sign: [], redact: [], number: [], watermark: [], protect: [] });
+  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], split: [], sheets: [], compress: [], fill: [], sign: [], redact: [], number: [], watermark: [], protect: [] });
   const arranged = usePdfPages();
   const [message, setMessage] = useState('');
   const [size, setSize] = useState<PdfImageSize>('a4');
@@ -196,7 +198,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
     <>
       <section className="hero">
         <h1 className="hero__title">PDF 工具</h1>
-        <p className="hero__desc">合併、拆開、壓縮、填寫、簽名、塗黑個資、加頁碼、浮水印與密碼，也能把圖片和 PDF 互相轉換。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">合併、拆開、多頁合一、壓縮、填寫、簽名、塗黑個資、加頁碼、浮水印與密碼，也能把圖片和 PDF 互相轉換。檔案不會離開你的裝置。</p>
       </section>
       <section className="panel" aria-label="處理方式">
         <ModeSwitch label="處理方式" modes={MODES} value={mode} disabled={busy} onChange={openMode} />
@@ -296,6 +298,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
         ))}
       <ToolPane active={toolActive && mode === 'export'} entry={entry}><PdfToImages {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'split'} entry={entry}><PdfSplit {...props} /></ToolPane>
+      <ToolPane active={toolActive && mode === 'sheets'} entry={entry}><PdfSheets /></ToolPane>
       <ToolPane active={toolActive && mode === 'compress'} entry={entry}><PdfCompress /></ToolPane>
       <ToolPane active={toolActive && mode === 'fill'} entry={entry}><PdfFill /></ToolPane>
       <ToolPane active={toolActive && mode === 'sign'} entry={entry}><PdfSign /></ToolPane>
