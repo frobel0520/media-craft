@@ -3997,6 +3997,17 @@ fieldset.field-grid {
   height: 100%;
 }
 
+fieldset.trim-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.trim-fields + .btn {
+  margin-top: 12px;
+}
+
 .trim-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

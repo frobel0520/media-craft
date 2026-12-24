@@ -9,12 +9,20 @@ import { NumberField } from './NumberField';
 export interface Timeline {
   whole: string;
   shortestSec: number;
+  /** 選的時間都不在保留的範圍裡時說明。 */
+  cutAway: string;
   format: (sec: number) => string;
 }
 
-export const VIDEO_TIMELINE: Timeline = { whole: '整部影片', shortestSec: MIN_CLIP_SEC, format: formatTimestamp };
+export const VIDEO_TIMELINE: Timeline = {
+  whole: '整部影片', shortestSec: MIN_CLIP_SEC, format: formatTimestamp,
+  cutAway: '這段時間不在「時間裁切」保留的片段裡，輸出的影片不會出現。',
+};
 /** GIF 知道每一格的時間，只選一格也可以。 */
-export const GIF_TIMELINE: Timeline = { whole: '整個 GIF', shortestSec: 0.01, format: (sec) => `${sec.toFixed(2)} 秒` };
+export const GIF_TIMELINE: Timeline = {
+  whole: '整個 GIF', shortestSec: 0.01, format: (sec) => `${sec.toFixed(2)} 秒`,
+  cutAway: '這段時間已經在「剪頭尾」剪掉，不會出現。',
+};
 
 interface ClipRangeFieldsProps {
   id: string;
@@ -37,7 +45,7 @@ interface ClipRangeFieldsProps {
 
 /** 整部影片，或只在一段時間；時間可以輸入，也可以用目前的畫面。 */
 export function ClipRangeFields({
-  id, words, timeline: { whole, shortestSec }, through = false, range, player, durationSec, kept, disabled, initial, onChange,
+  id, words, timeline: { whole, shortestSec, cutAway }, through = false, range, player, durationSec, kept, disabled, initial, onChange,
 }: ClipRangeFieldsProps) {
   const total = Math.floor(durationSec * 100) / 100;
   const span = Math.min(shortestSec, total);
@@ -78,7 +86,7 @@ export function ClipRangeFields({
         )}
       </div>
       {range && kept && !kept.some(({ startSec, endSec }) => range.startSec < endSec && range.endSec > startSec) && (
-        <p className="alert alert--note" role="status">這段時間不在「時間裁切」保留的片段裡，輸出的影片不會出現。</p>
+        <p className="alert alert--note" role="status">{cutAway}</p>
       )}
     </>
   );
