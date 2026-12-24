@@ -99,11 +99,6 @@ function loadVideoMetadata(video: HTMLVideoElement): Promise<void> {
 
 function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    const isThere = Math.abs(video.currentTime - timeSec) < 0.01;
-    if (isThere && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      resolve();
-      return;
-    }
     const onSeeked = () => {
       video.removeEventListener('seeked', onSeeked);
       video.removeEventListener('error', onError);
@@ -116,8 +111,8 @@ function seekVideo(video: HTMLVideoElement, timeSec: number): Promise<void> {
     };
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('error', onError);
-    // 剛讀到影片資訊時還沒有畫面，直接畫會是空白的；移動一點點，瀏覽器才會把畫面準備好。
-    video.currentTime = isThere ? timeSec + 0.001 : timeSec;
+    // 剛讀到影片資訊時直接畫會是空白的，就算瀏覽器說畫面已經準備好了也一樣，所以在原地也要移動一點點。
+    video.currentTime = Math.abs(video.currentTime - timeSec) < 0.01 ? timeSec + 0.001 : timeSec;
   });
 }
 
@@ -218,10 +213,8 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
       req.crop,
     );
 
-    if (trim.startSec > 0.01) {
-      await seekVideo(hiddenVideo, trim.startSec);
-      if (cancelled) return null;
-    }
+    await seekVideo(hiddenVideo, trim.startSec);
+    if (cancelled) return null;
 
     hiddenVideo.playbackRate = req.speed;
 
@@ -232,7 +225,13 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
-    const overlays = overlayPainter(req, targetW, targetH);
+    const overlays = overlayPainter(req, sourceSize, canvas);
+    const drawFrame = () => {
+      drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
+      overlays?.paint(ctx, hiddenVideo.currentTime);
+    };
+    // 開始錄之前先畫好第一格，影片開頭才不會是黑的。
+    drawFrame();
     const stream = canvas.captureStream(req.fps || 60);
     if (req.keepAudio) {
       audioCtx = new AudioContext();
@@ -283,8 +282,7 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
 
     const drawLoop = () => {
       if (cancelled || stopping) return;
-      drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
-      overlays?.paint(ctx, hiddenVideo.currentTime);
+      drawFrame();
 
       if (trim.clipDurationSec > 0) {
         const elapsed = Math.max(0, hiddenVideo.currentTime - trim.startSec);
@@ -386,7 +384,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     const frameCount = Math.min(MAX_GIF_FRAMES, desiredFrames);
     const delayCs = Math.max(2, Math.round((outputDuration / frameCount) * 100));
 
-    const overlays = overlayPainter(req, width, height);
+    const overlays = overlayPainter(req, sourceSize, canvas);
     const frames: GifFrameInput[] = [];
     for (let i = 0; i < frameCount; i++) {
       if (cancelled) return null;
@@ -484,7 +482,7 @@ export async function runSnapshot(req: SnapshotRequest): Promise<VideoRunResult>
   if (!ctx) throw new Error('瀏覽器無法處理影片畫面，請重新整理頁面，或改用其他瀏覽器');
 
   drawTransformedFrame(ctx, req.videoEl, { width: srcW, height: srcH }, req);
-  overlayPainter(req, width, height)?.paint(ctx, req.videoEl.currentTime);
+  overlayPainter(req, { width: srcW, height: srcH }, canvas)?.paint(ctx, req.videoEl.currentTime);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(

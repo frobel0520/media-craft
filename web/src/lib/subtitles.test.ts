@@ -88,8 +88,10 @@ describe('painting', () => {
     expect(fillText.mock.calls.map(([text]) => text)).toEqual(['甲', '乙']);
     expect(drawImage).toHaveBeenCalledTimes(5);
 
-    expect(overlayPainter({ mark: null, subtitles: null }, 640, 360)).toBeNull();
-    expect(overlayPainter({ mark: null, subtitles }, 640, 360)!.changes).toEqual([1, 2, 2, 3]);
+    const size = { width: 640, height: 360 };
+    const nothing = { redactions: [], mark: null, subtitles: null, rotation: 0, flipH: false, flipV: false, crop: null } as const;
+    expect(overlayPainter(nothing, size, size)).toBeNull();
+    expect(overlayPainter({ ...nothing, subtitles }, size, size)!.changes).toEqual([1, 2, 2, 3]);
   });
 
   it('cuts a long still frame where a sentence starts or ends', () => {

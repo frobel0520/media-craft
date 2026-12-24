@@ -30,7 +30,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /pdf.*(取出|擷取|抽出|匯出|提取).*(圖片|照片|圖檔)/, note: '不能單獨取出 PDF 裡的圖片，可以把整頁存成圖片。', instead: ['PDF 轉圖片'] },
 
   // 影片
-  { match: both(VIDEO, '(打碼|馬賽克|遮|模糊|霧化|blur|mosaic)'), note: '還不能替影片打碼。畫面邊緣的可以裁掉，位置固定的可以放一張圖片蓋住。', instead: ['裁切影片畫面', '影片加文字或商標'] },
+  { match: both(VIDEO, '(自動|追蹤|跟著|跟隨).*(打碼|馬賽克|遮)|(打碼|馬賽克|遮).*(自動|追蹤|跟著|跟隨)'), note: '打碼的方框不會自動跟著移動，可以在東西移動的時候換位置。', instead: ['影片打碼'] },
   { match: both(VIDEO, '(調色|調亮|變亮|太暗|亮度|對比|飽和|濾鏡|黑白)'), note: '不能調整影片的顏色或亮度。', instead: [] },
   { match: both(VIDEO, '(音量|大聲|小聲|調大|調小|太小)'), note: '還不能單獨調整影片的音量，加上配樂時才能調。', instead: ['影片換配樂', '影片靜音'] },
   { match: both(VIDEO, '(分割|切割|切段|分段|切成|拆成)'), note: '還不能一次切成好幾段，可以一次剪出一段。', instead: ['剪影片與變速'] },
@@ -41,6 +41,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /螢幕(錄影|錄製)|錄(螢幕|畫面)|錄影$|screenrecord/, note: '不能錄製螢幕，手機和電腦通常有內建的功能。', instead: [] },
 
   // GIF
+  { match: both('(gif|動圖)', '(打碼|馬賽克|遮|模糊|mosaic|blur)'), note: '還不能直接在 GIF 上打碼。可以先轉成影片、遮好，再轉回 GIF。', instead: ['GIF 轉影片', '影片打碼', '影片轉 GIF'] },
   { match: both('(gif|動圖)', '(加文字|加字|上字|字幕|打字)'), note: '還不能直接在 GIF 上加文字。可以先轉成影片、加好文字，再轉回 GIF。', instead: ['GIF 轉影片', '影片加文字或商標', '影片轉 GIF'] },
   { match: /(gif|動圖).*(拆|分解|每一格|逐格|(轉|變|存)(成)?(圖片|照片|jpg|jpeg|png))|(拆|分解).*(gif|動圖)/, note: '還不能把 GIF 拆成一張張圖片，轉檔時只會留下第一格。', instead: ['圖片轉檔'] },
   { match: both('(gif|動圖)', '(合併|接起來|拼接)'), note: '還不能把 GIF 接在一起。', instead: ['圖片合成 GIF'] },

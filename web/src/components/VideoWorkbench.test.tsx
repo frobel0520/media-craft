@@ -279,6 +279,100 @@ describe('VideoWorkbench', () => {
     });
   });
 
+  describe('covering part of the picture', () => {
+    const openClip = () => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
+      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      pickVideo(container, 'clip.mp4', 10_000_000);
+      loadMetadata(container, 10);
+      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      const redact = fold('打碼');
+      redact.open = true;
+      fireEvent(redact, new Event('toggle'));
+      return container.querySelector('video')!;
+    };
+    const summary = () => fold('打碼').querySelector('summary')!.textContent;
+    const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    const boxes = () => screen.queryAllByRole('group', { name: /^第 \d+ 處/ }).map((box) => box.getAttribute('aria-label')!.slice(0, 5));
+    const places = () => screen.getAllByRole('button', { name: /^第 \d+ 處/ }).map((button) => button.textContent);
+    const seek = (video: HTMLVideoElement, at: number) => {
+      video.currentTime = at;
+      fireEvent(video, new Event('seeked'));
+    };
+    const send = async () => {
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      return transcodeVideo.mock.lastCall![0].redactions;
+    };
+
+    it('keeps covering the same thing after the video is turned', async () => {
+      openClip();
+      expect(summary()).toBe('打碼沒有遮');
+      click('加入方框');
+      expect(summary()).toBe('打碼遮住 1 處');
+      const box = screen.getByRole('group', { name: /^第 1 處/ });
+      expect(document.activeElement).toBe(box);
+      fireEvent.keyDown(box, { key: 'ArrowLeft', shiftKey: true });
+      expect(await send()).toEqual([
+        { id: 1, box: { x: 202, y: 126, width: 108, height: 108 }, fill: { kind: 'color', color: '#000000' }, startSec: 0, endSec: Infinity },
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: /右轉/ }));
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+      expect((await send())[0].box).toEqual({ x: 202, y: 126, width: 108, height: 108 });
+      // 轉成直的之後往右移，等於在原本的畫面往上移。
+      fireEvent.keyDown(screen.getByRole('group', { name: /^第 1 處/ }), { key: 'ArrowRight', shiftKey: true });
+      expect((await send())[0].box).toEqual({ x: 202, y: 62, width: 108, height: 108 });
+    });
+
+    it('changes the place from the current picture on, and takes it back in one step', async () => {
+      const video = openClip();
+      click('加入方框');
+      click('從目前畫面起換位置');
+      expect(screen.getByText(/請先把影片停在東西移動之後的畫面/)).toBeTruthy();
+      seek(video, 4);
+      click('從目前畫面起換位置');
+      expect(places()).toEqual(['第 1 處（0:00.0 – 0:04.0）', '第 2 處（0:04.0 – 最後）']);
+      // 停在換位置的那一刻只看得到新的方框。
+      expect(boxes()).toEqual(['第 2 處']);
+      fireEvent.keyDown(screen.getByRole('group', { name: /^第 2 處/ }), { key: 'ArrowDown' });
+      const sent = await send();
+      expect(sent.map(({ startSec, endSec }: { startSec: number; endSec: number }) => [startSec, endSec])).toEqual([[0, 4], [4, Infinity]]);
+      expect(sent[1].box.y - sent[0].box.y).toBe(6);
+
+      click(/^第 1 處/);
+      expect(video.currentTime).toBe(0);
+      click('復原');
+      click('復原');
+      expect(places()).toEqual(['第 1 處（整部影片）']);
+    });
+
+    it('covers to the very end when the time reaches it, and starts again with a new video', async () => {
+      const video = openClip();
+      click('加入方框');
+      seek(video, 2.5);
+      fireEvent.change(screen.getByLabelText('遮住時間'), { target: { value: 'part' } });
+      expect(places()).toEqual(['第 1 處（0:02.5 – 最後）']);
+      fireEvent.change(screen.getByLabelText('遮到第幾秒'), { target: { value: '6' } });
+      fireEvent.blur(screen.getByLabelText('遮到第幾秒'));
+      expect((await send())[0]).toMatchObject({ startSec: 2.5, endSec: 6 });
+      fireEvent.change(screen.getByLabelText('遮住時間'), { target: { value: 'whole' } });
+      expect((await send())[0]).toMatchObject({ startSec: 0, endSec: Infinity });
+      // 停在開頭時選「只在一段時間」，範圍剛好是整部影片，仍然要能改時間。
+      seek(video, 0);
+      fireEvent.change(screen.getByLabelText('遮住時間'), { target: { value: 'part' } });
+      expect(screen.getByLabelText<HTMLSelectElement>('遮住時間').value).toBe('part');
+      fireEvent.change(screen.getByLabelText('遮到第幾秒'), { target: { value: '3' } });
+      fireEvent.blur(screen.getByLabelText('遮到第幾秒'));
+      expect(places()).toEqual(['第 1 處（0:00.0 – 0:03.0）']);
+      pickVideo(document.body, 'next.mp4');
+      expect(screen.queryByRole('group', { name: /^第 1 處/ })).toBeNull();
+      loadMetadata(document.body, 5);
+      expect(summary()).toBe('打碼沒有遮');
+    });
+  });
+
   describe('adding text', () => {
     const openClip = () => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });

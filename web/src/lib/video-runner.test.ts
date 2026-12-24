@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoOutputFormatId } from './video-compress';
-import { transcodeVideo, type TranscodeRequest, type VideoRunResult } from './video-runner';
+import { runVideoToGif, transcodeVideo, type GifConvertRequest, type TranscodeRequest, type VideoRunResult } from './video-runner';
 
 const result = (fileName: string) => ({ fileName }) as VideoRunResult;
 const allFast = new Set<VideoOutputFormatId>(['mp4-h264']);
@@ -80,4 +80,41 @@ describe('transcodeVideo', () => {
     await transcodeVideo(req, allFast, engines);
     expect(stopEngine).toHaveBeenCalledTimes(1);
   });
+});
+
+it('waits for a picture before drawing the first GIF frame, even when the browser says it is ready', async () => {
+  let at = 0;
+  let hasPicture = false;
+  const listeners = new Map<string, () => void>();
+  const video = {
+    videoWidth: 4, videoHeight: 2, duration: 1, readyState: 4, pause: () => undefined, onloadedmetadata: () => undefined,
+    set src(value: string) { if (value) queueMicrotask(() => this.onloadedmetadata()); },
+    get currentTime() { return at; },
+    set currentTime(next: number) {
+      at = next;
+      queueMicrotask(() => {
+        hasPicture = true;
+        listeners.get('seeked')?.();
+      });
+    },
+    addEventListener: (name: string, listener: () => void) => listeners.set(name, listener),
+    removeEventListener: (name: string) => listeners.delete(name),
+  };
+  const drawn: boolean[] = [];
+  const context = new Proxy({} as Record<string, unknown>, {
+    get: (target, name) => target[name as string] ?? (name === 'drawImage' ? () => drawn.push(hasPicture)
+      : name === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4 * 2 * 4).fill(255) }) : () => undefined),
+  });
+  const canvas = { width: 0, height: 0, getContext: () => Object.assign(context, { canvas }) };
+  vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
+  vi.stubGlobal('document', { createElement: (name: string) => (name === 'video' ? video : canvas) });
+  try {
+    await runVideoToGif({
+      videoUrl: 'blob:clip', baseName: 'clip', maxWidth: 0, fps: 2, speed: 1, trimStartSec: 0, trimEndSec: 1, durationSec: 1,
+      rotation: 0, flipH: false, flipV: false, crop: null, redactions: [], mark: null, subtitles: null, onProgress: vi.fn(), registerAbort: vi.fn(),
+    } satisfies GifConvertRequest);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(drawn).toEqual([true, true]);
 });

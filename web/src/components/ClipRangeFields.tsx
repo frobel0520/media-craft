@@ -1,0 +1,63 @@
+import type { RefObject } from 'react';
+import type { Span } from '../lib/cuts';
+import { MIN_CLIP_SEC, setTrimEdge, type ClipTrim } from '../lib/video-merge-plan';
+import { NumberField } from './NumberField';
+
+interface ClipRangeFieldsProps {
+  id: string;
+  /** 欄位與按鈕的文字，例如「出現時間」「從目前畫面出現」。 */
+  words: { label: string; start: string; end: string; fromHere: string; toHere: string };
+  /** 整部影片時是 null。 */
+  range: ClipTrim | null;
+  player: RefObject<HTMLVideoElement | null>;
+  durationSec: number;
+  /** 影片保留的各段。 */
+  kept: readonly Span[] | null;
+  disabled: boolean;
+  /** 從「整部影片」換成「只在一段時間」時先給的範圍。 */
+  initial: (totalSec: number) => ClipTrim;
+  onChange: (range: ClipTrim | null) => void;
+}
+
+/** 整部影片，或只在一段時間；時間可以輸入，也可以用目前的畫面。 */
+export function ClipRangeFields({ id, words, range, player, durationSec, kept, disabled, initial, onChange }: ClipRangeFieldsProps) {
+  const total = Math.floor(durationSec * 100) / 100;
+  const span = Math.min(MIN_CLIP_SEC, total);
+
+  function select(next: ClipTrim) {
+    onChange(next);
+    // 結束的那一刻已經沒有了，所以停在前一點點。
+    if (player.current) player.current.currentTime = next.startSec !== range?.startSec ? next.startSec : Math.max(next.startSec, next.endSec - 0.05);
+  }
+  const setToCurrent = (edge: 'start' | 'end') => range && player.current && onChange(setTrimEdge(range, edge, player.current.currentTime, total));
+
+  return (
+    <>
+      <div className="video-mark-time">
+        <label className="field">
+          <span className="field__label">{words.label}</span>
+          <select className="field__input" value={range ? 'part' : 'whole'} disabled={disabled} onChange={(event) => {
+            if (event.currentTarget.value === 'whole') onChange(null);
+            else select(initial(total));
+          }}>
+            <option value="whole">整部影片</option>
+            <option value="part">只在一段時間</option>
+          </select>
+        </label>
+        {range && (
+          <div className="trim-fields">
+            <NumberField id={`${id}-start`} label={words.start} decimals={2} value={range.startSec} min={0} max={Number((range.endSec - span).toFixed(2))}
+              onChange={(startSec) => select({ ...range, startSec })} />
+            <NumberField id={`${id}-end`} label={words.end} decimals={2} value={range.endSec} min={Number((range.startSec + span).toFixed(2))} max={total}
+              onChange={(endSec) => select({ ...range, endSec })} />
+            <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => setToCurrent('start')}>{words.fromHere}</button>
+            <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => setToCurrent('end')}>{words.toHere}</button>
+          </div>
+        )}
+      </div>
+      {range && kept && !kept.some(({ startSec, endSec }) => range.startSec < endSec && range.endSec > startSec) && (
+        <p className="alert alert--note" role="status">這段時間不在「時間裁切」保留的片段裡，輸出的影片不會出現。</p>
+      )}
+    </>
+  );
+}

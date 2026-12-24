@@ -42,6 +42,7 @@ import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play
 import { chooseCrop, exactCrop, mirrorCrop, turnCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
+import type { VideoRedaction } from '../lib/video-redact';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
@@ -58,6 +59,7 @@ import { CurrentEntry, useEntryMode } from './ToolPane';
 import { useMusicPreview, useVideoMusic, VideoMusicFields } from './VideoMusicFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
+import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 import { VideoPreview } from './VideoPreview';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
@@ -123,6 +125,7 @@ const GIF_FPS_PRESETS = [
 
 const NONE: readonly OutputFormat[] = [];
 const NO_CUTS: readonly Span[] = [];
+const NO_REDACTIONS: readonly VideoRedaction[] = [];
 /** 最短可以選取的片段。 */
 const MIN_TRIM_SEC = 0.2;
 
@@ -216,6 +219,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoMark = useVideoMark(videoRef);
+  const videoRedact = useVideoRedactions(videoRef);
+  /** 展開「打碼」時才顯示方框，不會擋住裁切的操作。 */
+  const [redactOpen, setRedactOpen] = useState(false);
   const videoSubtitles = useSubtitles();
   const videoMusic = useVideoMusic(!keepAudio ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : '');
   const abortRef = useRef<(() => void) | null>(null);
@@ -250,6 +256,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setFlipV(false);
     setCrop(null);
     videoMark.setRange(null);
+    videoRedact.reset();
     fileRef.current = selected;
     setFile(selected);
     setVideoUrl(URL.createObjectURL(selected));
@@ -316,6 +323,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const crop = problem ? null : exactCrop(cropChoice, frame);
   const kept = crop ?? frame;
   const transform: VideoTransform = { rotation, flipH, flipV, crop };
+  const redactions = problem ? NO_REDACTIONS : videoRedact.items;
   const mark = problem ? null : videoMark.mark;
   const subtitles = problem ? null : videoSubtitles.subtitles;
   const showsPicture = problem === null && mode !== 'extract-wav';
@@ -410,7 +418,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, encodesVideo && arrangement, gifMaxWidth, gifFps, snapshotFormat, spans, transform, mark && videoMark.key, subtitles, music && videoMusic.key,
+    mode, formatId, encode[purpose], speed, keepAudio, encodesVideo && arrangement, gifMaxWidth, gifFps, snapshotFormat, spans, transform, redactions, mark && videoMark.key, subtitles, music && videoMusic.key,
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -481,6 +489,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      redactions,
       mark,
       subtitles,
       durationSec: meta?.duration ?? 0,
@@ -526,6 +535,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       speed,
       ...clip,
       ...transform,
+      redactions,
       mark,
       subtitles,
       durationSec: meta?.duration ?? 0,
@@ -562,6 +572,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       baseName,
       format: snapshotFormat,
       ...transform,
+      redactions,
       mark,
       subtitles,
     }), '無法擷取畫面，請重試');
@@ -829,7 +840,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       <section className="hero">
         <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速、倒轉、裁切、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
+          縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -971,15 +982,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
             rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-wav'}
-            room={showsPicture && cropChoice !== null} pinned={showsPicture && (videoMark.on || videoSubtitles.current !== undefined)}
+            room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropChoice || videoMark.on || videoSubtitles.current) ? (
+            {showsPicture && meta && (cropChoice || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
               <>
                 {cropChoice && <CropShade frame={frame} crop={cropChoice} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {cropChoice && <CropBox frame={frame} crop={cropChoice} onChange={setCrop} />}
+                {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
               </>
             ) : null}
           </VideoPreview>
@@ -1125,6 +1137,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                   </button>
                 )}
               </div>
+            </Fold>
+          )}
+
+          {meta && meta.width > 0 && showsPicture && (
+            <Fold title="打碼" value={videoRedact.summary} open={isOpen('redact', false)} onToggle={setRedactOpen}>
+              <VideoRedactFields videoRedact={videoRedact} player={videoRef} source={meta} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
             </Fold>
           )}
 
