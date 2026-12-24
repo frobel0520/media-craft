@@ -22,6 +22,7 @@
   - PDF 填寫文字：在頁面上點一下就能填文字、日期、打勾、打叉與圈選；同時修正簽名會被有底色的表單欄位擋住。Chromium 驗收通過，見[驗收](docs/evidence/pdf-fill-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 影片上字幕：讀 SRT、VTT（含 Big5），或邊播放邊逐句輸入，直接畫在影片上，也能存成 SRT。Chromium 驗收通過，見[驗收](docs/evidence/video-subtitles-20261224.md)；Safari、Firefox 與實體手機待驗。
   - 照片做成影片：最多 100 張照片依序做成影片，可加配樂、淡入淡出與慢慢放大，輸出前就能播放預覽。Chromium 驗收通過，見[驗收](docs/evidence/photo-video-20261224.md)；Safari、Firefox 與實體手機待驗。
+  - 音訊變速：0.5 到 3 倍，音高不變，產生前就能試聽；處理時可以取消。Chromium 驗收通過，見[驗收](docs/evidence/audio-speed-20261224.md)；Safari、Firefox 與實體手機待驗。
 - **合併影片（2026-12-23）**：把最多 30 部影片依序接成一部 MP4 或 WebM，尺寸、方向、影格率與聲音規格不同也可以；可排序、選輸出尺寸與畫質、留黑邊或裁切。Chromium 驗收通過，見[驗收](docs/evidence/video-merge-20261223.md)；Safari、Firefox 與手機待驗。
   - 合併時可以剪掉每部的頭尾：在有畫面的時間軸上拖曳、輸入秒數，或用目前畫面當起點與終點，見[驗收](docs/evidence/video-merge-trim-20261223.md)。
   - 規格相同時預設直接接合，不重新壓縮；不能時說明是哪一部、為什麼，見[驗收](docs/evidence/video-merge-copy-20261223.md)。

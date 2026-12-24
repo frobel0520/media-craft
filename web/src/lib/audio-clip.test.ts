@@ -66,7 +66,7 @@ describe('createAudioClip', () => {
 
   it('rejects fades longer than the selection', () => {
     const effects = { ...NO_AUDIO_EFFECTS, fadeInSeconds: 0.3, fadeOutSeconds: 0.3 };
-    expect(() => createAudioClip(source(flat), '0', '0.5', effects)).toThrow('淡入加淡出的時間比選取區間長');
+    expect(() => createAudioClip(source(flat), '0', '0.5', effects)).toThrow('淡入加淡出的時間比輸出的片段長');
   });
 });
 

@@ -43,7 +43,7 @@ export function createAudioClip(
   const fadeIn = Math.round(effects.fadeInSeconds * source.sampleRate);
   const fadeOut = Math.round(effects.fadeOutSeconds * source.sampleRate);
   if (!(fadeIn >= 0) || !(fadeOut >= 0)) throw new Error('淡入與淡出秒數不能是負數');
-  if (fadeIn + fadeOut > frames) throw new Error('淡入加淡出的時間比選取區間長');
+  if (fadeIn + fadeOut > frames) throw new Error('淡入加淡出的時間比輸出的片段長');
 
   const channelSamples = Array.from({ length: channels }, (_, channel) => source.getChannelData(channel));
   const sourceIndex = (frame: number) => (effects.reverse ? last - 1 - frame : first + frame);
