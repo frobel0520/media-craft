@@ -61,6 +61,7 @@ const ScanWorkbench = lazy(() => import('./components/ScanWorkbench'));
 const AudioBatch = lazy(() => import('./components/AudioBatch'));
 const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
+const QrWorkbench = lazy(() => import('./components/QrWorkbench'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
 const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
@@ -742,6 +743,7 @@ export function App() {
     frame: <Suspense fallback={<p role="status">正在載入邊框與圓角…</p>}><FrameWorkbench /></Suspense>,
     split: <Suspense fallback={<p role="status">正在載入圖片分割…</p>}><SplitWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
+    'qr-code': <Suspense fallback={<p role="status">正在載入 QR Code 工具…</p>}><QrWorkbench /></Suspense>,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'video-split': <Suspense fallback={<p role="status">正在載入影片分段…</p>}><MediaSplit kind="video" /></Suspense>,

@@ -149,6 +149,12 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m3.5 11.5 3.5-3 5 5M10 20.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM19.5 18.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM10 20.5v-3l9.5-2v3" />
         </svg>
       );
+    case 'qr-code':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5M20 14v2M14 20h2M20 20v-1" />
+        </svg>
+      );
     case 'pdf':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

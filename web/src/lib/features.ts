@@ -221,9 +221,11 @@ export const FEATURES: readonly Feature[] = [
     keywords: '向量圖 圖示 最佳化 變小 vector icon optimize' },
   { title: '產生網站圖示', desc: '一張圖做出整組 Favicon', tool: 'favicon', groups: ['網站素材'], accept: `${STILL},${SVG},${GIF}`,
     keywords: '主畫面 應用程式圖示 app pwa ico icon apple touch manifest' },
+  { title: '產生 QR Code', desc: '網址、Wi-Fi 或聯絡人變成 QR Code', tool: 'qr-code', groups: ['圖片', '網站素材'], accept: '',
+    keywords: '圖片 二維碼 二維條碼 行動條碼 qrcode qr碼 連結 網址轉 wifi 無線網路 分享密碼 名片 電子名片 通訊錄 vcard 掃碼 掃一掃 立牌' },
 ];
 
-export const FEATURE_ACCEPT = [...new Set(FEATURES.flatMap(({ accept }) => accept.split(',')))].join(',');
+export const FEATURE_ACCEPT = [...new Set(FEATURES.flatMap(({ accept }) => accept.split(',').filter(Boolean)))].join(',');
 
 export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
   title, features: FEATURES.filter(({ groups }) => groups.includes(title)),

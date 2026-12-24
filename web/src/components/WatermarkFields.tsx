@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { errorMessage } from '../lib/error-message';
-import { matchesAccept, sortFiles } from '../lib/file-accept';
-import { isSvgFile } from '../lib/rasterize-svg';
-import {
-  decodeLogo, LOGO_ACCEPT, LOGO_MAX_BYTES, normalizeWatermarkText, WATERMARK_MAX_TEXT, type WatermarkOptions, type WatermarkPosition,
-} from '../lib/watermark';
+import { useMemo, useState } from 'react';
+import { normalizeWatermarkText, WATERMARK_MAX_TEXT, type WatermarkOptions, type WatermarkPosition } from '../lib/watermark';
 import { ColorField } from './ColorField';
+import { LogoField, useLogo } from './LogoField';
 import { ModeSwitch } from './ModeSwitch';
 
 const POSITIONS: Array<{ id: WatermarkPosition; label: string }> = [
@@ -20,7 +16,6 @@ const KINDS = [
   { id: 'image', title: '圖片或商標', desc: '放上自己的 PNG、SVG、JPEG 或 WebP' },
 ] as const;
 
-type Logo = { id: number; name: string; detail: string; bitmap: ImageBitmap };
 export type WatermarkSettings = {
   kind: (typeof KINDS)[number]['id'];
   text: string;
@@ -31,14 +26,11 @@ export type WatermarkSettings = {
   position: WatermarkPosition;
 };
 
-let logoCount = 0;
-
 /** 浮水印的設定與商標；圖片、PDF 和影片共用。`shadow`：文字要不要加陰影，照片上才需要。 */
 export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onChange?: () => void) {
   const [settings, setSettings] = useState(defaults);
-  const [logo, setLogo] = useState<Logo | null>(null);
-  const [logoLoading, setLogoLoading] = useState(false);
-  const [logoError, setLogoError] = useState('');
+  const picked = useLogo(onChange);
+  const { logo } = picked;
   const options = useMemo<WatermarkOptions | null>(() => {
     const { kind, text, color, textScale, logoScale, opacity, position } = settings;
     if (kind === 'text') {
@@ -47,33 +39,14 @@ export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onCha
     return logo ? { mark: { kind, image: logo.bitmap, scale: logoScale }, opacity, position } : null;
   }, [settings, logo, shadow]);
 
-  useEffect(() => () => logo?.bitmap.close(), [logo]);
-
   return {
-    settings, logo, logoLoading, logoError, options,
+    settings, picked, logo, options,
     /** 還不能套用的原因。 */
     missing: options ? '' : settings.kind === 'text' ? '請輸入浮水印文字' : '請選取圖片或商標',
-    ready: !!options && !(settings.kind === 'image' && logoLoading),
+    ready: !!options && !(settings.kind === 'image' && picked.loading),
     change(patch: Partial<WatermarkSettings>) {
       setSettings((previous) => ({ ...previous, ...patch }));
       onChange?.();
-    },
-    async chooseLogo(files: File[]) {
-      const { accepted: [file], notice } = sortFiles(files, {
-        accepts: (candidate) => matchesAccept(candidate, LOGO_ACCEPT), formats: 'PNG、SVG、JPEG、WebP', multiple: false, maxBytes: LOGO_MAX_BYTES,
-      });
-      setLogoError(notice);
-      if (!file) return;
-      setLogoLoading(true);
-      try {
-        const bitmap = await decodeLogo(file);
-        setLogo({ id: ++logoCount, name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
-        onChange?.();
-      } catch (failure) {
-        setLogoError(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
-      } finally {
-        setLogoLoading(false);
-      }
     },
   };
 }
@@ -89,8 +62,7 @@ interface WatermarkFieldsProps {
 }
 
 export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮水印文字', showKinds = true, disabled }: WatermarkFieldsProps) {
-  const { settings, change, logo, logoLoading, logoError } = watermark;
-  const logoInput = useRef<HTMLInputElement>(null);
+  const { settings, change, picked } = watermark;
   return (
     <>
       {showKinds && <ModeSwitch label="浮水印類型" modes={KINDS} value={settings.kind} disabled={disabled} onChange={(kind) => change({ kind })} />}
@@ -105,22 +77,7 @@ export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮�
             <ColorField id={`${id}-color`} label="顏色" value={settings.color} disabled={disabled} onChange={(color) => change({ color })} />
           </>
         ) : (
-          <div className="field watermark-logo">
-            <span className="field__label">圖片或商標</span>
-            <input ref={logoInput} type="file" hidden accept={LOGO_ACCEPT} aria-label="圖片或商標檔案" onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = '';
-              void watermark.chooseLogo(files);
-            }} />
-            <button type="button" className="btn btn--secondary" disabled={disabled || logoLoading} onClick={() => logoInput.current?.click()}>
-              {logo ? '更換' : '選取'}圖片或商標
-            </button>
-            <p className="field__hint" role="status">
-              {logoLoading ? '正在讀取…' : logo
-                ? `${logo.name} · ${logo.detail}`
-                : '建議用透明背景的 PNG 或 SVG'}
-            </p>
-          </div>
+          <LogoField value={picked} hint="建議用透明背景的 PNG 或 SVG" disabled={disabled} />
         )}
         <label className="field">
           <span className="field__label">位置</span>
@@ -150,7 +107,7 @@ export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮�
       </div>
       {settings.kind === 'image' && (
         <>
-          {logoError && <p role="alert" className="alert alert--error">{logoError}</p>}
+          {picked.error && <p role="alert" className="alert alert--error">{picked.error}</p>}
           <p className="field__hint watermark-tip">商標有白色背景時，可以先用 <a href="#cutout">圖片去背</a> 處理。</p>
         </>
       )}

@@ -3141,8 +3141,60 @@ input[type='range']::-moz-range-thumb {
   margin-top: 16px;
 }
 
-.watermark-logo .btn {
+.watermark-logo__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.watermark-logo__buttons .btn {
   justify-content: center;
+}
+
+.watermark-logo__buttons .btn--secondary {
+  flex: 1;
+}
+
+.qr-text,
+.qr-text + .field__hint {
+  margin-top: 16px;
+}
+
+.qr-text textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
+.qr-text .alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.qr-preview,
+.qr-empty {
+  display: block;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  margin: 0 auto 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.qr-preview--clear {
+  background: repeating-conic-gradient(#e8eaed 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+}
+
+.qr-preview ~ .alert--note {
+  margin: 0 0 16px;
+}
+
+.qr-empty {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
 }
 
 .watermark-tip {
