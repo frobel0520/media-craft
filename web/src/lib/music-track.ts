@@ -1,4 +1,4 @@
-/** 加在影片上的配樂與兩種聲音的音量。 */
+/** 加在影片上的配樂。 */
 export interface VideoMusic {
   buffer: AudioBuffer;
   /** 從音樂的第幾秒開始用。 */
@@ -9,8 +9,13 @@ export interface VideoMusic {
   fadeOut: boolean;
   /** 0–1 */
   volume: number;
-  /** 影片原本聲音的音量，0–1；0 是只留配樂。 */
+}
+
+/** 輸出影片要有的聲音。 */
+export interface VideoSound {
+  /** 影片原本聲音的音量，1 是照原樣，超過 1 是調大；0 是不要。 */
   originalVolume: number;
+  music: VideoMusic | null;
 }
 
 /** AAC 與 Opus 編碼器都支援的取樣率。 */

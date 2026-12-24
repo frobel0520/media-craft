@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoOutputFormatId } from './video-compress';
-import { runVideoToGif, transcodeVideo, type GifConvertRequest, type TranscodeRequest, type VideoRunResult } from './video-runner';
+import { runExtractAudio, runVideoToGif, transcodeVideo, type GifConvertRequest, type TranscodeRequest, type VideoRunResult } from './video-runner';
 
 const result = (fileName: string) => ({ fileName }) as VideoRunResult;
 const allFast = new Set<VideoOutputFormatId>(['mp4-h264']);
@@ -117,4 +117,25 @@ it('waits for a picture before drawing the first GIF frame, even when the browse
     vi.unstubAllGlobals();
   }
   expect(drawn).toEqual([true, true]);
+});
+
+it('keeps every channel when saving surround sound, so voices in the middle are not lost', async () => {
+  const plane = (value: number) => new Float32Array(100).fill(value);
+  const planes = [plane(0), plane(0), plane(0.5), plane(0), plane(0), plane(0)];
+  const sound = { length: 100, sampleRate: 100, duration: 1, numberOfChannels: 6, getChannelData: (index: number) => planes[index] };
+  vi.stubGlobal('AudioContext', class { decodeAudioData = async () => sound; close = async () => undefined; });
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:sound' });
+  const encodeWav = vi.fn(async (_pcm: ArrayBuffer, _rate: number, _channels: number) => new ArrayBuffer(8));
+  try {
+    const output = await runExtractAudio({
+      file: { arrayBuffer: async () => new ArrayBuffer(1) } as File, baseName: 'clip', trimStartSec: 0, trimEndSec: 2, durationSec: 2,
+      formatId: 'wav', bitrate: 128_000, encodeWav, onProgress: vi.fn(), registerAbort: vi.fn(),
+    });
+    expect(output).toMatchObject({ fileName: 'clip-audio.wav', mimeType: 'audio/wav' });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  const [pcm, rate, channels] = encodeWav.mock.calls[0]!;
+  expect([rate, channels, pcm.byteLength]).toEqual([100, 6, 1200]);
+  expect([...new Int16Array(pcm, 0, 6)]).toEqual([0, 0, 16384, 0, 0, 0]);
 });

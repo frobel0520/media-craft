@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Stereo } from './audio-join';
-import { addMusic, Limiter, type MusicMix } from './music-mix';
+import { addMusic, Limiter, scaleSound, type MusicMix } from './music-mix';
 
 const flat = (length: number, value: number): Stereo => [new Float32Array(length).fill(value), new Float32Array(length).fill(-value)];
 const mix = (options: Partial<MusicMix>): MusicMix => ({
@@ -42,6 +42,13 @@ describe('Limiter', () => {
   it('leaves quiet sound as it is', () => {
     const blocks = [flat(960, 0.3), flat(960, 0.9)];
     expect(run(blocks)).toEqual(blocks);
+  });
+
+  it('makes quiet sound louder without going over the limit', () => {
+    const blocks = [flat(960, 0.1), flat(960, 0.5), flat(960, 0.1)].map((block) => scaleSound(block, 3));
+    const left = run(blocks).flatMap(([plane]) => [...plane]);
+    expect(left[0]).toBeCloseTo(0.3);
+    expect(Math.max(...left)).toBeLessThanOrEqual(0.9801);
   });
 
   it('turns loud parts down before they start and never jumps', () => {

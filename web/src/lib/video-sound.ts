@@ -1,13 +1,13 @@
 import {
   type AudioCodec, AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, EncodedPacketSink, EncodedVideoPacketSource,
-  type InputAudioTrack, Output, Quality,
+  type Input, type InputAudioTrack, Output, Quality,
 } from 'mediabunny';
 import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import { Timeline, type Span } from './cuts';
-import { addMusic, Limiter } from './music-mix';
-import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic } from './music-track';
+import { addMusic, Limiter, scaleSound } from './music-mix';
+import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
 import { getVideoFormatSpec } from './video-compress';
 import { chain, cutSound } from './video-cut';
 import { createFormat, openVideo } from './video-fast';
@@ -38,16 +38,22 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
   }
 }
 
-/** 加配樂用得到的部分；`file` 只用來讀原本的聲音。 */
-type MusicRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'onProgress' | 'registerAbort'>;
+const planMix = ({ buffer, startSec, loop, volume, fadeOut }: VideoMusic, originalVolume: number, totalFrames: number) => ({
+  music: toStereo(Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel))),
+  startFrame: Math.min(buffer.length - 1, Math.round(startSec * MUSIC_RATE)),
+  loop, volume, originalVolume, fadeOutFrames: fadeOut ? FADE_OUT_SEC * MUSIC_RATE : 0, totalFrames,
+});
+
+/** 處理聲音用得到的部分；`file` 只用來讀原本的聲音。 */
+type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'onProgress' | 'registerAbort'>;
 
 /**
- * 換配樂：先照原本的流程產生只有畫面的影片，再把原本的聲音和配樂混好接上去。
+ * 調整音量或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
  * 畫面只處理一次；畫面沒有要改時直接複製，畫質不變。取消時回傳 null。
  */
-export async function transcodeWithMusic<T extends MusicRequest>(
+export async function transcodeWithSound<T extends SoundRequest>(
   req: T,
-  { buffer, startSec, loop, volume, originalVolume, fadeOut }: VideoMusic,
+  { originalVolume, music }: VideoSound,
   transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
@@ -69,23 +75,31 @@ export async function transcodeWithMusic<T extends MusicRequest>(
   const codecs: AudioCodec[] = spec.extension === 'mp4' ? ['aac', 'opus'] : ['opus'];
   const canUse = await Promise.all(codecs.map((codec) => canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: MUSIC_RATE, quality })));
   const codec = codecs[canUse.indexOf(true)];
-  if (!codec) throw new Error('這個瀏覽器無法加配樂，請改用其他瀏覽器');
+  if (!codec) throw new Error('這個瀏覽器無法處理影片的聲音，請改用其他瀏覽器');
 
-  // 畫面比較花時間，進度的前面大半算它的。
-  const picture = await transcode({ ...req, keepAudio: false, registerAbort, onProgress: (percent) => req.onProgress(Math.round(percent * 0.8)) });
-  if (!picture) return null;
-  const pictureInput = openVideo(new File([picture.blob!], picture.fileName));
-  URL.revokeObjectURL(picture.url);
   const original = originalVolume > 0 ? openVideo(req.file) : null;
+  let pictureInput: Input | null = null;
   let output: Output | null = null;
-  registerAbort(() => void output?.cancel().catch(() => undefined));
 
   try {
+    const sound = await original?.getPrimaryAudioTrack() ?? null;
+    if (sound && !(await sound.canDecode())) {
+      throw new Error(`讀不到影片原本的聲音。請把「原本的聲音」調到 0%${music ? '，只放配樂' : '，或調回 100% 再試'}`);
+    }
+    if (cancelled) return null;
+    // 本來就沒有聲音，也沒有要加配樂。
+    if (!sound && !music) return await transcode({ ...req, registerAbort });
+
+    // 畫面比較花時間，進度的前面大半算它的。
+    const picture = await transcode({ ...req, keepAudio: false, registerAbort, onProgress: (percent) => req.onProgress(Math.round(percent * 0.8)) });
+    if (!picture) return null;
+    pictureInput = openVideo(new File([picture.blob!], picture.fileName));
+    URL.revokeObjectURL(picture.url);
+    registerAbort(() => void output?.cancel().catch(() => undefined));
+
     const video = (await pictureInput.getPrimaryVideoTrack())!;
     const seconds = await video.computeDuration();
     const totalFrames = Math.round(seconds * MUSIC_RATE);
-    const sound = await original?.getPrimaryAudioTrack() ?? null;
-    if (sound && !(await sound.canDecode())) throw new Error('讀不到影片原本的聲音。把「原本的聲音」調到 0% 就能只放配樂');
     // 沒有從中間剪時，畫面從第一格開始算。
     const start = req.trimStartSec || Math.max(0, await (await original?.getPrimaryVideoTrack())?.getFirstTimestamp() ?? 0);
 
@@ -107,11 +121,7 @@ export async function transcodeWithMusic<T extends MusicRequest>(
       videoSource.close();
     };
 
-    const planes = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
-    const mix = {
-      music: toStereo(planes), startFrame: Math.min(buffer.length - 1, Math.round(startSec * MUSIC_RATE)), loop, volume, originalVolume,
-      fadeOutFrames: fadeOut ? FADE_OUT_SEC * MUSIC_RATE : 0, totalFrames,
-    };
+    const mix = music && planMix(music, originalVolume, totalFrames);
     const joiner = new AudioJoiner(MUSIC_RATE);
     // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
     const blocks = new FixedBlocks(packetFrames(codec, MUSIC_RATE));
@@ -134,7 +144,7 @@ export async function transcodeWithMusic<T extends MusicRequest>(
     const mixBlock = async (block: Stereo) => {
       const from = mixed;
       mixed += block[0].length;
-      await encode(limiter.push(addMusic(block, from, mix)));
+      await encode(limiter.push(mix ? addMusic(block, from, mix) : scaleSound(block, originalVolume)));
     };
     const addSound = async (pieces: Iterable<Stereo>) => {
       for (const piece of pieces) for (const block of blocks.push(piece)) await mixBlock(block);
@@ -173,7 +183,7 @@ export async function transcodeWithMusic<T extends MusicRequest>(
     await output?.cancel().catch(() => undefined);
     throw error;
   } finally {
-    pictureInput.dispose();
+    pictureInput?.dispose();
     original?.dispose();
   }
 }

@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AUDIO_FORMATS, type AudioFormatId } from '../lib/audio-format';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
@@ -32,7 +33,7 @@ import {
 import {
   type TranscodeRequest,
   type VideoRunResult,
-  runExtractWav,
+  runExtractAudio,
   runSnapshot,
   runVideoToGif,
   transcodeVideo,
@@ -46,6 +47,7 @@ import type { VideoRedaction } from '../lib/video-redact';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
+import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { CutFields, useSkipCuts } from './CutFields';
@@ -56,19 +58,19 @@ import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
 import { CurrentEntry, useEntryMode } from './ToolPane';
-import { useMusicPreview, useVideoMusic, VideoMusicFields } from './VideoMusicFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 import { VideoPreview } from './VideoPreview';
+import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFields';
 
-type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-wav' | 'snapshot';
+type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-audio' | 'snapshot';
 
 const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
   { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式' },
   { id: 'edit', title: '剪輯與變速', desc: '剪片段、變速、裁切與旋轉，維持原畫質' },
   { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
-  { id: 'extract-wav', title: '取出音訊', desc: '把影片的聲音存成無損 WAV' },
+  { id: 'extract-audio', title: '取出音訊', desc: '存成 M4A、Opus 或無損 WAV' },
   { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
 ];
 
@@ -169,7 +171,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setEncodeSettings({ compressionMode: next, ...((next === 'source' || untouched) && defaultsFor(next)) });
   };
   const [speed, setSpeed] = useState<number>(1);
-  const [keepAudio, setKeepAudio] = useState<boolean>(true);
+  /** 取出聲音的格式；null 時由瀏覽器支援的格式決定。 */
+  const [audioFormatId, setAudioFormatId] = useState<AudioFormatId | null>(null);
+  const [audioBitrate, setAudioBitrate] = useState(128_000);
+  const audioFormats = useAudioFormats();
+  const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav')))!;
   const [arrangement, setArrangement] = useState<Arrangement>({ order: 'forward', times: 1 });
 
   const [gifMaxWidth, setGifMaxWidth] = useState<number>(480);
@@ -223,7 +229,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 展開「打碼」時才顯示方框，不會擋住裁切的操作。 */
   const [redactOpen, setRedactOpen] = useState(false);
   const videoSubtitles = useSubtitles();
-  const videoMusic = useVideoMusic(!keepAudio ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : '');
+  const videoSound = useVideoSound(silent);
   const abortRef = useRef<(() => void) | null>(null);
   const runRef = useRef(0);
 
@@ -287,8 +293,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   /** 剪掉中間、倒轉或重複時聲音要重新編碼；較舊的 Safari 只能編碼畫面。 */
   const cannotEncodeSound = (cuts.length > 0 || isArranged(arrangement)) && typeof AudioEncoder === 'undefined';
-  // 指定大小時要知道有沒有聲音，才能把空間都用在畫面上；加配樂時要說明沒有原本的聲音可以調。
-  const needsAudioInfo = compressionMode === 'size' || videoMusic.song !== null || cannotEncodeSound;
+  // 指定大小時要知道有沒有聲音，才能把空間都用在畫面上；調整聲音時要說明沒有聲音可以調。
+  const needsAudioInfo = compressionMode === 'size' || videoSound.needsInfo || cannotEncodeSound;
   useEffect(() => {
     setSilent(false);
     if (!file || !needsAudioInfo) return;
@@ -326,15 +332,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const redactions = problem ? NO_REDACTIONS : videoRedact.items;
   const mark = problem ? null : videoMark.mark;
   const subtitles = problem ? null : videoSubtitles.subtitles;
-  const showsPicture = problem === null && mode !== 'extract-wav';
+  const showsPicture = problem === null && mode !== 'extract-audio';
   /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
   const keptBytes = (file?.size ?? 0) * (crop ? (crop.width * crop.height) / (frame.width * frame.height) : 1);
 
-  /** 輸出是影片的模式；配樂與播放順序只用在這裡。 */
+  /** 輸出是影片的模式；聲音與播放順序的設定只用在這裡。 */
   const encodesVideo = mode === 'transcode' || mode === 'edit';
-  const music = encodesVideo ? videoMusic.music : null;
-  useMusicPreview(videoRef, music, spans);
-  const wantsAudio = keepAudio || music !== null;
+  useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, spans);
+  const wantsAudio = videoSound.wanted;
 
   const planInput = {
     fileSizeBytes: keptBytes,
@@ -352,7 +357,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 倒回來或重複播放時，輸出是片段的幾倍長。 */
   const scale = lengthScale(arrangement);
   const arranged = isArranged(arrangement);
-  const hasAudio = music !== null || (keepAudio && !silent);
+  const hasAudio = wantsAudio && (videoSound.sound.music !== null || !silent);
   const sizePlanFor = () => planForSize({
     targetBytes,
     seconds: outputSec * scale,
@@ -373,7 +378,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const plannedBps = { source: sourcePlan, percent: compressionPlan, size: sizePlan, bitrate: null }[compressionMode]?.videoBitsPerSecond ?? bitrate;
   const arrangeProblem = !arranged || !meta || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能倒著播或重複播放。請改選其他輸出格式，或在「倒轉與重複」改回原本的順序'
-    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「更多設定」取消「保留聲音」'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「聲音與配樂」取消「保留聲音」'
     : outputSec > ARRANGE_MAX_SEC ? '倒著播或重複播放時，片段最長 5 分鐘。請先在「時間裁切」剪短'
     : (plannedBps * outputSec * scale) / 8 > ARRANGE_MAX_BYTES ? '輸出的影片會超過 1.5 GB。請減少重複次數，或剪短片段'
     : null;
@@ -381,7 +386,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const cutProblem = spans.length === 0 && meta && mode !== 'snapshot' ? '選取的範圍全部剪掉了。請在「時間裁切」還原其中一段，或改選其他範圍'
     : !clip.kept || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能剪掉中間。請改選其他輸出格式，或在「時間裁切」還原剪掉的部分'
-    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「更多設定」取消「保留聲音」'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「聲音與配樂」取消「保留聲音」'
     : null;
 
   const estimatedGifFrames = useMemo(() => {
@@ -391,7 +396,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }, [meta, clipSec, speed, gifFps]);
 
   /** 這個模式要用到畫面，但瀏覽器解不開。 */
-  const noPicture = problem !== null && mode !== 'extract-wav' && !(problem.canTranscode && encodesVideo);
+  const noPicture = problem !== null && mode !== 'extract-audio' && !(problem.canTranscode && encodesVideo);
 
   /** 改了範圍就把畫面移到剛改的那一端，看得到剪在哪裡。 */
   const selectRange = (start: number, end: number) => {
@@ -418,7 +423,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, keepAudio, encodesVideo && arrangement, gifMaxWidth, gifFps, snapshotFormat, spans, transform, redactions, mark && videoMark.key, subtitles, music && videoMusic.key,
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -485,7 +490,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       keepQuality: compressionMode === 'source',
       videoBitsPerSecond,
       audioBitsPerSecond,
-      keepAudio,
+      keepAudio: wantsAudio,
       speed,
       ...clip,
       ...transform,
@@ -496,21 +501,22 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     };
     const transcode = async (next: TranscodeRequest) => {
       const convert = (plain: TranscodeRequest) => transcodeVideo(plain, fastFormats);
-      if (!arranged && !music) return convert(next);
+      const { sound, changes } = videoSound;
+      if (!arranged && !changes) return convert(next);
       // 倒轉與混音的元件較大，用到時才載入。
-      if (!music) return (await import('../lib/video-arrange')).arrangeVideo(next, arrangement, convert);
-      const { transcodeWithMusic } = await import('../lib/video-music');
-      if (!arranged) return transcodeWithMusic(next, music, convert);
-      // 先排好順序再加配樂：原本的聲音跟著畫面倒轉，配樂照常往前播。
+      if (!changes) return (await import('../lib/video-arrange')).arrangeVideo(next, arrangement, convert);
+      const { transcodeWithSound } = await import('../lib/video-sound');
+      if (!arranged) return transcodeWithSound(next, sound, convert);
+      // 先排好順序再處理聲音：原本的聲音跟著畫面倒轉，配樂照常往前播。
       const { arrangeVideo } = await import('../lib/video-arrange');
       const picture = await arrangeVideo({
-        ...next, keepAudio: music.originalVolume > 0, onProgress: (percent) => next.onProgress(Math.round(percent * 0.9)),
+        ...next, keepAudio: sound.originalVolume > 0, onProgress: (percent) => next.onProgress(Math.round(percent * 0.9)),
       }, arrangement, convert);
       if (!picture) return null;
-      return transcodeWithMusic({
+      return transcodeWithSound({
         ...next, file: new File([picture.blob!], picture.fileName), speed: 1, trimStartSec: 0, kept: undefined,
         onProgress: (percent) => next.onProgress(Math.round(80 + percent * 0.2)),
-      }, music, async () => picture);
+      }, sound, async () => picture);
     };
     void run((job) => {
       if (compressionMode !== 'size') return transcode({ ...request, ...job });
@@ -543,25 +549,18 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     }), '無法轉成 GIF，請縮短片段再試');
   };
 
-  const handleExtractWav = async () => {
-    if (!file || !wasmReady) return;
-    setBusy(true);
-    clearPreviousResult();
-    try {
-      const output = await runExtractWav({
-        file,
-        baseName,
-        ...clip,
-        durationSec: meta?.duration ?? 0,
-        encodeWav,
-        onProgress: setProgress,
-      });
-      setResult(output);
-    } catch (err) {
-      setError(errorMessage(err, '這部影片沒有聲音，或瀏覽器不支援它的聲音格式'));
-    } finally {
-      setBusy(false);
-    }
+  const handleExtractAudio = () => {
+    if (!file) return;
+    void run((job) => runExtractAudio({
+      file,
+      baseName,
+      ...clip,
+      durationSec: meta?.duration ?? 0,
+      formatId: audioFormat.id,
+      bitrate: audioBitrate,
+      encodeWav,
+      ...job,
+    }), '這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
   };
 
   const handleSnapshot = () => {
@@ -589,9 +588,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const fpsLabel = fps ? `${fps} fps` : '原影格率';
   const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, size: `${targetMb} MB 以內`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
   // 每個模式只列收在裡面的設定。
-  const moreSummary = [mode === 'edit' && compressionLabel, maxWidthLabel, fpsLabel, mode !== 'edit' && speedLabel, !wantsAudio && '靜音'].filter(Boolean).join(' · ');
+  const moreSummary = [mode === 'edit' && compressionLabel, maxWidthLabel, fpsLabel, mode !== 'edit' && speedLabel].filter(Boolean).join(' · ');
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
-  const outputSeconds = speed !== 1 && mode !== 'extract-wav' ? `，${speed}x 後約 ${(clipSec / speed).toFixed(1)} 秒` : '';
+  const outputSeconds = speed !== 1 && mode !== 'extract-audio' ? `，${speed}x 後約 ${(clipSec / speed).toFixed(1)} 秒` : '';
   const cutCount = cuts.filter(({ startSec, endSec }) => startSec < trimRange.endSec && endSec > trimRange.startSec).length;
   const trimSummary = `${[
     trimmed && `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}`,
@@ -620,11 +619,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     transcode: encodeAction,
     edit: encodeAction,
     'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta || markBlocked || cutProblem !== null, start: handleToGif },
-    'extract-wav': { label: '取出音訊（WAV）', blocked: !wasmReady || cutProblem !== null, start: () => void handleExtractWav() },
+    'extract-audio': { label: `取出音訊（${audioFormat.name}）`, blocked: (audioFormat.id === 'wav' && !wasmReady) || cutProblem !== null, start: handleExtractAudio },
     snapshot: { label: '擷取目前畫面', blocked: noPicture || markBlocked, start: handleSnapshot },
   }[mode];
   const extension = result?.fileName.split('.').pop();
-  const resultFormat = result?.mimeType.startsWith('image/') ? formatName(result.mimeType) : extension === 'webm' ? 'WebM' : extension?.toUpperCase();
+  const resultFormat = result?.mimeType.startsWith('audio/') ? AUDIO_FORMATS.find(({ mimeType }) => mimeType === result.mimeType)?.name
+    : result?.mimeType.startsWith('image/') ? formatName(result.mimeType) : extension === 'webm' ? 'WebM' : extension?.toUpperCase();
   const fileSummary = file && [
     formatBytes(file.size),
     meta && meta.width > 0 && `${meta.width} × ${meta.height}`,
@@ -826,21 +826,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </div>
     </>
   );
-  const audioField = (
-    <div className="field">
-      <label className="checkbox-row">
-        <input type="checkbox" checked={keepAudio} onChange={(e) => setKeepAudio(e.target.checked)} />
-        <span>保留聲音</span>
-      </label>
-    </div>
-  );
 
   return (
     <>
       <section className="hero">
         <h1 className="hero__title">影片壓縮與轉檔</h1>
         <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
+          縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、調整音量、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
         </p>
       </section>
 
@@ -859,7 +851,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               <div className="controls-grid">
                 {sizeFields}
                 {speedField}
-                {audioField}
               </div>
             </Fold>
           </>
@@ -876,7 +867,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               {compressionFields}
               <div className="controls-grid">
                 {sizeFields}
-                {audioField}
               </div>
             </Fold>
           </>
@@ -950,6 +940,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </>
         )}
 
+        {mode === 'extract-audio' && (
+          <div className="controls-grid">
+            <AudioFormatFields id="video-audio-format" formatId={audioFormat.id} bitrate={audioBitrate} supported={audioFormats} disabled={busy}
+              onChange={(next) => {
+                if (next.formatId) setAudioFormatId(next.formatId);
+                if (next.bitrate) setAudioBitrate(next.bitrate);
+              }} />
+          </div>
+        )}
+
         {mode === 'snapshot' && (
           <div className="controls-grid">
             <div className="field">
@@ -981,7 +981,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       {file && videoUrl && (
         <section className="panel video-stage" aria-label="影片預覽與執行">
           <VideoPreview url={videoUrl} player={videoRef} size={meta && meta.width > 0 ? meta : null} durationSec={meta?.duration ?? 0}
-            rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-wav'}
+            rotation={rotation} flipH={flipH} flipV={flipV} hidden={problem !== null && mode !== 'extract-audio'}
             room={showsPicture && (cropChoice !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
@@ -1089,7 +1089,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </Fold>
           )}
 
-          {meta && mode !== 'extract-wav' && !noPicture && (
+          {meta && mode !== 'extract-audio' && !noPicture && (
             <Fold title="旋轉與翻轉" value={transformSummary} open={isOpen('turn', mode === 'edit')}>
               <div className="transform-toolbar">
                 <button
@@ -1178,14 +1178,14 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 </div>
               </div>
               {arranged && <p className="field__hint">
-                上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「更多設定」取消「保留聲音」。'}
+                上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「聲音與配樂」取消「保留聲音」。'}
               </p>}
             </Fold>
           )}
 
           {meta && encodesVideo && !noPicture && (
-            <Fold title="配樂" value={videoMusic.summary} open={isOpen('music', false)}>
-              <VideoMusicFields videoMusic={videoMusic} disabled={busy} />
+            <Fold title="聲音與配樂" value={videoSound.summary} open={isOpen('sound', false)}>
+              <VideoSoundFields videoSound={videoSound} disabled={busy} />
             </Fold>
           )}
 
@@ -1210,7 +1210,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               {result.mimeType.startsWith('video/') && (
                 <video src={result.url} controls playsInline className="video-result__video" />
               )}
-              {result.mimeType === 'audio/wav' && (
+              {result.mimeType.startsWith('audio/') && (
                 <audio src={result.url} controls className="video-result__audio" />
               )}
               {result.mimeType.startsWith('image/') && (
@@ -1235,7 +1235,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           <button type="button" className={`btn ${result && !outdated ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || action.blocked} onClick={action.start}>
             {busy ? '處理中…' : action.label}
           </button>
-          {busy && mode !== 'extract-wav' && <button type="button" className="btn btn--secondary" onClick={() => abortRef.current?.()}>取消</button>}
+          {busy && <button type="button" className="btn btn--secondary" onClick={() => abortRef.current?.()}>取消</button>}
           {result && <ContinueButton onUse={(deliver) => deliver(new File([result.blob], result.fileName, { type: result.blob.type }))} />}
           {result && <a href={result.url} download={result.fileName} className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}>下載 {resultFormat}</a>}
         </ActionBar>

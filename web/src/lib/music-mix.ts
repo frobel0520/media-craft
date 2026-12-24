@@ -8,7 +8,7 @@ export interface MusicMix {
   loop: boolean;
   /** 0–1 */
   volume: number;
-  /** 影片原本聲音的音量，0–1。 */
+  /** 影片原本聲音的音量，1 是照原樣。 */
   originalVolume: number;
   /** 影片結束前多久開始淡出；0 是不淡出。 */
   fadeOutFrames: number;
@@ -36,6 +36,9 @@ export function addMusic(block: Stereo, from: number, mix: MusicMix): Stereo {
   ))) as Stereo;
 }
 
+/** 調整一段聲音的音量；調大後可能超過上限，要再經過 `Limiter`。 */
+export const scaleSound = (block: Stereo, volume: number): Stereo => block.map((plane) => plane.map((value) => value * volume)) as Stereo;
+
 const CEILING = 0.98;
 /** 每一塊（約 20 毫秒）最多回升這麼多，音量才不會忽大忽小。 */
 const RECOVER = 0.02;
@@ -47,7 +50,7 @@ const neededGain = (block: Stereo) => {
 };
 
 /**
- * 兩種聲音加起來可能超過上限而破音，太大聲的地方先平順地調小。
+ * 聲音調大或加在一起後可能超過上限而破音，太大聲的地方先平順地調小。
  * 要先看下一塊有多大聲，才能在大聲之前降好，所以輸出會晚一塊。
  */
 export class Limiter {

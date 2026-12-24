@@ -42,7 +42,7 @@ export default function PhotoVideo() {
   const [result, setResult] = useState<VideoRunResult | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const music = useVideoMusic(null);
+  const music = useVideoMusic(100);
   const nextId = useRef(0);
   /** 取消或離開後，先前的工作就不能再更新畫面。 */
   const run = useRef(0);

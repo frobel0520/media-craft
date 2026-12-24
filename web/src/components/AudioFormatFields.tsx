@@ -1,4 +1,16 @@
-import { AUDIO_BITRATES, AUDIO_FORMATS, type AudioFormatId } from '../lib/audio-format';
+import { useEffect, useState } from 'react';
+import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+
+/** 這個瀏覽器能輸出的格式；還沒問到之前只有 WAV。 */
+export function useAudioFormats(): ReadonlySet<AudioFormatId> {
+  const [supported, setSupported] = useState<ReadonlySet<AudioFormatId>>(() => new Set(['wav']));
+  useEffect(() => {
+    let stopped = false;
+    void findSupportedFormats().then((formats) => { if (!stopped) setSupported(formats); });
+    return () => { stopped = true; };
+  }, []);
+  return supported;
+}
 
 /** 輸出格式與音質；瀏覽器做不到的格式不能選，並說明原因。 */
 export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, onChange }: {

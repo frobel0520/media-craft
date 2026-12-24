@@ -32,7 +32,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   // 影片
   { match: both(VIDEO, '(自動|追蹤|跟著|跟隨).*(打碼|馬賽克|遮)|(打碼|馬賽克|遮).*(自動|追蹤|跟著|跟隨)'), note: '打碼的方框不會自動跟著移動，可以在東西移動的時候換位置。', instead: ['影片打碼'] },
   { match: both(VIDEO, '(調色|調亮|變亮|太暗|亮度|對比|飽和|濾鏡|黑白)'), note: '不能調整影片的顏色或亮度。', instead: [] },
-  { match: both(VIDEO, '(音量|大聲|小聲|調大|調小|太小)'), note: '還不能單獨調整影片的音量，加上配樂時才能調。', instead: ['影片換配樂', '影片靜音'] },
   { match: both(VIDEO, '(分割|切割|切段|分段|切成|拆成)'), note: '還不能一次切成好幾段，可以一次剪出一段。', instead: ['剪影片與變速'] },
   { match: both(VIDEO, '(穩定|防手震|晃動|降噪|雜訊|去背|綠幕|並排|子母|分割畫面|特效|淡入|淡出|轉場)'), note: '目前沒有這個功能。', instead: [] },
   { match: /子母畫面|綠幕|防手震/, note: '目前沒有這個功能。', instead: [] },
@@ -48,7 +47,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // 音訊
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },
-  { match: both(VIDEO, '(轉(成)?|存成|輸出|變成?)mp3'), note: '不能輸出 MP3，取出的聲音會存成 WAV，再用「音訊轉檔」改成 M4A 會小很多。', instead: ['取出影片的聲音', '音訊轉檔'] },
+  { match: both(VIDEO, '(轉(成)?|存成|輸出|變成?)mp3'), note: '不能輸出 MP3，可以把聲音存成 M4A，手機和電腦都能播。', instead: ['取出影片的聲音'] },
   { match: /(轉(成)?|存成|輸出|變成?)mp3|tomp3/, note: '不能輸出 MP3，可以改存 M4A，手機和電腦都能播。', instead: ['音訊轉檔'] },
   { match: /(去|刪|移|剪)(除|掉)?(靜音|空白片段|停頓)/, note: '不能自動剪掉安靜的地方。', instead: ['剪輯音訊'] },
   { match: /(去|消|降|除)(除|掉)?(雜音|噪音|噪|底噪|回音|風聲)|denoise/, note: '不能去除雜音。', instead: [] },
