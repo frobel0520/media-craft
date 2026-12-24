@@ -12,7 +12,7 @@ function setup(initial: Partial<ProcessOptions> = {}) {
   function Form() {
     const [options, setOptions] = useState<ProcessOptions>({
       mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, sizeMode: 'original', sizeValue: 1920,
-      rotate: 0, flipH: false, flipV: false, cropRatio: 'original', fileNameTemplate: '{name}', ...initial,
+      rotate: 0, flipH: false, flipV: false, cropRatio: 'original', brightness: 0, contrast: 0, saturation: 0, fileNameTemplate: '{name}', ...initial,
     });
     latest = options;
     return <ImageOutputFields options={options} onChange={(change) => setOptions({ ...options, ...change })} />;

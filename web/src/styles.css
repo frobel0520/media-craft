@@ -2565,6 +2565,31 @@ input[type='range']::-moz-range-thumb {
 /* 塗抹與移動畫面時，方框不擋住操作。 */
 .redact-stage--through .redact-box { pointer-events: none; }
 
+/* 圖片調色 */
+.image-color {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.image-color__fields,
+.image-color__preview {
+  display: grid;
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .image-color {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 圖片在上面，拖曳滑桿時手指才不會擋住。 */
+  .image-color__preview {
+    order: -1;
+  }
+}
+
 /* 圖片加文字與標註 */
 .retouch-panel > .transform-toolbar + .field__hint {
   margin-top: 8px;

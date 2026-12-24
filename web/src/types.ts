@@ -61,6 +61,10 @@ export interface ProcessOptions {
   flipH: boolean;
   flipV: boolean;
   cropRatio: CropRatio;
+  /** 調色，每項 -100..100，0 是不調整。 */
+  brightness: number;
+  contrast: number;
+  saturation: number;
   fileNameTemplate: string;
 }
 
