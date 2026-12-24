@@ -8,11 +8,17 @@ env.wasm.numThreads = 1;
 env.wasm.wasmPaths = { wasm: new URL(wasmUrl, self.location.href).href };
 env.logLevel = 'error';
 
+let loading: Promise<InferenceSession> | undefined;
+/** 模型只載入一次；載入失敗時，下一張再試。 */
+const load = () => loading ??= InferenceSession.create(new URL(modelUrl, self.location.href).href, { executionProviders: ['wasm'] })
+  .catch((error) => {
+    loading = undefined;
+    throw error;
+  });
+
 self.onmessage = async ({ data }: MessageEvent<CutoutRequest>) => {
   try {
-    const session = await InferenceSession.create(new URL(modelUrl, self.location.href).href, {
-      executionProviders: ['wasm'],
-    });
+    const session = await load();
     const input = new Tensor('float32', prepareInput(data.input), [1, 3, MODEL_SIDE, MODEL_SIDE]);
     const name = session.outputNames[0];
     const outputs = await session.run({ [session.inputNames[0]]: input }, [name]);

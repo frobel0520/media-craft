@@ -67,6 +67,12 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m4 15 8 6 8-6" />
         </svg>
       );
+    case 'sticker':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 13V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6zM20 13h-4a3 3 0 0 0-3 3v4M9 9.5v.5M15 9.5v.5M9 13.5c.8.8 1.8 1.2 3 1.2" />
+        </svg>
+      );
     case 'watermark':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

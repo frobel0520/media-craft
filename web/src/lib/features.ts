@@ -53,6 +53,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 圖片 背景模糊 背景虛化 模糊背景 人像模式 景深 散景 淺景深 突顯主體 blur background bokeh portrait' },
   { title: '製作證件照', desc: '裁成 1 吋、2 吋，排成 4 × 6 吋沖印', tool: 'id-photo', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 大頭照 護照照片 身分證照片 護照 身分證 簽證 履歷 學生證 健保卡 駕照 換底色 換背景 白底 藍底 紅底 列印 相片 排版 id photo passport visa' },
+  { title: '製作 LINE 貼圖', desc: '自動去背、加文字，打包成可上傳的 ZIP', tool: 'sticker', groups: ['圖片'], accept: PHOTO,
+    keywords: '圖片 照片 line貼圖 貼圖製作 原創貼圖 上架貼圖 自製貼圖 手繪 白邊 外框 描邊 creators market sticker stamp' },
   { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能推移變形', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
   { title: '圖片打碼', desc: '遮住臉、車牌、地址與號碼', tool: 'redact', groups: ['圖片'], accept: PHOTO,
