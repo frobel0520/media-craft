@@ -103,6 +103,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M7 4.5h11A2.5 2.5 0 0 1 20.5 7v9M8 11.5l4 2.5-4 2.5v-5Z" />
         </svg>
       );
+    case 'photo-video':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="13" height="11" rx="2.5" />
+          <path d="m3.5 11.5 3.5-3 5 5M10 20.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM19.5 18.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM10 20.5v-3l9.5-2v3" />
+        </svg>
+      );
     case 'pdf':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

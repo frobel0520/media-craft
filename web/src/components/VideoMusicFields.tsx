@@ -21,14 +21,14 @@ const DEFAULTS: MusicSettings = { volume: 30, originalVolume: 100, startSec: 0, 
 type Song = { id: number; name: string; buffer: AudioBuffer };
 let songCount = 0;
 
-/** 影片的配樂。`noOriginal`：影片原本的聲音不能用的原因。 */
-export function useVideoMusic(noOriginal: string) {
+/** 影片的配樂。`noOriginal`：影片原本的聲音不能用的原因；null 是本來就沒有影片，例如用照片做的。 */
+export function useVideoMusic(noOriginal: string | null) {
   const [song, setSong] = useState<Song | null>(null);
-  const [settings, setSettings] = useState(DEFAULTS);
+  const [settings, setSettings] = useState<MusicSettings>(noOriginal === null ? { ...DEFAULTS, volume: 100 } : DEFAULTS);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { volume, startSec, loop, fadeOut } = settings;
-  const originalVolume = noOriginal ? 0 : settings.originalVolume;
+  const originalVolume = noOriginal === '' ? settings.originalVolume : 0;
   const music = useMemo<VideoMusic | null>(
     () => song && { buffer: song.buffer, startSec, loop, fadeOut, volume: volume / 100, originalVolume: originalVolume / 100 },
     [song, startSec, loop, fadeOut, volume, originalVolume],
@@ -57,10 +57,33 @@ export function useVideoMusic(noOriginal: string) {
         setLoading(false);
       }
     },
-    summary: song ? `${song.name}，配樂 ${volume}%，原本的聲音 ${originalVolume}%` : '沒有加',
+    summary: !song ? '沒有加' : `${song.name}，${noOriginal === null ? `音量 ${volume}%` : `配樂 ${volume}%，原本的聲音 ${originalVolume}%`}`,
     /** 會影響結果的設定。 */
     key: song && [song.id, settings, originalVolume],
   };
+}
+
+/** 從片段的第 `elapsedSec` 秒開始放配樂，再放 `leftSec` 秒。回傳停止的方法。 */
+export function playMusic(context: AudioContext, music: VideoMusic, elapsedSec: number, leftSec: number): (() => void) | null {
+  const length = music.buffer.duration - music.startSec;
+  const into = Math.max(0, elapsedSec);
+  if (leftSec <= 0 || (!music.loop && into >= length)) return null;
+  void context.resume();
+  const now = context.currentTime;
+  const gain = context.createGain();
+  gain.connect(context.destination);
+  const fade = music.fadeOut ? Math.min(1, leftSec / FADE_OUT_SEC) : 1;
+  gain.gain.setValueAtTime(music.volume * fade, now);
+  if (music.fadeOut) {
+    gain.gain.setValueAtTime(music.volume * fade, now + Math.max(0, leftSec - FADE_OUT_SEC));
+    gain.gain.linearRampToValueAtTime(0, now + leftSec);
+  }
+  const node = context.createBufferSource();
+  Object.assign(node, { buffer: music.buffer, loop: music.loop, loopStart: music.startSec, loopEnd: music.buffer.duration });
+  node.connect(gain);
+  node.start(now + Math.max(0, -elapsedSec), music.startSec + (into % length));
+  node.stop(now + leftSec);
+  return () => node.stop();
 }
 
 /** 播放預覽時一起放配樂，輸出前就能調好音量。`kept` 是影片保留的片段。 */
@@ -71,34 +94,14 @@ export function useMusicPreview(player: RefObject<HTMLVideoElement | null>, musi
     const video = player.current;
     if (!video || !music) return;
     video.volume = music.originalVolume;
-    let node: AudioBufferSourceNode | null = null;
+    let stopSound: (() => void) | null = null;
     const stop = () => {
-      node?.stop();
-      node = null;
+      stopSound?.();
+      stopSound = null;
     };
     const start = () => {
       stop();
-      const left = endSec - video.currentTime;
-      const elapsed = video.currentTime - startSec;
-      const length = music.buffer.duration - music.startSec;
-      const into = Math.max(0, elapsed);
-      if (left <= 0 || (!music.loop && into >= length)) return;
-      const context = (audio.current ??= new AudioContext());
-      void context.resume();
-      const now = context.currentTime;
-      const gain = context.createGain();
-      gain.connect(context.destination);
-      const fade = music.fadeOut ? Math.min(1, left / FADE_OUT_SEC) : 1;
-      gain.gain.setValueAtTime(music.volume * fade, now);
-      if (music.fadeOut) {
-        gain.gain.setValueAtTime(music.volume * fade, now + Math.max(0, left - FADE_OUT_SEC));
-        gain.gain.linearRampToValueAtTime(0, now + left);
-      }
-      node = context.createBufferSource();
-      Object.assign(node, { buffer: music.buffer, loop: music.loop, loopStart: music.startSec, loopEnd: music.buffer.duration });
-      node.connect(gain);
-      node.start(now + Math.max(0, -elapsed), music.startSec + (into % length));
-      node.stop(now + left);
+      stopSound = playMusic((audio.current ??= new AudioContext()), music, video.currentTime - startSec, endSec - video.currentTime);
     };
     const startIfPlaying = () => {
       if (!video.paused) start();
@@ -148,12 +151,12 @@ export function VideoMusicFields({ videoMusic, disabled }: { videoMusic: ReturnT
               <input type="range" min={5} max={100} step={5} value={settings.volume} disabled={disabled}
                 onChange={(event) => change({ volume: Number(event.currentTarget.value) })} />
             </label>
-            <label className="field">
+            {noOriginal !== null && <label className="field">
               <span className="field__label">原本的聲音：{originalVolume}%</span>
               <input type="range" min={0} max={100} step={5} value={originalVolume} disabled={disabled || noOriginal !== ''}
                 onChange={(event) => change({ originalVolume: Number(event.currentTarget.value) })} />
               <span className="field__hint">{noOriginal || '調到 0% 就只放配樂'}</span>
-            </label>
+            </label>}
             <NumberField id="video-music-start" label="從音樂的第幾秒開始" decimals={1} value={settings.startSec} min={0} max={lastStart}
               onChange={(startSec) => change({ startSec })} />
           </div>

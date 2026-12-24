@@ -31,14 +31,17 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
   }
 }
 
+/** 加配樂用得到的部分；`file` 只用來讀原本的聲音。 */
+type MusicRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'onProgress' | 'registerAbort'>;
+
 /**
  * 換配樂：先照原本的流程產生只有畫面的影片，再把原本的聲音和配樂混好接上去。
  * 畫面只處理一次；畫面沒有要改時直接複製，畫質不變。取消時回傳 null。
  */
-export async function transcodeWithMusic(
-  req: TranscodeRequest,
+export async function transcodeWithMusic<T extends MusicRequest>(
+  req: T,
   { buffer, startSec, loop, volume, originalVolume, fadeOut }: VideoMusic,
-  transcode: (request: TranscodeRequest) => Promise<VideoRunResult | null>,
+  transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
   let cancelled = false;

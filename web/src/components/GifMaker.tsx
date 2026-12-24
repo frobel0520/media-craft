@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { NumberField } from './NumberField';
+import { SecondsField } from './SecondsField';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 
 interface GifMakerProps {
@@ -126,7 +127,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
         {entries.length > 0 && (
           <>
             <fieldset className="field-grid" disabled={busy}>
-              <SecondsField className="field" label="每張停留（秒）" value={seconds} onChange={(value) => {
+              <SecondsField className="field" label="每張停留（秒）" min={MIN_SECONDS} max={MAX_SECONDS} value={seconds} onChange={(value) => {
                 setSeconds(value ?? 1);
                 outdate();
               }} />
@@ -193,7 +194,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
               <>
                 <p className="pdf-page__name" title={entry.file.name}><span>{entry.file.name}</span></p>
                 <SecondsField className="gif-seconds" label="秒數" ariaLabel={`第 ${position} 張停留秒數，留白就用共用的時間`}
-                  value={entry.seconds} placeholder={String(seconds)} disabled={busy} onChange={(value) => replaceEntries(
+                  min={MIN_SECONDS} max={MAX_SECONDS} value={entry.seconds} placeholder={String(seconds)} disabled={busy} onChange={(value) => replaceEntries(
                     entries.map((item) => (item.id === entry.id ? { ...item, seconds: value } : item)))} />
               </>
             )} />
@@ -214,34 +215,5 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
-  );
-}
-
-/** 可以有小數的秒數。離開欄位時才修正超出範圍的數字；有 placeholder 時可以留白。 */
-function SecondsField({ className, label, ariaLabel, value, placeholder, disabled, onChange }: {
-  className: string; label: string; ariaLabel?: string; value: number | null; placeholder?: string; disabled?: boolean;
-  onChange: (value: number | null) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? (value === null ? '' : String(value));
-  const optional = placeholder !== undefined;
-  const valid = text.trim() ? Number(text) >= MIN_SECONDS && Number(text) <= MAX_SECONDS : optional;
-  return (
-    <label className={className}>
-      <span className="field__label">{label}</span>
-      <input className="field__input" type="number" inputMode="decimal" min={MIN_SECONDS} max={MAX_SECONDS} step={0.1} value={text}
-        placeholder={placeholder} disabled={disabled} aria-label={ariaLabel} aria-invalid={!valid}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          setDraft(next);
-          if (!next.trim()) {
-            if (optional) onChange(null);
-          } else if (Number(next) >= MIN_SECONDS && Number(next) <= MAX_SECONDS) onChange(Number(next));
-        }}
-        onBlur={() => {
-          setDraft(null);
-          if (draft?.trim() && !valid) onChange(Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, Number(draft))));
-        }} />
-    </label>
   );
 }
