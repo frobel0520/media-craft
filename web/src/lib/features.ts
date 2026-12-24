@@ -164,6 +164,8 @@ export const FEATURES: readonly Feature[] = [
   { title: '壓縮音訊', desc: '錄音檔太大時縮小', tool: 'audio', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '壓縮音訊：加入音訊後，在「輸出格式」選 M4A 或 Opus，說話的錄音「音質」選 64 kbps 就夠清楚。',
     keywords: '聲音 音樂 錄音 音檔 變小 太大 瘦身 縮小 降低音質 位元率 mp3壓縮 壓縮mp3 wav太大 compress audio smaller' },
+  { title: '批次轉換音訊', desc: '多個音檔一次轉檔或壓縮，保留歌名與封面', tool: 'audio-batch', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    keywords: '多個音檔 很多音檔 多首 一次 整批 批量 大量 同時 全部 音訊批次轉檔 音檔批次轉檔 批次壓縮音訊 mp3批次 flac轉m4a wav轉m4a 整張專輯 batch bulk multiple convert audio' },
   { title: '合併音訊', desc: '把多段錄音接成一段', tool: 'audio-merge', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多段 聲音 音樂 歌曲 組曲 mp3合併 合併mp3 merge join combine concat audio' },
   { title: '音訊切成好幾段', desc: '長錄音依長度、大小或章節分段，音質不變', tool: 'audio-split', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
@@ -217,7 +219,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

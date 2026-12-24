@@ -53,6 +53,10 @@ describe('searchFeatures', () => {
     ['影片切成一分鐘一段', '影片切成好幾段'],
     ['mp4切割', '影片切成好幾段'],
     ['音檔分割', '音訊切成好幾段'],
+    ['批次音訊轉檔', '批次轉換音訊'],
+    ['很多mp3一次轉檔', '批次轉換音訊'],
+    ['音訊轉檔', '音訊轉檔'],
+    ['批次處理影片', '批次處理影片'],
     ['錄音分段', '音訊切成好幾段'],
     ['mp3切割', '音訊切成好幾段'],
     ['pdf每頁一份', 'PDF 拆成多份'],
@@ -264,7 +268,7 @@ describe('featuresFor', () => {
   it('leaves out features that take one file at a time when there are several', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面']);
     expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片']);
-    expect(suggest('a.mp3', 'b.m4a')).toEqual(['合併音訊']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '合併音訊']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });

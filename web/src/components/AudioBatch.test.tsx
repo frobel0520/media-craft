@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AudioMergeRequest } from '../lib/audio-merge';
+import AudioBatch from './AudioBatch';
+
+const { findSupportedFormats, inspectAudio, mergeAudio } = vi.hoisted(() => ({ findSupportedFormats: vi.fn(), inspectAudio: vi.fn(), mergeAudio: vi.fn() }));
+vi.mock('../lib/audio-format', async (original) => ({ ...(await original<object>()), findSupportedFormats }));
+vi.mock('../lib/audio-merge', () => ({ inspectAudio, mergeAudio }));
+const saved: string[] = [];
+
+beforeEach(() => {
+  saved.length = 0;
+  findSupportedFormats.mockReset().mockResolvedValue(new Set(['wav', 'm4a', 'opus']));
+  inspectAudio.mockReset().mockImplementation(async ({ name }: File) => {
+    if (name === 'bad.mp3') throw new Error('檔案裡沒有聲音');
+    return { durationSec: name === 'day.mp3' ? 36_000 : 60, sampleRate: 44_100, channels: 1 };
+  });
+  mergeAudio.mockReset().mockImplementation(async () => new ArrayBuffer(4));
+  vi.stubGlobal('AudioDecoder', class {});
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) { saved.push(this.download); });
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function open(...names: string[]) {
+  render(<AudioBatch />);
+  await act(async () => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: names.map((name) => new File(['x'], name, { type: 'audio/mpeg' })) } }));
+  await vi.waitFor(() => expect(screen.queryByText(/正在讀取/)).toBeNull());
+}
+const start = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: /^(開始|繼續)處理/ })); });
+const requests = () => mergeAudio.mock.calls.map(([request]) => request as AudioMergeRequest);
+
+it('converts each recording on its own and packs the results', async () => {
+  await open('a.mp3', 'b.flac', 'bad.mp3');
+  expect(screen.getByRole('alert').textContent).toBe('bad.mp3：檔案裡沒有聲音');
+  await start();
+  expect(requests().map(({ clips }) => clips.map(({ file }) => file.name))).toEqual([['a.mp3'], ['b.flac']]);
+  expect(requests()[0]).toMatchObject({ format: 'm4a', bitrate: 128_000, sampleRate: 44_100, channels: 1, gapSec: 0, keepTags: true });
+  fireEvent.click(screen.getByRole('button', { name: '下載 b.m4a' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下載 2 段（ZIP）' })); });
+  await vi.waitFor(() => expect(saved).toEqual(['b.m4a', 'media-craft-audio.zip']));
+});
+
+it('redoes the files only when a setting that matters has changed', async () => {
+  await open('a.mp3');
+  fireEvent.click(screen.getByLabelText('保留歌名、演出者、專輯與封面'));
+  await start();
+  expect(requests()[0]!.keepTags).toBe(false);
+  fireEvent.click(screen.getByLabelText('保留歌名、演出者、專輯與封面'));
+  expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/輸出格式/), { target: { value: 'wav' } });
+  expect(screen.queryByLabelText('保留歌名、演出者、專輯與封面')).toBeNull();
+  await start();
+  expect(requests()[1]!.format).toBe('wav');
+});
+
+it('leaves out a recording that would be too large as WAV', async () => {
+  await open('day.mp3', 'a.mp3');
+  fireEvent.change(screen.getByLabelText(/輸出格式/), { target: { value: 'wav' } });
+  expect(screen.getByText(/瀏覽器放不下，請改用 M4A 或 Opus/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: '開始處理（1 段）' })).toBeTruthy();
+});

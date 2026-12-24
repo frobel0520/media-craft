@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
+import { formatBytes } from '../lib/format';
+import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
+import { FilePicker } from './FilePicker';
+import { MediaBatchQueue } from './MediaBatchQueue';
+import { ModuleIcon } from './ModuleIcon';
+import { BATCH_MAX_FILES, useMediaBatch } from './useMediaBatch';
+
+/** 多段音訊套用同一組設定，依序轉檔。 */
+export default function AudioBatch() {
+  /** `formatId` 是 null 時由瀏覽器支援的格式決定。 */
+  const [settings, setSettings] = useState<{ formatId: AudioFormatId | null; bitrate: number; keepTags: boolean }>({ formatId: null, bitrate: 128_000, keepTags: true });
+  const supported = useAudioFormats();
+  const unsupported = typeof AudioDecoder === 'undefined';
+  const { bitrate, keepTags } = settings;
+  const formatId = settings.formatId ?? (supported.has('m4a') ? 'm4a' : 'wav');
+  const { extension, mimeType } = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
+  const compressed = formatId !== 'wav';
+
+  const batch = useMediaBatch<AudioInfo>({
+    settingsKey: JSON.stringify([formatId, compressed && bitrate, compressed && keepTags]), unit: '段', what: '音訊', zipName: 'media-craft-audio.zip',
+    inspect: (file) => import('../lib/audio-merge').then(({ inspectAudio }) => inspectAudio(file)),
+    unreadable: '無法讀取，檔案可能損壞，或這個瀏覽器不支援它的格式',
+    problemOf: (_file, info) => {
+      const { estimatedBytes } = planAudioMerge([info], 0, formatId, bitrate);
+      return estimatedBytes > AUDIO_MERGE_MAX_OUTPUT_BYTES ? `轉好約 ${formatBytes(estimatedBytes)}，瀏覽器放不下，請改用 M4A 或 Opus` : '';
+    },
+    process: async (file, info, job) => {
+      const { sampleRate, channels } = planAudioMerge([info], 0, formatId, bitrate);
+      const { mergeAudio } = await import('../lib/audio-merge');
+      const converted = await mergeAudio({ clips: [{ file, info }], gapSec: 0, format: formatId, bitrate, sampleRate, channels, keepTags, ...job });
+      if (!converted) return null;
+      return { blob: new Blob([converted], { type: mimeType }), fileName: `${file.name.replace(/\.[^.]+$/, '') || 'audio'}.${extension}`, byteLength: converted.byteLength, mimeType };
+    },
+  });
+  const { busy, entries } = batch;
+
+  function change(patch: Partial<typeof settings>) {
+    setSettings((current) => ({ ...current, ...patch }));
+    batch.clearMessages();
+  }
+
+  return (
+    <>
+      <section className="hero">
+        <h1 className="hero__title">批次轉換音訊</h1>
+        <p className="hero__desc">多段錄音或音樂用同一組設定，一次轉檔或壓縮。依序處理，其中一段失敗也不影響其他段。檔案不會離開你的裝置。</p>
+      </section>
+      {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法轉換音訊，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
+      <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG、FLAC 等瀏覽器能播放的格式" multiple
+        limits={`最多 ${BATCH_MAX_FILES} 段`} disabled={busy || unsupported}
+        current={entries.length ? `已加入 ${entries.length} 段音訊` : undefined} onFiles={(files) => void batch.addFiles(files)} />
+      <section className="panel controls" aria-label="套用到每一段的設定">
+        <div className="controls-grid">
+          <AudioFormatFields id="audio-batch-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy} onChange={change} />
+        </div>
+        {compressed && (
+          <label className="checkbox-row">
+            <input type="checkbox" checked={keepTags} disabled={busy} onChange={(event) => change({ keepTags: event.currentTarget.checked })} />
+            保留歌名、演出者、專輯與封面
+          </label>
+        )}
+        <p className="field__hint video-tip">要剪片段、變速或調音量，請用 <a href="#audio">音訊剪輯</a>，一次處理一段。</p>
+      </section>
+      <MediaBatchQueue<AudioInfo> batch={batch} notReady={unsupported} comparesSize thumbnail={() => <ModuleIcon id="audio" />} />
+    </>
+  );
+}
