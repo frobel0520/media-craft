@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AudioMergeRequest } from '../lib/audio-merge';
+import { FEATURES } from '../lib/features';
 import AudioBatch from './AudioBatch';
+import { CurrentEntry, entryFor, type ToolEntry } from './ToolPane';
 
 const { findSupportedFormats, inspectAudio, mergeAudio } = vi.hoisted(() => ({ findSupportedFormats: vi.fn(), inspectAudio: vi.fn(), mergeAudio: vi.fn() }));
 vi.mock('../lib/audio-format', async (original) => ({ ...(await original<object>()), findSupportedFormats }));
@@ -22,13 +24,15 @@ beforeEach(() => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() }));
 });
 afterEach(() => {
+  entry = undefined;
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
+let entry: ToolEntry | undefined;
 async function open(...names: string[]) {
-  render(<AudioBatch />);
+  render(<CurrentEntry value={entry}><AudioBatch /></CurrentEntry>);
   await act(async () => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: names.map((name) => new File(['x'], name, { type: 'audio/mpeg' })) } }));
   await vi.waitFor(() => expect(screen.queryByText(/正在讀取/)).toBeNull());
 }
@@ -78,4 +82,12 @@ it('brings every recording to the same loudness when asked', async () => {
   fireEvent.change(screen.getByLabelText(/^去除雜音/), { target: { value: 'light' } });
   await start();
   expect(requests().slice(4).map(({ denoise }) => denoise)).toEqual(['light', 'light']);
+});
+
+it('is ready to go when the feature is evening out the volume', async () => {
+  entry = entryFor(FEATURES.find(({ title }) => title === '統一音量')!);
+  await open('a.mp3');
+  expect(screen.getAllByRole('combobox')[0]!.closest('label')!.textContent).toContain('音量');
+  await start();
+  expect(requests()[0]!.loudness).toBe(-16);
 });

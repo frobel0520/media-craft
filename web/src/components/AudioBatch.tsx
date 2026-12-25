@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
 import type { DenoiseLevel } from '../lib/denoise';
@@ -8,6 +8,7 @@ import { FilePicker } from './FilePicker';
 import { Hero } from './Hero';
 import { MediaBatchQueue } from './MediaBatchQueue';
 import { ModuleIcon } from './ModuleIcon';
+import { CurrentEntry, useEntry, usePresets } from './ToolPane';
 import { BATCH_MAX_FILES, useMediaBatch } from './useMediaBatch';
 
 /** 多段音訊套用同一組設定，依序轉檔。 */
@@ -40,11 +41,16 @@ export default function AudioBatch() {
     },
   });
   const { busy, entries } = batch;
+  const volumeFirst = useContext(CurrentEntry)?.part === 'volume';
+
+  useEntry(busy, usePresets({ loudness: (on) => change({ volume: on ? -16 : 'original' }) }, entries.length > 0));
 
   function change(patch: Partial<typeof settings>) {
     setSettings((current) => ({ ...current, ...patch }));
     batch.clearMessages();
   }
+
+  const volumeField = <VolumeField key="volume" value={volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(next) => change({ volume: next })} />;
 
   return (
     <>
@@ -53,11 +59,12 @@ export default function AudioBatch() {
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG、FLAC 等瀏覽器能播放的格式" multiple
         limits={`最多 ${BATCH_MAX_FILES} 段`} disabled={busy || unsupported}
         current={entries.length ? `已加入 ${entries.length} 段音訊` : undefined} onFiles={(files) => void batch.addFiles(files)} />
-      <section className="panel controls" aria-label="套用到每一段的設定">
+      {entries.length > 0 && <section className="panel controls" aria-label="套用到每一段的設定">
         <div className="controls-grid">
+          {volumeFirst && volumeField}
           <AudioFormatFields id="audio-batch-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy} onChange={change} />
           <DenoiseField value={denoise} disabled={busy} onChange={(next) => change({ denoise: next })} />
-          <VolumeField value={volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(next) => change({ volume: next })} />
+          {!volumeFirst && volumeField}
         </div>
         {compressed && (
           <label className="checkbox-row">
@@ -66,7 +73,7 @@ export default function AudioBatch() {
           </label>
         )}
         <p className="field__hint video-tip">要剪片段或變速，請用 <a href="#audio">音訊工具</a>，一次處理一段。</p>
-      </section>
+      </section>}
       <MediaBatchQueue<AudioInfo> batch={batch} notReady={unsupported} comparesSize thumbnail={() => <ModuleIcon id="audio" />} />
     </>
   );

@@ -9,6 +9,7 @@ import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { Hero } from './Hero';
 import { moveRadio } from './ModeSwitch';
+import { useEntry, usePresets } from './ToolPane';
 import { AnnotationFrames, useAnnotating } from './useAnnotating';
 import { useEdits } from './useEdits';
 import { usePhoto } from './usePhoto';
@@ -61,6 +62,13 @@ export default function AnnotateWorkbench() {
   /** 下一段文字要放的位置；沒有點過圖片時放在中間。 */
   const [textAt, setTextAt] = useState<Point | null>(null);
   const [zoom, setZoom] = useState('100');
+
+  function choose(next: Tool) {
+    setTool(next);
+    edits.select(null);
+  }
+
+  useEntry(busy !== null || draft !== null, usePresets({ text: () => choose('text'), arrow: (on) => choose(on ? 'arrow' : 'text') }, photo !== null));
 
   const short = photo ? Math.min(photo.width, photo.height) : 1;
   const locked = busy !== null || draft !== null;
@@ -150,10 +158,7 @@ export default function AnnotateWorkbench() {
               {TOOLS.map(({ id, label }) => (
                 <button key={id} type="button" role="radio" aria-checked={tool === id} tabIndex={tool === id ? 0 : -1} disabled={locked}
                   className={`btn btn--compact ${tool === id ? 'btn--secondary btn--active' : 'btn--ghost'}`}
-                  onClick={() => {
-                    setTool(id);
-                    edits.select(null);
-                  }}>{label}</button>
+                  onClick={() => choose(id)}>{label}</button>
               ))}
             </div>
             <p className="field__hint">{TOOLS.find(({ id }) => id === tool)!.hint}</p>

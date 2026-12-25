@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FEATURES } from '../lib/features';
 import type { PdfEditRequest, PdfEditResponse } from '../lib/pdf-limits';
 import { PdfSheets } from './PdfSheets';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
@@ -37,8 +39,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openFile() {
-  const { container } = render(<PdfSheets />);
+async function openFile(title = 'PDF 多頁合一') {
+  const { container } = render(<CurrentEntry value={entryFor(FEATURES.find((feature) => feature.title === title)!)}><PdfSheets /></CurrentEntry>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['pdf'], 'report.pdf')] } });
   await screen.findByAltText('第 1 頁');
 }
@@ -79,8 +81,7 @@ it('follows the first chosen page and rejects wrong ranges', async () => {
 });
 
 it('orders a booklet for folding and says how to print it', async () => {
-  await openFile();
-  await choose('排列方式', 'booklet');
+  await openFile('PDF 做成小冊子');
   expect(status()).toBe('5 頁排成 2 張紙，雙面共 4 面');
   expect(screen.getByText(/沿短邊翻面.*最後會多 3 頁空白/)).toBeTruthy();
   expect(screen.queryByLabelText('每張幾頁')).toBeNull();

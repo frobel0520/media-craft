@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FEATURES } from '../lib/features';
 import type { VideoInfo } from '../lib/video-problem';
+import { CurrentEntry, entryFor } from './ToolPane';
 import VideoBatch from './VideoBatch';
 
 const { inspectVideo, processBatchVideo } = vi.hoisted(() => ({ inspectVideo: vi.fn(), processBatchVideo: vi.fn() }));
@@ -36,8 +38,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const page = (title: string) => (
+  <CurrentEntry value={entryFor(FEATURES.find((feature) => feature.title === title)!)}><VideoBatch wasmReady encodeWav={async () => new ArrayBuffer(0)} /></CurrentEntry>
+);
 async function open(...names: string[]) {
-  const view = render(<VideoBatch wasmReady encodeWav={async () => new ArrayBuffer(0)} />);
+  const view = render(page('批次處理影片'));
   await act(async () => {
     fireEvent.change(view.container.querySelector('input[type=file]')!, { target: { files: names.map((name) => new File(['x'], name, { type: 'video/mp4' })) } });
   });
@@ -118,4 +123,15 @@ it('downloads only the new results when some are left over from other settings',
   fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
   await press('開始處理（2 部）');
   expect(screen.getByRole('button', { name: '下載 2 部（ZIP）' })).toBeTruthy();
+});
+
+it('evens out the volume without touching the picture, and compresses when that is chosen next', async () => {
+  const { rerender } = await open('a.mov');
+  rerender(page('影片統一音量'));
+  expect(screen.getAllByRole('combobox')[0]!.closest('label')!.textContent).toContain('音量');
+  await press('開始處理（1 部）');
+  expect(processBatchVideo.mock.calls[0]![2]).toMatchObject({ kind: 'video', compression: 'source', maxWidth: 0, fps: 0, loudness: -14 });
+  rerender(page('批次處理影片'));
+  await press('開始處理（1 部）');
+  expect(processBatchVideo.mock.calls[1]![2]).toMatchObject({ compression: 'percent', targetPercent: 60, loudness: -14 });
 });
