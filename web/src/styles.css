@@ -3559,6 +3559,12 @@ input[type='range']::-moz-range-thumb {
   text-align: start;
 }
 
+.sticker-clip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .sticker-warning {
   grid-column: 1 / -1;
   margin: 0;

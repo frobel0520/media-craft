@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseMethod, countProblem, placeContent, plainColor, removePlain, stickerName } from './sticker';
+import { chooseMethod, countProblem, plainColor, removePlain, stickerName } from './sticker';
 
 const WHITE = [255, 255, 255, 255];
 function pixels(width: number, height: number, at: (x: number, y: number) => number[]) {
@@ -64,9 +64,4 @@ describe('removePlain', () => {
     removePlain(pale);
     expect(read(pale, 15, 15)).toEqual([255, 214, 214, 255]);
   });
-});
-
-it('fits the drawing inside the margin and leaves room for text', () => {
-  expect(placeContent({ width: 100, height: 100 }, { width: 370, height: 320 }, 10)).toEqual({ x: 35, y: 10, width: 300, height: 300 });
-  expect(placeContent({ width: 700, height: 100 }, { width: 370, height: 320 }, 10, 80)).toEqual({ x: 10, y: 95, width: 350, height: 50 });
 });

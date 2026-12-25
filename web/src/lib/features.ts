@@ -60,7 +60,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 圖片 背景模糊 背景虛化 模糊背景 人像模式 景深 散景 淺景深 突顯主體 blur background bokeh portrait' },
   { title: '製作證件照', desc: '裁成 1 吋、2 吋，排成 4 × 6 吋沖印', tool: 'id-photo', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 大頭照 護照照片 身分證照片 護照 身分證 簽證 履歷 學生證 健保卡 駕照 換底色 換背景 白底 藍底 紅底 列印 相片 排版 id photo passport visa' },
-  { title: '製作 LINE 貼圖', desc: '自動去背、加文字，打包成可上傳的 ZIP', tool: 'sticker', groups: ['圖片'], accept: PHOTO,
+  { title: '製作 LINE 貼圖', desc: '自動去背、加文字，打包成可上傳的 ZIP', tool: 'sticker', mode: 'still', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 line貼圖 貼圖製作 原創貼圖 上架貼圖 自製貼圖 手繪 描邊 creators market sticker stamp' },
   { title: '移除雜物與修圖', desc: '塗掉路人、文字或髒點，也能推移變形', tool: 'retouch', mode: 'remove', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 修整 移除物件 清除 去除 刪除 消除 仿製 液化 推移 瘦臉 筆刷 retouch clone erase' },
@@ -306,6 +306,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif 圖片做成gif 照片做成gif 圖片變gif make animation slideshow 定格動畫 stop motion' },
   { title: '合併 GIF', desc: '好幾個 GIF 接成一個，也能插入圖片', tool: 'gif-maker', groups: ['影片與 GIF'], accept: `${GIF},${PHOTO}`,
     keywords: '動圖 接起來 接在一起 串接 串起來 拼接 結合 組合 合成一個 片尾 merge join combine concat gifs' },
+  { title: '製作會動的 LINE 貼圖', desc: '圖片加上跳動、搖擺等動作，或用影片與 GIF', tool: 'sticker', mode: 'moving', groups: ['圖片', '影片與 GIF'], accept: `${PHOTO},${GIF},${VIDEO_INPUT_ACCEPT}`,
+    keywords: '照片 line貼圖 動態貼圖 動畫貼圖 動圖 貼圖製作 原創貼圖 gif轉貼圖 影片轉貼圖 影片做成貼圖 圖片動起來 creators market animated sticker' },
 
   { title: '看影片、GIF 與音訊規格', desc: '長度、每秒格數、編碼與位元率', tool: 'info', groups: ['影片與 GIF', '音訊'], accept: `${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},${GIF}`,
     keywords: '查看 影片資訊 音訊資訊 聲音資訊 影片詳細資料 影片解析度 影片尺寸 影片幾fps 每秒幾格 幀數 fps 碼率 取樣率 聲道 hdr h264 h265 hevc codec bitrate mediainfo info gif資訊 播不出來 檔案資訊 檔案詳細資料' },
@@ -330,7 +332,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|audio-tags|svg|info|rename)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|audio-tags|svg|info|rename)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
