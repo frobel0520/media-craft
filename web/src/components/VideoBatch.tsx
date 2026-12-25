@@ -6,7 +6,7 @@ import {
 } from '../lib/video-compress';
 import { describeVideoProblem, type VideoInfo } from '../lib/video-problem';
 import type { SizeStage } from '../lib/video-target';
-import { AudioFormatFields, useAudioFormats, VolumeField } from './AudioFormatFields';
+import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { MediaBatchQueue } from './MediaBatchQueue';
@@ -43,7 +43,7 @@ interface VideoBatchProps {
 export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
   const [settings, setSettings] = useState<Omit<BatchSettings, 'audioFormatId'> & { audioFormatId: BatchSettings['audioFormatId'] | null }>(() => ({
     kind: 'video', compression: 'percent', targetPercent: 60, targetMb: 25, formatId: getDefaultSupportedFormat(), ...PICTURE_DEFAULTS.percent,
-    speed: 1, keepAudio: true, audioFormatId: null, audioBitrate: 128_000, loudness: null,
+    speed: 1, keepAudio: true, audioFormatId: null, audioBitrate: 128_000, loudness: null, denoise: null,
   }));
   /** 還在偵測時是 null。 */
   const [fastFormats, setFastFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
@@ -91,15 +91,18 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
     return url;
   }
 
-  const volumeField = (
-    <VolumeField value={settings.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
-      onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />
+  const soundFields = (
+    <>
+      <DenoiseField value={settings.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
+      <VolumeField value={settings.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
+        onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />
+    </>
   );
   const moreSummary = [
     VIDEO_RES_PRESETS.find(({ value }) => value === settings.maxWidth)!.label.replace(/（.*/, ''),
     settings.fps ? `${settings.fps} fps` : '原影格率',
     settings.speed === 1 ? '原速' : `${settings.speed}x`,
-    !settings.keepAudio || timelapse ? '沒有聲音' : settings.loudness !== null && '統一音量',
+    !settings.keepAudio || timelapse ? '沒有聲音' : [settings.denoise && '去除雜音', settings.loudness !== null && '統一音量'].filter(Boolean).join('、'),
   ].filter(Boolean).join(' · ');
 
   return (
@@ -118,7 +121,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
           <div className="controls-grid">
             <AudioFormatFields id="batch-audio-format" formatId={applied.audioFormatId} bitrate={settings.audioBitrate} supported={audioFormats} disabled={busy}
               onChange={({ formatId, bitrate }) => change({ ...(formatId && { audioFormatId: formatId }), ...(bitrate && { audioBitrate: bitrate }) })} />
-            {volumeField}
+            {soundFields}
           </div>
         ) : (
           <fieldset className="batch-fields" disabled={busy}>
@@ -176,7 +179,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
                   </select>
                   {timelapse && <span className="field__hint">不保留原本的聲音</span>}
                 </label>
-                {settings.keepAudio && !timelapse && volumeField}
+                {settings.keepAudio && !timelapse && soundFields}
               </div>
               <label className="checkbox-row">
                 <input type="checkbox" checked={settings.keepAudio && !timelapse} disabled={timelapse} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />

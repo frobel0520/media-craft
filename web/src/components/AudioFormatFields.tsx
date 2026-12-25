@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { LOUDNESS_TARGETS } from '../lib/loudness';
 
 /** 這個瀏覽器能輸出的格式；還沒問到之前只有 WAV。 */
@@ -43,6 +44,20 @@ export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, 
         </label>
       )}
     </>
+  );
+}
+
+/** 壓低風扇、冷氣與底噪；null 是不去除。 */
+export function DenoiseField({ value, disabled, onChange }: { value: DenoiseLevel | null; disabled: boolean; onChange: (value: DenoiseLevel | null) => void }) {
+  return (
+    <label className="field">
+      <span className="field__label">去除雜音</span>
+      <select className="field__input" value={value ?? ''} disabled={disabled} onChange={({ currentTarget }) => onChange((currentTarget.value || null) as DenoiseLevel | null)}>
+        <option value="">不去除</option>
+        {DENOISE_LEVELS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      {value && <span className="field__hint">{value === 'strong' ? '壓得最低，人聲會比較悶。' : '適合說話的錄音，用在音樂會失真。'}</span>}
+    </label>
   );
 }
 

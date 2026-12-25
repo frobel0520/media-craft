@@ -1,6 +1,7 @@
 import { createAudioClip, joinSpans, NO_AUDIO_EFFECTS, type AudioEffects } from './audio-clip';
 import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
 import { Timeline, type Span } from './cuts';
+import type { DenoiseLevel } from './denoise';
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
 import { fadeLevel, fadePainter, type FadeTimes, type VideoFade } from './video-fade';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
@@ -89,6 +90,7 @@ export interface ExtractAudioRequest {
   /** WAV 沒有壓縮，用不到。 */
   bitrate: number;
   volume?: AudioEffects['volume'];
+  denoise?: DenoiseLevel | null;
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
   onProgress: (percent: number) => void;
   registerAbort: (abortFn: () => void) => void;
@@ -470,9 +472,22 @@ export async function runExtractAudio(req: ExtractAudioRequest): Promise<VideoRu
     // 聲音可能比畫面早結束。
     const spans = (req.kept ?? [trim]).filter(({ startSec }) => startSec < audioBuf.duration);
     if (spans.length === 0) throw new Error('選取的這段沒有聲音');
-    const joined = spans.length > 1 ? joinSpans(audioBuf, spans) : audioBuf;
-    const { startSec, endSec } = spans.length > 1 ? { startSec: 0, endSec: joined.duration } : spans[0]!;
-    const clip = createAudioClip(joined, String(startSec), String(Math.min(endSec, joined.duration)), { ...NO_AUDIO_EFFECTS, volume: req.volume ?? 'original' });
+    let sound = spans.length > 1 ? joinSpans(audioBuf, spans) : audioBuf;
+    let { startSec, endSec } = spans.length > 1 ? { startSec: 0, endSec: sound.duration } : spans[0]!;
+    if (req.denoise) {
+      const { reduceNoise } = await import('./audio-speed');
+      const quiet = await reduceNoise(audioBuf, sound, startSec, endSec, req.denoise, (percent) => {
+        if (cancelled) throw new Error('已取消');
+        req.onProgress(20 + Math.floor(percent * 0.3));
+      }).catch((error: unknown) => {
+        if (cancelled) return null;
+        throw error;
+      });
+      if (!quiet) return null;
+      sound = quiet;
+      [startSec, endSec] = [0, quiet.duration];
+    }
+    const clip = createAudioClip(sound, String(startSec), String(Math.min(endSec, sound.duration)), { ...NO_AUDIO_EFFECTS, volume: req.volume ?? 'original' });
 
     const { extension, mimeType, name } = AUDIO_FORMATS.find(({ id }) => id === req.formatId)!;
     const encode = async (formatId: CompressedFormatId) => {

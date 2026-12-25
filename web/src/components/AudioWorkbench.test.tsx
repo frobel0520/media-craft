@@ -8,8 +8,8 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
 let duration: number;
 
-const speed = vi.hoisted(() => ({ change: vi.fn() }));
-vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeAudioSpeed: speed.change }));
+const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn() }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeAudioSpeed: speed.change, reduceNoise: speed.reduceNoise }));
 
 beforeEach(() => {
   duration = 2;
@@ -157,4 +157,21 @@ it('cuts out the middle, then changes the speed of what is left', async () => {
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 WAV' }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '還原 0:00.5 – 0:01.0' }));
   expect(screen.getByText('選取 0.5 秒，變速後 0.3 秒')).toBeTruthy();
+});
+
+it('removes noise measured on the whole file, before changing the speed', async () => {
+  const encodeWav = await openFile();
+  const buffer = (length: number) => ({ length, sampleRate: 100, duration: length / 100, numberOfChannels: 1, getChannelData: () => new Float32Array(length) });
+  const quiet = buffer(150);
+  speed.reduceNoise.mockResolvedValue(quiet);
+  speed.change.mockReset().mockResolvedValue(buffer(75));
+  fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: '1.5' } });
+  fireEvent.change(screen.getByLabelText(/^去除雜音/), { target: { value: 'normal' } });
+  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: /^產生/ }));
+  await screen.findByRole('link', { name: /^下載/ });
+  const [whole, source, start, end, level] = speed.reduceNoise.mock.calls[0];
+  expect([whole.length, source.length, start, end, level]).toEqual([200, 200, 0, 1.5, 'normal']);
+  expect(speed.change.mock.calls[0].slice(0, 4)).toEqual([quiet, 0, 1.5, 2]);
+  expect(encodeWav).toHaveBeenCalledOnce();
 });

@@ -1,4 +1,5 @@
 import type { AudioFormatId } from './audio-format';
+import type { DenoiseLevel } from './denoise';
 import {
   computeCompressionPlan, computeSourcePlan, MAX_SOUND_SPEED, type CompressionMode, type VideoOutputFormatId,
 } from './video-compress';
@@ -23,13 +24,15 @@ export interface BatchSettings {
   audioBitrate: number;
   /** 每部的聲音都調成這個音量（LUFS）；null 是維持原本的音量。 */
   loudness: number | null;
+  /** 去除每部聲音裡一直都在的雜音。 */
+  denoise: DenoiseLevel | null;
 }
 
 /** 會影響結果的設定。改了沒用到的欄位，已經做好的結果仍然有效。 */
 export function settingsKey(settings: BatchSettings): string {
-  const { kind, compression, targetPercent, targetMb, formatId, maxWidth, fps, speed, keepAudio, audioFormatId, audioBitrate, loudness } = settings;
-  if (kind === 'audio') return JSON.stringify([kind, audioFormatId, audioFormatId !== 'wav' && audioBitrate, loudness]);
-  return JSON.stringify([kind, compression, compression === 'percent' && targetPercent, compression === 'size' && targetMb, formatId, maxWidth, fps, speed, keepAudio, keepAudio && loudness]);
+  const { kind, compression, targetPercent, targetMb, formatId, maxWidth, fps, speed, keepAudio, audioFormatId, audioBitrate, loudness, denoise } = settings;
+  if (kind === 'audio') return JSON.stringify([kind, audioFormatId, audioFormatId !== 'wav' && audioBitrate, loudness, denoise]);
+  return JSON.stringify([kind, compression, compression === 'percent' && targetPercent, compression === 'size' && targetMb, formatId, maxWidth, fps, speed, keepAudio, keepAudio && [loudness, denoise]]);
 }
 
 const VIDEO_CODECS: Record<VideoOutputFormatId, string> = {
@@ -101,7 +104,7 @@ export async function processBatchVideo(file: File, info: VideoInfo, settings: B
   if (settings.kind === 'audio') {
     return runExtractAudio({
       file, baseName, trimStartSec: 0, trimEndSec: durationSec, durationSec,
-      formatId: settings.audioFormatId, bitrate: settings.audioBitrate, volume: settings.loudness ?? 'original', encodeWav: job.encodeWav, onProgress, registerAbort,
+      formatId: settings.audioFormatId, bitrate: settings.audioBitrate, volume: settings.loudness ?? 'original', denoise: settings.denoise, encodeWav: job.encodeWav, onProgress, registerAbort,
     });
   }
 
@@ -118,10 +121,10 @@ export async function processBatchVideo(file: File, info: VideoInfo, settings: B
     } satisfies TranscodeRequest;
     const convert = (next: TranscodeRequest) => transcodeVideo(next, job.fastFormats);
     const transcode = async (next: TranscodeRequest) => {
-      if (settings.loudness === null || !next.keepAudio) return convert(next);
+      if ((settings.loudness === null && settings.denoise === null) || !next.keepAudio) return convert(next);
       // 混音的元件較大，用到時才載入。
       const { transcodeWithSound } = await import('./video-sound');
-      return transcodeWithSound(next, { originalVolume: 1, loudness: settings.loudness, music: null }, convert);
+      return transcodeWithSound(next, { originalVolume: 1, loudness: settings.loudness, denoise: settings.denoise, music: null }, convert);
     };
     /** 不重新壓縮，只換成新的檔案，拍攝地點等描述資料才不會留下。沒有比 `limit` 小就不用。 */
     const copyIfSmaller = async (limit: number, note: string): Promise<BatchResult | null> => {

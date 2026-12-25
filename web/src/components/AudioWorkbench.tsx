@@ -1,14 +1,15 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
 import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, type AudioFormatId } from '../lib/audio-format';
-import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, stretchPieces } from '../lib/audio-speed';
+import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
+import type { DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { measureBuffer } from '../lib/silence';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields, useAudioFormats, VolumeField } from './AudioFormatFields';
+import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { SilenceFields } from './SilenceFields';
@@ -60,6 +61,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [end, setEnd] = useState('');
   const [cuts, setCuts] = useState<readonly Span[]>([]);
   const [speed, setSpeed] = useState(1);
+  const [denoise, setDenoise] = useState<DenoiseLevel | null>(null);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
   const [formatId, setFormatId] = useState<AudioFormatId>('wav');
   const [bitrate, setBitrate] = useState<number>(128_000);
@@ -118,20 +120,27 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     try {
       const clipEnd = isWholeEnd(end, source.duration) ? String(source.duration) : end;
       // 取消或換檔後丟出錯誤，還沒做完的工作就會停下來。
+      const stages = 1 + Number(denoise !== null) + Number(speed !== 1);
+      let stage = 0;
       const report = (percent: number) => {
         if (revision.current !== current) throw new Error('已取消');
-        setProgress(percent);
+        setProgress(Math.floor((stage * 100 + percent) / stages));
       };
       // 剪掉中間時先接成一段，之後的步驟就和沒有剪的一樣。
       const kept = keptSpans(readRange(source.duration, start, clipEnd), cuts);
-      const joined = kept.length > 1 ? joinSpans(source, kept) : source;
-      const { startSec, endSec } = kept.length > 1 ? { startSec: 0, endSec: joined.duration } : kept[0]!;
-      let clip = createAudioClip(joined, String(startSec), String(endSec), speed === 1 ? effects : NO_AUDIO_EFFECTS);
-      if (speed !== 1) {
-        const changed = await changeAudioSpeed(joined, startSec, endSec, speed, (percent) => report(percent / 2));
-        clip = createAudioClip(changed, '0', String(changed.duration), effects);
-      }
-      const encoded = await encode(clip, (percent) => report(speed === 1 ? percent : 50 + percent / 2));
+      let sound = kept.length > 1 ? joinSpans(source, kept) : source;
+      let range = kept.length > 1 ? { startSec: 0, endSec: sound.duration } : kept[0]!;
+      // 先檢查範圍與淡入淡出，不合理就不必白等。
+      createAudioClip(sound, String(range.startSec), String(range.endSec), speed === 1 ? { ...effects, volume: 'original' } : NO_AUDIO_EFFECTS);
+      const replace = (changed: AudioBuffer) => {
+        sound = changed;
+        range = { startSec: 0, endSec: changed.duration };
+        stage++;
+      };
+      if (denoise) replace(await reduceNoise(source, sound, range.startSec, range.endSec, denoise, report));
+      if (speed !== 1) replace(await changeAudioSpeed(sound, range.startSec, range.endSec, speed, report));
+      const clip = createAudioClip(sound, String(range.startSec), String(range.endSec), effects);
+      const encoded = await encode(clip, report);
       if (revision.current === current) {
         const file = new File([encoded], `${sourceName.replace(/\.[^/.]+$/, '')}-clip.${format.extension}`, { type: format.mimeType });
         setPreview({
@@ -226,7 +235,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     <>
       <section className="hero">
         <h1 className="hero__title">音訊剪輯</h1>
-        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
@@ -286,6 +295,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                 </select>
               </label>
             ))}
+            <DenoiseField value={denoise} disabled={busy} onChange={(level) => { setDenoise(level); clearResult(); }} />
             <VolumeField peak value={effects.volume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={(volume) => changeEffects({ volume })} />
           </div>
           <div className="audio-toggles">

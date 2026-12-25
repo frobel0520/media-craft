@@ -9,6 +9,7 @@ import { Timeline, type Span } from './cuts';
 import { LoudnessMeter } from './loudness';
 import { addMusic, Limiter, scaleSound } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
+import { measureNoise, removeNoise } from './sound-noise';
 import { getVideoFormatSpec } from './video-compress';
 import { chain, cutSound } from './video-cut';
 import { fadePlanes } from './video-fade';
@@ -50,12 +51,12 @@ const planMix = ({ buffer, startSec, loop, volume, fadeOut }: VideoMusic, origin
 type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'soundFade' | 'onProgress' | 'registerAbort'>;
 
 /**
- * 調整音量或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
+ * 調整音量、去除雜音或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
  * 畫面只處理一次；畫面沒有要改時直接複製，畫質不變。取消時回傳 null。
  */
 export async function transcodeWithSound<T extends SoundRequest>(
   req: T,
-  { originalVolume: chosenVolume, loudness = null, music }: VideoSound,
+  { originalVolume: chosenVolume, loudness = null, denoise = null, music }: VideoSound,
   transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
@@ -124,11 +125,18 @@ export async function transcodeWithSound<T extends SoundRequest>(
     };
 
     const end = req.kept?.at(-1)?.endSec ?? start + seconds * req.speed;
+    // 剪掉的停頓也拿來量雜音，所以不管 `kept`。
+    const noise = sound && denoise && await measureNoise(readOriginal(sound, start, end, 1), denoise, () => stopped);
+    if (stopped) return null;
+    const read = (track: InputAudioTrack, speed: number) => {
+      const pieces = readOriginal(track, start, end, speed, req.kept);
+      return noise ? removeNoise(pieces, noise) : pieces;
+    };
     let originalVolume = chosenVolume;
     if (sound && loudness !== null) {
       // 變速不影響音量，所以量的時候不變速，比較快。
       let meter: LoudnessMeter | null = null;
-      for await (const { planes, sampleRate } of readOriginal(sound, start, end, 1, req.kept)) {
+      for await (const { planes, sampleRate } of read(sound, 1)) {
         if (stopped) return null;
         meter ??= new LoudnessMeter(sampleRate);
         meter.push(planes);
@@ -168,7 +176,7 @@ export async function transcodeWithSound<T extends SoundRequest>(
     const mixAudio = async () => {
       joiner.begin(seconds);
       if (sound) {
-        for await (const part of readOriginal(sound, start, end, req.speed, req.kept)) {
+        for await (const part of read(sound, req.speed)) {
           if (stopped) return;
           await addSound(joiner.push(part.planes, part.sampleRate, part.timestamp));
         }
