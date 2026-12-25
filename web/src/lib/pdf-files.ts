@@ -1,7 +1,9 @@
-import { degrees, PDFDocument, PDFName, type PDFPage } from 'pdf-lib';
+import { degrees, PDFDocument, PDFName, type PDFPage, type PDFRef } from 'pdf-lib';
+import { errorMessage } from './error-message';
 import { formatBytes } from './format';
-import { PDF_MAX_OUTPUT_PAGES, PDF_SPLIT_MAX_OUTPUT_BYTES, type PdfInput, type PdfPageEdit } from './pdf-limits';
+import { PDF_MAX_OUTPUT_PAGES, PDF_MERGE_MAX_PAGES, PDF_SPLIT_MAX_OUTPUT_BYTES, type PdfImageSize, type PdfInput, type PdfPageEdit } from './pdf-limits';
 import { shownSize } from './pdf-page-box';
+import { addPicturePage, readPicture } from './pdf-picture';
 import { parsePdfPages, type PdfPart } from './pdf-range';
 import { trimResources } from './pdf-resources';
 
@@ -42,19 +44,40 @@ function addBlank(output: PDFDocument, like: PDFPage, turn = 0) {
   output.addPage(turn % 180 ? [height, width] : [width, height]);
 }
 
-/** `even`：最後一份以外都補成偶數頁，雙面列印時下一份才會從正面開始。 */
-export async function composePdf(inputs: PdfInput[], even = false) {
+interface MergeOptions {
+  /** 最後一份以外都補成偶數頁，雙面列印時下一份才會從正面開始。連續的圖片算同一份。 */
+  even?: boolean;
+  /** 圖片的頁面多大。 */
+  size?: PdfImageSize;
+  /** 拿掉 JPEG 裡的拍攝地點等資訊。 */
+  strip?: (bytes: Uint8Array) => Uint8Array;
+  onProgress?: (done: number, total: number) => void;
+}
+
+/** 把 PDF 與圖片依序接成一份；圖片一張一頁。 */
+export async function composePdf(inputs: PdfInput[], { even = false, size = 'a4', strip = (bytes) => bytes, onProgress }: MergeOptions = {}) {
   const output = await PDFDocument.create();
-  for (const [index, { file, range }] of inputs.entries()) {
-    try {
-      const source = await openSource(file);
-      const indices = parsePdfPages(range, source.getPageCount(), PDF_MAX_OUTPUT_PAGES - output.getPageCount());
-      const pages = await copyPages(output, source, indices);
-      for (const page of pages) output.addPage(page);
-      if (even && pages.length % 2 && index < inputs.length - 1) addBlank(output, pages[pages.length - 1]);
-    } catch (error) {
-      throw describePdfFailure(file, error);
+  const profiles = new Map<string, PDFRef>();
+  for (const [index, { file, range, picture }] of inputs.entries()) {
+    if (picture) {
+      try {
+        addPicturePage(output, await readPicture(file, strip), size, profiles);
+      } catch (error) {
+        throw new Error(`${file.name}：${errorMessage(error, '無法讀取圖片')}`);
+      }
+    } else {
+      try {
+        const source = await openSource(file);
+        const indices = parsePdfPages(range, source.getPageCount(), PDF_MERGE_MAX_PAGES - output.getPageCount());
+        for (const page of await copyPages(output, source, indices)) output.addPage(page);
+      } catch (error) {
+        throw describePdfFailure(file, error);
+      }
     }
+    const next = inputs[index + 1];
+    // 前面每一份都補過，所以只要看總頁數是不是單數。
+    if (even && next && !(picture && next.picture) && output.getPageCount() % 2) addBlank(output, output.getPage(output.getPageCount() - 1));
+    onProgress?.(index + 1, inputs.length);
   }
   return finish(output);
 }

@@ -37,6 +37,18 @@ export interface PdfPreview {
   close: () => void;
 }
 
+/** 只要第一頁的縮圖與頁數，看完就關掉，不佔記憶體。縮圖網址用完要自行釋放。 */
+export async function readFirstPage(file: File, signal: AbortSignal): Promise<{ pageCount: number; url: string }> {
+  const preview = await openPdfPreview(file);
+  try {
+    const { width, height } = await preview.size(0);
+    const { blob } = await preview.image(0, { type: 'image/png', quality: 1, dpi: (72 * THUMBNAIL_SIDE) / Math.max(width, height) }, signal);
+    return { pageCount: preview.pageCount, url: URL.createObjectURL(blob) };
+  } finally {
+    preview.close();
+  }
+}
+
 class BundledData {
   async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
     const url = urlByName.get(filename);

@@ -5,6 +5,9 @@ import { App } from './App';
 import { SITE_TITLE } from './lib/modules';
 import type { InspectReport, WorkerRequest, WorkerResponse } from './types';
 
+// 真的元件要用瀏覽器的 Worker 才能讀 PDF。
+vi.mock('./lib/pdf-preview', () => ({ readFirstPage: async () => ({ pageCount: 3, url: 'blob:page' }) }));
+
 const report: InspectReport = {
   format: 'png', mimeType: 'image/png', byteLength: 4, width: 2, height: 2,
   hasExif: false, hasGps: false, hasXmp: false, hasIcc: false, hasComments: false,
@@ -276,13 +279,13 @@ it('shows the categories after the sidebar is collapsed with a search still type
   expect(screen.getByRole('button', { name: '收合側邊欄' })).toBeTruthy();
 });
 
-it('keeps the chosen files and settings when switching to another tool and back', () => {
+it('keeps the chosen files and settings when switching to another tool and back', async () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
   openTool('PDF', 'PDF 工具');
   const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' });
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
-  fireEvent.change(screen.getByLabelText('第 1 份要保留的頁碼'), { target: { value: '1-3' } });
+  fireEvent.change(await screen.findByLabelText('第 1 份要留下的頁碼，留白就是全部'), { target: { value: '1-3' } });
   expect(document.title).toBe('PDF 工具 · media-craft');
 
   openTool('圖片', '圖片加浮水印');
@@ -292,8 +295,8 @@ it('keeps the chosen files and settings when switching to another tool and back'
   expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP。');
 
   openTool('PDF', 'PDF 工具');
-  expect(screen.getByLabelText<HTMLInputElement>('第 1 份要保留的頁碼').value).toBe('1-3');
-  expect(screen.getByText('已加入 1 份 PDF')).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('第 1 份要留下的頁碼，留白就是全部').value).toBe('1-3');
+  expect(screen.getByText('已加入 1 份 PDF，共 3 頁')).toBeTruthy();
 });
 
 it('returns the focus to the menu button when the mobile tool list closes', () => {
@@ -336,7 +339,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
   const photo = new File(['x'], 'trip.jpg', { type: 'image/jpeg' });
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [photo] } });
   expect(within(home()).getByText('可以對這個檔案做的事')).toBeTruthy();
-  expect(within(home()).queryByRole('link', { name: /^合併 PDF/ })).toBeNull();
+  expect(within(home()).queryByRole('link', { name: /^壓縮 PDF/ })).toBeNull();
   fireEvent.click(within(home()).getByRole('link', { name: /^圖片轉 PDF/ }));
 
   expect(screen.getByRole('heading', { level: 1, name: '圖片轉 PDF' })).toBeTruthy();
@@ -357,7 +360,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
 it('explains when the chosen files cannot be handled together', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.pdf', { type: 'application/pdf' })];
+  const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.mp3', { type: 'audio/mpeg' })];
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files } });
   expect(within(home()).getByText('不同種類的檔案只能一起改檔名')).toBeTruthy();
   expect(within(home()).getByRole('link', { name: /^批次改檔名/ })).toBeTruthy();

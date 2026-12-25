@@ -4,7 +4,6 @@ import { cropPdf } from '../lib/pdf-crop';
 import { drawPdf } from '../lib/pdf-draw';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { flattenPdf } from '../lib/pdf-flatten';
-import { composeImagePdf } from '../lib/pdf-images';
 import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
@@ -14,6 +13,12 @@ import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { resizePdf } from '../lib/pdf-resize';
 import { stampPdf } from '../lib/pdf-stamp';
+import { MediaWasmEngine } from '../lib/wasm-client';
+
+async function mergeFiles({ inputs, even, size, wasmUrl }: Extract<PdfRequest, { type: 'merge' }>, onProgress: (done: number, total: number) => void) {
+  const engine = inputs.some(({ picture }) => picture) ? await MediaWasmEngine.load(wasmUrl) : null;
+  return composePdf(inputs, { even, size, strip: engine ? (bytes) => engine.stripMetadata(bytes) : undefined, onProgress });
+}
 
 self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfEditRequest>) => {
   try {
@@ -39,8 +44,8 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
       return;
     }
     const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);
-    const result = data.type === 'images'
-      ? await composeImagePdf(data.files, data.size, data.wasmUrl)
+    const result = data.type === 'merge'
+      ? await mergeFiles(data, editing)
       : data.type === 'arrange'
         ? await arrangePdf(data.files, data.pages)
         : data.type === 'stamp'
@@ -61,9 +66,7 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
                         ? await drawPdf(data.file, data.items, data.fixed)
                         : data.type === 'info'
                           ? await setPdfInfo(data.file, data.texts, data.wipe)
-                          : data.type === 'flatten'
-                            ? await flattenPdf(data.file, data.options)
-                            : await composePdf(data.inputs, data.even);
+                          : await flattenPdf(data.file, data.options);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {
