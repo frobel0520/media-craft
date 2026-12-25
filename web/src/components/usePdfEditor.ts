@@ -11,7 +11,7 @@ interface Job {
   suffix: string;
   /** 做到一半失敗時的說明。 */
   failed: string;
-  done: string;
+  done: string | ((result: Extract<PdfEditResponse, { ok: true }>) => string);
   /** 沒有指定就下載。 */
   deliver?: Deliver;
 }
@@ -102,7 +102,7 @@ export function usePdfEditor() {
           const output = new File([data.buffer], file.name.replace(/(\.pdf)?$/i, `-${suffix}.pdf`), { type: 'application/pdf' });
           if (deliver) return deliver(output);
           saveFile(output);
-          setStatus(done);
+          setStatus(typeof done === 'string' ? done : done(data));
         };
         running.onerror = running.onmessageerror = () => fail(`${failed}，檔案可能太大或已損壞`);
         running.postMessage(request);

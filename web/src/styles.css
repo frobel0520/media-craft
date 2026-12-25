@@ -4379,6 +4379,14 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.pdf-gray .pdf-stage__page > img {
+  filter: url("#pdf-gray-light");
+}
+
+.pdf-gray__filter {
+  position: absolute;
+}
+
 .pdf-stage__page.pdf-sheet {
   max-width: 100%;
 }

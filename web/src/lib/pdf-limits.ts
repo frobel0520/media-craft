@@ -79,7 +79,7 @@ export type PdfInfoRequest = { type: 'read-info'; file: File };
 export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
 /** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
 export type PdfFlattenOptions = { fields: boolean; notes: 'fix' | 'remove' | 'keep' };
-/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。 */
+/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'draw'; file: File; items: PdfDrawing[]; fixed: boolean }
@@ -90,8 +90,17 @@ export type PdfEditRequest =
   | { type: 'crop'; file: File; boxes: Array<Box | null> }
   | { type: 'paper'; file: File; options: PaperOptions }
   | { type: 'info'; file: File; texts: PdfInfoTexts; wipe: boolean }
-  | { type: 'flatten'; file: File; options: PdfFlattenOptions };
+  | { type: 'flatten'; file: File; options: PdfFlattenOptions }
+  | { type: 'gray'; file: File };
+export interface PdfGrayResult {
+  /** 有沒有換掉任何顏色。 */
+  changed: boolean;
+  /** 蓋上去色圖層的頁數；裡面有不能逐一換算的顏色。 */
+  covered: number;
+  /** 註解還有顏色的頁數。 */
+  notes: number;
+}
 export type PdfResponse =
-  | { ok: true; buffer: ArrayBuffer; pageCount: number }
+  | { ok: true; buffer: ArrayBuffer; pageCount: number; gray?: PdfGrayResult }
   | { ok: false; error: string };
 export type PdfEditResponse = PdfResponse | { ok: null; done: number; total: number };
