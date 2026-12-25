@@ -4,7 +4,7 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   return value;
 });
 
-const updateCrc = (crc: number, bytes: Uint8Array) => {
+export const updateCrc = (crc: number, bytes: Uint8Array) => {
   let value = crc;
   for (let at = 0; at < bytes.length; at++) value = CRC_TABLE[(value ^ bytes[at]!) & 0xff]! ^ (value >>> 8);
   return value;

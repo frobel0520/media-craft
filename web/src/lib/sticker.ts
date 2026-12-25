@@ -1,4 +1,4 @@
-import type { Box, Size } from './crop-box';
+import type { Size } from './crop-box';
 
 /** LINE Creators Market 靜態貼圖的規格；來源見 docs/03-system-design.md 的「LINE 貼圖」。 */
 export const STICKER: Size = { width: 370, height: 320 };
@@ -14,11 +14,11 @@ export const STICKER_TEXT_MAX = 12;
 export const stickerName = (index: number) => `${String(index + 1).padStart(2, '0')}.png`;
 
 /** 還差幾張才能上傳；可以上傳時是空字串。 */
-export function countProblem(count: number): string {
-  if ((STICKER_COUNTS as readonly number[]).includes(count)) return '';
-  const next = STICKER_COUNTS.find((allowed) => allowed > count)!;
-  const extra = count - (STICKER_COUNTS.filter((allowed) => allowed < count).at(-1) ?? count);
-  return `LINE 一組要 ${STICKER_COUNTS.slice(0, -1).join('、')} 或 ${STICKER_MAX} 張，請再加 ${next - count} 張${extra ? `或移除 ${extra} 張` : ''}`;
+export function countProblem(count: number, counts: readonly number[] = STICKER_COUNTS): string {
+  if (counts.includes(count)) return '';
+  const next = counts.find((allowed) => allowed > count)!;
+  const extra = count - (counts.filter((allowed) => allowed < count).at(-1) ?? count);
+  return `LINE 一組要 ${counts.slice(0, -1).join('、')} 或 ${counts.at(-1)} 張，請再加 ${next - count} 張${extra ? `或移除 ${extra} 張` : ''}`;
 }
 
 export interface Pixels extends Size {
@@ -100,13 +100,4 @@ export function removePlain(pixels: Pixels, color = plainColor(pixels)): void {
     if (share > 0) for (let channel = 0; channel < 3; channel++) data[at + channel] = color[channel] + (data[at + channel] - color[channel]) / share;
     data[at + 3] *= share;
   }
-}
-
-/** 圖案放在貼圖裡的位置：依比例放到最大、置中，下面留給文字。 */
-export function placeContent(content: Size, canvas: Size, inset: number, below = 0): Box {
-  const width = canvas.width - 2 * inset;
-  const height = canvas.height - 2 * inset - below;
-  const scale = Math.min(width / content.width, height / content.height);
-  const box = { width: content.width * scale, height: content.height * scale };
-  return { ...box, x: (canvas.width - box.width) / 2, y: inset + (height - box.height) / 2 };
 }
