@@ -437,7 +437,7 @@ mod tests {
 
     /// Frame `n` is a gradient with 256 levels that shifts by `n`, or one colour when `flat`.
     fn source(frames: usize, delay: u16, flat: bool) -> Vec<u8> {
-        let options = GifBuildOptions { transparent: false, dither: false, repeat: true };
+        let options = GifBuildOptions { transparent: false, dither: false, plays: 0 };
         let mut builder = GifBuilder::new(20, 10, options).expect("size");
         for frame in 0..frames {
             let rgba: Vec<u8> = (0..200)
@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn keeps_parts_that_disappear() {
-        let options = GifBuildOptions { transparent: true, dither: false, repeat: false };
+        let options = GifBuildOptions { transparent: true, dither: false, plays: 1 };
         let mut builder = GifBuilder::new(4, 1, options).expect("size");
         for frame in 0..4usize {
             let rgba: Vec<u8> = (0..4).flat_map(|x| if x == frame { [200, 10, 10, 255] } else { [0; 4] }).collect();
@@ -648,7 +648,7 @@ mod tests {
 
     #[test]
     fn layers_on_see_through_pixels_are_solid_or_nothing() {
-        let options = GifBuildOptions { transparent: true, dither: false, repeat: false };
+        let options = GifBuildOptions { transparent: true, dither: false, plays: 1 };
         let mut builder = GifBuilder::new(4, 1, options).expect("size");
         assert!(builder.add_frame([[90, 0, 0, 255], [0; 4], [0; 4], [0; 4]].as_flattened(), 5));
         let input = builder.finish().expect("frames");

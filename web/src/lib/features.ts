@@ -32,7 +32,7 @@ const PDF = '.pdf,application/pdf';
 /** 可以放進 PDF 的圖片。 */
 const PICTURE = `${PHOTO},.avif,.bmp,image/avif,image/bmp`;
 /** 首頁能選的檔案都能改檔名。 */
-const ANY_FILE = [STILL, '.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT].join(',');
+const ANY_FILE = [STILL, '.apng,.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT].join(',');
 /** 相機拍的照片與影片，才有拍攝日期。 */
 const CAPTURED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif,${VIDEO_INPUT_ACCEPT}`;
 
@@ -45,7 +45,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
-    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg convert format jfif' },
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp convert format jfif' },
   { title: '調整圖片尺寸', slug: 'resize-image', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', preset: 'resize', part: 'size', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '在「輸出尺寸」選最長邊、寬、高或百分比。',
     keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize 臉書封面 facebook fb封面 封面照' },
@@ -219,6 +219,10 @@ export const FEATURES: readonly Feature[] = [
 
   { title: 'GIF 拆成圖片', slug: 'gif-to-images', desc: '取出每一格，存成 PNG 或 JPEG', tool: 'gif-edit', mode: 'frames', part: 'format', about: ['圖片'], accept: GIF,
     keywords: '拆解 分解 分割 拆開 逐格 每一格 單格 某一格 抽出 擷取畫面 影格 gif轉圖片 gif轉png gif轉jpg gif轉照片 動圖轉圖片 動圖變照片 split extract frames' },
+  { title: 'GIF 轉 WebP', slug: 'gif-to-webp', desc: '畫面不變，檔案通常小很多', tool: 'gif-convert', preset: 'webp', accept: GIF,
+    keywords: '動圖轉webp 動圖 動畫 動態webp 會動的webp 轉檔 轉換 變小 convert gif to animated webp' },
+  { title: 'GIF 轉 APNG', slug: 'gif-to-apng', desc: '會動的 PNG，顏色和透明都不變', tool: 'gif-convert', preset: 'apng', accept: GIF,
+    keywords: '動圖轉apng 動圖 動畫 動態png 會動的png gif轉png 轉檔 轉換 webp轉apng convert gif to animated png' },
   { title: '剪輯音訊', slug: 'trim-audio', desc: '剪片段、剪掉中間、淡入淡出', tool: 'audio', part: 'cut', about: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     hint: '加入音訊後，在波形上拖曳選要留下的片段，或按「剪掉這段」只去掉中間。',
     keywords: '調音量 音量 去頭去尾 刪掉 刪除 移除 去掉 中段 片段 保留多段 留下多段 聲音太小 太小聲 變大聲 錄音聲音太小 聲音 音樂 錄音 剪接 裁切 大聲 倒轉 mp3 trim cut audio' },
@@ -356,6 +360,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif 圖片做成gif 照片做成gif 圖片變gif make animation slideshow 定格動畫 stop motion' },
   { title: '合併 GIF', slug: 'merge-gif', desc: '好幾個 GIF 接成一個，也能插入圖片', tool: 'gif-maker', accept: `${GIF},${PHOTO}`,
     keywords: '動圖 接起來 接在一起 串接 串起來 拼接 結合 組合 合成一個 片尾 merge join combine concat gifs' },
+  { title: 'WebP 轉 GIF', slug: 'webp-to-gif', desc: '會動的 WebP 或 APNG 變成到處都能播的 GIF', tool: 'gif-convert', preset: 'gif', about: ['圖片'], accept: '.webp,.png,.apng,image/webp,image/png,image/apng',
+    keywords: '動圖 動畫 動態webp 會動的webp webp動圖 會動的webp轉gif 動態webp轉gif 會動的png轉gif webp轉動圖 apng轉gif 動態png 會動的png 貼圖轉gif 轉檔 轉換 convert animated webp apng to gif' },
   { title: '製作會動的 LINE 貼圖', slug: 'animated-line-stickers', desc: '圖片加上跳動、搖擺等動作，或用影片與 GIF', tool: 'sticker', mode: 'moving', about: ['圖片'], accept: `${PHOTO},${GIF},${VIDEO_INPUT_ACCEPT}`,
     keywords: '照片 line貼圖 動態貼圖 動畫貼圖 動圖 貼圖製作 原創貼圖 gif轉貼圖 影片轉貼圖 影片做成貼圖 圖片動起來 creators market animated sticker' },
   { title: '製作會動的 Telegram 或 WhatsApp 貼圖', slug: 'animated-telegram-whatsapp-stickers', desc: '影片、GIF 或圖片都能做，也支援 Discord', tool: 'sticker', mode: 'moving', part: 'telegram', about: ['圖片'], accept: `${GIF},${VIDEO_INPUT_ACCEPT}`,
@@ -395,7 +401,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader)\b|^pdf\/(pages|images|arrange|unlock)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader)\b|^pdf\/(pages|images|arrange|unlock)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

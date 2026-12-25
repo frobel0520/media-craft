@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
 
 export interface ToolModule {
   id: ModuleId;
@@ -48,6 +48,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'gif', label: '壓縮 GIF' },
       { id: 'gif-edit', label: 'GIF 編輯與轉檔' },
       { id: 'gif-maker', label: '合成與合併 GIF' },
+      { id: 'gif-convert', label: 'GIF、WebP 互轉' },
     ],
   },
   {

@@ -1383,7 +1383,8 @@ input[type='range']::-moz-range-thumb {
   font-size: 12.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .badges {

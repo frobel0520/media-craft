@@ -38,9 +38,10 @@ interface MediaWasmExports {
     frameStep: number,
     tolerance: number,
   ): number;
-  gif_begin(width: number, height: number, transparent: number, dither: number, repeat: number): number;
+  gif_begin(width: number, height: number, transparent: number, dither: number, plays: number): number;
   gif_add_frame(ptr: number, len: number, delay: number): number;
   gif_finish(): number;
+  encode_webp_wasm(ptr: number, len: number, width: number): number;
   gif_add_layer(
     ptr: number, len: number, left: number, top: number, width: number, height: number, first: number, end: number, columns: number, rows: number,
   ): void;
@@ -102,7 +103,7 @@ export class MediaWasmEngine {
     return new MediaWasmEngine(instance.exports as unknown as MediaWasmExports);
   }
 
-  private writeBytes(data: Uint8Array): { ptr: number; len: number } {
+  private writeBytes(data: Uint8Array | Uint8ClampedArray): { ptr: number; len: number } {
     const len = data.byteLength;
     const ptr = this.exports.alloc(len);
     if (ptr === 0) {
@@ -254,9 +255,9 @@ export class MediaWasmEngine {
     }
   }
 
-  /** 依序呼叫 beginGif、addGifFrame（每張一次）、finishGif。 */
-  beginGif(width: number, height: number, { background, dither, repeat }: Pick<GifBuildOptions, 'background' | 'dither' | 'repeat'>): void {
-    if (this.exports.gif_begin(width, height, Number(background === null), Number(dither), Number(repeat)) === 0) {
+  /** 依序呼叫 beginGif、addGifFrame（每張一次）、finishGif。`plays` 是播放幾次，0 是一直重複。 */
+  beginGif(width: number, height: number, { background, dither, plays }: Pick<GifBuildOptions, 'background' | 'dither'> & { plays: number }): void {
+    if (this.exports.gif_begin(width, height, Number(background === null), Number(dither), plays) === 0) {
       throw new Error('GIF 尺寸太大');
     }
   }
@@ -274,6 +275,17 @@ export class MediaWasmEngine {
   finishGif(): Uint8Array {
     if (this.exports.gif_finish() === 0) throw new Error('無法產生 GIF');
     return this.readLastOutput();
+  }
+
+  /** 不失真的 WebP 畫面資料，不含檔頭。完全透明的像素不保留顏色。 */
+  encodeWebp(rgba: Uint8Array | Uint8ClampedArray, width: number): Uint8Array {
+    const { ptr, len } = this.writeBytes(rgba);
+    try {
+      if (this.exports.encode_webp_wasm(ptr, len, width) === 0) throw new Error('畫面太大，無法存成 WebP');
+      return this.readLastOutput();
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
   }
 
   /** 接下來要編輯的 GIF 會蓋上這幾層。 */

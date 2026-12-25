@@ -40,35 +40,54 @@ function toColor(point: ArrayLike<number>, at: number, out: Uint8Array, to: numb
   out[to + 3] = alpha;
 }
 
-/** 顏色本來就不多時完全不改；超過 `limit` 種時回傳 null。 */
-export function exactColorTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable | null {
-  const found = new Map<number, number>();
-  const keyOf = (pixels: Uint8ClampedArray, at: number) => (
-    pixels[at + 3] ? ((pixels[at]! << 24) | (pixels[at + 1]! << 16) | (pixels[at + 2]! << 8) | pixels[at + 3]!) >>> 0 : 0);
-  for (const pixels of images) {
+/** 一張一張加入圖片，記下所有的顏色；完全透明的都算同一種。 */
+export class ColorList {
+  readonly #limit: number;
+  readonly #found = new Map<number, number>();
+
+  constructor(limit: number) {
+    this.#limit = limit;
+  }
+
+  static #keyOf(pixels: Uint8ClampedArray, at: number): number {
+    return pixels[at + 3] ? ((pixels[at]! << 24) | (pixels[at + 1]! << 16) | (pixels[at + 2]! << 8) | pixels[at + 3]!) >>> 0 : 0;
+  }
+
+  /** 超過數量上限時回傳 false，之後就不能再用。 */
+  add(pixels: Uint8ClampedArray): boolean {
     let last = -1;
     for (let at = 0; at < pixels.length; at += 4) {
-      const key = keyOf(pixels, at);
+      const key = ColorList.#keyOf(pixels, at);
       if (key === last) continue;
       last = key;
-      if (found.has(key)) continue;
-      if (found.size === limit) return null;
-      found.set(key, found.size);
+      if (this.#found.has(key)) continue;
+      if (this.#found.size === this.#limit) return false;
+      this.#found.set(key, this.#found.size);
     }
+    return true;
   }
-  const colors = new Uint8Array(found.size * 4);
-  for (const [key, index] of found) colors.set([key >>> 24, (key >>> 16) & 255, (key >>> 8) & 255, key & 255], index * 4);
-  const apply = (pixels: Uint8ClampedArray) => {
-    const indexes = new Uint8Array(pixels.length / 4);
-    let [last, index] = [-1, 0];
-    for (let pixel = 0; pixel < indexes.length; pixel++) {
-      const key = keyOf(pixels, pixel * 4);
-      if (key !== last) [last, index] = [key, found.get(key)!];
-      indexes[pixel] = index;
-    }
-    return indexes;
-  };
-  return { colors, apply, dither: apply };
+
+  table(): ColorTable {
+    const colors = new Uint8Array(this.#found.size * 4);
+    for (const [key, index] of this.#found) colors.set([key >>> 24, (key >>> 16) & 255, (key >>> 8) & 255, key & 255], index * 4);
+    const apply = (pixels: Uint8ClampedArray) => {
+      const indexes = new Uint8Array(pixels.length / 4);
+      let [last, index] = [-1, 0];
+      for (let pixel = 0; pixel < indexes.length; pixel++) {
+        const key = ColorList.#keyOf(pixels, pixel * 4);
+        if (key !== last) [last, index] = [key, this.#found.get(key)!];
+        indexes[pixel] = index;
+      }
+      return indexes;
+    };
+    return { colors, apply, dither: apply };
+  }
+}
+
+/** 顏色本來就不多時完全不改；超過 `limit` 種時回傳 null。 */
+export function exactColorTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable | null {
+  const list = new ColorList(limit);
+  return images.every((pixels) => list.add(pixels)) ? list.table() : null;
 }
 
 interface Group { from: number; to: number; /** 分布最廣的方向，以及值得切開的程度。 */ axis: number; spread: number }

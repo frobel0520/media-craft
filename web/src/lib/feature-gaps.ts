@@ -40,7 +40,9 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // GIF
   { match: /(gif|動圖).*(聲音|音樂|配樂)/, note: 'GIF 沒有聲音。先轉成影片，再加上配樂。', instead: ['GIF 轉影片', '影片換配樂'] },
-  { match: /apng|(gif|動圖).*webp|webp.*(gif|動圖|動畫)|(動態|動畫|會動).*webp/, note: '不能讀取或製作會動的 WebP 與 APNG。GIF 可以轉成影片，檔案更小。', instead: ['GIF 轉影片'] },
+  { match: /(影片|mp4|(?<![a-z])mov(?![a-z])).*(webp|apng)/, note: '影片不能直接轉成會動的 WebP 或 APNG。可以先做成 GIF，再轉一次。', instead: ['影片轉 GIF', 'GIF 轉 WebP'] },
+  { match: /(webp|apng).*(影片|mp4|(?<![a-z])mov(?![a-z])|webm)/, note: '會動的 WebP 與 APNG 要先轉成 GIF，再轉成影片。', instead: ['WebP 轉 GIF', 'GIF 轉影片'] },
+  { match: /(編輯|剪|裁|壓|加字|加文字|變速).*(動態|動畫|會動).*(webp|apng|png)/, note: '剪輯與壓縮動圖只收 GIF。先把 WebP 或 APNG 轉成 GIF 就可以了。', instead: ['WebP 轉 GIF'] },
 
   // 音訊
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },

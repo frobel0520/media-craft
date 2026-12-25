@@ -58,7 +58,7 @@ interface Working {
 interface MediaBatchOptions<Info> {
   /** 會影響結果的設定；改了就要重做。 */
   settingsKey: string;
-  unit: '部' | '段';
+  unit: '部' | '段' | '張';
   what: string;
   zipName: string;
   /** 讀不到檔案時丟出錯誤。 */

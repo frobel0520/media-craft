@@ -34,9 +34,9 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['資訊與檔名', '看影片、GIF 與音訊規格', '批次改檔名'],
   ],
   GIF: [
-    ['做成 GIF', '影片轉 GIF', '圖片合成 GIF', '合併 GIF'],
+    ['做成 GIF', '影片轉 GIF', '圖片合成 GIF', '合併 GIF', 'WebP 轉 GIF'],
     ['編輯', '壓縮 GIF', '剪短 GIF', '裁切 GIF', 'GIF 變速與倒轉', 'GIF 旋轉與翻轉', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼'],
-    ['轉成其他檔案', 'GIF 轉影片', 'GIF 拆成圖片'],
+    ['轉成其他檔案', 'GIF 轉影片', 'GIF 轉 WebP', 'GIF 轉 APNG', 'GIF 拆成圖片'],
     ['會動的貼圖', '製作會動的 LINE 貼圖', '製作會動的 LINE 表情貼', '製作會動的 Telegram 或 WhatsApp 貼圖'],
   ],
   音訊: [

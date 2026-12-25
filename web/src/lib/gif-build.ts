@@ -64,7 +64,7 @@ export async function buildGif(
     context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('瀏覽器無法繪製圖片');
     context.imageSmoothingQuality = 'high';
-    engine.beginGif(width, height, options);
+    engine.beginGif(width, height, { ...options, plays: options.repeat ? 0 : 1 });
   }
 
   function add(image: ImageBitmap | OffscreenCanvas, delay: number) {
