@@ -14,6 +14,7 @@ const nameOf = ({ file, page, blank }: PdfPageItem) => (blank ? '空白頁' : `$
 
 /** 每一頁一張卡片，可以排序、旋轉、刪除，也能在後面加空白頁。 */
 export function PdfPageGrid({ pages, disabled, full, loadThumbnail, onChange }: PdfPageGridProps) {
+  const oneFile = new Set(pages.filter(({ blank }) => !blank).map(({ file }) => file)).size < 2;
   return (
     <SortableCards items={pages} label="輸出頁面" unit="頁" disabled={disabled} nameOf={nameOf} removedHint="，可按「復原」" onChange={onChange}
       renderThumbnail={(item) => (
@@ -21,7 +22,7 @@ export function PdfPageGrid({ pages, disabled, full, loadThumbnail, onChange }: 
       )}
       renderDetails={(item) => (
         <p className="pdf-page__name" title={nameOf(item)}>
-          {item.blank ? <span>空白頁</span> : <><span>{item.file.name}</span><span>第 {item.page + 1} 頁</span></>}
+          {item.blank ? <span>空白頁</span> : oneFile ? <span>原本第 {item.page + 1} 頁</span> : <><span>{item.file.name}</span><span>第 {item.page + 1} 頁</span></>}
           {item.turn > 0 && <span>轉 {item.turn}°</span>}
         </p>
       )}
