@@ -24,9 +24,9 @@ export class BarcodeProblem extends Error {}
 export const CODE_MAX_LENGTH = 40;
 
 /** 每個數字的條空寬度；左半的另一組是倒過來的順序。 */
-const DIGITS = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'];
+export const DIGITS = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'];
 /** 第一碼不畫出來，藏在左半六碼用哪一組寬度裡。 */
-const PARITIES = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+export const PARITIES = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
 
 /** 由右邊開始輪流乘 3 與 1，加起來補到 10 的倍數。 */
 export function checkDigit(digits: string): string {
@@ -93,7 +93,7 @@ function retailBarcode(value: string, kind: 'ean13' | 'ean8' | 'upca'): Barcode 
 }
 
 /** Code 128 每個符號的條空寬度，編號 0–105；最後是停止符號。 */
-const SYMBOLS = (
+export const SYMBOLS = (
   '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 '
   + '223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 '
   + '112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 '
@@ -101,7 +101,7 @@ const SYMBOLS = (
   + '122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 '
   + '214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'
 ).split(' ');
-const [TO_C, TO_B, START_B, START_C, STOP] = [99, 100, 104, 105, 106];
+export const [TO_C, TO_B, START_B, START_C, STOP] = [99, 100, 104, 105, 106];
 
 /** 用最少的符號存下內容：連續的數字兩個一組比較短。 */
 export function code128Symbols(text: string): number[] {
@@ -138,7 +138,7 @@ function code128(value: string): Barcode {
 }
 
 /** Code 39 的九條與空哪幾個是寬的，由左到右各一個位元。 */
-const NARROW_WIDE: Record<string, number> = {
+export const NARROW_WIDE: Record<string, number> = {
   0: 0x034, 1: 0x121, 2: 0x061, 3: 0x160, 4: 0x031, 5: 0x130, 6: 0x070, 7: 0x025, 8: 0x124, 9: 0x064,
   A: 0x109, B: 0x049, C: 0x148, D: 0x019, E: 0x118, F: 0x058, G: 0x00d, H: 0x10c, I: 0x04c, J: 0x01c, K: 0x103, L: 0x043, M: 0x142,
   N: 0x013, O: 0x112, P: 0x052, Q: 0x007, R: 0x106, S: 0x046, T: 0x016, U: 0x181, V: 0x0c1, W: 0x1c0, X: 0x091, Y: 0x190, Z: 0x0d0,

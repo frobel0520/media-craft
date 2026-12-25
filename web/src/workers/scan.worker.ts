@@ -2,9 +2,10 @@
 
 import type { Size } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
+import { readPixels } from '../lib/photo-pixels';
 import { detectPaper, type Corners, type Pixels } from '../lib/scan-detect';
 import type { ScanLook } from '../lib/scan-flatten';
-import { exportScans, readScanPhoto, renderScan, type ScanPage } from '../lib/scan-render';
+import { exportScans, renderScan, type ScanPage } from '../lib/scan-render';
 
 export type ScanRequest =
   | { type: 'open'; photo: number; file: File; wasmUrl: string }
@@ -30,7 +31,7 @@ const photos = new Map<number, Pixels>();
 ctx.onmessage = async ({ data: { ticket, ...request } }: MessageEvent<ScanRequest & { ticket: number }>) => {
   try {
     if (request.type === 'open') {
-      const { photo, original } = await readScanPhoto(request.file, request.wasmUrl, PREVIEW_SIDE);
+      const { photo, original } = await readPixels(request.file, request.wasmUrl, PREVIEW_SIDE);
       photos.set(request.photo, photo);
       post({ ticket, done: { ...original, corners: detectPaper(photo) } });
     } else if (request.type === 'preview') {
