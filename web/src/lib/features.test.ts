@@ -139,6 +139,12 @@ describe('searchFeatures', () => {
     ['pdf填表', '在 PDF 上填寫文字'],
     ['申請書', '在 PDF 上填寫文字'],
     ['pdf遮個資', 'PDF 塗黑個資'],
+    ['重新命名', '批次改檔名'],
+    ['照片批次改名', '批次改檔名'],
+    ['檔案加編號', '批次改檔名'],
+    ['rename photos', '批次改檔名'],
+    ['依日期改檔名', '照片依拍攝日期改名'],
+    ['整理照片', '照片依拍攝日期改名'],
     ['pdf 攤平', 'PDF 固定表單與註解'],
     ['flatten pdf', 'PDF 固定表單與註解'],
     ['pdf 表單鎖定', 'PDF 固定表單與註解'],
@@ -463,8 +469,8 @@ describe('featuresFor', () => {
 
   it('leaves out features that take one file at a time when there are several', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁']);
-    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片統一音量', '看影片、GIF 與音訊規格']);
-    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '看影片、GIF 與音訊規格']);
+    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片統一音量', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });

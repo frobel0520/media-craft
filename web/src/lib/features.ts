@@ -25,6 +25,7 @@ const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
 const PDF = '.pdf,application/pdf';
+const ANY_MEDIA = `${PHOTO},.heic,.heif,.avif,image/*,${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT}`;
 
 export const FEATURES: readonly Feature[] = [
   { title: '壓縮圖片', desc: '縮小檔案，可指定 KB 上限', tool: 'image', mode: 'compress', groups: ['圖片'], accept: STILL,
@@ -314,6 +315,12 @@ export const FEATURES: readonly Feature[] = [
     keywords: '主畫面 應用程式圖示 app pwa ico icon apple touch manifest' },
   { title: '產生 QR Code', desc: '網址、Wi-Fi 或聯絡人變成 QR Code', tool: 'qr-code', groups: ['圖片', '網站素材'], accept: '',
     keywords: '圖片 二維碼 二維條碼 行動條碼 qrcode qr碼 連結 網址轉 wifi 無線網路 分享密碼 名片 電子名片 通訊錄 vcard 掃碼 掃一掃 立牌' },
+
+  { title: '批次改檔名', desc: '加上編號或文字，一次改好很多檔案', tool: 'rename', groups: ['圖片', '影片與 GIF'], accept: ANY_MEDIA,
+    keywords: '照片 圖片 檔案 重新命名 改名 更名 改名字 檔名 編號 流水號 序號 批量 整批 大量 多個 排序 取代 文字 img dsc rename files batch bulk number sequence' },
+  { title: '照片依拍攝日期改名', desc: '檔名換成拍攝的日期與時間，方便排序', tool: 'rename', groups: ['圖片', '影片與 GIF'], accept: ANY_MEDIA,
+    hint: '依拍攝日期改名：加入照片後，新檔名就會用拍攝日期，也可以再放入「時間」。',
+    keywords: '影片 圖片 檔案 檔名 重新命名 整理照片 整理相簿 日期命名 時間命名 照時間排序 年月日 民國 rename by date taken exif organize' },
 ];
 
 export const FEATURE_ACCEPT = [...new Set(FEATURES.flatMap(({ accept }) => accept.split(',').filter(Boolean)))].join(',');
@@ -323,7 +330,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|svg|info)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|audio-tags|svg|info|rename)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

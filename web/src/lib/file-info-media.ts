@@ -54,13 +54,27 @@ export function parsePlace(value: string): string {
   return found ? describePlace(Number(found[1]), Number(found[2])) : '';
 }
 
-async function readShot(file: File, { raw = {}, creationTime, date }: MetadataTags, isVideo: boolean) {
+/** 拍攝或錄製的時間；沒有設定時間的檔案會寫 1904 或 1970 年。音樂的日期是發行日，不是錄製時間。 */
+const recordedAt = ({ creationTime, date }: MetadataTags, isVideo: boolean): Date | null => (
+  [creationTime, isVideo ? date : null].find((moment) => moment && moment.getFullYear() > 1980) ?? null);
+
+/** 只讀影片與聲音檔的拍攝時間。 */
+export async function readRecordedAt(file: File): Promise<Date | null> {
+  const input = new Input({ source: new BlobSource(file), formats: FORMATS });
+  try {
+    const [tags, videos] = await Promise.all([input.getMetadataTags(), input.getVideoTracks()]);
+    return recordedAt(tags, videos.length > 0);
+  } finally {
+    input.dispose();
+  }
+}
+
+async function readShot(file: File, tags: MetadataTags, isVideo: boolean) {
+  const { raw = {} } = tags;
   const find = (...keys: string[]) => keys.map((key) => text(raw[key])).find(Boolean) ?? '';
-  // 沒有設定時間的檔案會寫 1904 或 1970 年。
-  const real = (moment: Date | null | undefined) => (moment && moment.getFullYear() > 1980 ? describeMoment(moment) : '');
+  const moment = recordedAt(tags, isVideo);
   return {
-    // 音樂的日期是發行日，不是錄製時間。
-    time: real(creationTime) || (isVideo && real(date)),
+    time: moment && describeMoment(moment),
     place: parsePlace(find('com.apple.quicktime.location.ISO6709', '©xyz') || await readMp4Note(file, '©xyz') || await readMp4Loci(file)),
     camera: describeCamera(
       find('com.apple.quicktime.make', 'com.android.manufacturer', '©mak') || await readMp4Note(file, '©mak'),

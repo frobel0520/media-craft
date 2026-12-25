@@ -19,6 +19,7 @@
 | 圖片浮水印 | 文字、圖片或商標（PNG、SVG、JPEG、WebP），9 個位置或斜向平鋪；自動加上每張照片自己的拍攝日期（5 種格式，可加時間）；一次 50 張，ZIP | 一次一種浮水印 |
 | 圖片邊框與圓角 | 圓角、圓形、邊框、單色或漸層背景、陰影、補成正方形等 8 種比例（模糊畫面、顏色、漸層或透明）、縮到指定的最長邊；一次 50 張，ZIP | 所有圖片用同一組設定 |
 | 查看檔案資訊 | 照片（含 HEIC、AVIF）的拍攝時間、地點、相機、曝光與 300 dpi 印刷尺寸；影片、GIF 與聲音的長度、每秒格數、編碼與位元率；一次 100 個，複製或存成 CSV | 不讀 AVI、WMV 與 PDF；不能修改這些資訊 |
+| 批次改檔名 | 日期、時間、編號、原檔名與自訂文字自由組合；日期取自拍攝紀錄、檔名或修改時間；5 種日期寫法；取代原檔名的文字；一次 500 個，任何格式 | 網頁不能直接改電腦裡的檔案，要下載改好的複本；合計上限 4 GB |
 | 查圖片色碼 | 點圖片查 HEX、RGB、HSL，有放大鏡；自動列出最多 8 種主要顏色；一次複製 | JPEG、PNG、WebP，20 MB、2,400 萬像素；不能取圖片以外的畫面 |
 | SVG 清理與壓縮 | 安全清理、選用最佳化、gzip 後大小、前後比較、ZIP | |
 | 網站圖示 Favicon | 一張圖片（含 SVG）產生整組圖示、`site.webmanifest` 與 HTML，附平台預覽 | |
@@ -47,7 +48,6 @@
 
 | 順序 | 功能 | 補上什麼 | 規模 |
 | --- | --- | --- | --- |
-| 9 | 批次改檔名 | 依拍攝日期、流水號或自訂文字 | 小 |
 | 10 | 會動的 LINE 貼圖與其他平台的貼圖尺寸 | APNG；Telegram、WhatsApp 與 Discord | 中 |
 | 11 | 影片並排與子母畫面 | 反應影片、前後對照 | 大 |
 | 12 | 讀取 QR Code 與產生商品條碼 | 電腦上的截圖沒有相機可以掃 | 中 |
@@ -63,7 +63,7 @@
 
 ### 已完成（2026-12-25 第六次盤點）
 
-圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）。
+圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 
