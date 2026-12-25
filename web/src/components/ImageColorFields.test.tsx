@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { PLAIN_LOOK, type PictureLook } from '../lib/picture-look';
+import { describeLook, PLAIN_LOOK, type PictureLook } from '../lib/picture-look';
 import type { ImageTask, ProcessOptions } from '../types';
-import { ImageColorFields } from './ImageColorFields';
+import { ImageColorFields, ImageSharpenFields } from './ImageColorFields';
 
 const adjusted: PictureLook[] = [];
 vi.mock('../lib/picture-look', async (original) => ({
@@ -32,9 +32,10 @@ afterEach(() => {
 });
 
 const task = (id: string) => ({ id, file: new File(['x'], `${id}.jpg`), previewUrl: `blob:${id}`, crop: null }) as ImageTask;
-function Fields({ open = true, tasks = [task('a'), task('b')] }) {
+function Fields({ open = true, tasks = [task('a'), task('b')], sharpen = false }) {
   const [options, setOptions] = useState({ ...PLAIN_LOOK, cropRatio: 'original', rotate: 90, flipH: false, flipV: false } as ProcessOptions);
-  return <ImageColorFields options={options} tasks={tasks} open={open} onChange={(change) => setOptions({ ...options, ...change })} />;
+  const Section = sharpen ? ImageSharpenFields : ImageColorFields;
+  return <Section title="調色" value={describeLook(options)} options={options} tasks={tasks} open={open} onChange={(change) => setOptions({ ...options, ...change })} />;
 }
 const summary = () => document.querySelector('.fold__head .muted')!.textContent;
 const last = () => adjusted.at(-1);
@@ -54,12 +55,10 @@ it('previews presets and sliders on the chosen picture', async () => {
   expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(Array(7).fill('false'));
 
   fireEvent.change(screen.getByRole('slider', { name: '色溫：0' }), { target: { value: '40' } });
-  fireEvent.change(screen.getByRole('slider', { name: '銳利度：0' }), { target: { value: '30' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /負片/ }));
-  expect(last()).toMatchObject({ warmth: 40, sharpen: 30, negative: true });
-  expect(summary()).toBe('負片 · 亮度 −20 · 對比 +10 · 黑白 · 偏暖 40 · 銳利度 30');
+  expect(last()).toMatchObject({ warmth: 40, negative: true });
+  expect(summary()).toBe('負片 · 亮度 −20 · 對比 +10 · 黑白 · 偏暖 40');
   fireEvent.click(screen.getByRole('checkbox', { name: /負片/ }));
-  fireEvent.change(screen.getByRole('slider', { name: '銳利度：30' }), { target: { value: '0' } });
 
   fireEvent.change(screen.getByRole('combobox', { name: /預覽哪一張/ }), { target: { value: 'b' } });
   await vi.waitFor(() => expect(loaded).toEqual(['blob:a', 'blob:b']));
@@ -72,5 +71,15 @@ it('reads no picture until the section is open', async () => {
   expect(screen.queryByRole('img')).toBeNull();
   expect(loaded).toEqual([]);
   rerender(<Fields open={false} tasks={[]} />);
-  expect(screen.getByText('加入圖片後，這裡會顯示調色前後的比較。')).toBeDefined();
+  expect(loaded).toEqual([]);
+});
+
+it('previews the sharpness on its own', async () => {
+  render(<Fields sharpen tasks={[task('a')]} />);
+  await screen.findByRole('img', { name: '調色後的圖片' });
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.change(screen.getByRole('slider', { name: '銳利度：0' }), { target: { value: '30' } });
+  await vi.waitFor(() => expect(last()).toEqual({ ...PLAIN_LOOK, sharpen: 30 }));
+  // 只有一張時不必選要看哪一張。
+  expect(screen.queryByRole('combobox')).toBeNull();
 });

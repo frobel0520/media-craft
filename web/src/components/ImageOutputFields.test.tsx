@@ -4,11 +4,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { PLAIN_LOOK } from '../lib/picture-look';
 import type { ProcessOptions } from '../types';
-import { ImageOutputFields } from './ImageOutputFields';
+import { ImageCompressFields, ImageSizeFields } from './ImageOutputFields';
 
 afterEach(cleanup);
 
-function setup(initial: Partial<ProcessOptions> = {}) {
+function setup(initial: Partial<ProcessOptions> = {}, kinds = { png: false, lossy: true }) {
   let latest!: ProcessOptions;
   function Form() {
     const [options, setOptions] = useState<ProcessOptions>({
@@ -16,7 +16,8 @@ function setup(initial: Partial<ProcessOptions> = {}) {
       rotate: 0, flipH: false, flipV: false, cropRatio: 'original', ...PLAIN_LOOK, fileNameTemplate: '{name}', ...initial,
     });
     latest = options;
-    return <ImageOutputFields options={options} onChange={(change) => setOptions({ ...options, ...change })} />;
+    const onChange = (change: Partial<ProcessOptions>) => setOptions({ ...options, ...change });
+    return <><ImageCompressFields options={options} kinds={kinds} onChange={onChange} /><ImageSizeFields options={options} onChange={onChange} /></>;
   }
   render(<Form />);
   return () => latest;
@@ -76,4 +77,24 @@ it('offers no size limit for formats that cannot be compressed', () => {
   setup({ outputFormat: 'image/bmp', targetBytes: 1024 });
   expect(screen.getByLabelText<HTMLSelectElement>('壓縮方式').disabled).toBe(true);
   expect(screen.queryByLabelText('每張上限（KB）')).toBeNull();
+});
+
+it('shows what matters for the files at hand when each keeps its format', () => {
+  setup({ outputFormat: 'same', pngColors: 256 });
+  expect(screen.getByLabelText('壓縮品質：82%')).toBeTruthy();
+  expect(screen.queryByLabelText(/最多幾種顏色/)).toBeNull();
+  cleanup();
+  const png = setup({ outputFormat: 'same', pngColors: 256 }, { png: true, lossy: false });
+  expect(screen.queryByLabelText(/壓縮品質/)).toBeNull();
+  change('壓縮方式', 'quality');
+  expect(png().pngColors).toBeNull();
+  cleanup();
+  const both = setup({ outputFormat: 'same', pngColors: 256 }, { png: true, lossy: true });
+  expect(screen.getByLabelText('壓縮品質：82%')).toBeTruthy();
+  change('PNG 最多幾種顏色', '');
+  expect(both().pngColors).toBeNull();
+  // 換成別種壓縮方式再換回來，PNG 維持剛才選的。
+  change('壓縮方式', 'target');
+  change('壓縮方式', 'quality');
+  expect(both()).toMatchObject({ targetBytes: null, pngColors: null });
 });

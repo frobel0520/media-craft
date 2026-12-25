@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { drawPlan } from '../lib/draw-plan';
 import { useDrawableUrl } from '../lib/drawable-url';
 import { planOutput } from '../lib/image-file';
-import { applyLook, describeLook, type PictureLook } from '../lib/picture-look';
+import { applyLook, type PictureLook } from '../lib/picture-look';
 import type { ImageTask, ProcessOptions } from '../types';
 import { ColorFields } from './ColorFields';
-import { Fold } from './Fold';
+import { Fold, type FoldProps } from './Fold';
 import { SplitCompare } from './SplitCompare';
 
 /** 預覽的最長邊，拖曳滑桿時才跟得上。 */
@@ -60,53 +60,66 @@ function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOpti
   );
 }
 
-interface ImageColorFieldsProps {
+type LookFoldProps = Omit<FoldProps, 'onToggle'> & {
   options: ProcessOptions;
   tasks: readonly ImageTask[];
-  open: boolean;
-  onChange: (change: Partial<PictureLook>) => void;
-}
+};
 
-const FINISH = [{ id: 'sharpen', label: '銳利度' }, { id: 'vignette', label: '暗角' }] as const;
+type LookFieldsProps = Omit<LookFoldProps, 'children'> & { onChange: (change: Partial<PictureLook>) => void };
 
-/** 整批圖片的調色，直接看得到效果。 */
-export function ImageColorFields({ options, tasks, open, onChange }: ImageColorFieldsProps) {
+/** 左邊是滑桿，右邊直接看得到效果。 */
+function LookFold({ options, tasks, open = false, children, ...fold }: LookFoldProps) {
   /** 展開之後才讀圖片；沒有要調色的人不必多花時間。 */
   const [shown, setShown] = useState(open);
   const [chosen, setChosen] = useState('');
   const task = tasks.find(({ id }) => id === chosen) ?? tasks[0];
   return (
-    <Fold title="調色" value={describeLook(options)} open={open} onToggle={setShown}>
+    <Fold {...fold} open={open} onToggle={setShown}>
       <div className="image-color">
         <div className="image-color__fields">
-          <ColorFields value={options} onChange={onChange} />
-          {FINISH.map(({ id, label }) => (
-            <label key={id} className="field">
-              <span className="field__label">{label}：{options[id]}</span>
-              <input type="range" min={0} max={100} value={options[id]} onChange={(event) => onChange({ [id]: event.currentTarget.valueAsNumber })} />
+          {children}
+          {tasks.length > 1 && (
+            <label className="field">
+              <span className="field__label">預覽哪一張（設定會套用到全部）</span>
+              <select className="field__input" value={task!.id} onChange={(event) => setChosen(event.currentTarget.value)}>
+                {tasks.map(({ id, file }, index) => <option key={id} value={id}>{index + 1}. {file.name}</option>)}
+              </select>
             </label>
-          ))}
-          <label className="checkbox-row">
-            <input type="checkbox" checked={options.negative} onChange={(event) => onChange({ negative: event.currentTarget.checked })} />
-            <span>負片（顏色全部相反）</span>
-          </label>
-        </div>
-        <div className="image-color__preview">
-          {!task ? <p className="field__hint">加入圖片後，這裡會顯示調色前後的比較。</p> : (
-            <>
-              {tasks.length > 1 && (
-                <label className="field">
-                  <span className="field__label">預覽哪一張（設定會套用到全部）</span>
-                  <select className="field__input" value={task.id} onChange={(event) => setChosen(event.currentTarget.value)}>
-                    {tasks.map(({ id, file }, index) => <option key={id} value={id}>{index + 1}. {file.name}</option>)}
-                  </select>
-                </label>
-              )}
-              {shown && <ColorPreview key={task.id} task={task} options={options} />}
-            </>
           )}
         </div>
+        {task && shown && <div className="image-color__preview"><ColorPreview key={task.id} task={task} options={options} /></div>}
       </div>
     </Fold>
+  );
+}
+
+const Slider = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => (
+  <label className="field">
+    <span className="field__label">{label}：{value}</span>
+    <input type="range" min={0} max={100} value={value} onChange={(event) => onChange(event.currentTarget.valueAsNumber)} />
+  </label>
+);
+
+/** 整批圖片的調色。 */
+export function ImageColorFields({ onChange, ...props }: LookFieldsProps) {
+  const { options } = props;
+  return (
+    <LookFold {...props}>
+      <ColorFields value={options} onChange={onChange} />
+      <Slider label="暗角" value={options.vignette} onChange={(vignette) => onChange({ vignette })} />
+      <label className="checkbox-row">
+        <input type="checkbox" checked={options.negative} onChange={(event) => onChange({ negative: event.currentTarget.checked })} />
+        <span>負片（顏色全部相反）</span>
+      </label>
+    </LookFold>
+  );
+}
+
+/** 整批圖片的銳利度。 */
+export function ImageSharpenFields({ onChange, ...props }: LookFieldsProps) {
+  return (
+    <LookFold {...props}>
+      <Slider label="銳利度" value={props.options.sharpen} onChange={(sharpen) => onChange({ sharpen })} />
+    </LookFold>
   );
 }

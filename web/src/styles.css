@@ -3195,9 +3195,24 @@ input[type='range']::-moz-range-thumb {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* 圖片在上面，拖曳滑桿時手指才不會擋住。 */
   .image-color__preview {
     order: -1;
+  }
+}
+
+/* 捲動時圖片留在畫面上，拖曳每個滑桿都看得到效果；畫面太矮時不固定，才有地方放滑桿。 */
+@media (max-width: 720px) and (min-height: 640px) {
+  .image-color__preview {
+    position: sticky;
+    top: 56px;
+    z-index: 2;
+    margin: 0 -8px;
+    padding: 8px;
+    background: var(--surface-subtle);
+  }
+
+  .image-color__preview .compare-stage {
+    max-height: 32vh;
   }
 }
 

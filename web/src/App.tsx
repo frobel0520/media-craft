@@ -10,19 +10,16 @@ import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FeatureHome } from './components/FeatureHome';
 import { FilePicker } from './components/FilePicker';
 import { Hero } from './components/Hero';
-import { ImageColorFields } from './components/ImageColorFields';
-import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
+import { ImageSettings } from './components/ImageSettings';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
 import { GifMaker } from './components/GifMaker';
 import { GifWorkbench } from './components/GifWorkbench';
 import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
-import { ModeSwitch } from './components/ModeSwitch';
 import { ModuleIcon } from './components/ModuleIcon';
 import { entryFor, OpenFeature, type ToolEntry, ToolPane } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
-import { PLAIN_LOOK } from './lib/picture-look';
 import { angleLabel } from './lib/straighten';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
@@ -31,7 +28,8 @@ import { searchFeatures, type Feature } from './lib/features';
 import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, SITE_TITLE, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
-import { explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
+import { explainLargerImage, isAcceptedImageFile, planOutput } from './lib/image-file';
+import { DEFAULT_IMAGE_SETTINGS, settingsFor, supportsTarget } from './lib/image-settings';
 import { describeTags } from './lib/metadata-labels';
 import { onFilesOpened } from './lib/launch-files';
 import { useOfflineReady } from './lib/offline';
@@ -40,14 +38,12 @@ import { describeTarget } from './lib/target-size';
 import { currentWasmUrl } from './lib/wasm-url';
 import type { SvgSettings } from './lib/svg-settings';
 import type {
-  CropRatio,
   CropSelection,
   FaviconBundle,
   ImageTask,
   OutputFormat,
   ProcessMode,
   ProcessOptions,
-  RotationDeg,
   SvgCleanReport,
   WorkerRequest,
   WorkerResponse,
@@ -80,10 +76,8 @@ const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 const IMAGE_ACCEPT =
   'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
 
-const IMAGE_MODES: ReadonlyArray<{ id: ProcessMode; title: string; desc: string }> = [
-  { id: 'compress', title: '壓縮與轉檔', desc: '調整格式、檔案大小與尺寸，並清除隱私資訊' },
-  { id: 'lossless-strip', title: '只清除隱私資訊', desc: '移除拍攝地點、相機與註解，畫質不變（JPEG、PNG、WebP）' },
-];
+/** 這件事要在裁切視窗裡做。 */
+const opensCrop = (feature?: Feature) => feature?.preset === 'crop' || feature?.preset === 'straighten';
 
 /** 用同樣設定做過的圖片不必重做；檔名含流水號時，位置變了就要重做。 */
 function isUpToDate({ status, processedWith, crop }: ImageTask, options: ProcessOptions, index: number): boolean {
@@ -155,21 +149,10 @@ export function App() {
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
-  const [options, setOptions] = useState<ProcessOptions>({
-    mode: initialPlace?.mode === 'lossless-strip' ? 'lossless-strip' : 'compress',
-    outputFormat: 'image/webp',
-    quality: 82,
-    targetBytes: null,
-    pngColors: null,
-    sizeMode: 'original',
-    sizeValue: 1920,
-    rotate: 0,
-    flipH: false,
-    flipV: false,
-    cropRatio: 'original',
-    ...PLAIN_LOOK,
-    fileNameTemplate: '{name}-craft',
-  });
+  const [options, setOptions] = useState<ProcessOptions>(() => ({
+    ...DEFAULT_IMAGE_SETTINGS, mode: initialPlace?.mode === 'lossless-strip' ? 'lossless-strip' : 'compress',
+  }));
+  const imageFeature = useRef<Feature>(undefined);
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -235,12 +218,16 @@ export function App() {
     setOpenCategory(categoryOf(place.tool));
     const entry = entryFor(place, files);
     setEntries((previous) => ({ ...previous, [place.tool]: entry }));
-    if (place.mode === 'compress' || place.mode === 'lossless-strip') {
-      setOptions((previous) => ({
-        ...previous, mode: place.mode as ProcessMode,
-        ...(entry.part === 'png' && { outputFormat: 'image/png', targetBytes: null, pngColors: 256 }),
-      }));
+    if (place.tool !== 'image') return;
+    const { feature, mode } = entry;
+    const queued = tasksRef.current;
+    if (!feature || feature === imageFeature.current) {
+      if (mode) setOptions((previous) => ({ ...previous, mode: mode as ProcessMode }));
+      return;
     }
+    imageFeature.current = feature;
+    setOptions((previous) => settingsFor(feature, previous, !!files || queued.length === 0));
+    if (opensCrop(feature) && !files && queued.length === 1) setCropId(queued[0].id);
   }, []);
 
   useEffect(() => {
@@ -332,7 +319,7 @@ export function App() {
       if (msg.type === 'ready') {
         initialized = true;
         setUnsupported(msg.unsupported);
-        setOptions((prev) => (msg.unsupported.includes(prev.outputFormat) ? { ...prev, outputFormat: 'image/jpeg' } : prev));
+        setOptions((prev) => (prev.outputFormat !== 'same' && msg.unsupported.includes(prev.outputFormat) ? { ...prev, outputFormat: 'image/jpeg' } : prev));
         setWasmReady(true);
         setWasmError(null);
         return;
@@ -575,6 +562,8 @@ export function App() {
       error: null,
     }));
 
+    // 只有一張時，要裁切或轉正的人不必再找按鈕。
+    if (opensCrop(imageFeature.current) && created.length === 1 && tasksRef.current.length === 0) setCropId(created[0].id);
     setTasks((prev) => [...created, ...prev]);
 
     const worker = workerRef.current;
@@ -797,297 +786,151 @@ export function App() {
     annotate: <Suspense fallback={<p role="status">正在載入圖片標註…</p>}><AnnotateWorkbench /></Suspense>,
   };
 
+  const imageQueue = (
+    <section key="queue" className="panel queue" aria-label="圖片清單">
+      <div className="queue__bar">
+        <strong>共 {tasks.length} 張圖片</strong>
+        <button type="button" className="btn btn--ghost" disabled={batchProgress !== null} onClick={clearAll}>清空</button>
+      </div>
+
+      <ul className="task-list">
+        {tasks.map((task, i) => {
+          const report = task.beforeReport;
+          const outdated = task.status === 'done' && !isUpToDate(task, options, i + 1);
+          const savings = task.output
+            ? formatSavings(task.file.size, task.output.byteLength)
+            : null;
+          return (
+            <li key={task.id} className="task-card">
+              <img
+                src={task.output?.url ?? task.previewUrl}
+                alt={task.file.name}
+                className="task-card__thumb"
+              />
+              <div className="task-card__body">
+                <div className="task-card__top">
+                  <strong className="task-card__name">{task.file.name}</strong>
+                  <span className="task-card__dims">
+                    {report?.width && report?.height
+                      ? `${report.width} × ${report.height}`
+                      : report ? '尺寸不明' : '讀取中…'}
+                    {' · '}
+                    {formatBytes(task.file.size)}
+                  </span>
+                </div>
+
+                <div className="badges">
+                  {report && report.tagsFound.length > 0 && (
+                    <span className={`badge ${task.status !== 'done' && report.hasGps ? 'badge--warn' : 'badge--info'}`}>
+                      {task.status === 'done' ? '已清除' : '含有'}：
+                      {describeTags(report.tagsFound)}
+                      {report.cameraModel ? `（${report.cameraModel}）` : ''}
+                    </span>
+                  )}
+                  {report && report.format !== 'unknown' && !report.hasPrivacyRisk && (
+                    <span className="badge badge--ok">沒有隱私資訊</span>
+                  )}
+                  {task.output && savings && (
+                    <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
+                      輸出 {formatName(task.output.blob.type)} · {task.output.width} × {task.output.height} · {formatBytes(task.output.byteLength)}
+                      {/* 向量圖轉點陣圖一定變大，比例沒有參考價值。 */}
+                      {!isSvgFile(task.file) && `（${savings.label}）`}
+                    </span>
+                  )}
+                  {task.crop && options.mode === 'compress' && (
+                    <span className="badge badge--info">{task.crop.angle ? `轉正：${angleLabel(task.crop.angle)}` : '自選裁切範圍'}</span>
+                  )}
+                  {outdated && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
+                  {task.output?.target && (
+                    <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
+                      {describeTarget(task.output.target)}
+                    </span>
+                  )}
+                </div>
+
+                {savings?.larger && !outdated && !isSvgFile(task.file) && (
+                  <p className="field__hint">{explainLargerImage(task.output!.blob.type)}</p>
+                )}
+                {task.error && (
+                  <p className="task-card__error" role="alert">
+                    {task.error}
+                  </p>
+                )}
+              </div>
+
+              <div className="task-card__actions">
+                {options.mode === 'compress' && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    disabled={task.status === 'processing'}
+                    aria-label={`裁切與轉正 ${task.file.name}`}
+                    onClick={() => setCropId(task.id)}
+                  >
+                    裁切／轉正
+                  </button>
+                )}
+                {task.status === 'done' && task.output && (
+                  <>
+                    {!outdated && (
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        onClick={() => setCompareId(task.id)}
+                      >
+                        比較
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}
+                      onClick={() => downloadSingle(task)}
+                    >
+                      下載 {formatName(task.output.blob.type)}
+                    </button>
+                  </>
+                )}
+                {(task.status !== 'done' || outdated) && (
+                  <button
+                    type="button"
+                    className={`btn ${outdated ? 'btn--primary' : 'btn--secondary'}`}
+                    disabled={!wasmReady || task.status === 'processing'}
+                    onClick={() => void processTask(task, options, i + 1)}
+                  >
+                    {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : task.status === 'error' ? '重試' : '處理'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => removeTask(task.id)}
+                  aria-label={`移除 ${task.file.name}`}
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+  const imageSettings = options.mode === 'compress' && (
+    <ImageSettings key="settings" options={options} tasks={tasks} unsupported={unsupported} part={entries.image?.part}
+      onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
+  );
+
   const imageWorkbench = (
     <>
-      <Hero tool="image" mode={options.mode}>縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張。</Hero>
+      <Hero tool="image" mode={options.mode} menu="換成其他圖片功能" busy={batchProgress !== null}>縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張。</Hero>
 
       <FilePicker what="圖片" accept={IMAGE_ACCEPT} accepts={isAcceptedImageFile} multiple
         formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
         inputId="file-picker" current={tasks.length ? `已加入 ${tasks.length} 張圖片` : undefined}
         onFiles={(files) => void addFiles(files)} />
 
-      <section className="panel controls" aria-label="處理設定">
-        <ModeSwitch label="處理模式" modes={IMAGE_MODES} value={options.mode}
-          onChange={(mode) => setOptions((prev) => ({ ...prev, mode }))} />
-
-        {options.mode === 'compress' && (
-          <div className="controls-grid">
-            <div className="field">
-              <label htmlFor="output-format" className="field__label">
-                輸出格式
-              </label>
-              <select
-                id="output-format"
-                className="field__input"
-                value={options.outputFormat}
-                aria-describedby={unsupported.length > 0 ? 'output-format-hint' : undefined}
-                onChange={(e) =>
-                  setOptions((prev) => ({ ...prev, outputFormat: e.target.value as OutputFormat }))
-                }
-              >
-                <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（檔案小，適合網頁）</option>
-                <option value="image/jpeg">JPEG（相容性最高，透明處會變白）</option>
-                <option value="image/png">PNG（保留透明，適合截圖與圖示）</option>
-                <option value="image/avif" disabled={unsupported.includes('image/avif')}>AVIF（檔案更小，舊裝置可能打不開）</option>
-                <option value="image/bmp">BMP（無壓縮）</option>
-                <option value="image/x-icon">ICO（圖示，最大 256 px）</option>
-              </select>
-              {unsupported.length > 0 && (
-                <span id="output-format-hint" className="field__hint">這個瀏覽器無法輸出 {unsupported.map(formatName).join('、')}</span>
-              )}
-            </div>
-
-            <ImageOutputFields options={options} onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
-
-            <div className="field">
-              <label htmlFor="crop-ratio" className="field__label">
-                整批裁切（從中央裁）
-              </label>
-              <select
-                id="crop-ratio"
-                className="field__input"
-                value={options.cropRatio}
-                onChange={(e) =>
-                  setOptions((prev) => ({ ...prev, cropRatio: e.target.value as CropRatio }))
-                }
-              >
-                <option value="original">維持原比例</option>
-                <option value="1:1">1:1（正方形，適合頭像）</option>
-                <option value="4:3">4:3（一般相片）</option>
-                <option value="16:9">16:9（寬螢幕、影片封面）</option>
-                <option value="3:2">3:2（單眼相機）</option>
-                <option value="9:16">9:16（手機直式）</option>
-              </select>
-              <span className="field__hint">想自己選範圍，按圖片旁的「裁切／轉正」</span>
-            </div>
-
-            <div className="field">
-              <span className="field__label">
-                旋轉與翻轉
-                {options.rotate !== 0 || options.flipH || options.flipV
-                  ? `（${options.rotate}°${options.flipH ? ' · 水平翻轉' : ''}${options.flipV ? ' · 垂直翻轉' : ''}）`
-                  : ''}
-              </span>
-              <div className="transform-toolbar" role="group" aria-label="旋轉與翻轉">
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--compact"
-                  onClick={() =>
-                    setOptions((prev) => ({
-                      ...prev,
-                      rotate: (((prev.rotate + 270) % 360) as RotationDeg),
-                    }))
-                  }
-                >
-                  ↺ 左轉 90°
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary btn--compact"
-                  onClick={() =>
-                    setOptions((prev) => ({
-                      ...prev,
-                      rotate: (((prev.rotate + 90) % 360) as RotationDeg),
-                    }))
-                  }
-                >
-                  ↻ 右轉 90°
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--secondary btn--compact ${options.flipH ? 'btn--active' : ''}`}
-                  aria-pressed={options.flipH}
-                  onClick={() => setOptions((prev) => ({ ...prev, flipH: !prev.flipH }))}
-                >
-                  ⇄ 水平翻轉
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn--secondary btn--compact ${options.flipV ? 'btn--active' : ''}`}
-                  aria-pressed={options.flipV}
-                  onClick={() => setOptions((prev) => ({ ...prev, flipV: !prev.flipV }))}
-                >
-                  ⇅ 垂直翻轉
-                </button>
-                {(options.rotate !== 0 || options.flipH || options.flipV) && (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--compact"
-                    onClick={() =>
-                      setOptions((prev) => ({ ...prev, rotate: 0, flipH: false, flipV: false }))
-                    }
-                  >
-                    重設
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="filename-template" className="field__label">
-                檔名規則
-              </label>
-              <input
-                id="filename-template"
-                type="text"
-                className="field__input"
-                value={options.fileNameTemplate}
-                placeholder="{name}-craft"
-                onChange={(e) =>
-                  setOptions((prev) => ({ ...prev, fileNameTemplate: e.target.value }))
-                }
-              />
-              <span className="field__hint">
-                {'{name}'} 原檔名、{'{width}'} {'{height}'} 寬高、{'{index}'} 順序。預覽：
-                {formatOutputFileName(
-                  'photo.jpg',
-                  options.outputFormat === 'image/jpeg'
-                    ? 'jpg'
-                    : options.outputFormat === 'image/x-icon'
-                      ? 'ico'
-                      : options.outputFormat.replace('image/', ''),
-                  options.fileNameTemplate,
-                  { width: 1280, height: 720, index: 1 },
-                )}
-              </span>
-            </div>
-          </div>
-        )}
-        {options.mode === 'compress' && (
-          <ImageColorFields options={options} tasks={tasks} open={entries.image?.part === 'color'}
-            onChange={(change) => setOptions((prev) => ({ ...prev, ...change }))} />
-        )}
-      </section>
-
-      {tasks.length > 0 && (
-        <section className="panel queue" aria-label="圖片清單">
-          <div className="queue__bar">
-            <strong>共 {tasks.length} 張圖片</strong>
-            <button type="button" className="btn btn--ghost" disabled={batchProgress !== null} onClick={clearAll}>清空</button>
-          </div>
-
-          <ul className="task-list">
-            {tasks.map((task, i) => {
-              const report = task.beforeReport;
-              const outdated = task.status === 'done' && !isUpToDate(task, options, i + 1);
-              const savings = task.output
-                ? formatSavings(task.file.size, task.output.byteLength)
-                : null;
-              return (
-                <li key={task.id} className="task-card">
-                  <img
-                    src={task.output?.url ?? task.previewUrl}
-                    alt={task.file.name}
-                    className="task-card__thumb"
-                  />
-                  <div className="task-card__body">
-                    <div className="task-card__top">
-                      <strong className="task-card__name">{task.file.name}</strong>
-                      <span className="task-card__dims">
-                        {report?.width && report?.height
-                          ? `${report.width} × ${report.height}`
-                          : report ? '尺寸不明' : '讀取中…'}
-                        {' · '}
-                        {formatBytes(task.file.size)}
-                      </span>
-                    </div>
-
-                    <div className="badges">
-                      {report && report.tagsFound.length > 0 && (
-                        <span className={`badge ${task.status !== 'done' && report.hasGps ? 'badge--warn' : 'badge--info'}`}>
-                          {task.status === 'done' ? '已清除' : '含有'}：
-                          {describeTags(report.tagsFound)}
-                          {report.cameraModel ? `（${report.cameraModel}）` : ''}
-                        </span>
-                      )}
-                      {report && report.format !== 'unknown' && !report.hasPrivacyRisk && (
-                        <span className="badge badge--ok">沒有隱私資訊</span>
-                      )}
-                      {task.output && savings && (
-                        <span className={`badge ${savings.reduced ? 'badge--ok' : 'badge--info'}`}>
-                          輸出 {formatName(task.output.blob.type)} · {task.output.width} × {task.output.height} · {formatBytes(task.output.byteLength)}
-                          {/* 向量圖轉點陣圖一定變大，比例沒有參考價值。 */}
-                          {!isSvgFile(task.file) && `（${savings.label}）`}
-                        </span>
-                      )}
-                      {task.crop && options.mode === 'compress' && (
-                        <span className="badge badge--info">{task.crop.angle ? `轉正：${angleLabel(task.crop.angle)}` : '自選裁切範圍'}</span>
-                      )}
-                      {outdated && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
-                      {task.output?.target && (
-                        <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
-                          {describeTarget(task.output.target)}
-                        </span>
-                      )}
-                    </div>
-
-                    {savings?.larger && !outdated && !isSvgFile(task.file) && (
-                      <p className="field__hint">{explainLargerImage(task.output!.blob.type)}</p>
-                    )}
-                    {task.error && (
-                      <p className="task-card__error" role="alert">
-                        {task.error}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="task-card__actions">
-                    {options.mode === 'compress' && (
-                      <button
-                        type="button"
-                        className="btn btn--secondary"
-                        disabled={task.status === 'processing'}
-                        aria-label={`裁切與轉正 ${task.file.name}`}
-                        onClick={() => setCropId(task.id)}
-                      >
-                        裁切／轉正
-                      </button>
-                    )}
-                    {task.status === 'done' && task.output && (
-                      <>
-                        {!outdated && (
-                          <button
-                            type="button"
-                            className="btn btn--secondary"
-                            onClick={() => setCompareId(task.id)}
-                          >
-                            比較
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}
-                          onClick={() => downloadSingle(task)}
-                        >
-                          下載 {formatName(task.output.blob.type)}
-                        </button>
-                      </>
-                    )}
-                    {(task.status !== 'done' || outdated) && (
-                      <button
-                        type="button"
-                        className={`btn ${outdated ? 'btn--primary' : 'btn--secondary'}`}
-                        disabled={!wasmReady || task.status === 'processing'}
-                        onClick={() => void processTask(task, options, i + 1)}
-                      >
-                        {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : task.status === 'error' ? '重試' : '處理'}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => removeTask(task.id)}
-                      aria-label={`移除 ${task.file.name}`}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {/* 轉正要一張一張看，所以圖片排在設定前面。 */}
+      {tasks.length > 0 && (entries.image?.feature?.preset === 'straighten' ? [imageQueue, imageSettings] : [imageSettings, imageQueue])}
 
       {tasks.length > 0 && (
         <ActionBar error={zipError} progress={batchProgress && Math.round((batchProgress.done / batchProgress.total) * 100)}
