@@ -9,6 +9,9 @@ vi.mock('../lib/wasm-client', () => ({
   MediaWasmEngine: { load: async () => ({ inspectImage: (bytes: Uint8Array) => ({ dateTime: new TextDecoder().decode(bytes).replace('x', '') || null }) }) },
 }));
 
+const saved: string[] = [];
+vi.mock('../lib/save-file', () => ({ saveFile: (file: File) => saved.push(file.name) }));
+
 const drawn: Array<[source: unknown, ...numbers: number[]]> = [];
 const texts: string[] = [];
 const closed: string[] = [];
@@ -27,7 +30,7 @@ class FakeCanvas {
 }
 
 beforeEach(() => {
-  drawn.length = texts.length = closed.length = 0;
+  saved.length = drawn.length = texts.length = closed.length = 0;
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
   vi.stubGlobal('createImageBitmap', async (file: File) => {
     if (file.name.startsWith('broken')) throw new Error('broken');
@@ -48,7 +51,7 @@ const pick = (input: Element, ...names: string[]) => fireEvent.change(input, {
   target: { files: names.map((name) => new File(['x'], name, { type: `image/${name.split('.')[1]}` })) },
 });
 const photos = () => document.querySelector('input[type=file]')!;
-const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: /^套用到/ });
+const apply = () => screen.getByRole<HTMLButtonElement>('button', { name: /^下載(圖片|全部)/ });
 const useImage = () => fireEvent.click(screen.getByRole('radio', { name: /圖片或商標/ }));
 
 it('puts the logo on every photo at the chosen size and position', async () => {
@@ -61,6 +64,7 @@ it('puts the logo on every photo at the chosen size and position', async () => {
   fireEvent.change(screen.getByLabelText(/^圖片大小/), { target: { value: '50' } });
   fireEvent.click(apply());
   await screen.findByText('完成 2 張');
+  expect(saved).toEqual(['watermarked-images.zip']);
   // 短邊 800 的 50% 是 400，長寬比維持 4:1，並以中心點為準繪製。
   const stamps = drawn.filter(([source]) => (source as { name?: string }).name === 'logo.png');
   expect(stamps.map(([, ...numbers]) => numbers)).toEqual([[-200, -50, 400, 100], [-200, -50, 400, 100]]);
