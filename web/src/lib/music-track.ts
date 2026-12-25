@@ -15,6 +15,8 @@ export interface VideoMusic {
 export interface VideoSound {
   /** 影片原本聲音的音量，1 是照原樣，超過 1 是調大；0 是不要。 */
   originalVolume: number;
+  /** 把原本的聲音調成這個音量（LUFS）；沒有就照 `originalVolume`。 */
+  loudness?: number | null;
   music: VideoMusic | null;
 }
 

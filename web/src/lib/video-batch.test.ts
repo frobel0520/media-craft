@@ -3,12 +3,13 @@ import { describeBatchProblem, describeRemaining, processBatchVideo, settingsKey
 import type { VideoInfo } from './video-problem';
 import type { TranscodeRequest } from './video-runner';
 
-const { runExtractAudio, transcodeVideo } = vi.hoisted(() => ({ runExtractAudio: vi.fn(), transcodeVideo: vi.fn() }));
+const { runExtractAudio, transcodeVideo, transcodeWithSound } = vi.hoisted(() => ({ runExtractAudio: vi.fn(), transcodeVideo: vi.fn(), transcodeWithSound: vi.fn() }));
+vi.mock('./video-sound', () => ({ transcodeWithSound }));
 vi.mock('./video-runner', () => ({ runExtractAudio, transcodeVideo }));
 
 const settings: BatchSettings = {
   kind: 'video', compression: 'percent', targetPercent: 60, targetMb: 10, formatId: 'mp4-h264', maxWidth: 0, fps: 0, speed: 1, keepAudio: true,
-  audioFormatId: 'm4a', audioBitrate: 128_000,
+  audioFormatId: 'm4a', audioBitrate: 128_000, loudness: null,
 };
 const info: VideoInfo = { codec: 'avc', decodable: true, hasAudio: true, audioDecodable: true, width: 1920, height: 1080, durationSec: 60 };
 const video = (name: string, megabytes: number) => Object.defineProperty(new File(['x'], name), 'size', { value: megabytes * 1_000_000 });
@@ -110,6 +111,21 @@ describe('processBatchVideo', () => {
     transcodeVideo.mockImplementation(async () => output(20_000_000));
     const result = await processBatchVideo(video('a.mp4', 50), info, { ...settings, compression: 'size' }, job);
     expect(result).toMatchObject({ overTarget: true, note: '已經壓到最低，仍超過 10 MB' });
+  });
+
+  it('brings the sound to a fixed loudness, whether or not the picture is compressed', async () => {
+    transcodeWithSound.mockImplementation(async (request: TranscodeRequest, _sound: unknown, convert: (request: TranscodeRequest) => unknown) => convert({ ...request, keepAudio: false }));
+    const level: BatchSettings = { ...settings, loudness: -16 };
+    await processBatchVideo(video('a.mp4', 50), info, level, job);
+    expect(transcodeWithSound.mock.lastCall![1]).toEqual({ originalVolume: 1, loudness: -16, music: null });
+    expect(await processBatchVideo(video('a.mp4', 9), info, { ...level, compression: 'size' }, job)).toMatchObject({ note: '原檔就在 10 MB 以內，畫質不變' });
+    expect(transcodeWithSound).toHaveBeenCalledTimes(2);
+    await processBatchVideo(video('a.mp4', 50), { ...info, hasAudio: false }, level, job);
+    expect(transcodeWithSound).toHaveBeenCalledTimes(2);
+    await processBatchVideo(video('a.mp4', 5), info, { ...level, kind: 'audio' }, job);
+    expect(runExtractAudio.mock.lastCall![0].volume).toBe(-16);
+    expect(settingsKey({ ...level, keepAudio: false })).toBe(settingsKey({ ...settings, keepAudio: false }));
+    expect(settingsKey(level)).not.toBe(settingsKey(settings));
   });
 
   it('takes out the sound', async () => {

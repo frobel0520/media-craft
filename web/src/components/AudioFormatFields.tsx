@@ -49,20 +49,23 @@ export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, 
 export type VolumeChoice = 'original' | 'peak' | number;
 
 /** 維持原本的音量，或調成固定的音量；`peak` 只有剪輯單段聲音時才有。 */
-export function VolumeField({ value, disabled, hint, peak = false, onChange }: {
+export function VolumeField({ value, disabled, hint, label = '音量', original = '維持原本的音量', peak = false, onChange }: {
   value: VolumeChoice;
   disabled: boolean;
   /** 選了統一音量之後的說明。 */
   hint: string;
+  label?: string;
+  /** 不統一音量時的選項名稱。 */
+  original?: string;
   peak?: boolean;
   onChange: (value: VolumeChoice) => void;
 }) {
   return (
     <label className="field">
-      <span className="field__label">音量</span>
+      <span className="field__label">{label}</span>
       <select className="field__input" value={value} disabled={disabled}
         onChange={({ currentTarget }) => onChange(currentTarget.value === 'original' || currentTarget.value === 'peak' ? currentTarget.value : Number(currentTarget.value))}>
-        <option value="original">維持原本的音量</option>
+        <option value="original">{original}</option>
         {peak && <option value="peak">調到最大，但不破音</option>}
         {LOUDNESS_TARGETS.map((target) => <option key={target.value} value={target.value}>統一音量：{target.label}（{target.value} LUFS）</option>)}
       </select>

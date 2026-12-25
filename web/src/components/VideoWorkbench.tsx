@@ -51,7 +51,7 @@ import type { VideoRedaction } from '../lib/video-redact';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
-import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
+import { AudioFormatFields, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
@@ -185,6 +185,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 取出聲音的格式；null 時由瀏覽器支援的格式決定。 */
   const [audioFormatId, setAudioFormatId] = useState<AudioFormatId | null>(null);
   const [audioBitrate, setAudioBitrate] = useState(128_000);
+  const [audioVolume, setAudioVolume] = useState<VolumeChoice>('original');
   const audioFormats = useAudioFormats();
   const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav')))!;
   const [arrangement, setArrangement] = useState<Arrangement>({ order: 'forward', times: 1 });
@@ -440,7 +441,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -581,6 +582,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       durationSec: meta?.duration ?? 0,
       formatId: audioFormat.id,
       bitrate: audioBitrate,
+      volume: audioVolume,
       encodeWav,
       ...job,
     }), '這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
@@ -981,6 +983,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 if (next.formatId) setAudioFormatId(next.formatId);
                 if (next.bitrate) setAudioBitrate(next.bitrate);
               }} />
+            <VolumeField peak value={audioVolume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={setAudioVolume} />
           </div>
         )}
 

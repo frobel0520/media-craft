@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Timeline, type Span } from '../lib/cuts';
 import type { VideoSound } from '../lib/music-track';
+import { VolumeField } from './AudioFormatFields';
 import { playMusic, useVideoMusic, VideoMusicFields } from './VideoMusicFields';
 
 const MAX_VOLUME = 300;
@@ -12,25 +13,28 @@ export function useVideoSound(silent: boolean, tooFast: boolean) {
   const [keep, setKeep] = useState(true);
   /** 百分比 */
   const [volume, setVolume] = useState(100);
+  /** 統一音量的目標（LUFS）；null 是自己調整。 */
+  const [level, setLevel] = useState<number | null>(null);
   const videoMusic = useVideoMusic(MUSIC_VOLUME);
   const { song, music, settings } = videoMusic;
   /** 不能調的原因。 */
   const locked = !keep ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : tooFast ? '加快超過 2 倍時聽不清楚，不保留原本的聲音。可以加配樂' : '';
-  const heard = locked ? 0 : volume;
-  const sound = useMemo<VideoSound>(() => ({ originalVolume: heard / 100, music }), [heard, music]);
+  const heard = locked ? 0 : level === null ? volume : 100;
+  const loudness = locked ? null : level;
+  const sound = useMemo<VideoSound>(() => ({ originalVolume: heard / 100, loudness, music }), [heard, loudness, music]);
   /** 本來就沒有聲音時不必特別說明，除非加了配樂。 */
-  const original = keep && silent && !song ? '這部影片沒有聲音' : heard === 0 && !song ? '靜音' : heard === 100 && !song ? '照原本的聲音' : `原本的聲音 ${heard}%`;
+  const original = keep && silent && !song ? '這部影片沒有聲音' : heard === 0 && !song ? '靜音' : loudness !== null ? `統一音量（${loudness} LUFS）` : heard === 100 && !song ? '照原本的聲音' : `原本的聲音 ${heard}%`;
   return {
-    keep, setKeep, volume, setVolume, tooFast, locked, heard, sound, videoMusic,
+    keep, setKeep, volume, setVolume, level, setLevel, tooFast, locked, heard, sound, videoMusic,
     /** 還不知道影片有沒有聲音時，先當作有。 */
-    wanted: (keep && volume > 0 && !tooFast) || music !== null,
+    wanted: (keep && (level !== null || volume > 0) && !tooFast) || music !== null,
     /** 聲音要重新處理，不能照原樣放進去。 */
-    changes: music !== null || (heard !== 0 && heard !== 100),
+    changes: music !== null || loudness !== null || (heard !== 0 && heard !== 100),
     summary: song ? `${song.name}，配樂 ${settings.volume}%，${original}` : original,
     /** 要先知道影片有沒有聲音。不能看 `silent`，不然問到答案後又會變成不需要問。 */
-    needsInfo: song !== null || (keep && volume !== 100),
+    needsInfo: song !== null || (keep && (level !== null || volume !== 100)),
     /** 會影響結果的設定。 */
-    key: [heard, videoMusic.key],
+    key: [heard, loudness, videoMusic.key],
   };
 }
 
@@ -100,7 +104,7 @@ export function useSoundPreview(player: RefObject<HTMLVideoElement | null>, soun
 }
 
 export function VideoSoundFields({ videoSound, disabled }: { videoSound: VideoSoundState; disabled: boolean }) {
-  const { keep, setKeep, setVolume, tooFast, locked, heard, videoMusic } = videoSound;
+  const { keep, setKeep, setVolume, level, setLevel, tooFast, locked, heard, videoMusic } = videoSound;
   return (
     <div className="video-sound">
       <label className="checkbox-row">
@@ -111,12 +115,14 @@ export function VideoSoundFields({ videoSound, disabled }: { videoSound: VideoSo
         <p className="field__hint">這個瀏覽器無法調整音量或加配樂，請更新瀏覽器，或改用電腦上的 Chrome、Edge。</p>
       ) : (
         <>
-          <label className="field">
+          <VolumeField value={level ?? 'original'} label="原本聲音的音量" original="自己調整" disabled={disabled || locked !== ''} hint="太大聲的瞬間會自動壓低，完成後才聽得到。"
+            onChange={(value) => setLevel(typeof value === 'number' ? value : null)} />
+          {level === null && <label className="field">
             <span className="field__label">原本的聲音：{heard}%</span>
             <input type="range" min={0} max={MAX_VOLUME} step={10} value={heard} disabled={disabled || locked !== ''}
               onChange={(event) => setVolume(Number(event.currentTarget.value))} />
             <span className="field__hint">{locked || `100% 是原本的音量，超過就是調大。${videoMusic.song ? '' : '播放上面的影片就能試聽。'}`}</span>
-          </label>
+          </label>}
           <div role="group" aria-label="配樂">
             <p className="field__label">配樂</p>
             <VideoMusicFields videoMusic={videoMusic} disabled={disabled} />
