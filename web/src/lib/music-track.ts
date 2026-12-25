@@ -1,3 +1,5 @@
+import type { DenoiseLevel } from './denoise';
+
 /** 加在影片上的配樂。 */
 export interface VideoMusic {
   buffer: AudioBuffer;
@@ -17,6 +19,8 @@ export interface VideoSound {
   originalVolume: number;
   /** 把原本的聲音調成這個音量（LUFS）；沒有就照 `originalVolume`。 */
   loudness?: number | null;
+  /** 去除原本聲音裡一直都在的雜音；沒有就不去除。 */
+  denoise?: DenoiseLevel | null;
   music: VideoMusic | null;
 }
 

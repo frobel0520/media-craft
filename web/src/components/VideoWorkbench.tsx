@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { describeAdjustment, hasAdjustment, NO_ADJUSTMENT } from '../lib/adjust-color';
 import { AUDIO_FORMATS, type AudioFormatId } from '../lib/audio-format';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
+import type { DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
 import {
@@ -51,7 +52,7 @@ import type { VideoRedaction } from '../lib/video-redact';
 import { MB, minimumTargetBytes, planForSize, transcodeToSize, type SizeStage } from '../lib/video-target';
 import type { OutputFormat } from '../types';
 import { ActionBar } from './ActionBar';
-import { AudioFormatFields, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
+import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
@@ -186,6 +187,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [audioFormatId, setAudioFormatId] = useState<AudioFormatId | null>(null);
   const [audioBitrate, setAudioBitrate] = useState(128_000);
   const [audioVolume, setAudioVolume] = useState<VolumeChoice>('original');
+  const [audioDenoise, setAudioDenoise] = useState<DenoiseLevel | null>(null);
   const audioFormats = useAudioFormats();
   const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav')))!;
   const [arrangement, setArrangement] = useState<Arrangement>({ order: 'forward', times: 1 });
@@ -441,7 +443,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -583,6 +585,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       formatId: audioFormat.id,
       bitrate: audioBitrate,
       volume: audioVolume,
+      denoise: audioDenoise,
       encodeWav,
       ...job,
     }), '這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
@@ -983,6 +986,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 if (next.formatId) setAudioFormatId(next.formatId);
                 if (next.bitrate) setAudioBitrate(next.bitrate);
               }} />
+            <DenoiseField value={audioDenoise} disabled={busy} onChange={setAudioDenoise} />
             <VolumeField peak value={audioVolume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={setAudioVolume} />
           </div>
         )}

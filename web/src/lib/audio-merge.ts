@@ -7,7 +7,9 @@ import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import type { AudioInfo } from './audio-merge-plan';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
+import type { DenoiseLevel } from './denoise';
 import { LoudnessMeter, scalePlanes, StepLimiter } from './loudness';
+import { measureNoise, removeNoise, type Noise, type SoundPiece } from './sound-noise';
 
 export interface AudioMergeRequest {
   clips: ReadonlyArray<{ file: File; info: AudioInfo }>;
@@ -21,6 +23,8 @@ export interface AudioMergeRequest {
   keepTags?: boolean;
   /** 每段都調成這個音量（LUFS）；null 是維持原本的音量。 */
   loudness?: number | null;
+  /** 每段各自去除一直都在的雜音；null 是不去除。 */
+  denoise?: DenoiseLevel | null;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -80,12 +84,12 @@ async function* decodeWhole(file: File, { sampleRate, channels }: AudioInfo) {
   const sound = await new OfflineAudioContext(channels, 1, sampleRate).decodeAudioData(await file.arrayBuffer());
   const planes = Array.from({ length: sound.numberOfChannels }, (_, channel) => sound.getChannelData(channel));
   for (let first = 0; first < sound.length; first += sound.sampleRate) {
-    yield { planes: planes.map((plane) => plane.slice(first, first + sound.sampleRate)), sampleRate: sound.sampleRate, atSec: first / sound.sampleRate };
+    yield { planes: planes.map((plane) => plane.slice(first, first + sound.sampleRate)), sampleRate: sound.sampleRate, timestamp: first / sound.sampleRate };
   }
 }
 
 /** 依序讀出整段聲音，時間從開頭算起。 */
-async function* readSound(file: File, info: AudioInfo) {
+async function* readSound(file: File, info: AudioInfo): AsyncGenerator<SoundPiece> {
   const input = openAudio(file);
   let started = false;
   try {
@@ -93,7 +97,7 @@ async function* readSound(file: File, info: AudioInfo) {
     for await (const sample of new AudioSampleSink(track).samples()) {
       const { sampleRate, timestamp } = sample;
       started = true;
-      yield { planes: takePlanes(sample), sampleRate, atSec: timestamp - start };
+      yield { planes: takePlanes(sample), sampleRate, timestamp: timestamp - start };
     }
   } catch (error) {
     if (!started && info.durationSec * info.sampleRate * info.channels * 4 <= MAX_WHOLE_BYTES) {
@@ -110,12 +114,12 @@ async function* readSound(file: File, info: AudioInfo) {
   }
 }
 
-/** 統一音量要先把每段聽過一遍，大約占全部時間的這麼多。 */
-const MEASURE_SHARE = 0.3;
+/** 統一音量與去除雜音都要先把每段聽過一遍，每一遍大約占全部時間的這麼多。 */
+const MEASURE_SHARE = 0.25;
 
 /** 依序解碼每段聲音，換成同樣的規格再接起來。一次只處理一小段，只有輸出檔會整個放在記憶體。取消時回傳 null。 */
 export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | null> {
-  const { sampleRate, channels, gapSec, loudness = null } = req;
+  const { sampleRate, channels, gapSec, loudness = null, denoise = null } = req;
   const codec = CODECS[req.format];
   const target = new BufferTarget();
   const output = new Output({ format: createFormat(req.format), target });
@@ -133,7 +137,7 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   const blocks = new FixedBlocks(req.format === 'wav' ? sampleRate : packetFrames(codec, sampleRate));
   const limiter = loudness === null ? null : new StepLimiter(sampleRate);
   const soundSec = req.clips.reduce((sum, { info }) => sum + info.durationSec, 0);
-  const encodeFrom = loudness === null ? 0 : MEASURE_SHARE;
+  const encodeFrom = MEASURE_SHARE * (Number(loudness !== null) + Number(denoise !== null));
   let written = 0;
   const encode = async (pieces: Iterable<Stereo>) => {
     for (const piece of pieces) {
@@ -155,38 +159,57 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
     if (!limiter) return pack(pieces);
     for (const piece of pieces) await pack(limiter.push(piece));
   };
-  /** 每段要放大幾倍。 */
+  /** 每段的雜音，以及要放大幾倍。 */
+  const noises: (Noise | null)[] = [];
   const gains: number[] = [];
-  const measure = async (target: number) => {
-    let measuredSec = 0;
-    for (const { file, info } of req.clips) {
-      let meter: LoudnessMeter | null = null;
-      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
-        if (cancelled) return;
-        meter ??= new LoudnessMeter(sourceRate);
-        meter.push(planes);
-        req.onProgress(Math.floor(Math.min(1, (measuredSec + atSec) / soundSec) * MEASURE_SHARE * 100));
-      }
-      measuredSec += info.durationSec;
-      gains.push(meter?.gainTo(target) ?? 1);
+  const read = (index: number) => {
+    const { file, info } = req.clips[index]!;
+    const noise = noises[index];
+    return noise ? removeNoise(readSound(file, info), noise) : readSound(file, info);
+  };
+  /** 把每段聽過一遍，`from` 是進度從哪裡開始算。 */
+  const listen = async (from: number, visit: (pieces: AsyncIterable<SoundPiece>) => Promise<void>) => {
+    let heardSec = 0;
+    for (const [index, { info }] of req.clips.entries()) {
+      const pieces = read(index);
+      await visit((async function* () {
+        for await (const piece of pieces) {
+          if (cancelled) return;
+          yield piece;
+          req.onProgress(Math.floor((from + Math.min(1, (heardSec + piece.timestamp) / soundSec) * MEASURE_SHARE) * 100));
+        }
+      })());
+      if (cancelled) return;
+      heardSec += info.durationSec;
     }
   };
 
   try {
     if (req.keepTags && req.format !== 'wav') output.setMetadataTags(await readTags(req.clips[0]!.file));
     if (cancelled) return null;
-    if (loudness !== null) await measure(loudness);
+    if (denoise !== null) await listen(0, async (pieces) => void noises.push(await measureNoise(pieces, denoise, () => cancelled)));
+    if (cancelled) return null;
+    if (loudness !== null) {
+      await listen(encodeFrom - MEASURE_SHARE, async (pieces) => {
+        let meter: LoudnessMeter | null = null;
+        for await (const { planes, sampleRate: sourceRate } of pieces) {
+          meter ??= new LoudnessMeter(sourceRate);
+          meter.push(planes);
+        }
+        gains.push(meter?.gainTo(loudness) ?? 1);
+      });
+    }
     if (cancelled) return null;
     await output.start();
-    for (const [index, { file, info }] of req.clips.entries()) {
+    for (const [index, { info }] of req.clips.entries()) {
       if (index > 0 && gapSec > 0) {
         joiner.begin(gapSec);
         await addSound(joiner.end());
       }
       joiner.begin(info.durationSec);
-      for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
+      for await (const { planes, sampleRate: sourceRate, timestamp } of read(index)) {
         if (cancelled) return null;
-        await addSound(joiner.push(scalePlanes(planes, gains[index] ?? 1), sourceRate, atSec));
+        await addSound(joiner.push(scalePlanes(planes, gains[index] ?? 1), sourceRate, timestamp));
       }
       await addSound(joiner.end());
     }

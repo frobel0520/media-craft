@@ -75,4 +75,7 @@ it('brings every recording to the same loudness when asked', async () => {
   expect(screen.getAllByText('設定已改，下載的是先前的結果')).toHaveLength(2);
   await start();
   expect(requests().slice(2).map(({ loudness }) => loudness)).toEqual([-16, -16]);
+  fireEvent.change(screen.getByLabelText(/^去除雜音/), { target: { value: 'light' } });
+  await start();
+  expect(requests().slice(4).map(({ denoise }) => denoise)).toEqual(['light', 'light']);
 });

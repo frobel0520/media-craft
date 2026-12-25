@@ -1,3 +1,4 @@
+import { Denoiser, NoiseMeter, type DenoiseLevel } from './denoise';
 import { TimeStretcher } from './time-stretch';
 
 export const AUDIO_SPEEDS = [
@@ -54,6 +55,45 @@ export async function changeAudioSpeed(
     onProgress(Math.floor((at / length) * 100));
     await breathe();
   }
+  return result;
+}
+
+/** 選取的片段去除雜音後的聲音。雜音從整份錄音量，剪掉的停頓也用得上。要中途停止時，在 `onProgress` 丟出錯誤。 */
+export async function reduceNoise(
+  whole: AudioBuffer, source: AudioBuffer, startSec: number, endSec: number, level: DenoiseLevel, onProgress: (percent: number) => void,
+): Promise<AudioBuffer> {
+  const { sampleRate, numberOfChannels } = source;
+  const step = sampleRate * 2;
+  const pieces = (buffer: AudioBuffer, from: number, to: number) => (
+    Array.from({ length: numberOfChannels }, (_, channel) => buffer.getChannelData(channel).subarray(from, Math.min(to, from + step)))
+  );
+  const meter = new NoiseMeter(sampleRate, numberOfChannels);
+  for (let from = 0; from < whole.length; from += step) {
+    meter.push(pieces(whole, from, whole.length));
+    onProgress(Math.floor((from / whole.length) * 20));
+    await breathe();
+  }
+  const first = Math.round(startSec * sampleRate);
+  const last = Math.min(source.length, Math.round(endSec * sampleRate));
+  if (last - first < 1) throw new Error('選取的區間太短');
+  let result: AudioBuffer;
+  try {
+    result = new AudioBuffer({ length: last - first, numberOfChannels, sampleRate });
+  } catch {
+    throw new Error('這段太長，裝置的記憶體不夠。請縮短選取區間');
+  }
+  const denoiser = new Denoiser(meter.profile(), sampleRate, numberOfChannels, level);
+  let at = 0;
+  const write = (planes: Float32Array[]) => {
+    planes.forEach((plane, channel) => result.getChannelData(channel).set(plane, at));
+    at += planes[0]!.length;
+  };
+  for (let from = first; from < last; from += step) {
+    write(denoiser.push(pieces(source, from, last)));
+    onProgress(20 + Math.floor(((from - first) / (last - first)) * 80));
+    await breathe();
+  }
+  write(denoiser.finish());
   return result;
 }
 

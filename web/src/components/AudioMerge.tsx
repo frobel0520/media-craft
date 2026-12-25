@@ -3,10 +3,11 @@ import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/au
 import { AUDIO_MERGE_GAPS, AUDIO_MERGE_MAX_FILES, AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
+import type { DenoiseLevel } from '../lib/denoise';
 import { formatDuration } from '../lib/video-compress';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
+import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { ModuleIcon } from './ModuleIcon';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
@@ -14,14 +15,14 @@ import { ToolActive } from './ToolPane';
 
 type Entry = { id: number; file: File; info: AudioInfo };
 /** `formatId` 是 null 時由瀏覽器支援的格式決定。 */
-type Options = { gapSec: number; formatId: AudioFormatId | null; bitrate: number; volume: VolumeChoice };
+type Options = { gapSec: number; formatId: AudioFormatId | null; bitrate: number; volume: VolumeChoice; denoise: DenoiseLevel | null };
 type Result = { url: string; file: File };
 
 /** 把多段聲音依序接成一段。 */
 export function AudioMerge() {
   const active = useContext(ToolActive);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [options, setOptions] = useState<Options>({ gapSec: 0, formatId: null, bitrate: 128_000, volume: 'original' });
+  const [options, setOptions] = useState<Options>({ gapSec: 0, formatId: null, bitrate: 128_000, volume: 'original', denoise: null });
   const supported = useAudioFormats();
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -135,6 +136,7 @@ export function AudioMerge() {
         gapSec: options.gapSec,
         format: formatId,
         bitrate: options.bitrate,
+        denoise: options.denoise,
         loudness: typeof options.volume === 'number' ? options.volume : null,
         sampleRate: plan.sampleRate,
         channels: plan.channels,
@@ -186,6 +188,7 @@ export function AudioMerge() {
               </select>
             </label>
             <AudioFormatFields id="audio-merge-format" formatId={formatId} bitrate={options.bitrate} supported={supported} disabled={busy} onChange={change} />
+            <DenoiseField value={options.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
             <VolumeField value={options.volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(volume) => change({ volume })} />
           </div>
           {result && <audio controls preload="metadata" src={result.url} aria-label="合併後的音訊" className="video-result__audio" />}

@@ -553,7 +553,7 @@ describe('VideoWorkbench', () => {
       setVolume('200');
       expect(summary()).toBe('聲音與配樂原本的聲音 200%');
       await start();
-      expect(transcodeWithSound.mock.calls[0][1]).toEqual({ originalVolume: 2, loudness: null, music: null });
+      expect(transcodeWithSound.mock.calls[0][1]).toEqual({ originalVolume: 2, loudness: null, denoise: null, music: null });
       // 播放器最多只能放到原本的音量，調大要靠混音器；同一個播放器只能接一次。
       expect([boost.gain.value, container.querySelector('video')!.volume]).toEqual([2, 1]);
       setVolume('50');
@@ -572,8 +572,18 @@ describe('VideoWorkbench', () => {
       expect(summary()).toBe('聲音與配樂統一音量（-16 LUFS）');
       expect(screen.queryByLabelText(/^原本的聲音/)).toBeNull();
       await start();
-      expect(transcodeWithSound.mock.calls[1][1]).toEqual({ originalVolume: 1, loudness: -16, music: null });
+      expect(transcodeWithSound.mock.calls[1][1]).toEqual({ originalVolume: 1, loudness: -16, denoise: null, music: null });
       expect(boost.gain.value).toBe(1);
+
+      // 去除雜音可以和音量一起用，也可以單獨用。
+      const noise = () => within(fold('聲音與配樂')).getByLabelText(/^去除雜音/);
+      fireEvent.change(noise(), { target: { value: 'normal' } });
+      expect(summary()).toBe('聲音與配樂統一音量（-16 LUFS），去除雜音（一般）');
+      fireEvent.change(screen.getByLabelText(/^原本聲音的音量/), { target: { value: 'original' } });
+      setVolume('100');
+      expect(summary()).toBe('聲音與配樂照原本的聲音，去除雜音（一般）');
+      await start();
+      expect(transcodeWithSound.mock.calls[2][1]).toEqual({ originalVolume: 1, loudness: null, denoise: 'normal', music: null });
       fireEvent.click(screen.getByLabelText('保留聲音'));
       expect(summary()).toBe('聲音與配樂靜音');
     });

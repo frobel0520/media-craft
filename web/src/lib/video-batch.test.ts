@@ -9,7 +9,7 @@ vi.mock('./video-runner', () => ({ runExtractAudio, transcodeVideo }));
 
 const settings: BatchSettings = {
   kind: 'video', compression: 'percent', targetPercent: 60, targetMb: 10, formatId: 'mp4-h264', maxWidth: 0, fps: 0, speed: 1, keepAudio: true,
-  audioFormatId: 'm4a', audioBitrate: 128_000, loudness: null,
+  audioFormatId: 'm4a', audioBitrate: 128_000, loudness: null, denoise: null,
 };
 const info: VideoInfo = { codec: 'avc', decodable: true, hasAudio: true, audioDecodable: true, width: 1920, height: 1080, durationSec: 60 };
 const video = (name: string, megabytes: number) => Object.defineProperty(new File(['x'], name), 'size', { value: megabytes * 1_000_000 });
@@ -117,7 +117,7 @@ describe('processBatchVideo', () => {
     transcodeWithSound.mockImplementation(async (request: TranscodeRequest, _sound: unknown, convert: (request: TranscodeRequest) => unknown) => convert({ ...request, keepAudio: false }));
     const level: BatchSettings = { ...settings, loudness: -16 };
     await processBatchVideo(video('a.mp4', 50), info, level, job);
-    expect(transcodeWithSound.mock.lastCall![1]).toEqual({ originalVolume: 1, loudness: -16, music: null });
+    expect(transcodeWithSound.mock.lastCall![1]).toEqual({ originalVolume: 1, loudness: -16, denoise: null, music: null });
     expect(await processBatchVideo(video('a.mp4', 9), info, { ...level, compression: 'size' }, job)).toMatchObject({ note: '原檔就在 10 MB 以內，畫質不變' });
     expect(transcodeWithSound).toHaveBeenCalledTimes(2);
     await processBatchVideo(video('a.mp4', 50), { ...info, hasAudio: false }, level, job);
@@ -126,6 +126,13 @@ describe('processBatchVideo', () => {
     expect(runExtractAudio.mock.lastCall![0].volume).toBe(-16);
     expect(settingsKey({ ...level, keepAudio: false })).toBe(settingsKey({ ...settings, keepAudio: false }));
     expect(settingsKey(level)).not.toBe(settingsKey(settings));
+
+    const quiet: BatchSettings = { ...settings, denoise: 'light' };
+    await processBatchVideo(video('a.mp4', 50), info, quiet, job);
+    expect(transcodeWithSound.mock.lastCall![1]).toEqual({ originalVolume: 1, loudness: null, denoise: 'light', music: null });
+    await processBatchVideo(video('a.mp4', 5), info, { ...quiet, kind: 'audio' }, job);
+    expect(runExtractAudio.mock.lastCall![0].denoise).toBe('light');
+    expect(settingsKey(quiet)).not.toBe(settingsKey(settings));
   });
 
   it('takes out the sound', async () => {
