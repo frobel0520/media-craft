@@ -3,7 +3,8 @@ import {
   type PDFContext, type PDFObject,
 } from 'pdf-lib';
 import { describePdfFailure } from './pdf-files';
-import type { PdfCompressLevel } from './pdf-limits';
+import type { PdfCompressGoal, PdfCompressLevel, PdfFit } from './pdf-limits';
+import { bestStep, PDF_TARGET_STEPS, settingAt } from './pdf-target';
 
 /** 圖片放滿整頁時的解析度上限，以及重新存成 JPEG 的品質。 */
 const LEVELS: Record<PdfCompressLevel, { dpi: number; quality: number }> = {
@@ -204,51 +205,164 @@ export const drawJpeg: JpegEncoder = async (source, width, height, quality) => {
   }
 };
 
+interface Setting {
+  dpi: number;
+  quality: number;
+}
+type Picture = [PDFRef, PDFRawStream];
+
 /** 縮小 PDF 裡的圖片，其餘內容原封不動。`signed`：原檔有數位簽章，改動後會失效。 */
 export async function compressPdf(
-  file: File, level: PdfCompressLevel, onProgress: (done: number, total: number) => void, encode: JpegEncoder = drawJpeg,
+  file: File, goal: PdfCompressGoal, onProgress: (done: number, total: number) => void, encode: JpegEncoder = drawJpeg,
 ) {
   try {
     const document = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false, parseSpeed: ParseSpeeds.Fastest });
     const { context, catalog } = document;
-    const { dpi, quality } = LEVELS[level];
     const page = { long: 0, short: 0 };
     for (const { width, height } of document.getPages().map((item) => item.getSize())) {
       page.long = Math.max(page.long, width, height);
       page.short = Math.max(page.short, Math.min(width, height));
     }
 
-    const images = context.enumerateIndirectObjects().filter((entry): entry is [PDFRef, PDFRawStream] =>
+    const images = context.enumerateIndirectObjects().filter((entry): entry is Picture =>
       entry[1] instanceof PDFRawStream && entry[1].dict.lookup(name('Subtype')) === name('Image'));
     // 透明度與遮罩只能是灰階，不能換成彩色 JPEG。
     const masks = new Set(images.flatMap(([, { dict }]) => [dict.get(name('SMask')), dict.get(name('Mask'))]));
-    const targets = images.filter(([ref, { contents }]) => !masks.has(ref) && contents.length >= MIN_IMAGE_BYTES);
-    for (const [index, [ref, stream]] of targets.entries()) {
-      onProgress(index, targets.length);
+    const pictures = images.filter(([ref, { contents }]) => !masks.has(ref) && contents.length >= MIN_IMAGE_BYTES);
+
+    /** 重新壓縮一張圖片；讀不出來就留著原樣，其他的繼續。 */
+    const shrink = async (stream: PDFRawStream, { dpi, quality }: Setting): Promise<PDFRawStream> => {
       try {
         const image = readImage(stream, context);
-        if (!image) continue;
+        if (!image) return stream;
         const { width, height } = fitImage(image.source.width, image.source.height, page, dpi);
         const jpeg = await encode(image.source, width, height, quality);
-        if (jpeg.length > stream.contents.length * WORTHWHILE) continue;
+        if (jpeg.length > stream.contents.length * WORTHWHILE) return stream;
         const dict = stream.dict.clone(context);
         for (const key of ['Decode', 'DecodeParms']) dict.delete(name(key));
         dict.set(name('Width'), PDFNumber.of(width));
         dict.set(name('Height'), PDFNumber.of(height));
         dict.set(name('Filter'), name('DCTDecode'));
         if (image.gray) dict.set(name('ColorSpace'), name('DeviceRGB'));
-        context.assign(ref, PDFRawStream.of(dict, jpeg));
+        return PDFRawStream.of(dict, jpeg);
       } catch {
-        // 這張圖片讀不出來就留著原樣，其他的繼續。
+        return stream;
       }
+    };
+    const save = () => document.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });
+
+    let saved: Uint8Array;
+    let fit: PdfFit | null = null;
+    if (typeof goal === 'string') {
+      for (const [index, [ref, stream]] of pictures.entries()) {
+        onProgress(index, pictures.length);
+        context.assign(ref, await shrink(stream, LEVELS[goal]));
+      }
+      onProgress(pictures.length, pictures.length);
+      saved = await save();
+    } else {
+      saved = await save();
+      if (saved.length > goal.targetBytes && pictures.length) {
+        const others = saved.length - pictures.reduce((sum, [, { contents }]) => sum + contents.length, 0);
+        const chosen = await shrinkToFit(pictures, goal.targetBytes - others, context, page, shrink, onProgress);
+        for (const [index, [ref]] of pictures.entries()) context.assign(ref, chosen.streams[index]);
+        saved = await save();
+        fit = { reached: saved.length <= goal.targetBytes, dpi: chosen.dpi };
+      } else fit = { reached: saved.length <= goal.targetBytes, dpi: null };
     }
-    onProgress(targets.length, targets.length);
 
     const form = catalog.lookup(name('AcroForm'));
     const flags = form instanceof PDFDict ? numberOf(form.lookup(name('SigFlags'))) ?? 0 : 0;
-    const saved = await document.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });
-    return { buffer: new Uint8Array(saved).buffer, pageCount: document.getPageCount(), signed: (flags & 1) === 1 };
+    return { buffer: new Uint8Array(saved).buffer, pageCount: document.getPageCount(), signed: (flags & 1) === 1, fit };
   } catch (error) {
     throw describePdfFailure(file, error);
   }
+}
+
+/** 改了圖片的寬高與格式後，物件本身最多多出的位元組。 */
+const DICT_MARGIN = 80;
+/** 用幾張圖片估計整份的大小。 */
+const SAMPLES = 6;
+/** 還沒有估計值時，JPEG 每像素大約的位元組。 */
+const USUAL_DENSITY = 0.1;
+
+/** 找出總大小放得進 budget 的最好畫質；放不下時用最小的一級。 */
+async function shrinkToFit(
+  pictures: Picture[], budget: number, context: PDFContext, page: { long: number; short: number },
+  shrink: (stream: PDFRawStream, setting: Setting) => Promise<PDFRawStream>, onProgress: (done: number, total: number) => void,
+): Promise<{ streams: PDFRawStream[]; dpi: number }> {
+  const room = budget - pictures.length * DICT_MARGIN;
+  const sizes = pictures.map(([, stream]) => {
+    const side = (key: string) => numberOf(stream.dict.lookup(name(key))) ?? 0;
+    return { bytes: stream.contents.length, width: side('Width'), height: side('Height'), fixed: plainColors(stream, context) === null };
+  });
+  const usable = sizes.flatMap(({ fixed }, index) => (fixed ? [] : [index]));
+  const every = Math.max(1, Math.ceil(usable.length / SAMPLES));
+  const samples = usable.filter((_, position) => position % every === 0);
+
+  /** 進度沒有固定的步數：每一輪走完剩下的一半多一點，不會倒退。 */
+  let base = 0;
+  const report = (within: number) => onProgress(Math.round((base + (100 - base) * 0.6 * within) * 10), 1000);
+  const made = new Map<string, PDFRawStream>();
+  const make = async (index: number, step: number) => {
+    const key = `${index}/${step}`;
+    const stream = made.get(key) ?? await shrink(pictures[index][1], settingAt(step));
+    made.set(key, stream);
+    return stream;
+  };
+  const pixels = (index: number, step: number) => {
+    const { width, height } = fitImage(sizes[index].width, sizes[index].height, page, settingAt(step).dpi);
+    return width * height;
+  };
+  const densities = new Map<number, number>();
+  const density = async (step: number) => {
+    let known = densities.get(step);
+    if (known === undefined) {
+      let [bytes, area] = [0, 0];
+      for (const index of samples) {
+        bytes += (await make(index, step)).contents.length;
+        area += pixels(index, step);
+      }
+      known = area ? bytes / area : USUAL_DENSITY;
+      densities.set(step, known);
+    }
+    return known;
+  };
+  const expected = async (index: number, step: number) =>
+    (sizes[index].fixed ? sizes[index].bytes : Math.min(sizes[index].bytes, pixels(index, step) * await density(step)));
+
+  let best: PDFRawStream[] = [];
+  const measure = async (step: number, whole = false) => {
+    const streams: PDFRawStream[] = [];
+    let [actual, guess] = [0, 0];
+    for (const index of pictures.keys()) {
+      report(index / pictures.length);
+      const stream = await make(index, step);
+      streams.push(stream);
+      actual += stream.contents.length;
+      guess += await expected(index, step);
+      if (actual > room && !whole) break;
+    }
+    base += (100 - base) * 0.6;
+    const fits = actual <= room;
+    if (fits || whole) best = streams;
+    // 只留估計用的圖片，大型文件才不會佔滿記憶體。
+    for (const key of made.keys()) if (!samples.includes(Number(key.split('/')[0]))) made.delete(key);
+    return { fits, ratio: actual / guess };
+  };
+
+  report(0);
+  const step = await bestStep({
+    steps: PDF_TARGET_STEPS,
+    budget: room,
+    estimate: async (candidate) => {
+      let total = 0;
+      for (const index of pictures.keys()) total += await expected(index, candidate);
+      return total;
+    },
+    measure,
+  });
+  if (step === null) await measure(PDF_TARGET_STEPS - 1, true);
+  onProgress(1000, 1000);
+  return { streams: best, dpi: settingAt(step ?? PDF_TARGET_STEPS - 1).dpi };
 }

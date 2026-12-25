@@ -140,6 +140,53 @@ describe('compressPdf', () => {
   });
 });
 
+describe('compressPdf to a size', () => {
+  /** 檔案大小跟著像素與品質變，`busy` 是這張圖片的複雜程度。 */
+  const model = (busy: (width: number) => number): JpegEncoder => async (source, width, height, quality) =>
+    new Uint8Array(Math.round(width * height * quality * busy(source.width)));
+  const pages = (count: number, size = 900_000) => Array.from({ length: count }, (_, index) =>
+    ({ dict: { ...rgb, Width: 2480 + index }, data: jpeg(2480 + index, 3508, 3, size) }));
+  const fit = async (entries: Entry[], targetBytes: number, encode: JpegEncoder) => {
+    const { file } = await pdf(entries);
+    const spy = vi.fn(encode);
+    const progress: number[] = [];
+    const result = await compressPdf(file, { targetBytes }, (done, total) => progress.push(done / total), spy);
+    return { ...result, size: result.buffer.byteLength, calls: spy.mock.calls.length, progress, original: file.size };
+  };
+
+  it('uses most of the space without going over, in few rounds', async () => {
+    // 有的頁面很單純，有的很複雜，而且不照順序。
+    const encode = model((width) => 0.05 + ((width * 7) % 10) * 0.03);
+    for (const target of [2_000_000, 5_000_000, 9_000_000]) {
+      const { size, fit: outcome, calls, progress } = await fit(pages(20), target, encode);
+      expect(size).toBeLessThanOrEqual(target);
+      expect(size).toBeGreaterThan(target * 0.75);
+      expect(outcome!.reached).toBe(true);
+      expect(calls).toBeLessThan(110);
+      expect(progress.every((value, index) => index === 0 || value >= progress[index - 1])).toBe(true);
+      expect(progress.at(-1)).toBe(1);
+    }
+  });
+
+  it('leaves the pictures alone when tidying up is enough', async () => {
+    const encode = vi.fn(small);
+    const { fit: outcome, size, original } = await fit(pages(2), 1_900_000, encode);
+    expect(encode).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ reached: true, dpi: null });
+    expect(size).toBeLessThanOrEqual(original);
+  });
+
+  it('gives the smallest version when nothing fits', async () => {
+    const cmyk = { dict: { ...rgb, ColorSpace: 'DeviceCMYK' }, data: jpeg(100, 100, 4, 500_000) };
+    const { fit: outcome, size } = await fit([cmyk, ...pages(2)], 400_000, model(() => 0.1));
+    expect(outcome).toEqual({ reached: false, dpi: 60 });
+    expect(size).toBeGreaterThan(500_000);
+    expect(size).toBeLessThan(560_000);
+    expect((await fit([cmyk], 400_000, small)).fit!.reached).toBe(false);
+    expect((await fit([], 100, small)).fit).toEqual({ reached: false, dpi: null });
+  });
+});
+
 describe('picture helpers', () => {
   it('drops the orientation and colour profile a PDF ignores, and keeps the rest', () => {
     const { bytes, ...size } = bareJpeg(jpeg(300, 200, 3, 100))!;

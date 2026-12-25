@@ -16,7 +16,7 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
-      const compressed = await compressPdf(data.file, data.level, progress);
+      const compressed = await compressPdf(data.file, data.goal, progress);
       self.postMessage({ ok: true, ...compressed } satisfies PdfCompressResponse, { transfer: [compressed.buffer] });
       return;
     }
