@@ -131,6 +131,8 @@
 - 開啟網站時會先存好程式、樣式、Rust 核心與 PDF 縮圖元件（約 4.2 MB，壓縮後約 1.5 MB）。去背引擎與模型合計約 19 MB，第一次使用去背才下載並保留。
 - 首頁先向網路要最新版，連不上、伺服器錯誤或超過 4 秒才用快取，所以發布新版後重新整理就會看到。新版快取等舊分頁全部關閉後才接手，並清掉舊版。
 - 授權聲明等文件頁不進快取，離線時看不到。
+- 安裝：`lib/install.ts` 在載入時就接住 `beforeinstallprompt`，首頁才顯示「安裝」；iPhone 與 iPad 沒有這個事件，改顯示步驟（用 `navigator.standalone` 判斷）；已經從 App 打開時不顯示。
+- 用 App 開啟檔案：`site.webmanifest` 的 `file_handlers` 登記副檔名，`lib/launch-files.ts` 從 `launchQueue` 收檔，帶回首頁列出能做的事。檔案由瀏覽器直接交給網頁，不經過網路。不使用 `share_target`：它用 POST 送檔，service worker 不在時會送到伺服器，違反不上傳的原則。
 - 要停用時，部署一支會呼叫 `registration.unregister()` 並清除 `media-craft-` 快取的 `sw.js`；只刪除檔案不會移除使用者裝置上已安裝的版本。
 
 ## 3. 安全與效能基準

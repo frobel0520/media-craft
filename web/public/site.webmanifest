@@ -1,11 +1,19 @@
 {
+  "id": "/",
   "name": "media-craft · 圖片、影片與 PDF 工具，檔案不上傳",
   "short_name": "media-craft",
   "description": "免費的圖片、影片、GIF、音訊與 PDF 工具：壓縮、轉檔、去背、剪輯、合併、簽名與打碼。不用註冊，檔案在你的裝置上處理，不會上傳。",
+  "lang": "zh-Hant",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0F1115",
   "theme_color": "#1A73E8",
+  "categories": [
+    "utilities",
+    "photo",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/favicon.svg",
@@ -21,6 +29,122 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "壓縮圖片",
+      "url": "/#image/compress",
+      "icons": [
+        {
+          "src": "/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "圖片去背",
+      "url": "/#cutout/none",
+      "icons": [
+        {
+          "src": "/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "剪影片與變速",
+      "url": "/#video/edit",
+      "icons": [
+        {
+          "src": "/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "PDF 工具",
+      "url": "/#pdf",
+      "icons": [
+        {
+          "src": "/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/",
+      "accept": {
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/png": [
+          ".png"
+        ],
+        "image/webp": [
+          ".webp"
+        ],
+        "image/gif": [
+          ".gif"
+        ],
+        "image/avif": [
+          ".avif"
+        ],
+        "image/bmp": [
+          ".bmp"
+        ],
+        "image/svg+xml": [
+          ".svg"
+        ],
+        "application/pdf": [
+          ".pdf"
+        ],
+        "video/mp4": [
+          ".mp4",
+          ".m4v"
+        ],
+        "video/quicktime": [
+          ".mov"
+        ],
+        "video/webm": [
+          ".webm"
+        ],
+        "video/x-matroska": [
+          ".mkv"
+        ],
+        "audio/mpeg": [
+          ".mp3"
+        ],
+        "audio/wav": [
+          ".wav"
+        ],
+        "audio/mp4": [
+          ".m4a"
+        ],
+        "audio/ogg": [
+          ".ogg",
+          ".opus"
+        ],
+        "audio/flac": [
+          ".flac"
+        ],
+        "audio/aac": [
+          ".aac"
+        ]
+      }
     }
   ]
 }

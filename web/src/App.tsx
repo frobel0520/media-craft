@@ -33,6 +33,7 @@ import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
 import { explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { describeTags } from './lib/metadata-labels';
+import { onFilesOpened } from './lib/launch-files';
 import { useOfflineReady } from './lib/offline';
 import { isSvgFile, rasterizeSvg } from './lib/rasterize-svg';
 import { describeTarget } from './lib/target-size';
@@ -268,6 +269,8 @@ export function App() {
     setHanded(files);
     open(null);
   }, [open]);
+
+  useEffect(() => onFilesOpened((files) => continueWith(...files)), [continueWith]);
 
   // 桌面收合時看不到搜尋框，不套用還沒清掉的關鍵字，避免工具莫名消失。
   const searching = toolQuery.trim() !== '' && !(sidebarCollapsed && !mobileNavOpen);

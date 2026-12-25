@@ -95,7 +95,7 @@ GIF 剪頭尾（[驗收](evidence/gif-trim-20261224.md)）、GIF 旋轉與翻轉
 
 ### 上架順序
 
-1. **加到主畫面的網頁版**：現在就能用，沒有費用。缺少引導使用者安裝的說明。
+1. **加到主畫面的網頁版**：現在就能用，沒有費用。首頁會在可以安裝時提供「安裝」按鈕，iPhone 與 iPad 顯示步驟；電腦版 Chrome 與 Edge 安裝後可以用它開啟檔案。
 2. **Microsoft Store**：個人帳號免費，網頁應用打包後即可送審，後台有下載與使用報表。這些數據不能抵 Google Play 的測試要求。（[打包說明](https://learn.microsoft.com/microsoft-edge/progressive-web-apps/how-to/microsoft-store)、[報表](https://learn.microsoft.com/partner-center/insights/acquisitions-report)）
 3. **Google Play**：一次性 US$25。
    - 新的個人帳號要先找 12 位測試者連續加入 14 天，才能申請正式發布。（[測試要求](https://support.google.com/googleplay/android-developer/answer/14151465)）
