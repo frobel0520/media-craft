@@ -8,7 +8,7 @@ import { formatBytes } from '../lib/format';
 import { measureBuffer } from '../lib/silence';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields, useAudioFormats } from './AudioFormatFields';
+import { AudioFormatFields, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { SilenceFields } from './SilenceFields';
@@ -286,13 +286,9 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                 </select>
               </label>
             ))}
+            <VolumeField peak value={effects.volume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={(volume) => changeEffects({ volume })} />
           </div>
           <div className="audio-toggles">
-            <label className="checkbox-row">
-              <input type="checkbox" checked={effects.normalize} disabled={busy}
-                onChange={(event) => changeEffects({ normalize: event.currentTarget.checked })} />
-              <span>音量調到最大，但不破音</span>
-            </label>
             <label className="checkbox-row">
               <input type="checkbox" checked={effects.reverse} disabled={busy}
                 onChange={(event) => changeEffects({ reverse: event.currentTarget.checked })} />

@@ -27,6 +27,25 @@ describe('createAudioClip', () => {
     out.forEach((value, at) => expect(value).toBeCloseTo((10 + at) / 200, 3));
   });
 
+  it('brings the clip to a fixed loudness without going over the limit', () => {
+    const rate = 8000;
+    const tone = (volume: number) => Float32Array.from({ length: rate * 3 }, (_, at) => volume * Math.sin((2 * Math.PI * 1000 * at) / rate));
+    const make = (plane: Float32Array) => ({ length: plane.length, sampleRate: rate, duration: 3, numberOfChannels: 1, getChannelData: () => plane }) as unknown as AudioBuffer;
+    const read = (plane: Float32Array) => {
+      const clip = createAudioClip(make(plane), '0', '3', { ...NO_AUDIO_EFFECTS, volume: -16 });
+      // 分成兩次讀，和一次讀完的結果相同。
+      expect([...clip.read(0, 9000), ...clip.read(9000, clip.frames)]).toEqual([...clip.read(0, clip.frames)]);
+      return samples(clip);
+    };
+    const [quiet, loud] = [read(tone(0.02)), read(tone(0.9))];
+    const top = (values: number[]) => Math.max(...values.slice(8000, 16_000));
+    expect(top(quiet)).toBeCloseTo(0.158, 1);
+    expect(top(quiet) / top(loud)).toBeCloseTo(1, 1);
+    const burst = tone(0.05);
+    burst.set(tone(0.95).subarray(0, 400), 12_000);
+    expect(Math.max(...read(burst))).toBeLessThanOrEqual(0.981);
+  });
+
   it('fades from and to silence without touching the middle', () => {
     const effects = { ...NO_AUDIO_EFFECTS, fadeInSeconds: 0.2, fadeOutSeconds: 0.3 };
     const out = samples(createAudioClip(source(flat), '0', '1', effects));
@@ -48,20 +67,20 @@ describe('createAudioClip', () => {
   it('normalizes by the loudest selected sample and keeps the channel balance', () => {
     const loudOutside = [1, ...Array.from({ length: 99 }, () => 0.1)];
     const quiet = Array.from({ length: 100 }, () => -0.05);
-    const out = samples(createAudioClip(source(loudOutside, quiet), '0.5', '1', { ...NO_AUDIO_EFFECTS, normalize: true }));
+    const out = samples(createAudioClip(source(loudOutside, quiet), '0.5', '1', { ...NO_AUDIO_EFFECTS, volume: 'peak' as const }));
     expect(out[0]).toBeCloseTo(0.891, 2);
     expect(out[1]).toBeCloseTo(-0.4456, 2);
   });
 
   it('reaches the target peak even when the loudest part is faded', () => {
     const loudStart = [1, ...Array.from({ length: 99 }, () => 0.2)];
-    const effects = { ...NO_AUDIO_EFFECTS, normalize: true, fadeInSeconds: 0.5 };
+    const effects = { ...NO_AUDIO_EFFECTS, volume: 'peak' as const, fadeInSeconds: 0.5 };
     expect(Math.max(...samples(createAudioClip(source(loudStart), '0', '1', effects)))).toBeCloseTo(0.891, 2);
   });
 
   it('keeps silence silent when normalizing', () => {
     const silent = source(Array.from({ length: 100 }, () => 0));
-    expect(samples(createAudioClip(silent, '0', '1', { ...NO_AUDIO_EFFECTS, normalize: true })).every((v) => v === 0)).toBe(true);
+    expect(samples(createAudioClip(silent, '0', '1', { ...NO_AUDIO_EFFECTS, volume: 'peak' as const })).every((v) => v === 0)).toBe(true);
   });
 
   it('rejects fades longer than the selection', () => {
@@ -71,7 +90,7 @@ describe('createAudioClip', () => {
 });
 
 it('gives the same samples in pieces as in one go', () => {
-  const effects = { fadeInSeconds: 0.2, fadeOutSeconds: 0.2, normalize: true, reverse: true };
+  const effects = { fadeInSeconds: 0.2, fadeOutSeconds: 0.2, volume: 'peak' as const, reverse: true };
   const clip = createAudioClip(source(ramp, flat), '0.1', '0.95', effects);
   const pieces = [0, 30, 60].flatMap((from) => [...clip.read(from, 30)]);
   expect(pieces).toEqual([...clip.read(0, clip.frames)]);
