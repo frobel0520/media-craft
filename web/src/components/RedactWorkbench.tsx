@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { minHeight, minWidth, moveBox, roundBox, type Box } from '../lib/crop-box';
 import { formatName } from '../lib/image-encoders';
 import { boxBetween, drawRedactions, type Redaction } from '../lib/redact';
@@ -58,7 +58,8 @@ export default function RedactWorkbench() {
     drawRedactions(ctx, shown, photo.preview.width / photo.width);
   }, [photo, items, draft]);
 
-  useEffect(() => {
+  // 用 layout effect：一般的 effect 會晚一拍，上一次更新留下的可能先把這次的要求用掉，焦點就不會移過去。
+  useLayoutEffect(() => {
     if (!focusNext.current) return;
     focusNext.current = false;
     stage.current?.querySelector<HTMLElement>('.redact-box--on')?.focus();

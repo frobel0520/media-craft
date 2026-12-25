@@ -83,7 +83,8 @@ export function PdfFill() {
   // 改過之後，先前「已下載」的說明不再適用。
   useEffect(() => editor.touch(), [items]);
 
-  useEffect(() => {
+  // 用 layout effect，上一次更新留下的 effect 才不會先把這次的要求用掉。
+  useLayoutEffect(() => {
     const options = focusNext.current;
     if (!options || draft) return;
     focusNext.current = null;
