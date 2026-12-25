@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { arrange, CATEGORIES, COMMON_FEATURES, featuresNamed, type Section } from '../lib/catalog';
 import { FEATURE_ACCEPT, featuresFor, searchFeatures, type Feature } from '../lib/features';
-import { hashOf, type CategoryTitle } from '../lib/modules';
+import { addressOf } from '../lib/address';
+import { type CategoryTitle } from '../lib/modules';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
 import { HomeHelp } from './HomeHelp';
@@ -49,7 +50,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
     <ul className="features">
       {features.map((feature) => (
         <li key={feature.title}>
-          <a className="feature" href={hashOf(feature)} onClick={(event) => {
+          <a className="feature" href={addressOf(feature)} onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey) return;
             event.preventDefault();
             choose(feature);

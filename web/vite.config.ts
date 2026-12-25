@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { featurePagesPlugin } from './feature-pages/plugin';
 import { offlinePlugin } from './service-worker/plugin';
 
 /**
@@ -19,7 +20,7 @@ const wasmVersion = readWasmVersion();
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? './',
-  plugins: [react(), offlinePlugin(wasmVersion)],
+  plugins: [react(), featurePagesPlugin(), offlinePlugin(wasmVersion)],
   define: {
     __WASM_VERSION__: JSON.stringify(wasmVersion),
   },

@@ -3,7 +3,7 @@
  *
  * - precache：安裝時一次存好，沒有網路也能開啟並使用。
  * - onDemand：去背引擎與模型合計近 20 MB，以及少用的 PDF 字元對照表，第一次用到才下載並保留。
- * - 首頁一律先向網路要最新版，連不上或太慢才用快取，所以不會卡在舊版。
+ * - 首頁與功能頁（/crop-image）一律先向網路要最新版，連不上或太慢才用快取裡的首頁，程式會照網址打開功能。
  * - 新版 worker 等所有分頁關閉後才接手；還開著的舊分頁可以繼續用舊檔案。
  */
 const MANIFEST = self.__MEDIA_CRAFT_MANIFEST__;
@@ -13,6 +13,7 @@ const NAVIGATION_TIMEOUT_MS = 4000;
 
 const toUrl = (path) => new URL(path, self.registration.scope).href;
 const home = toUrl('./');
+const pages = new Set([home, ...MANIFEST.pages.map(toUrl)]);
 const precached = new Set(MANIFEST.precache.map(toUrl));
 const onDemand = new Set(MANIFEST.onDemand.map(toUrl));
 
@@ -40,7 +41,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function openHome(request) {
+async function openPage(request) {
   const cached = await caches.open(APP_CACHE).then((cache) => cache.match(home, { ignoreVary: true }));
   if (!cached) return fetch(request);
   let timer;
@@ -75,7 +76,7 @@ self.addEventListener('fetch', (event) => {
   url.hash = '';
   if (request.mode === 'navigate') {
     url.search = '';
-    if (url.href === home) event.respondWith(openHome(request));
+    if (pages.has(url.href)) event.respondWith(openPage(request));
     return;
   }
   if (precached.has(url.href)) event.respondWith(fromCache(request, APP_CACHE, false));

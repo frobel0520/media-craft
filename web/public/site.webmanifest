@@ -40,7 +40,7 @@
   "shortcuts": [
     {
       "name": "壓縮圖片",
-      "url": "/#image/compress",
+      "url": "/compress-image",
       "icons": [
         {
           "src": "/icon-512.png",
@@ -51,7 +51,7 @@
     },
     {
       "name": "圖片去背",
-      "url": "/#cutout/none",
+      "url": "/remove-background",
       "icons": [
         {
           "src": "/icon-512.png",
@@ -62,7 +62,7 @@
     },
     {
       "name": "剪影片與變速",
-      "url": "/#video/edit",
+      "url": "/trim-video",
       "icons": [
         {
           "src": "/icon-512.png",

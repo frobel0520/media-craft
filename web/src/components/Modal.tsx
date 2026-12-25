@@ -24,9 +24,9 @@ export function Modal({ title, subtitle, closeLabel, onClose, keepOpen = false, 
     element.showModal();
     // 用上一頁切到別的工具時，對話框不能留在畫面上。
     const leave = () => close.current();
-    window.addEventListener('hashchange', leave);
+    window.addEventListener('popstate', leave);
     return () => {
-      window.removeEventListener('hashchange', leave);
+      window.removeEventListener('popstate', leave);
       element.close();
     };
   }, []);
