@@ -25,15 +25,19 @@ interface ImageBatchProps<Options extends object> {
   ready?: boolean;
   /** 還不能套用的原因。 */
   missing?: string;
-  preview: (canvas: HTMLCanvasElement, base: OffscreenCanvas, options: Options | null) => void;
+  preview: (canvas: HTMLCanvasElement, base: OffscreenCanvas, options: Options | null, file: File) => void;
   render: (file: File, options: Options) => Promise<File>;
   zipName: string;
+  /** 圖片清單變動時通知。 */
+  onFiles?: (files: readonly File[]) => void;
+  /** 清單上每張圖片的補充說明。 */
+  detail?: (file: File) => string;
   onBusy?: (busy: boolean) => void;
 }
 
 /** 替多張圖片套用同一組設定：選檔、預覽、逐張處理與下載。 */
 export function ImageBatch<Options extends object>({
-  title, desc, what, fields, options, ready = !!options, missing = '', preview, render, zipName, onBusy,
+  title, desc, what, fields, options, ready = !!options, missing = '', preview, render, zipName, onFiles, detail, onBusy,
 }: ImageBatchProps<Options>) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState(0);
@@ -52,6 +56,7 @@ export function ImageBatch<Options extends object>({
 
   useEffect(() => () => { run.current++; }, []);
   useEffect(() => onBusy?.(busy), [busy, onBusy]);
+  useEffect(() => onFiles?.(entries.map(({ file }) => file)), [entries, onFiles]);
 
   useEffect(() => {
     if (!current) return;
@@ -80,8 +85,8 @@ export function ImageBatch<Options extends object>({
   }, [current]);
 
   useEffect(() => {
-    if (canvas.current && base) preview(canvas.current, base, options);
-  }, [base, options, preview]);
+    if (canvas.current && base && current) preview(canvas.current, base, options, current.file);
+  }, [base, options, preview, current]);
 
   function addFiles(files: File[]) {
     if (!files.length) return;
@@ -159,7 +164,7 @@ export function ImageBatch<Options extends object>({
           <ol className="pdf-file-list" aria-label="圖片清單">
             {entries.map(({ id, file }, index) => (
               <li key={id}>
-                <strong>{file.name}</strong> · {formatBytes(file.size)}
+                <strong>{file.name}</strong> · {formatBytes(file.size)}{detail && ` · ${detail(file)}`}
                 <div className="pdf-file-actions">
                   <button type="button" className={`btn btn--secondary${current?.id === id ? ' btn--active' : ''}`}
                     disabled={busy} aria-pressed={current?.id === id} onClick={() => setSelected(index)}>預覽</button>
