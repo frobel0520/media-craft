@@ -113,8 +113,8 @@ const photo = (name: string, taken = 'x') => new File([taken], name, { type: 'im
 const useDates = () => fireEvent.click(screen.getByRole('radio', { name: /拍攝日期/ }));
 
 it('stamps every photo with its own date', async () => {
-  useDates();
   fireEvent.change(photos(), { target: { files: [photo('a.jpg', '2026:12:25 14:03:22'), photo('b.jpg', '2025:01:02 09:10:11')] } });
+  useDates();
   await screen.findByText(/2025\/01\/02/);
   fireEvent.change(screen.getByRole('combobox', { name: '日期格式' }), { target: { value: 'chinese' } });
   fireEvent.click(screen.getByRole('checkbox', { name: '加上時間' }));
@@ -124,17 +124,18 @@ it('stamps every photo with its own date', async () => {
 });
 
 it('asks for a date when a photo has none', async () => {
-  useDates();
   fireEvent.change(photos(), { target: { files: [photo('a.jpg', '2026:12:25 14:03:22'), photo('shot.jpg')] } });
+  useDates();
   expect(await screen.findByText('1 張沒有拍攝日期，請填日期或移除')).toBeTruthy();
   expect(apply().disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('沒有拍攝日期的 1 張要用'), { target: { value: '2024-02-29' } });
+  fireEvent.change(screen.getByLabelText(/^沒有拍攝日期的 1 張要用/), { target: { value: '2024-02-29' } });
   fireEvent.click(apply());
   await screen.findByText('完成 2 張');
   expect(texts).toEqual(['2026/12/25', '2024/02/29']);
 });
 
 it('keeps the date settings apart from the text watermark', async () => {
+  pick(photos(), 'a.png');
   fireEvent.change(screen.getByLabelText('浮水印文字'), { target: { value: '測試' } });
   useDates();
   expect(screen.queryByLabelText('浮水印文字')).toBeNull();

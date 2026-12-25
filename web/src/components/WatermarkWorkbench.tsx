@@ -103,26 +103,28 @@ export function WatermarkWorkbench() {
           <ModeSwitch label="浮水印類型" modes={MODES} value={mode} disabled={disabled} onChange={openMode} />
           {dated ? (
             <>
-              <WatermarkFields watermark={stamp} id="date" placeholder="" showKinds={false} disabled={disabled} textField={(
-                <label className="field">
-                  <span className="field__label">日期格式</span>
-                  <select className="field__input" value={style} disabled={disabled} onChange={(event) => setStyle(event.currentTarget.value as DateStyle)}>
-                    {DATE_STYLES.map(({ id, write }) => <option key={id} value={id}>{write({ year: 2026, month: 9, day: 5 })}</option>)}
-                  </select>
-                </label>
-              )} />
-              <label className="checkbox-row">
-                <input type="checkbox" checked={withTime} disabled={disabled} onChange={(event) => setWithTime(event.currentTarget.checked)} />
-                加上時間
-              </label>
               {undated > 0 && (
                 <label className="field pdf-page-size">
                   <span className="field__label">沒有拍攝日期的 {undated} 張要用</span>
                   <input className="field__input" type="date" min="1826-01-01" max="9999-12-31" value={manual} disabled={disabled}
                     onChange={(event) => setManual(event.currentTarget.value)} />
+                  <span className="field__hint">截圖，以及從通訊軟體或社群網站下載的照片，通常沒有拍攝日期。</span>
                 </label>
               )}
-              <p className="field__hint">日期來自照片裡的拍攝紀錄。截圖，以及從通訊軟體或社群網站下載的照片，通常沒有這項紀錄。</p>
+              <WatermarkFields watermark={stamp} id="date" placeholder="" showKinds={false} disabled={disabled} textField={(
+                <div>
+                  <label className="field">
+                    <span className="field__label">日期格式</span>
+                    <select className="field__input" value={style} disabled={disabled} onChange={(event) => setStyle(event.currentTarget.value as DateStyle)}>
+                      {DATE_STYLES.map(({ id, write }) => <option key={id} value={id}>{write({ year: 2026, month: 9, day: 5 })}</option>)}
+                    </select>
+                  </label>
+                  <label className="checkbox-row">
+                    <input type="checkbox" checked={withTime} disabled={disabled} onChange={(event) => setWithTime(event.currentTarget.checked)} />
+                    加上時間
+                  </label>
+                </div>
+              )} />
             </>
           ) : <WatermarkFields watermark={watermark} id="watermark" placeholder="例如：© 你的名字" showKinds={false} disabled={disabled} />}
         </>

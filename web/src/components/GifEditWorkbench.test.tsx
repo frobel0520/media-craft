@@ -5,7 +5,9 @@ import { GifPlayer } from '../lib/gif-player';
 import type { GifImagesRequest } from '../lib/gif-frames';
 import type { GifVideoRequest } from '../lib/gif-video';
 import type { GifWorkerRequest, GifWorkerResponse } from '../workers/gif.worker';
+import { FEATURES } from '../lib/features';
 import GifEditWorkbench from './GifEditWorkbench';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), openPlayer: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
 vi.mock('../lib/gif-video', () => ({ gifToVideo: mocks.toVideo }));
@@ -45,8 +47,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openGif() {
-  render(<GifEditWorkbench wasmReady wasmUrl="https://example.com/core.wasm" />);
+async function openGif(title?: string) {
+  const feature = FEATURES.find((each) => each.title === title);
+  render(<CurrentEntry value={feature && entryFor(feature)}><GifEditWorkbench wasmReady wasmUrl="https://example.com/core.wasm" /></CurrentEntry>);
   const file = Object.assign(new File([new Uint8Array(5000)], 'cat.gif', { type: 'image/gif' }), { arrayBuffer: async () => new ArrayBuffer(5000) });
   await act(async () => void fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } }));
   await screen.findAllByText('400 × 300 · 12 張影格 · 1.2 秒');
@@ -55,12 +58,28 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', {
 const set = (name: RegExp, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const editing = () => workers.find(({ request }) => request?.type === 'edit');
 
+it.each([
+  ['裁切 GIF', ['＊裁切畫面', '其他調整'], '先選要留下的比例'],
+  ['GIF 變速與倒轉', ['＊播放速度與順序', '其他調整'], '先選播放速度或順序'],
+  ['GIF 轉影片', ['其他調整'], '400 × 300 · 12 張影格 · 1.2 秒'],
+])('%s only opens its own setting', async (title, expected, status) => {
+  await openGif(title);
+  const folds = [...document.querySelectorAll<HTMLDetailsElement>('.gif-edit > details')];
+  expect(folds.map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`)).toEqual(expected);
+  expect(document.querySelector('.action-bar')!.textContent).toContain(status);
+  if (title === '裁切 GIF') {
+    expect(folds[1]!.querySelector('summary')!.textContent).toBe('其他調整旋轉、剪短、文字');
+    set(/^播放速度/, '2');
+    expect(folds[1]!.querySelector('summary')!.textContent).toBe('其他調整已改：播放速度與順序');
+  }
+});
+
 it('crops, changes the speed and plays backwards in one go', async () => {
   await openGif();
   expect(button('產生 GIF').disabled).toBe(true);
   expect(screen.getByText('先選要怎麼改，例如裁切、剪頭尾或變速')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: '1:1 正方形' }));
-  expect(screen.getByText('裁切畫面：留下 300 × 300')).toBeTruthy();
+  expect(screen.getByText('留下 300 × 300')).toBeTruthy();
   set(/^播放速度/, '2');
   set(/^播放順序/, 'backward');
   await act(async () => void fireEvent.click(button('產生 GIF')));
@@ -77,7 +96,7 @@ it('turns the picture, and the crop goes along', async () => {
   fireEvent.click(screen.getByRole('radio', { name: '9:16 直式' }));
   fireEvent.click(button('↻ 右轉 90°'));
   // 直式的範圍放在轉好方向之後的畫面裡。
-  expect(screen.getByText('裁切畫面：留下 226 × 400')).toBeTruthy();
+  expect(screen.getByText('留下 226 × 400')).toBeTruthy();
   fireEvent.click(button('⇄ 水平翻轉'));
   expect(button('⇄ 水平翻轉').getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByText('旋轉 90° · 水平翻轉')).toBeTruthy();

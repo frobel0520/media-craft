@@ -8,6 +8,7 @@ import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 
 interface FaviconWorkbenchProps {
@@ -121,31 +122,6 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
           setBundle(null);
           void build(file, options);
         }} />
-      <section className="panel" aria-label="圖示設定" aria-busy={busy}>
-        <div className="controls-grid">
-          <div className="field">
-            <label className="field__label" htmlFor="favicon-name">網站名稱</label>
-            <input id="favicon-name" className="field__input" type="text" maxLength={45} value={options.siteName}
-              onChange={(event) => updateOptions({ siteName: event.target.value })} />
-            <p className="field__hint">加到手機主畫面時顯示的名稱</p>
-          </div>
-          <ColorField id="favicon-background" label="主畫面圖示底色" hint="手機主畫面圖示不支援透明" value={options.background}
-            onChange={(background) => updateOptions({ background })} />
-          <div className="field">
-            <label className="field__label" htmlFor="favicon-padding">主畫面圖示留白</label>
-            <select id="favicon-padding" className="field__input" value={options.padding}
-              onChange={(event) => updateOptions({ padding: Number(event.target.value) })}>
-              {PADDING_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="favicon-path">圖示在網站上的資料夾</label>
-            <input id="favicon-path" className="field__input" type="text" value={options.path} placeholder="/"
-              onChange={(event) => updateOptions({ path: event.target.value })} />
-            <p className="field__hint">放在網站根目錄就填 /</p>
-          </div>
-        </div>
-      </section>
       {bundle && (
         <>
           <section className="panel" aria-label="圖示預覽">
@@ -171,8 +147,42 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
             </div>
             <p className="muted">示意圖；實際外框形狀依手機品牌與系統版本而定。</p>
           </section>
-          <section className="panel" aria-label="圖示組下載">
-            <h2>圖示組下載</h2>
+          <section className="panel" aria-label="圖示設定" aria-busy={busy}>
+            <div className="controls-grid">
+              <div className="field">
+                <label className="field__label" htmlFor="favicon-name">網站名稱</label>
+                <input id="favicon-name" className="field__input" type="text" maxLength={45} value={options.siteName}
+                  onChange={(event) => updateOptions({ siteName: event.target.value })} />
+                <p className="field__hint">加到手機主畫面時顯示的名稱</p>
+              </div>
+              <ColorField id="favicon-background" label="主畫面圖示底色" hint="手機主畫面圖示不支援透明" value={options.background}
+                onChange={(background) => updateOptions({ background })} />
+              <div className="field">
+                <label className="field__label" htmlFor="favicon-padding">主畫面圖示留白</label>
+                <select id="favicon-padding" className="field__input" value={options.padding}
+                  onChange={(event) => updateOptions({ padding: Number(event.target.value) })}>
+                  {PADDING_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+            </div>
+          </section>
+          <section className="panel" aria-label="HTML 片段">
+            <h2>貼到網頁的 HTML</h2>
+            <p>把檔案放進網站的 <code>{normalizePath(options.path)}</code> 資料夾，再把這段貼到每一頁的 &lt;head&gt; 裡。</p>
+            <div className="field">
+              <label className="field__label" htmlFor="favicon-path">圖示在網站上的資料夾</label>
+              <input id="favicon-path" className="field__input" type="text" value={options.path} placeholder="/"
+                onChange={(event) => updateOptions({ path: event.target.value })} />
+              <p className="field__hint">放在網站根目錄就填 /</p>
+            </div>
+            <textarea ref={snippetRef} className="field__input html-snippet" readOnly rows={5} value={snippet} aria-label="HTML 片段內容" />
+            <button className="btn btn--secondary" type="button" onClick={() => void copySnippet()}>複製 HTML</button>
+            <p role="status">
+              {copyState === 'copied' && '已複製'}
+              {copyState === 'manual' && '瀏覽器不允許自動複製，文字已選取，請按 Ctrl+C 或 ⌘C'}
+            </p>
+          </section>
+          <Fold title="單獨下載每個檔案" value={`${bundle.files.length + 1} 個檔案`}>
             <DownloadList label="圖示檔案" disabled={busy} files={[
               ...bundle.files.map(({ name, size, type, buffer }) => ({
                 name,
@@ -185,17 +195,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
                 onDownload: () => download(bundle.manifest, 'application/manifest+json', 'site.webmanifest'),
               },
             ]} />
-          </section>
-          <section className="panel" aria-label="HTML 片段">
-            <h2>貼到網頁的 HTML</h2>
-            <p>把檔案放進網站的 <code>{normalizePath(options.path)}</code> 資料夾，再把這段貼到每一頁的 &lt;head&gt; 裡。</p>
-            <textarea ref={snippetRef} className="field__input html-snippet" readOnly rows={5} value={snippet} aria-label="HTML 片段內容" />
-            <button className="btn btn--secondary" type="button" onClick={() => void copySnippet()}>複製 HTML</button>
-            <p role="status">
-              {copyState === 'copied' && '已複製'}
-              {copyState === 'manual' && '瀏覽器不允許自動複製，文字已選取，請按 Ctrl+C 或 ⌘C'}
-            </p>
-          </section>
+          </Fold>
         </>
       )}
       {(source || !wasmReady) && (

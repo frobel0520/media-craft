@@ -12,6 +12,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
@@ -170,74 +171,25 @@ export function CollageWorkbench() {
         {items.length > 0 && collage && (
           <>
             <ModeSwitch label="排列方式" modes={LAYOUTS} value={layout} disabled={busy} onChange={(next) => change({ layout: next })} />
-            <fieldset className="field-grid" disabled={busy}>
-              {layout === 'grid' && (
-                <>
-                  <label className="field">
-                    <span className="field__label">每列張數</span>
-                    <select className="field__input" value={settings.columns}
-                      onChange={(event) => change({ columns: Number(event.currentTarget.value) })}>
-                      {Array.from({ length: COLLAGE_MAX_COLUMNS }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span className="field__label">格子形狀</span>
-                    <select className="field__input" value={settings.cellRatio}
-                      onChange={(event) => change({ cellRatio: Number(event.currentTarget.value) })}>
-                      {RATIOS.map(({ value, label }) => <option key={label} value={value}>{label}</option>)}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span className="field__label">放入方式</span>
-                    <select className="field__input" value={settings.fit}
-                      onChange={(event) => change({ fit: event.currentTarget.value as CollageOptions['fit'] })}>
-                      <option value="cover">填滿，裁掉超出的部分</option>
-                      <option value="contain">完整放入，周圍留邊</option>
-                    </select>
-                  </label>
-                </>
-              )}
-              <label className="field">
-                <span className="field__label">輸出{sizeLabel}</span>
-                <select className="field__input" value={sizes[layout] ?? 'auto'} onChange={(event) => {
-                  const { value } = event.currentTarget;
-                  change({ sizes: { ...sizes, [layout]: value === 'auto' ? null : Number(value) } });
-                }}>
-                  <option value="auto">自動（依最大的圖片）</option>
-                  {SIZES.map((size) => <option key={size} value={size}>{size} px</option>)}
-                </select>
-                <span className="field__hint">
-                  整張 {collage.width} × {collage.height}{collage.reduced ? '，超過上限，已自動縮小' : ''}
-                </span>
-              </label>
-              <div>
+            <Preview items={items} collage={collage} layout={layout} background={settings.background} />
+            {layout === 'grid' && (
+              <fieldset className="field-grid" disabled={busy}>
                 <label className="field">
-                  <span className="field__label">間距：{gaps[layout]} px</span>
-                  <input type="range" min={0} max={100} step={2} value={gaps[layout]}
-                    onChange={(event) => change({ gaps: { ...gaps, [layout]: Number(event.currentTarget.value) } })} />
+                  <span className="field__label">每列張數</span>
+                  <select className="field__input" value={settings.columns}
+                    onChange={(event) => change({ columns: Number(event.currentTarget.value) })}>
+                    {Array.from({ length: COLLAGE_MAX_COLUMNS }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
+                  </select>
                 </label>
-                <label className="checkbox-row">
-                  <input type="checkbox" checked={settings.border} disabled={gaps[layout] === 0}
-                    onChange={(event) => change({ border: event.currentTarget.checked })} />
-                  四周也留邊
-                </label>
-              </div>
-              <ColorField id="collage-background" label="底色" value={settings.background} onChange={(background) => change({ background })} />
-              <label className="field">
-                <span className="field__label">輸出格式</span>
-                <select className="field__input" value={format} onChange={(event) => change({ format: event.currentTarget.value as CollageType })}>
-                  <option value="image/jpeg">JPEG（照片，檔案較小）</option>
-                  <option value="image/png">PNG（截圖文字最清楚）</option>
-                </select>
-              </label>
-              {format === 'image/jpeg' && (
                 <label className="field">
-                  <span className="field__label">品質：{Math.round(quality * 100)}%</span>
-                  <input type="range" min={50} max={100} step={5} value={Math.round(quality * 100)}
-                    onChange={(event) => change({ quality: Number(event.currentTarget.value) / 100 })} />
+                  <span className="field__label">格子形狀</span>
+                  <select className="field__input" value={settings.cellRatio}
+                    onChange={(event) => change({ cellRatio: Number(event.currentTarget.value) })}>
+                    {RATIOS.map(({ value, label }) => <option key={label} value={value}>{label}</option>)}
+                  </select>
                 </label>
-              )}
-            </fieldset>
+              </fieldset>
+            )}
             {layout === 'column' && (
               <div className="collage-join">
                 <label className="checkbox-row">
@@ -257,11 +209,64 @@ export function CollageWorkbench() {
                 )}
               </div>
             )}
-          </>
-        )}
-        {items.length > 0 && collage && (
-          <>
-            <Preview items={items} collage={collage} layout={layout} background={settings.background} />
+            <div className="fold-list">
+              <Fold title="間距與底色" value={`${gaps[layout]} px · ${settings.background}`}>
+                <fieldset className="field-grid" disabled={busy}>
+                  {layout === 'grid' && (
+                    <label className="field">
+                      <span className="field__label">放入方式</span>
+                      <select className="field__input" value={settings.fit}
+                        onChange={(event) => change({ fit: event.currentTarget.value as CollageOptions['fit'] })}>
+                        <option value="cover">填滿，裁掉超出的部分</option>
+                        <option value="contain">完整放入，周圍留邊</option>
+                      </select>
+                    </label>
+                  )}
+                  <div>
+                    <label className="field">
+                      <span className="field__label">間距：{gaps[layout]} px</span>
+                      <input type="range" min={0} max={100} step={2} value={gaps[layout]}
+                        onChange={(event) => change({ gaps: { ...gaps, [layout]: Number(event.currentTarget.value) } })} />
+                    </label>
+                    <label className="checkbox-row">
+                      <input type="checkbox" checked={settings.border} disabled={gaps[layout] === 0}
+                        onChange={(event) => change({ border: event.currentTarget.checked })} />
+                      四周也留邊
+                    </label>
+                  </div>
+                  <ColorField id="collage-background" label="底色" value={settings.background} onChange={(background) => change({ background })} />
+                </fieldset>
+              </Fold>
+              <Fold title="尺寸與格式" value={`${collage.width} × ${collage.height}${collage.reduced ? '（已自動縮小）' : ''} · ${formatName(format)}`}>
+                <fieldset className="field-grid" disabled={busy}>
+                  <label className="field">
+                    <span className="field__label">輸出{sizeLabel}</span>
+                    <select className="field__input" value={sizes[layout] ?? 'auto'} onChange={(event) => {
+                      const { value } = event.currentTarget;
+                      change({ sizes: { ...sizes, [layout]: value === 'auto' ? null : Number(value) } });
+                    }}>
+                      <option value="auto">自動（依最大的圖片）</option>
+                      {SIZES.map((size) => <option key={size} value={size}>{size} px</option>)}
+                    </select>
+                    {collage.reduced && <span className="field__hint">超過上限，已自動縮小</span>}
+                  </label>
+                  <label className="field">
+                    <span className="field__label">輸出格式</span>
+                    <select className="field__input" value={format} onChange={(event) => change({ format: event.currentTarget.value as CollageType })}>
+                      <option value="image/jpeg">JPEG（照片，檔案較小）</option>
+                      <option value="image/png">PNG（截圖文字最清楚）</option>
+                    </select>
+                  </label>
+                  {format === 'image/jpeg' && (
+                    <label className="field">
+                      <span className="field__label">品質：{Math.round(quality * 100)}%</span>
+                      <input type="range" min={50} max={100} step={5} value={Math.round(quality * 100)}
+                        onChange={(event) => change({ quality: Number(event.currentTarget.value) / 100 })} />
+                    </label>
+                  )}
+                </fieldset>
+              </Fold>
+            </div>
             <ListTools count={`${items.length} 張圖片`} disabled={busy}
               onSort={items.length > 1 ? () => replaceItems(sortByName(items), '已依檔名排序') : undefined} onClear={() => replaceItems([])} />
             <SortableCards items={items} label="圖片順序" unit="張" disabled={busy} nameOf={({ file }) => file.name}

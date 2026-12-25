@@ -1231,7 +1231,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             ) : null}
           </VideoPreview>
 
-          <FoldStack part={part} others={mode === 'extract-audio' ? '剪輯、雜音、音量' : encodesVideo ? '剪輯、畫面、字幕、聲音' : '畫面、文字、字幕'}>{folds}</FoldStack>
+          <FoldStack part={part} others={{ trim: '剪輯', crop: '畫面', subtitles: '字幕', ...(mode === 'extract-audio' ? { denoise: '雜音', volume: '音量' } : { sound: '聲音' }) }}>{folds}</FoldStack>
 
           {result && (
             <div className="video-result" aria-live="polite">

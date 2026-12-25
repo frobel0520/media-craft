@@ -55,10 +55,10 @@ it('saves transparent corners as PNG and a plain border as JPEG', async () => {
 
 it('pads to a square, or another shape, without asking for anything else', async () => {
   render(<FrameWorkbench />);
+  add('a.jpg');
   style(/^補成方形/);
   expect(screen.queryByLabelText(/^圓角：|^邊框粗細|^陰影/)).toBeNull();
   expect(screen.queryByLabelText('背景顏色')).toBeNull();
-  add('a.jpg');
   apply();
   await screen.findByRole('button', { name: '下載 JPEG' });
   fireEvent.change(screen.getByLabelText('比例'), { target: { value: String(16 / 9) } });
@@ -70,6 +70,9 @@ it('pads to a square, or another shape, without asking for anything else', async
 
 it('remembers the settings of each style', () => {
   render(<FrameWorkbench />);
+  // 選圖片之前沒有東西可以調，不顯示設定。
+  expect(screen.queryByLabelText(/^圓角：/)).toBeNull();
+  add('a.jpg');
   fireEvent.change(screen.getByLabelText(/^圓角：/), { target: { value: '20' } });
   style(/^圓形/);
   expect(screen.queryByLabelText(/^圓角：/)).toBeNull();
@@ -78,8 +81,24 @@ it('remembers the settings of each style', () => {
   expect(screen.getByLabelText('圓角：短邊的 20%')).toBeTruthy();
 });
 
+it('shows what the style is about and folds the rest', () => {
+  render(<FrameWorkbench />);
+  add('a.jpg');
+  const folded = (name: RegExp | string) => !!screen.getByLabelText(name).closest('details');
+  expect([folded(/^圓角/), folded(/^邊框粗細/), folded('背景')]).toEqual([false, true, true]);
+  const others = () => screen.getByText('其他調整').parentElement!.textContent;
+  expect(others()).toBe('其他調整邊框、背景、留白、陰影、尺寸');
+  fireEvent.change(screen.getByLabelText('陰影'), { target: { value: 'soft' } });
+  expect(others()).toBe('其他調整已改：陰影');
+  style(/^邊框/);
+  expect([folded(/^圓角/), folded(/^邊框粗細/), folded('邊框顏色')]).toEqual([true, false, false]);
+  style(/^背景與陰影/);
+  expect([folded('背景'), folded('陰影'), folded('最長邊')]).toEqual([false, false, true]);
+});
+
 it('only asks for the colours in use', () => {
   render(<FrameWorkbench />);
+  add('a.jpg');
   expect(screen.queryByLabelText('邊框顏色')).toBeNull();
   style(/^背景與陰影/);
   expect(screen.getByLabelText('右下的顏色')).toBeTruthy();
@@ -90,6 +109,7 @@ it('only asks for the colours in use', () => {
 
 it('opens the style picked on the home page', () => {
   render(<CurrentEntry value={{ mode: 'circle' }}><FrameWorkbench /></CurrentEntry>);
+  add('a.jpg');
   expect(screen.getByRole('radio', { name: /^圓形/ }).getAttribute('aria-checked')).toBe('true');
 });
 

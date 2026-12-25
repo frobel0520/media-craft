@@ -59,13 +59,13 @@ const create = () => act(async () => fireEvent.click(screen.getByRole('button', 
 it('joins repeated screenshots and passes the cut to the renderer', async () => {
   await add('s1.png', 's2.png');
   expect(screen.getByText(/已接合 1 處/)).toBeTruthy();
-  expect(screen.getByText('整張 200 × 700')).toBeTruthy();
+  expect(screen.getByText('200 × 700 · JPEG')).toBeTruthy();
   await create();
   expect(renders[0].trims).toEqual([{ top: 0, bottom: 60 }, { top: 40, bottom: 0 }]);
   expect(screen.getByRole('link', { name: '下載 JPEG' }).getAttribute('download')).toBe('s1-joined.jpg');
   fireEvent.click(screen.getByLabelText('自動接合截圖重複的部分'));
   expect(screen.queryByRole('link', { name: '下載 JPEG' })).toBeNull();
-  expect(screen.getByText('整張 200 × 800')).toBeTruthy();
+  expect(screen.getByText('200 × 800 · JPEG')).toBeTruthy();
 });
 
 it('offers to reverse screenshots that were taken from the bottom up', async () => {

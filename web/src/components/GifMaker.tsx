@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { NumberField } from './NumberField';
 import { SecondsField } from './SecondsField';
@@ -157,55 +158,61 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
       <section className="panel" aria-label="GIF 設定" aria-busy={busy} hidden={!entries.length}>
         {entries.length > 0 && (
           <>
-            <fieldset className="field-grid" disabled={busy}>
-              {entries.some(({ gif }) => !gif) && (
+            {entries.some(({ gif }) => !gif) && (
+              <fieldset className="field-grid" disabled={busy}>
                 <SecondsField className="field" label={hasGif ? '每張圖片停留（秒）' : '每張停留（秒）'} min={MIN_SECONDS} max={MAX_SECONDS} value={seconds} onChange={(value) => {
                   setSeconds(value ?? 1);
                   outdate();
                 }} />
-              )}
-              <NumberField id="gif-maker-side" label="最長邊（px）" min={16} max={GIF_BUILD_MAX_SIDE} value={side}
-                suggestions={[320, 480, 640, 800, 1080]} hint={`比例以第一${unit}為準，原圖較小時不放大`} onChange={(value) => {
-                  setChosenSide(value);
-                  outdate();
-                }} />
-              <label className="field">
-                <span className="field__label">{hasGif ? '比例不同的檔案' : '比例不同的圖片'}</span>
-                <select className="field__input" value={options.fit}
-                  onChange={(event) => change({ fit: event.currentTarget.value as GifBuildOptions['fit'] })}>
-                  <option value="contain">完整放入，周圍留邊</option>
-                  <option value="cover">填滿，裁掉超出的部分</option>
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">顏色處理</span>
-                <select className="field__input" value={options.dither ? 'photo' : 'flat'}
-                  onChange={(event) => change({ dither: event.currentTarget.value === 'photo' })}>
-                  <option value="photo">照片（漸層較平順）</option>
-                  <option value="flat">插圖、截圖（檔案較小）</option>
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">重播</span>
-                <select className="field__input" value={options.repeat ? 'forever' : 'once'}
-                  onChange={(event) => change({ repeat: event.currentTarget.value === 'forever' })}>
-                  <option value="forever">一直重播</option>
-                  <option value="once">只播一次</option>
-                </select>
-              </label>
-              <div>
-                <ColorField id="gif-maker-color" label="留邊與透明處的顏色" value={color} disabled={options.background === null}
-                  onChange={(value) => {
-                    setColor(value);
-                    change({ background: value });
-                  }} />
-                <label className="checkbox-row">
-                  <input type="checkbox" checked={options.background === null}
-                    onChange={(event) => change({ background: event.currentTarget.checked ? null : color })} />
-                  保持透明
-                </label>
-              </div>
-            </fieldset>
+              </fieldset>
+            )}
+            <div className="fold-list">
+              <Fold title="尺寸、顏色與重播" value={`${side} px · ${options.repeat ? '一直重播' : '只播一次'}`}>
+                <fieldset className="field-grid" disabled={busy}>
+                  <NumberField id="gif-maker-side" label="最長邊（px）" min={16} max={GIF_BUILD_MAX_SIDE} value={side}
+                    suggestions={[320, 480, 640, 800, 1080]} hint={`比例以第一${unit}為準，原圖較小時不放大`} onChange={(value) => {
+                      setChosenSide(value);
+                      outdate();
+                    }} />
+                  <label className="field">
+                    <span className="field__label">{hasGif ? '比例不同的檔案' : '比例不同的圖片'}</span>
+                    <select className="field__input" value={options.fit}
+                      onChange={(event) => change({ fit: event.currentTarget.value as GifBuildOptions['fit'] })}>
+                      <option value="contain">完整放入，周圍留邊</option>
+                      <option value="cover">填滿，裁掉超出的部分</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field__label">顏色處理</span>
+                    <select className="field__input" value={options.dither ? 'photo' : 'flat'}
+                      onChange={(event) => change({ dither: event.currentTarget.value === 'photo' })}>
+                      <option value="photo">照片（漸層較平順）</option>
+                      <option value="flat">插圖、截圖（檔案較小）</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field__label">重播</span>
+                    <select className="field__input" value={options.repeat ? 'forever' : 'once'}
+                      onChange={(event) => change({ repeat: event.currentTarget.value === 'forever' })}>
+                      <option value="forever">一直重播</option>
+                      <option value="once">只播一次</option>
+                    </select>
+                  </label>
+                  <div>
+                    <ColorField id="gif-maker-color" label="留邊與透明處的顏色" value={color} disabled={options.background === null}
+                      onChange={(value) => {
+                        setColor(value);
+                        change({ background: value });
+                      }} />
+                    <label className="checkbox-row">
+                      <input type="checkbox" checked={options.background === null}
+                        onChange={(event) => change({ background: event.currentTarget.checked ? null : color })} />
+                      保持透明
+                    </label>
+                  </div>
+                </fieldset>
+              </Fold>
+            </div>
           </>
         )}
         {result && (

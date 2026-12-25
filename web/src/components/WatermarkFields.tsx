@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { normalizeWatermarkText, WATERMARK_MAX_TEXT, type WatermarkOptions, type WatermarkPosition } from '../lib/watermark';
 import { ColorField } from './ColorField';
+import { Fold } from './Fold';
 import { LogoField, useLogo } from './LogoField';
 import { ModeSwitch } from './ModeSwitch';
 
@@ -65,19 +66,23 @@ interface WatermarkFieldsProps {
 
 export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮水印文字', textField, showKinds = true, disabled }: WatermarkFieldsProps) {
   const { settings, change, picked } = watermark;
+  const opacityField = (
+    <label className="field">
+      <span className="field__label">不透明度：{settings.opacity}%</span>
+      <input type="range" min={5} max={100} step={5} value={settings.opacity} disabled={disabled}
+        onChange={(event) => change({ opacity: Number(event.currentTarget.value) })} />
+    </label>
+  );
   return (
     <>
       {showKinds && <ModeSwitch label="浮水印類型" modes={KINDS} value={settings.kind} disabled={disabled} onChange={(kind) => change({ kind })} />}
       <div className="field-grid">
-        {settings.kind === 'text' ? (
-          <>
-            {textField ?? <label className="field">
-              <span className="field__label">{textLabel}</span>
-              <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={disabled} placeholder={placeholder}
-                onChange={(event) => change({ text: event.currentTarget.value })} />
-            </label>}
-            <ColorField id={`${id}-color`} label="顏色" value={settings.color} disabled={disabled} onChange={(color) => change({ color })} />
-          </>
+        {settings.kind === 'text' ? textField ?? (
+          <label className="field">
+            <span className="field__label">{textLabel}</span>
+            <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={disabled} placeholder={placeholder}
+              onChange={(event) => change({ text: event.currentTarget.value })} />
+          </label>
         ) : (
           <LogoField value={picked} hint="建議用透明背景的 PNG 或 SVG" disabled={disabled} />
         )}
@@ -101,12 +106,18 @@ export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮�
               onChange={(event) => change({ logoScale: Number(event.currentTarget.value) })} />
           </label>
         )}
-        <label className="field">
-          <span className="field__label">不透明度：{settings.opacity}%</span>
-          <input type="range" min={5} max={100} step={5} value={settings.opacity} disabled={disabled}
-            onChange={(event) => change({ opacity: Number(event.currentTarget.value) })} />
-        </label>
+        {settings.kind === 'image' && opacityField}
       </div>
+      {settings.kind === 'text' && (
+        <div className="fold-list">
+          <Fold title="顏色與不透明度" value={`${settings.color} · ${settings.opacity}%`}>
+            <div className="field-grid">
+              <ColorField id={`${id}-color`} label="顏色" value={settings.color} disabled={disabled} onChange={(color) => change({ color })} />
+              {opacityField}
+            </div>
+          </Fold>
+        </div>
+      )}
       {settings.kind === 'image' && (
         <>
           {picked.error && <p role="alert" className="alert alert--error">{picked.error}</p>}

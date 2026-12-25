@@ -332,7 +332,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             {playing ? '■ 停止' : '▶ 播放選取的片段'}
           </button>
           <div className="fold-list">
-            <FoldStack part={feature?.part} others="剪輯、雜音、速度、音量">
+            <FoldStack part={feature?.part} others={{ cut: '剪輯', denoise: '雜音', speed: '速度', volume: '音量' }}>
               {[
                 <Fold key="cut" title="選取與剪掉" open changed={!isWhole || cuts.length > 0}
                   value={`${isWhole ? '整段' : `${formatTime(selected.startSec)} – ${formatTime(selected.endSec)}`}${cuts.length > 0 ? `，剪掉 ${cuts.length} 段` : ''}`}>

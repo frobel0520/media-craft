@@ -149,12 +149,14 @@ export function ImageBatch<Options extends object>({
       <FilePicker what="圖片" accept={BATCH_IMAGE_ACCEPT} formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${BATCH_MAX_FILES} 張、合計 200 MB；單張最多 2,400 萬像素，任一邊最多 8,192 px`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
-      <section className="panel" aria-label={`${what}設定`} aria-busy={busy}>
-        {entries.length > 0 && (
-          <canvas ref={canvas} className="batch-image-preview" role="img" aria-label={`${current!.file.name} 的${what}預覽`} />
-        )}
-        {fields(busy)}
-      </section>
+      {entries.length > 0 && (
+        <section className="panel" aria-label={`${what}設定`} aria-busy={busy}>
+          <div className="batch-image-preview">
+            <canvas ref={canvas} role="img" aria-label={`${current!.file.name} 的${what}預覽`} />
+          </div>
+          {fields(busy)}
+        </section>
+      )}
       {entries.length > 0 && (
         <section className="panel" aria-label="圖片與輸出">
           <ListTools count={`${entries.length} 張圖片`} disabled={busy} onClear={() => replaceEntries([])} />
