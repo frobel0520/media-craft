@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 歌曲資訊與封面：改歌名、演出者、專輯與封面，可以一次改很多首，也能修正 Big5 等舊編碼的亂碼；聲音不重新壓縮。17 種檔案改完後聲音和原檔完全相同，三個瀏覽器核心驗收通過，見[驗收](docs/evidence/song-tags-20261225.md)；手機與車用音響待驗。
   - iPhone 鈴聲：音訊剪輯可以存成 M4R，太長時一鍵留下前 29 秒。WebKit 輸出驗收通過，見[驗收](docs/evidence/iphone-ringtone-20261225.md)；實機待驗。
   - PDF 畫重點與標註：螢光筆、底線與刪除線自動對齊文字，也能手寫、畫箭頭、方框與圓圈；存成標準註解或固定在頁面上。圖片標註同時新增圓圈。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-draw-20261225.md)；Safari、Acrobat 與手寫筆待驗。
   - 音訊升降 key 與左右聲道：最多升降一個八度、速度不變；轉單聲道、左右對調，或讓只有一邊有聲音的錄音與影片兩邊都聽得到。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/audio-pitch-channels-20261225.md)；Safari 與真實歌曲待驗。

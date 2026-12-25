@@ -232,6 +232,11 @@ export const FEATURES: readonly Feature[] = [
     keywords: '結合 拼接 串接 接起來 連接 多段 聲音 音樂 歌曲 組曲 mp3合併 合併mp3 merge join combine concat audio' },
   { title: '音訊切成好幾段', desc: '長錄音依長度、大小或章節分段，音質不變', tool: 'audio-split', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
     keywords: '音檔分割 音檔切割 音訊分段 切段 切開 拆成 拆分 分成 分割錄音 長錄音 會議 課程 podcast 播客 專輯 有聲書 章節 太長 太大 split cut divide parts segments chapters' },
+  { title: '修改歌曲資訊與封面', desc: '歌名、演出者、專輯與封面，可以一次改很多首', tool: 'audio-tags', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    keywords: '編輯 更改 改歌名 歌手 演唱者 專輯封面 專輯圖 歌曲封面 mp3封面 換封面 加封面 音樂資訊 曲目編號 音軌 年份 曲風 類型 標籤 批次 中繼資料 mp3tag id3 tag metadata cover artwork album title artist' },
+  { title: '修正歌名亂碼', desc: '把變成符號的中文、日文歌名改回來', tool: 'audio-tags', groups: ['音訊'], accept: AUDIO_INPUT_ACCEPT,
+    hint: '修正歌名亂碼：加入歌曲後，看到「資訊看起來是亂碼」時選原本的編碼，按「修正亂碼」。',
+    keywords: '歌曲亂碼 mp3亂碼 音樂亂碼 歌手亂碼 文字亂碼 顯示不出來 看不懂 問號 符號 編碼 轉碼 車用音響 big5 gbk 簡體 unicode encoding garbled mojibake' },
   { title: '取出影片的聲音', desc: '存成 M4A、Opus 或無損 WAV', tool: 'video', mode: 'extract-audio', groups: ['音訊', '影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '影片轉音訊 影片轉mp3 mp4轉mp3 影片轉m4a 影片轉wav mp4轉m4a mp4轉wav 抽出 擷取 提取 音樂 音檔 extract audio' },
 

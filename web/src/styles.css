@@ -4364,3 +4364,134 @@ fieldset.trim-fields {
 .action-bar .alert {
   white-space: pre-line;
 }
+
+/* 歌曲資訊與封面 */
+.song-heading {
+  margin: 0;
+  font-size: 15px;
+}
+
+.song-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.song-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.song-cover-field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.song-cover-field > .song-cover {
+  width: 120px;
+}
+
+.song-cover-field > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.song-cover-field .field__hint {
+  margin: 0;
+}
+
+.song-cover-field__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.song-repair p {
+  margin: 0;
+}
+
+.song-repair .field-grid {
+  align-items: end;
+}
+
+.song-repair .btn {
+  justify-self: start;
+}
+
+.song-list {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-row {
+  display: grid;
+  grid-template: 'cover name name name buttons' auto 'cover track title artist buttons' auto / 56px 88px minmax(0, 3fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.song-row > .song-cover {
+  grid-area: cover;
+}
+
+.song-row__name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-row__name strong {
+  margin-left: 8px;
+  color: var(--accent);
+}
+
+.song-row__track {
+  grid-area: track;
+}
+
+.song-row__title {
+  grid-area: title;
+}
+
+.song-row__artist {
+  grid-area: artist;
+}
+
+.song-row__buttons {
+  grid-area: buttons;
+  display: flex;
+  align-self: end;
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .song-row {
+    grid-template: 'cover name name' auto 'cover track title' auto 'artist artist artist' auto 'buttons buttons buttons' auto / 56px 72px minmax(0, 1fr);
+  }
+
+  .song-row__buttons {
+    justify-content: flex-end;
+  }
+
+  .song-cover-field > .song-cover {
+    width: 88px;
+  }
+}
