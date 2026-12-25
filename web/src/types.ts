@@ -104,6 +104,12 @@ export interface ProcessedOutput {
   durationMs: number;
 }
 
+export interface TaskWork {
+  options: ProcessOptions;
+  crop: CropSelection | null;
+  index: number;
+}
+
 export interface ImageTask {
   id: string;
   file: File;
@@ -114,7 +120,9 @@ export interface ImageTask {
   crop: CropSelection | null;
   output: ProcessedOutput | null;
   /** 產生 output 時用的設定；和目前設定相同就不必重做。 */
-  processedWith: { options: ProcessOptions; crop: CropSelection | null; index: number } | null;
+  processedWith: TaskWork | null;
+  /** 最近一次處理時用的設定，不論成功或失敗；同樣的設定不會自動再試。 */
+  triedWith: TaskWork | null;
   error: string | null;
 }
 

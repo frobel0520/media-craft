@@ -46,6 +46,7 @@ import type {
   ProcessMode,
   ProcessOptions,
   SvgCleanReport,
+  TaskWork,
   WorkerRequest,
   WorkerResponse,
 } from './types';
@@ -80,15 +81,25 @@ const IMAGE_ACCEPT =
 /** 這件事要在裁切視窗裡做。 */
 const opensCrop = (feature?: Feature) => feature?.preset === 'crop' || feature?.preset === 'straighten';
 
-/** 用同樣設定做過的圖片不必重做；檔名含流水號時，位置變了就要重做。 */
-function isUpToDate({ status, processedWith, crop }: ImageTask, options: ProcessOptions, index: number): boolean {
-  if (status !== 'done' || !processedWith) return false;
-  const sameOptions = (Object.keys(options) as Array<keyof ProcessOptions>)
-    .every((key) => processedWith.options[key] === options[key]);
-  return sameOptions
-    && (options.mode !== 'compress' || processedWith.crop === crop)
-    && (!options.fileNameTemplate.includes('{index}') || processedWith.index === index);
+/** 做出來會不會一樣；檔名含流水號時，位置變了就不一樣。 */
+function isSameWork(work: TaskWork | null, { crop }: ImageTask, options: ProcessOptions, index: number): boolean {
+  return !!work
+    && (Object.keys(options) as Array<keyof ProcessOptions>).every((key) => work.options[key] === options[key])
+    && (options.mode !== 'compress' || work.crop === crop)
+    && (!options.fileNameTemplate.includes('{index}') || work.index === index);
 }
+
+/** 用同樣設定做過的圖片不必重做。 */
+const isUpToDate = (task: ImageTask, options: ProcessOptions, index: number) => (
+  task.status === 'done' && isSameWork(task.processedWith, task, options, index)
+);
+
+const hasCrop = (tasks: readonly ImageTask[], { cropRatio, rotate, flipH, flipV }: ProcessOptions) => (
+  tasks.some(({ crop }) => crop) || cropRatio !== DEFAULT_IMAGE_SETTINGS.cropRatio || rotate !== 0 || flipH || flipV
+);
+
+/** 停手這麼久才開始，拖滑桿時不會一直重做。 */
+const AUTO_START_MS = 400;
 
 const WASM_URL = currentWasmUrl();
 
@@ -571,6 +582,7 @@ export function App() {
       crop: null,
       output: null,
       processedWith: null,
+      triedWith: null,
       error: null,
     }));
 
@@ -600,8 +612,9 @@ export function App() {
       const existing = pending.get(task.id);
       if (existing) return existing.done;
 
+      const work: TaskWork = { options: opts, crop: task.crop, index };
       setTasks((prev) =>
-        prev.map((item) => (item.id === task.id ? { ...item, status: 'processing', error: null } : item)),
+        prev.map((item) => (item.id === task.id ? { ...item, status: 'processing', triedWith: work, error: null } : item)),
       );
       const requestId = `${task.id}:${++nextImageRequest.current}`;
       let resolveDone!: () => void;
@@ -611,7 +624,7 @@ export function App() {
       const operation = {
         requestId,
         done,
-        processedWith: { options: opts, crop: task.crop, index },
+        processedWith: work,
         finish() {
           pending.delete(task.id);
           resolveDone();
@@ -649,9 +662,9 @@ export function App() {
     [failImageTask, wasmReady],
   );
 
-  const processAll = useCallback(async () => {
+  const processAll = useCallback(async (retry = true) => {
     const waiting = tasks.map((task, i) => ({ task, index: i + 1 }))
-      .filter(({ task, index }) => !isUpToDate(task, options, index));
+      .filter(({ task, index }) => !isUpToDate(task, options, index) && (retry || !isSameWork(task.triedWith, task, options, index)));
     if (waiting.length === 0) return;
     batchCancelRef.current = false;
     setBatchProgress({ done: 0, total: waiting.length });
@@ -667,9 +680,19 @@ export function App() {
     }
   }, [tasks, options, processTask]);
 
-  const cancelBatch = useCallback(() => {
+  // 設定改了，還沒做的就不用照舊的做完。
+  useEffect(() => {
     batchCancelRef.current = true;
-  }, []);
+  }, [options]);
+
+  /** 按下取消時的圖片與設定；沒有新的變化就不再自動開始。 */
+  const [stoppedAt, setStoppedAt] = useState<{ options: ProcessOptions; tasks: readonly ImageTask[] } | null>(null);
+  const isStopped = stoppedAt?.options === options
+    && tasks.every(({ id, crop }) => stoppedAt.tasks.some((task) => task.id === id && task.crop === crop));
+  const cancelBatch = () => {
+    batchCancelRef.current = true;
+    setStoppedAt({ options, tasks });
+  };
 
   const removeTask = useCallback((id: string) => {
     setTasks((prev) => {
@@ -755,6 +778,15 @@ export function App() {
 
   const waiting = tasks.filter((task, i) => !isUpToDate(task, options, i + 1));
   const waitingCount = waiting.length;
+  const untried = tasks.filter((task, i) => !isUpToDate(task, options, i + 1) && !isSameWork(task.triedWith, task, options, i + 1)).length;
+  const autoStarts = wasmReady && activeModule === 'image' && cropId === null && untried > 0 && !isStopped
+    && (!opensCrop(imageFeature.current) || hasCrop(tasks, options));
+  useEffect(() => {
+    if (!autoStarts || batchProgress) return;
+    const timer = window.setTimeout(() => void processAll(false), AUTO_START_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoStarts, batchProgress, processAll]);
+  const working = batchProgress !== null || autoStarts;
   const failedCount = waiting.filter(({ status }) => status === 'error').length;
   const countText = [
     finished.length > 0 && `已完成 ${finished.length} 張`,
@@ -852,7 +884,7 @@ export function App() {
                   {task.crop && options.mode === 'compress' && (
                     <span className="badge badge--info">{task.crop.angle ? `轉正：${angleLabel(task.crop.angle)}` : '自選裁切範圍'}</span>
                   )}
-                  {outdated && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
+                  {outdated && !working && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
                   {task.output?.target && (
                     <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
                       {describeTarget(task.output.target)}
@@ -882,7 +914,7 @@ export function App() {
                     裁切／轉正
                   </button>
                 )}
-                {task.status === 'done' && task.output && (
+                {task.status === 'done' && task.output && !(outdated && working) && (
                   <>
                     {!outdated && (
                       <button
@@ -893,23 +925,20 @@ export function App() {
                         比較
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className={`btn ${outdated ? 'btn--secondary' : 'btn--primary'}`}
-                      onClick={() => downloadSingle(task)}
-                    >
-                      下載 {formatName(task.output.blob.type)}
-                    </button>
+                    {/* 只有一張時，操作列已經有下載。 */}
+                    {tasks.length > 1 && (
+                      <button type="button" className="btn btn--secondary" aria-label={`下載 ${task.output.fileName}`} onClick={() => downloadSingle(task)}>下載</button>
+                    )}
                   </>
                 )}
                 {(task.status !== 'done' || outdated) && (
                   <button
                     type="button"
-                    className={`btn ${outdated ? 'btn--primary' : 'btn--secondary'}`}
-                    disabled={!wasmReady || task.status === 'processing'}
+                    className={`btn ${outdated && !working ? 'btn--primary' : 'btn--secondary'}`}
+                    disabled={!wasmReady || working || task.status === 'processing'}
                     onClick={() => void processTask(task, options, i + 1)}
                   >
-                    {task.status === 'processing' ? '處理中…' : outdated ? '重新處理' : task.status === 'error' ? '重試' : '處理'}
+                    {task.status === 'processing' ? '處理中…' : task.status === 'error' ? '重試' : working ? '等候處理' : outdated ? '重新處理' : '處理'}
                   </button>
                 )}
                 <button
@@ -945,8 +974,13 @@ export function App() {
       {tasks.length > 0 && (entries.image?.feature?.preset === 'straighten' ? [imageQueue, imageSettings] : [imageSettings, imageQueue])}
 
       {tasks.length > 0 && (
-        <ActionBar error={zipError} progress={batchProgress && Math.round((batchProgress.done / batchProgress.total) * 100)}
-          status={batchProgress ? `處理中 ${batchProgress.done}／${batchProgress.total} 張` : finished.length === 0 ? countText : (
+        <ActionBar error={zipError} progress={batchProgress && batchProgress.total > 1 ? Math.round((batchProgress.done / batchProgress.total) * 100) : null}
+          status={working ? (
+            <>
+              <strong>處理中{batchProgress && batchProgress.total > 1 ? ` ${batchProgress.done}／${batchProgress.total} 張` : '…'}</strong>
+              <span className="muted">原檔 {formatBytes(tasks.reduce((sum, { file }) => sum + file.size, 0))}</span>
+            </>
+          ) : finished.length === 0 ? countText : (
             <>
               <strong>{countText}</strong>
               <span className="muted">
@@ -956,20 +990,20 @@ export function App() {
               </span>
             </>
           )}>
-          {(batchProgress || waitingCount > 0) && (
-            <button type="button" className="btn btn--primary" disabled={!wasmReady || batchProgress !== null} onClick={() => void processAll()}>
-              {batchProgress ? '處理中…' : `${failedCount === waitingCount ? '重試' : '開始處理'}（${waitingCount} 張）`}
+          {!working && waitingCount > 0 && (
+            <button type="button" className="btn btn--primary" disabled={!wasmReady} onClick={() => void processAll()}>
+              {failedCount === waitingCount ? '重試' : '開始處理'}（{waitingCount} 張）
             </button>
           )}
-          {batchProgress && <button type="button" className="btn btn--secondary" onClick={cancelBatch}>取消</button>}
-          {!batchProgress && finished.length > 0 && <ContinueButton onUse={(deliver) => {
+          {working && <button type="button" className="btn btn--secondary" onClick={cancelBatch}>取消</button>}
+          {!working && finished.length > 0 && <ContinueButton onUse={(deliver) => {
             const names = uniqueNames(finished.map(({ output }) => output!.fileName));
             deliver(...finished.map(({ output }, index) => new File([output!.blob], names[index], { type: output!.blob.type })));
           }} />}
-          {!batchProgress && finished.length > 0 && (
-            <button type="button" className={`btn ${waitingCount > 0 ? 'btn--secondary' : 'btn--primary'}`} disabled={zipping}
+          {(working || finished.length > 0) && (
+            <button type="button" className={`btn ${working || waitingCount === 0 ? 'btn--primary' : 'btn--secondary'}`} disabled={working || zipping}
               onClick={() => (finished.length === 1 ? downloadSingle(finished[0]) : void downloadBatchZip())}>
-              {finished.length === 1 ? `下載 ${formatName(finished[0].output!.blob.type)}` : zipping ? '打包中…' : '下載全部（ZIP）'}
+              {zipping ? '打包中…' : (working ? tasks : finished).length > 1 ? '下載全部（ZIP）' : `下載${finished.length ? ` ${formatName(finished[0].output!.blob.type)}` : '圖片'}`}
             </button>
           )}
         </ActionBar>

@@ -38,10 +38,10 @@ const CAPTURED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif,${
 
 export const FEATURES: readonly Feature[] = [
   { title: '壓縮圖片', slug: 'compress-image', desc: '縮小檔案，可指定 KB 上限', tool: 'image', mode: 'compress', preset: 'compress', part: 'compress', about: ['圖片'], accept: STILL,
-    hint: '加入圖片後按「開始處理」就好，格式不變。想更小就調低品質，或限制每張的大小。',
+    hint: '加入圖片就會壓好，格式不變。想更小就調低品質，或限制每張的大小。',
     keywords: '照片 相片 變小 太大 容量 檔案大小 瘦身 批次 compress photo' },
   { title: '壓縮 PNG', slug: 'compress-png', desc: '減少顏色，保留透明，尺寸不變', tool: 'image', mode: 'compress', preset: 'png', part: 'compress', about: ['圖片'], accept: '.png,image/png',
-    hint: '已經選好 PNG 和減少顏色，加入圖片後按「開始處理」。',
+    hint: '加入圖片就會減少顏色，存成 PNG。',
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
@@ -56,7 +56,7 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入圖片後，按「自動找角度」或拖曳滑桿。很多張時，先按圖片旁的「裁切／轉正」。',
     keywords: '圖片轉正 照片歪掉 圖片歪了 歪斜 傾斜 斜的 水平 水平線 地平線 校正角度 調整角度 旋轉角度 微調角度 任意角度 旋轉圖片 straighten level horizon tilt rotate' },
   { title: '圖片調色', slug: 'adjust-image-colors', desc: '亮度、對比、色溫、復古與黑白', tool: 'image', mode: 'compress', part: 'color', about: ['圖片'], accept: `${STILL},${SVG}`,
-    hint: '加入圖片後，在「調色」選風格或拖曳滑桿，滿意後按「開始處理」。',
+    hint: '加入圖片後，在「調色」選風格或拖曳滑桿，馬上看到結果。',
     keywords: '照片 濾鏡 調亮 變亮 太暗 過曝 變暗 明亮 鮮豔 色彩 顏色 灰階 黑白照片 修圖 色溫 暖色 冷色 偏黃 偏藍 白平衡 復古 懷舊 底片 泛黃 暗角 負片 反色 反相 顏色相反 brightness contrast saturation warmth vintage sepia negative invert vignette filter grayscale' },
   { title: '加強照片銳利度', slug: 'sharpen-image', desc: '讓邊緣和細節更明顯', tool: 'image', mode: 'compress', preset: 'sharpen', part: 'sharpen', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '加入圖片後拖曳「銳利度」，畫面會顯示前後比較。',
