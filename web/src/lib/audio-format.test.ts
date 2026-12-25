@@ -15,7 +15,7 @@ it('asks the browser about each format and treats an error as unsupported', asyn
       return { supported: codec === 'mp4a.40.2' };
     },
   });
-  expect([...await findSupportedFormats()].sort()).toEqual(['m4a', 'wav']);
+  expect([...await findSupportedFormats()].sort()).toEqual(['m4a', 'm4r', 'wav']);
 });
 
 it('estimates the size from the length and the bitrate', () => {

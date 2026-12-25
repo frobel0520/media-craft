@@ -5,7 +5,7 @@ import type { AudioClip } from './audio-clip';
 import type { CompressedFormatId } from './audio-format';
 import { MAX_CHANNELS, packetFrames, splitIntoPackets } from './audio-packets';
 
-const CODECS: Record<CompressedFormatId, AudioCodec> = { m4a: 'aac', opus: 'opus' };
+const CODECS: Record<CompressedFormatId, AudioCodec> = { m4a: 'aac', m4r: 'aac', opus: 'opus' };
 /** AAC 與 Opus 編碼器都支援的取樣率。 */
 const COMMON_SAMPLE_RATE = 48_000;
 
@@ -30,7 +30,7 @@ export async function encodeCompressedAudio(
   });
   const target = new BufferTarget();
   const output = new Output({
-    format: format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat(),
+    format: format === 'opus' ? new OggOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }),
     target,
   });
   output.addAudioTrack(source);
@@ -56,5 +56,7 @@ export async function encodeCompressedAudio(
     if (output.state !== 'finalized') await output.cancel().catch(() => undefined);
     throw error;
   }
+  // 開頭的 `ftyp` 註明是 Apple 的音訊檔，Finder 與 iTunes 才不會當成影片。
+  if (format === 'm4r') new Uint8Array(target.buffer!, 8, 4).set([0x4d, 0x34, 0x41, 0x20]);
   return target.buffer!;
 }
