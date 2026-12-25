@@ -44,8 +44,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // 音訊
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },
-  { match: both(VIDEO, '(轉(成)?|存成|輸出|變成?)mp3'), note: '不能輸出 MP3，可以把聲音存成 M4A，手機和電腦都能播。', instead: ['取出影片的聲音'] },
-  { match: /(轉(成)?|存成|輸出|變成?)mp3|tomp3/, note: '不能輸出 MP3，可以改存 M4A，手機和電腦都能播。', instead: ['音訊轉檔'] },
   { match: new RegExp(`噪點|${both(IMAGE, '(降噪|雜訊)').source}`), note: '不能去除照片的噪點。', instead: [] },
   { match: /回音|殘響/, note: '不能去除回音。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
   { match: /去人聲|去除人聲|人聲分離|(做|製作|取出|分離|留下|只要|轉)(成)?伴奏|去背景音|卡拉ok|karaoke/, note: '不能分離人聲和伴奏。可以升降 key。', instead: ['音訊升降 key'] },

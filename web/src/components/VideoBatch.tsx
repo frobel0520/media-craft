@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { fitBitrate, usualFormat } from '../lib/audio-format';
 import { describeBatchProblem, processBatchVideo, settingsKey, type BatchSettings } from '../lib/video-batch';
 import {
   COMPRESSION_PERCENT_PRESETS, detectFastFormats, getDefaultSupportedFormat, MAX_SOUND_SPEED, pickVideoFormatMime, TARGET_MB_PRESETS,
@@ -19,7 +20,7 @@ import { BATCH_MAX_FILES, useMediaBatch, type BatchEntry } from './useMediaBatch
 
 const KINDS = [
   { id: 'video', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式' },
-  { id: 'audio', title: '取出音訊', desc: '存成 M4A、Opus 或無損 WAV' },
+  { id: 'audio', title: '取出音訊', desc: '存成 MP3、M4A 或無損 WAV' },
 ] as const;
 
 const COMPRESSIONS: ReadonlyArray<{ id: BatchSettings['compression']; label: string }> = [
@@ -51,7 +52,8 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
   const audioFormats = useAudioFormats();
   const thumbnails = useRef(new Map<File, string>());
 
-  const applied: BatchSettings = { ...settings, audioFormatId: settings.audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav') };
+  const audioFormatId = settings.audioFormatId ?? usualFormat(audioFormats);
+  const applied: BatchSettings = { ...settings, audioFormatId, audioBitrate: fitBitrate(audioFormatId, settings.audioBitrate) };
   const recordsLive = applied.kind === 'video' && fastFormats !== null && !fastFormats.has(applied.formatId);
   const timelapse = settings.speed > MAX_SOUND_SPEED;
   const batch = useMediaBatch<VideoInfo>({
@@ -134,7 +136,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
         {settings.kind === 'audio' ? (
           <div className="controls-grid">
             {volumeFirst && volumeField}
-            <AudioFormatFields id="batch-audio-format" formatId={applied.audioFormatId} bitrate={settings.audioBitrate} supported={audioFormats} disabled={busy}
+            <AudioFormatFields id="batch-audio-format" formatId={applied.audioFormatId} bitrate={applied.audioBitrate} supported={audioFormats} disabled={busy}
               onChange={({ formatId, bitrate }) => change({ ...(formatId && { audioFormatId: formatId }), ...(bitrate && { audioBitrate: bitrate }) })} />
             {soundFields}
           </div>

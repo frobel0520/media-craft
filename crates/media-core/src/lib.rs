@@ -14,6 +14,7 @@ pub mod gif_edit;
 mod heif;
 mod imdct;
 pub mod json;
+pub mod mp3;
 pub mod strip;
 pub mod svg;
 mod svg_numbers;

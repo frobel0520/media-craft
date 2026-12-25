@@ -34,7 +34,7 @@ afterEach(() => {
 async function openFile() {
   const encodeWav = vi.fn(async () => new ArrayBuffer(8));
   const { container } = render(<AudioWorkbench wasmReady encodeWav={encodeWav} />);
-  const file = Object.assign(new File(['x'], 'talk.mp3', { type: 'audio/mpeg' }), { arrayBuffer: async () => new ArrayBuffer(1) });
+  const file = Object.assign(new File(['x'], 'talk.wav', { type: 'audio/wav' }), { arrayBuffer: async () => new ArrayBuffer(1) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
   await screen.findByText('這個瀏覽器無法輸出 M4A、iPhone 鈴聲');
   return encodeWav;
@@ -93,7 +93,7 @@ it('changes the speed first, then applies the effects to the shorter sound', asy
   fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('淡出'), { target: { value: '0.5' } });
   expect(screen.getByText('選取 2.0 秒，變速後 1.0 秒')).toBeTruthy();
-  expect(screen.getByText('檔案約 7.8 KB，原本 1 B')).toBeTruthy();
+  expect(screen.getByText('檔案約 23.4 KB，原本 1 B')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '產生 Opus' }));
   await screen.findByRole('link', { name: '下載 Opus' });
   expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 2, { speed: 2, semitones: 0 }]);
@@ -260,7 +260,7 @@ async function openFeature(title: string, { rate = 100, channels = [new Float32A
   const entry = (name: string) => entryFor(FEATURES.find((each) => each.title === name)!);
   const page = (name: string) => <CurrentEntry value={entry(name)}><AudioWorkbench wasmReady encodeWav={vi.fn()} /></CurrentEntry>;
   const { container, rerender } = render(page(title));
-  const file = Object.assign(new File(['x'], 'song.mp3', { type: 'audio/mpeg' }), { arrayBuffer: async () => new ArrayBuffer(1) });
+  const file = Object.assign(new File(['x'], 'song.wav', { type: 'audio/wav' }), { arrayBuffer: async () => new ArrayBuffer(1) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
   await screen.findByRole('button', { name: '▶ 播放選取的片段' });
   await vi.waitFor(() => expect(screen.getByRole<HTMLOptionElement>('option', { name: /Opus/ }).disabled).toBe(false));
@@ -290,11 +290,22 @@ it('prepares a ringtone of 29 seconds, and lets another part be chosen', async (
 
 it('falls back to a format the browser can write', async () => {
   await openFeature('壓縮音訊', { aac: false });
-  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('opus');
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('mp3');
   expect(screen.getByLabelText<HTMLSelectElement>('音質').value).toBe('64000');
   cleanup();
   await openFeature('做手機鈴聲', { aac: false });
-  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('wav');
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('mp3');
+});
+
+it('offers 320 kbps only for MP3, and picks the closest quality for the others', async () => {
+  await openFeature('剪輯音訊');
+  const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  pick('輸出格式', 'mp3');
+  pick('音質', '320000');
+  expect(screen.getByLabelText<HTMLSelectElement>('音質').value).toBe('320000');
+  pick('輸出格式', 'm4a');
+  expect(screen.getByLabelText<HTMLSelectElement>('音質').value).toBe('192000');
+  expect(screen.queryByRole('option', { name: /320 kbps/ })).toBeNull();
 });
 
 it('turns on noise removal and both sides, and keeps them for the same file', async () => {

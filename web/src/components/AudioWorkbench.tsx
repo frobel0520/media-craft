@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
-import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, suggestAudio, type ClipFormatId } from '../lib/audio-format';
+import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, fitBitrate, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, suggestBitrate, suggestFormat, type ClipFormatId } from '../lib/audio-format';
 import { arrangeSides, onlySide, SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
 import { AUDIO_SPEEDS, changeSound, MAX_SEMITONES, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
@@ -84,11 +84,10 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [chosenFormat, setFormatId] = useState<ClipFormatId | null>(null);
   const [chosenBitrate, setBitrate] = useState<number | null>(null);
   const supported = useAudioFormats();
-  const suggested = suggestAudio(sourceName, sourceBytes, source?.duration ?? 0);
-  const bitrate = chosenBitrate ?? suggested.bitrate;
   // 替使用者選的格式，這個瀏覽器不一定做得到。
-  const wanted = chosenFormat ?? suggested.formatId;
-  const formatId = supported.has(wanted) ? wanted : chosenFormat === 'm4a' && supported.has('opus') ? 'opus' : 'wav';
+  const wanted = chosenFormat ?? suggestFormat(sourceName, sourceBytes, source?.duration ?? 0);
+  const formatId = supported.has(wanted) ? wanted : 'mp3';
+  const bitrate = fitBitrate(formatId, chosenBitrate ?? suggestBitrate(formatId, sourceName, sourceBytes, source?.duration ?? 0));
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -256,7 +256,7 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   expect(screen.queryByRole('searchbox', { name: '搜尋功能' })).toBeNull();
   openTool('PDF', 'PDF 工具');
   const search = screen.getByRole('searchbox', { name: '搜尋功能' });
-  fireEvent.change(search, { target: { value: 'mp3' } });
+  fireEvent.change(search, { target: { value: '剪音樂' } });
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
   fireEvent.submit(search.closest('form')!);
   expect(screen.getByRole('heading', { name: '剪輯音訊' })).toBeTruthy();

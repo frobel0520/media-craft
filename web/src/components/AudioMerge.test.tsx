@@ -82,12 +82,13 @@ it('drops the finished file when a setting changes, and passes the new settings 
   expect(request()).toMatchObject({ gapSec: 2, format: 'opus', bitrate: 64_000, sampleRate: 48_000 });
 });
 
-it('falls back to WAV when the browser cannot write M4A, and stops before the file gets too large', async () => {
-  findSupportedFormats.mockResolvedValue(new Set(['wav', 'opus']));
+it('falls back to MP3 when the browser cannot write M4A, and stops before a WAV gets too large', async () => {
+  findSupportedFormats.mockResolvedValue(new Set(['mp3', 'wav', 'opus']));
   inspectAudio.mockResolvedValue({ ...info, durationSec: 3 * 3600 });
   await open('a.mp3', 'b.mp3');
-  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('wav');
-  expect(screen.getByRole('alert').textContent).toMatch(/超過 1\.50 GB 的上限。請改用 M4A 或 Opus，或移除幾段音訊。/);
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('mp3');
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'wav' } });
+  expect(screen.getByRole('alert').textContent).toMatch(/超過 1\.50 GB 的上限。請改用 MP3 或 M4A，或移除幾段音訊。/);
   expect(button('合併音訊').disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'opus' } });
   expect(screen.queryByRole('alert')).toBeNull();

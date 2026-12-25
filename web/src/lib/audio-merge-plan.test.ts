@@ -11,9 +11,10 @@ describe('planAudioMerge', () => {
   });
 
   it('keeps the original sample rate when every part shares it and the format allows it', () => {
-    const rate = (format: 'wav' | 'm4a' | 'opus', ...rates: number[]) => planAudioMerge(rates.map((value) => info(1, value)), 0, format, 128_000).sampleRate;
+    const rate = (format: 'wav' | 'mp3' | 'm4a' | 'opus', ...rates: number[]) => planAudioMerge(rates.map((value) => info(1, value)), 0, format, 128_000).sampleRate;
     expect([rate('wav', 44_100, 44_100), rate('wav', 16_000, 16_000), rate('wav', 44_100, 48_000)]).toEqual([44_100, 16_000, 48_000]);
     expect([rate('m4a', 44_100, 44_100), rate('m4a', 16_000, 16_000), rate('opus', 44_100, 44_100)]).toEqual([44_100, 48_000, 48_000]);
+    expect([rate('mp3', 44_100, 44_100), rate('mp3', 32_000, 32_000), rate('mp3', 16_000, 16_000)]).toEqual([44_100, 32_000, 48_000]);
   });
 
   it('stays mono only when every part is mono, and estimates the size from that', () => {

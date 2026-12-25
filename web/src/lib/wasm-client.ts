@@ -54,6 +54,9 @@ interface MediaWasmExports {
   ac3_open(): number;
   ac3_decode(decoder: number, ptr: number, len: number): number;
   ac3_close(decoder: number): void;
+  mp3_begin(sampleRate: number, kbps: number, channels: number): number;
+  mp3_add(ptr: number, len: number, channels: number): number;
+  mp3_finish(total: number): number;
 }
 
 const SVG_ERROR_MESSAGES: Record<number, string> = {
@@ -71,6 +74,15 @@ export interface Ac3Stream {
   /** 解開一個封包。`planes` 先放完左聲道再放右聲道；壞掉的部分是靜音，不是 AC-3 時回傳 null。 */
   decode(bytes: Uint8Array): { planes: Float32Array<ArrayBuffer>; channels: number; sampleRate: number } | null;
   close(): void;
+}
+
+export interface Mp3Stream {
+  /** 播放時，聲音前面會多出這麼多個取樣的空白。 */
+  delay: number;
+  /** 加入一段聲音，先放完左聲道再放右聲道。回傳已經完成的幾格，可能是空的。 */
+  add(planes: Float32Array): Uint8Array;
+  /** 寫完剩下的幾格。 */
+  finish(): Uint8Array;
 }
 
 export class MediaWasmEngine {
@@ -317,6 +329,31 @@ export class MediaWasmEngine {
         }
       },
       close: () => this.exports.ac3_close(decoder),
+    };
+  }
+
+  /** 開始寫一個固定位元率的 MP3，一次只能寫一個。取樣率、位元率或聲道數不合時回傳 null。 */
+  openMp3(sampleRate: number, kbps: number, channels: number): Mp3Stream | null {
+    const delay = this.exports.mp3_begin(sampleRate, kbps, channels);
+    if (delay === 0) return null;
+    let total = 0;
+    return {
+      delay,
+      add: (planes) => {
+        if (planes.length === 0) return new Uint8Array(0);
+        const { ptr, len } = this.writeBytes(new Uint8Array(planes.buffer, planes.byteOffset, planes.byteLength));
+        try {
+          this.exports.mp3_add(ptr, len, channels);
+          total += planes.length / channels;
+          return this.readLastOutput();
+        } finally {
+          this.exports.dealloc(ptr, len);
+        }
+      },
+      finish: () => {
+        this.exports.mp3_finish(total);
+        return this.readLastOutput();
+      },
     };
   }
 
