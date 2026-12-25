@@ -89,12 +89,3 @@ export interface Place {
   tool: ModuleId;
   mode?: string;
 }
-
-/** 網址 #gif 或 #pdf/export 這種寫法可以直接開啟指定工具，方便加書籤或分享；其他一律回首頁。 */
-export function placeFromHash(hash: string): Place | null {
-  const [id, mode] = hash.replace(/^#/, '').split('/');
-  const tool = MODULES.find((module) => module.id === id)?.id;
-  return tool ? { tool, ...(mode && { mode }) } : null;
-}
-
-export const hashOf = ({ tool, mode }: Place) => `#${tool}${mode ? `/${mode}` : ''}`;

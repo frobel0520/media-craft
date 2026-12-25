@@ -231,7 +231,7 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
   fireEvent.submit(search.closest('form')!);
   expect(screen.getByRole('heading', { name: '剪輯音訊' })).toBeTruthy();
-  expect(window.location.hash).toBe('#audio');
+  expect(window.location.pathname).toBe('/trim-audio');
   // 側欄跟著展開目前工具的那一類，其他收起來。
   expect(screen.getByRole('button', { name: '音訊工具' }).getAttribute('aria-current')).toBe('page');
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
@@ -243,9 +243,9 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   fireEvent.change(search, { target: { value: '影片自動追蹤打碼' } });
   expect(screen.getByText(/打碼的方框不會自動跟著移動/)).toBeTruthy();
   fireEvent.submit(search.closest('form')!);
-  expect(window.location.hash).toBe('#audio');
+  expect(window.location.pathname).toBe('/trim-audio');
   fireEvent.click(screen.getByRole('button', { name: '影片打碼' }));
-  expect(window.location.hash).toBe('#video/edit');
+  expect(window.location.pathname).toBe('/redact-video');
 });
 
 it('opens the tool named in the address and follows back navigation', () => {
@@ -253,9 +253,16 @@ it('opens the tool named in the address and follows back navigation', () => {
   window.history.replaceState(null, '', '/#svg');
   render(<App />);
   expect(screen.getByRole('heading', { name: '清理與壓縮 SVG' })).toBeTruthy();
+  // 舊網址換成功能自己的網址。
+  expect(window.location.pathname + window.location.hash).toBe('/optimize-svg');
   window.history.replaceState(null, '', '/');
-  fireEvent(window, new HashChangeEvent('hashchange'));
+  fireEvent(window, new PopStateEvent('popstate'));
   expect(screen.queryByRole('heading', { name: '清理與壓縮 SVG' })).toBeNull();
+  // 工具裡的說明連結接在目前的網址後面。
+  window.history.replaceState(null, '', '/batch-audio#audio');
+  fireEvent(window, new PopStateEvent('popstate'));
+  expect(screen.getByRole('heading', { name: '音訊工具' })).toBeTruthy();
+  expect(window.location.pathname + window.location.hash).toBe('/#audio');
 });
 
 it('shows the categories after the sidebar is collapsed with a search still typed, and widens to list one', () => {
@@ -307,13 +314,13 @@ it('starts from the list of features and returns to it from the logo', () => {
   expect(document.title).toBe(SITE_TITLE);
   fireEvent.click(within(home()).getByRole('radio', { name: 'PDF' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^PDF 轉圖片/ }));
-  expect(window.location.hash).toBe('#pdf/export');
+  expect(window.location.pathname).toBe('/pdf-to-images');
   // 標題就是選的那件事，其他功能先收起來。
   expect(screen.getByRole('heading', { level: 1, name: 'PDF 轉圖片' })).toBeTruthy();
   expect(document.title).toBe('PDF 轉圖片 · media-craft');
   expect(screen.queryByRole('navigation', { name: '這裡能做的事' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
-  expect(window.location.hash).toBe('');
+  expect(window.location.pathname).toBe('/');
   expect(home().hidden).toBe(false);
   // 回來還在剛才的分類；常用那一頁多了剛用過的功能，可以清掉。
   expect(within(home()).getByRole('radio', { name: 'PDF' }).getAttribute('aria-checked')).toBe('true');
@@ -340,7 +347,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
     fireEvent.click(within(screen.getByRole('navigation', { name: '這裡能做的事' })).getByRole('button', { name }));
     expect(screen.getByRole('heading', { level: 1, name })).toBeTruthy();
   }
-  expect(window.location.hash).toBe('#pdf/images');
+  expect(window.location.pathname).toBe('/images-to-pdf');
   expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
@@ -435,7 +442,7 @@ it('searches by what the user wants to do and opens the first match', () => {
   const search = within(home()).getByRole('searchbox');
   fireEvent.change(search, { target: { value: '照片去gps' } });
   fireEvent.submit(search.closest('form')!);
-  expect(window.location.hash).toBe('#image/lossless-strip');
+  expect(window.location.pathname).toBe('/remove-exif');
   expect(screen.getByRole('heading', { level: 1, name: '清除照片隱私資訊' })).toBeTruthy();
 });
 
@@ -444,7 +451,7 @@ it('asks for the video first when trimming, and shows the size settings when com
   render(<App />);
   const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('summary')!.textContent;
   fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
-  expect(window.location.hash).toBe('#video/edit');
+  expect(window.location.pathname).toBe('/trim-video');
   // 還沒有影片時，剪輯只要先選檔。
   expect(screen.queryByRole('region', { name: '影片處理設定' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));

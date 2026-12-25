@@ -25,7 +25,8 @@ import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
 import { searchFeatures, type Feature } from './lib/features';
-import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, SITE_TITLE, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
+import { addressOf, placeAt } from './lib/address';
+import { categoryOf, MODULES, MODULE_GROUPS, SITE_TITLE, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
 import { explainLargerImage, isAcceptedImageFile, planOutput } from './lib/image-file';
@@ -123,7 +124,7 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export function App() {
-  const [initialPlace] = useState(() => placeFromHash(window.location.hash));
+  const [initialPlace] = useState(() => placeAt(window.location));
   /** null 是首頁。 */
   const [activeModule, setActiveModule] = useState<ModuleId | null>(initialPlace?.tool ?? null);
   // 用過的工具留在頁面上，切回來時檔案、設定與結果都還在。
@@ -149,10 +150,11 @@ export function App() {
   const [zipping, setZipping] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
-  const [options, setOptions] = useState<ProcessOptions>(() => ({
-    ...DEFAULT_IMAGE_SETTINGS, mode: initialPlace?.mode === 'lossless-strip' ? 'lossless-strip' : 'compress',
-  }));
-  const imageFeature = useRef<Feature>(undefined);
+  const [initialImageFeature] = useState(() => (initialPlace?.tool === 'image' && 'title' in initialPlace ? initialPlace : undefined));
+  const [options, setOptions] = useState<ProcessOptions>(() => (
+    initialImageFeature ? settingsFor(initialImageFeature, DEFAULT_IMAGE_SETTINGS, true) : DEFAULT_IMAGE_SETTINGS
+  ));
+  const imageFeature = useRef(initialImageFeature);
 
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -231,9 +233,19 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const followHash = () => show(placeFromHash(window.location.hash));
-    window.addEventListener('hashchange', followHash);
-    return () => window.removeEventListener('hashchange', followHash);
+    // 舊網址（#pdf/export）換成功能自己的網址，之後複製或加書籤都是新的。
+    const tidy = (place: Place | Feature | null) => {
+      if (place && window.location.hash) window.history.replaceState(null, '', addressOf(place));
+    };
+    tidy(placeAt(window.location));
+    // 上一頁、下一頁，以及工具裡 #video 這種連結，都會觸發 popstate。
+    const follow = () => {
+      const place = placeAt(window.location);
+      show(place);
+      tidy(place);
+    };
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
   }, [show]);
 
   const activeLabel = MODULES.find(({ id }) => id === activeModule)?.label;
@@ -247,8 +259,8 @@ export function App() {
   const open = useCallback((place: Parameters<typeof show>[0], files?: File[]) => {
     show(place, files);
     if (place && 'title' in place) setRecent((titles) => addRecent(titles, place.title));
-    const hash = place ? hashOf(place) : '';
-    if (window.location.hash !== hash) window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
+    const address = new URL(addressOf(place), window.location.href).href;
+    if (window.location.href !== address) window.history.pushState(null, '', address);
   }, [show]);
 
   const [handed, setHanded] = useState<File[]>();

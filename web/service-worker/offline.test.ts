@@ -23,6 +23,7 @@ describe('buildOfflineManifest', () => {
     put('assets/UniCNS-a.bcmap', 'characters');
     put('wasm/media_wasm.wasm', 'core');
     put('licenses/index.html', 'license');
+    put('crop-image.html', '<html>');
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -30,6 +31,8 @@ describe('buildOfflineManifest', () => {
     const manifest = buildOfflineManifest(dir, 'worker', 'abc');
     expect(manifest.precache).toEqual(['./', 'assets/index-a.js', 'wasm/media_wasm.wasm?v=abc']);
     expect(manifest.onDemand).toEqual(['assets/UniCNS-a.bcmap', 'assets/model-a.onnx']);
+    // 功能頁不另外存，離線時用首頁代替。
+    expect(manifest.pages).toEqual(['crop-image']);
   });
 
   it('changes version with any file or the worker, and only then', () => {
@@ -65,7 +68,7 @@ function startWorker(fetchImpl: (request: Request | string) => Promise<Response>
   const caches = { open, keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name) };
   const handlers = new Map<string, Handler>();
   const self = {
-    __MEDIA_CRAFT_MANIFEST__: { version: 'v2', precache: ['./', 'assets/app.js'], onDemand: ['assets/model.onnx'] },
+    __MEDIA_CRAFT_MANIFEST__: { version: 'v2', pages: ['crop-image'], precache: ['./', 'assets/app.js'], onDemand: ['assets/model.onnx'] },
     registration: { scope: SCOPE },
     clients: { claim: async () => undefined },
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
@@ -100,6 +103,7 @@ describe('service worker', () => {
     await worker.lifecycle('install');
     network.mockRejectedValue(new TypeError('offline'));
     expect(await (await worker.request('/#gif', { mode: 'navigate' }))!.text()).toBe('v2');
+    expect(await (await worker.request('/crop-image?from=x', { mode: 'navigate' }))!.text()).toBe('v2');
     expect(await (await worker.request('/assets/app.js'))!.text()).toBe('v2');
   });
 

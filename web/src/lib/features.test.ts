@@ -29,7 +29,8 @@ describe('feature list', () => {
   it('finds the feature behind an address only when it is the only one', () => {
     expect(featureAt({ tool: 'pdf', mode: 'number' })?.title).toBe('PDF 加頁碼');
     expect(featureAt({ tool: 'video', mode: 'edit' })).toBeUndefined();
-    expect(featureAt({ tool: 'colors' })).toBeUndefined();
+    expect(featureAt({ tool: 'colors' })?.title).toBe('查圖片色碼');
+    expect(featureAt({ tool: 'pdf' })).toBeUndefined();
   });
 });
 

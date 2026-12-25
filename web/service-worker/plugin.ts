@@ -8,11 +8,16 @@ const LARGE_FILE_BYTES = 2 * 1024 * 1024;
 /** 不需要離線使用，或不能直接當成網頁資源讀取的檔案。 */
 const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|icon-maskable-.*|licenses\/.*)$/;
 
+/** 每個功能自己的頁面，內容和首頁一樣（見 `feature-pages/plugin.ts`），離線時用快取裡的首頁代替。 */
+const PAGE = /^([a-z-]+)\.html$/;
+
 /** 數量多但很少用到（PDF 沒有內嵌字型時的字元對照表），用到才下載。 */
 const RARELY_USED = /\.bcmap$/;
 
 export interface OfflineManifest {
   version: string;
+  /** 功能頁的網址，不含 .html。 */
+  pages: string[];
   precache: string[];
   onDemand: string[];
 }
@@ -27,12 +32,17 @@ function listFiles(root: string, folder = ''): string[] {
 /** 依實際輸出檔產生清單；任何檔案內容、安全標頭或 worker 本身改變，版本都會跟著變。 */
 export function buildOfflineManifest(outDir: string, workerSource: string, wasmVersion: string): OfflineManifest {
   const hash = createHash('sha256').update(workerSource);
-  const manifest: OfflineManifest = { version: '', precache: ['./'], onDemand: [] };
+  const manifest: OfflineManifest = { version: '', pages: [], precache: ['./'], onDemand: [] };
   for (const path of listFiles(outDir).sort()) {
     if (path === 'sw.js') continue;
     const content = readFileSync(join(outDir, path));
     hash.update(`${path}\0`).update(createHash('sha256').update(content).digest());
     if (SKIPPED.test(path)) continue;
+    const page = PAGE.exec(path)?.[1];
+    if (page) {
+      manifest.pages.push(page);
+      continue;
+    }
     // 主程式以帶版本的網址讀取核心，快取要用同一個網址才對得到。
     const url = path === 'wasm/media_wasm.wasm' ? `${path}?v=${wasmVersion}` : path;
     (content.byteLength > LARGE_FILE_BYTES || RARELY_USED.test(path) ? manifest.onDemand : manifest.precache).push(url);

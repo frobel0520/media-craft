@@ -16,7 +16,7 @@ export interface ToolEntry {
   files?: File[];
 }
 
-/** 沒有指定功能，但這個模式只做一件事時（例如 #pdf/number），就當成選了那個功能。 */
+/** 沒有指定功能，但這個模式只做一件事時（例如 PDF 加頁碼），就當成選了那個功能。 */
 export function entryFor(place: Place | Feature, files?: File[]): ToolEntry {
   const feature = 'title' in place ? place : featureAt(place);
   return { mode: place.mode, part: feature?.part, feature, files };

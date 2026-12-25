@@ -2,5 +2,5 @@
 
 > 免費的圖片、影片、GIF、音訊與 PDF 工具：壓縮、轉檔、去背、剪輯、合併、簽名與打碼。不用註冊，檔案在你的裝置上處理，不會上傳。
 
-- [首頁與全部功能](https://media-craft.pages.dev/)：圖片、影片、GIF、音訊、PDF，以及 QR Code、條碼、SVG 與網站圖示。
-- [Sitemap](https://media-craft.pages.dev/sitemap.xml)：正式站目前的公開入口。
+- [首頁](https://media-craft.pages.dev/)：依檔案種類與想做的事找功能，也可以搜尋。
+- 下面每個網址會直接打開那個功能，不用註冊。
