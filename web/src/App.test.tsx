@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { SITE_TITLE } from './lib/modules';
@@ -86,41 +86,66 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
   });
 
   fireEvent.change(filePicker, { target: { files } });
-  await screen.findByText(/檔案不會上傳/);
-  fireEvent.click(screen.getByRole('button', { name: /^開始處理/ }));
-
+  // 加入後自動開始，不必按任何按鈕。
   if (failure === 'send') {
     await screen.findByText('已完成 1 張，1 張失敗');
     await screen.findByText('無法讀取或送出圖片，請重試');
     expect(dispatched).toEqual(['first.png', 'second.png']);
   } else {
-    const cancel = await screen.findByRole('button', { name: '取消' });
-    fireEvent.click(cancel);
-    expect(releaseFailure).toBeTypeOf('function');
+    await waitFor(() => expect(releaseFailure).toBeTypeOf('function'));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
     releaseFailure!();
-    await screen.findByRole('button', { name: /^開始處理/ });
+    await screen.findByRole('button', { name: '開始處理（2 張）' });
     const message = failure === 'read' ? '無法讀取或送出圖片，請重試' : 'test worker failure';
     await screen.findByText(message);
-    expect(dispatched).not.toContain('second.png');
   }
+  // 失敗與取消之後都不會自己再試。
+  const tried = dispatched.length;
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  expect(dispatched).toHaveLength(tried);
+  if (failure !== 'send') expect(dispatched).not.toContain('second.png');
 
   fireEvent.click(screen.getByRole('button', { name: failure === 'send' ? '重試（1 張）' : '開始處理（2 張）' }));
   await screen.findByText(/已完成 2 張/);
-  // 已完成的圖片不必重做；改了設定才需要。
   expect(screen.queryByRole('button', { name: /^開始處理/ })).toBeNull();
   expect(dispatched.slice(-2).sort()).toEqual(['first.png', 'second.png']);
   if (failure === 'send') expect(dispatched).toHaveLength(3); // 只補做失敗的那張。
+
+  // 改了設定會自動重做；還沒做好之前，不能下載先前的結果。
+  const before = dispatched.length;
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/jpeg' } });
-  expect(screen.getByRole('button', { name: '開始處理（2 張）' })).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: '重新處理' })).toHaveLength(2);
-  expect(screen.getAllByText('設定已改，下載的是先前的結果')).toHaveLength(2);
-  // 標示的是實際產生的格式，不是目前選的格式。
-  expect(screen.getAllByRole('button', { name: '下載 PNG' })).toHaveLength(2);
-  expect(screen.getAllByText(/^輸出 PNG · /)).toHaveLength(2);
-  // 改回原本的設定，先前的結果就又適用了。
-  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'same' } });
-  expect(screen.queryByRole('button', { name: '重新處理' })).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '下載全部（ZIP）' }).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: /^下載 PNG/ })).toBeNull();
+  expect(screen.getAllByRole('button', { name: '等候處理' })).toHaveLength(2);
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: '下載全部（ZIP）' }).disabled).toBe(false));
+  expect(dispatched).toHaveLength(before + 2);
   expect(screen.getAllByRole('button', { name: '比較' })).toHaveLength(2);
+});
+
+it('waits for a crop before starting when the picture was chosen for cropping', async () => {
+  const dispatched: WorkerRequest[] = [];
+  class CropWorker extends EventTarget {
+    onmessage: ((message: MessageEvent<WorkerResponse>) => void) | null = null;
+    postMessage(request: WorkerRequest): void {
+      if (request.type === 'process') dispatched.push(request);
+      if (request.type !== 'init') return;
+      queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'ready', unsupported: [] } })));
+    }
+    terminate(): void {}
+  }
+  vi.stubGlobal('Worker', CropWorker);
+  window.history.replaceState(null, '', '/crop-image');
+  const { container } = render(<App />);
+  fireEvent.change(container.querySelector('#file-picker')!, {
+    target: { files: ['a.png', 'b.png'].map((name) => Object.assign(new File(['x'], name, { type: 'image/png' }), { arrayBuffer: async () => new ArrayBuffer(4) })) },
+  });
+  await screen.findByText('2 張待處理');
+  const wait = () => act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+  await wait();
+  expect(dispatched).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: /右轉 90°/ }));
+  await wait();
+  expect(dispatched).toHaveLength(1);
 });
 
 it.each([
