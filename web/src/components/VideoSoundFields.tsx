@@ -20,7 +20,7 @@ export function useVideoSound(silent: boolean, tooFast: boolean) {
   const [noise, setNoise] = useState<DenoiseLevel | null>(null);
   const [arrangement, setArrangement] = useState<SoundSides>('keep');
   const videoMusic = useVideoMusic(MUSIC_VOLUME);
-  const { song, music, settings } = videoMusic;
+  const { song, music } = videoMusic;
   /** 不能調的原因。 */
   const locked = !keep ? '已經取消「保留聲音」' : silent ? '這部影片本來就沒有聲音' : tooFast ? '加快超過 2 倍時聽不清楚，不保留原本的聲音。可以加配樂' : '';
   const heard = locked ? 0 : level === null ? volume : 100;
@@ -28,19 +28,22 @@ export function useVideoSound(silent: boolean, tooFast: boolean) {
   const denoise = heard === 0 ? null : noise;
   const sides = heard === 0 ? 'keep' : arrangement;
   const sound = useMemo<VideoSound>(() => ({ originalVolume: heard / 100, loudness, denoise, sides, music }), [heard, loudness, denoise, sides, music]);
-  /** 本來就沒有聲音時不必特別說明，除非加了配樂。 */
-  const plain = keep && silent && !song ? '這部影片沒有聲音' : heard === 0 && !song ? '靜音' : loudness !== null ? `統一音量（${loudness} LUFS）` : heard === 100 && !song ? '照原本的聲音' : `原本的聲音 ${heard}%`;
-  const original = [
-    plain, denoise && `去除雜音（${DENOISE_LEVELS.find(({ id }) => id === denoise)!.label}）`,
-    sides !== 'keep' && SOUND_SIDES.find(({ id }) => id === sides)!.label.replace(/（.*/, ''),
-  ].filter(Boolean).join('，');
   return {
-    keep, setKeep, volume, setVolume, level, setLevel, noise, setNoise, arrangement, setArrangement, tooFast, locked, heard, sound, videoMusic,
+    keep, setKeep, volume, setVolume, level, setLevel, noise, setNoise, arrangement, setArrangement, silent, tooFast, locked, heard, sound, videoMusic,
     /** 還不知道影片有沒有聲音時，先當作有。 */
     wanted: (keep && (level !== null || volume > 0) && !tooFast) || music !== null,
     /** 聲音要重新處理，不能照原樣放進去。 */
     changes: music !== null || loudness !== null || denoise !== null || sides !== 'keep' || (heard !== 0 && heard !== 100),
-    summary: song ? `${song.name}，配樂 ${settings.volume}%，${original}` : original,
+    /** 收起來時各組顯示的值，以及改過沒有。 */
+    folds: {
+      volume: {
+        value: keep && silent ? '這部影片沒有聲音' : heard === 0 ? '靜音' : loudness !== null ? `統一音量（${loudness} LUFS）` : heard === 100 ? '維持原本' : `${heard}%`,
+        changed: !keep || level !== null || volume !== 100,
+      },
+      denoise: { value: DENOISE_LEVELS.find(({ id }) => id === denoise)?.label ?? '不去除', changed: denoise !== null },
+      sides: { value: SOUND_SIDES.find(({ id }) => id === sides)!.label.replace(/（.*/, ''), changed: sides !== 'keep' },
+      music: { value: videoMusic.summary, changed: song !== null },
+    },
     /** 要先知道影片有沒有聲音。不能看 `silent`，不然問到答案後又會變成不需要問。 */
     needsInfo: song !== null || (keep && (level !== null || noise !== null || arrangement !== 'keep' || volume !== 100)),
     /** 會影響結果的設定。 */
@@ -113,35 +116,60 @@ export function useSoundPreview(player: RefObject<HTMLVideoElement | null>, soun
   }, [player, music, kept]);
 }
 
-export function VideoSoundFields({ videoSound, disabled }: { videoSound: VideoSoundState; disabled: boolean }) {
-  const { keep, setKeep, setVolume, level, setLevel, noise, setNoise, arrangement, setArrangement, tooFast, locked, heard, videoMusic } = videoSound;
+const NO_ENCODER = '這個瀏覽器無法調整影片的聲音，請更新瀏覽器，或改用電腦上的 Chrome、Edge。';
+
+/** 要不要保留聲音、多大聲。 */
+export function VideoVolumeFields({ videoSound, disabled }: { videoSound: VideoSoundState; disabled: boolean }) {
+  const { keep, setKeep, setVolume, level, setLevel, tooFast, locked, heard, videoMusic } = videoSound;
   return (
     <div className="video-sound">
       <label className="checkbox-row">
         <input type="checkbox" checked={keep && !tooFast} disabled={disabled || tooFast} onChange={(event) => setKeep(event.currentTarget.checked)} />
         <span>保留聲音</span>
       </label>
-      {typeof AudioEncoder === 'undefined' ? (
-        <p className="field__hint">這個瀏覽器無法調整音量或加配樂，請更新瀏覽器，或改用電腦上的 Chrome、Edge。</p>
-      ) : (
+      {typeof AudioEncoder === 'undefined' ? <p className="field__hint">{NO_ENCODER}</p> : keep && (
         <>
-          <VolumeField value={level ?? 'original'} label="原本聲音的音量" original="自己調整" disabled={disabled || locked !== ''} hint="太大聲的瞬間會自動壓低，完成後才聽得到。"
-            onChange={(value) => setLevel(typeof value === 'number' ? value : null)} />
           {level === null && <label className="field">
-            <span className="field__label">原本的聲音：{heard}%</span>
+            <span className="field__label">音量：{heard}%</span>
             <input type="range" min={0} max={MAX_VOLUME} step={10} value={heard} disabled={disabled || locked !== ''}
               onChange={(event) => setVolume(Number(event.currentTarget.value))} />
             <span className="field__hint">{locked || `100% 是原本的音量，超過就是調大。${videoMusic.song ? '' : '播放上面的影片就能試聽。'}`}</span>
           </label>}
-          <DenoiseField value={noise} disabled={disabled || locked !== ''} onChange={setNoise} />
-          <SidesField value={arrangement} disabled={disabled || locked !== ''} onChange={setArrangement}
-            hint={arrangement === 'keep' ? '只有一邊有聲音時，選「兩邊都用左聲道」或「兩邊都用右聲道」。' : undefined} />
-          <div role="group" aria-label="配樂">
-            <p className="field__label">配樂</p>
-            <VideoMusicFields videoMusic={videoMusic} disabled={disabled} />
-          </div>
+          <VolumeField value={level ?? 'original'} label="調整方式" original="自己調整" disabled={disabled || locked !== ''} hint="太大聲的瞬間會自動壓低，完成後才聽得到。"
+            onChange={(value) => setLevel(typeof value === 'number' ? value : null)} />
         </>
       )}
     </div>
+  );
+}
+
+/** 去除雜音，或把聲音放到另一邊。 */
+export function VideoVoiceField({ kind, videoSound, disabled }: { kind: 'denoise' | 'sides'; videoSound: VideoSoundState; disabled: boolean }) {
+  const { noise, setNoise, arrangement, setArrangement, locked } = videoSound;
+  if (typeof AudioEncoder === 'undefined') return <p className="field__hint">{NO_ENCODER}</p>;
+  const off = disabled || locked !== '';
+  return (
+    <>
+      {kind === 'denoise' ? <DenoiseField label="強度" value={noise} disabled={off} onChange={setNoise} /> : (
+        <SidesField label="左右聲道" value={arrangement} disabled={off} onChange={setArrangement}
+          hint={arrangement === 'keep' && !locked ? '只有一邊有聲音時，選「兩邊都用左聲道」或「兩邊都用右聲道」。' : undefined} />
+      )}
+      {locked && <p className="field__hint">{locked}</p>}
+    </>
+  );
+}
+
+/** 背景音樂；選好之後可以決定要不要留下影片原本的聲音。 */
+export function VideoSongFields({ videoSound, disabled }: { videoSound: VideoSoundState; disabled: boolean }) {
+  const { keep, setKeep, tooFast, silent, videoMusic } = videoSound;
+  return (
+    <VideoMusicFields videoMusic={videoMusic} disabled={disabled}>
+      {!silent && !tooFast && (
+        <label className="checkbox-row">
+          <input type="checkbox" checked={keep} disabled={disabled} onChange={(event) => setKeep(event.currentTarget.checked)} />
+          <span>保留影片原本的聲音</span>
+        </label>
+      )}
+    </VideoMusicFields>
   );
 }
