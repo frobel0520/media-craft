@@ -37,3 +37,12 @@ it('does not change while disabled', () => {
   fireEvent.keyDown(checked(), { key: 'ArrowRight' });
   expect(checked().textContent).toBe('A');
 });
+
+it('keeps long lists short by using more columns', () => {
+  for (const [count, columns] of [[2, ''], [4, 'four'], [10, 'five'], [12, 'eight'], [19, 'eight']] as const) {
+    const modes = Array.from({ length: count }, (_, id) => ({ id: String(id), title: String(id), desc: '' }));
+    render(<ModeSwitch label="模式" modes={modes} value="0" onChange={() => undefined} />);
+    expect(screen.getByRole('radiogroup').className.trim()).toBe(`mode-switch ${columns && `mode-switch--${columns}`}`.trim());
+    cleanup();
+  }
+});

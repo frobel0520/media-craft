@@ -64,10 +64,12 @@ export function stampPage(page: PDFPage, image: PDFImage, places: Placement[], l
   }
 }
 
+export const loadPdf = async (file: File) => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false, parseSpeed: ParseSpeeds.Fastest });
+
 /** 開啟 PDF、修改後存回，沒有動到的內容原封不動。 */
 export async function editPdf(file: File, edit: (document: PDFDocument, pages: PDFPage[]) => Promise<void>) {
   try {
-    const document = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false, parseSpeed: ParseSpeeds.Fastest });
+    const document = await loadPdf(file);
     const pages = document.getPages();
     await edit(document, pages);
     const saved = await document.save({ addDefaultPage: false, updateFieldAppearances: false, objectsPerTick: Infinity });

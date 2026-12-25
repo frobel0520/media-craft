@@ -3,8 +3,10 @@ import { compressPdf } from '../lib/pdf-compress';
 import { cropPdf } from '../lib/pdf-crop';
 import { drawPdf } from '../lib/pdf-draw';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
+import { flattenPdf } from '../lib/pdf-flatten';
 import { composeImagePdf } from '../lib/pdf-images';
-import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
+import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
+import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
 import { sheetPdf } from '../lib/pdf-nup';
 import { findPictures } from '../lib/pdf-pictures';
@@ -13,7 +15,7 @@ import { redactPdf } from '../lib/pdf-redact';
 import { resizePdf } from '../lib/pdf-resize';
 import { stampPdf } from '../lib/pdf-stamp';
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfEditRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfEditRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
@@ -30,6 +32,10 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
       const found = await findPictures(data.file, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfPicturesResponse));
       const buffers = [found.sheets, ...found.pictures.map(({ source }) => source)].filter((each) => each instanceof ArrayBuffer);
       self.postMessage({ ok: true, ...found } satisfies PdfPicturesResponse, { transfer: buffers });
+      return;
+    }
+    if (data.type === 'read-info') {
+      self.postMessage({ ok: true, info: await readPdfInfo(data.file) } satisfies PdfInfoResponse);
       return;
     }
     const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);
@@ -53,7 +59,11 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
                       ? await resizePdf(data.file, data.options)
                       : data.type === 'draw'
                         ? await drawPdf(data.file, data.items, data.fixed)
-                        : await composePdf(data.inputs, data.even);
+                        : data.type === 'info'
+                          ? await setPdfInfo(data.file, data.texts, data.wipe)
+                          : data.type === 'flatten'
+                            ? await flattenPdf(data.file, data.options)
+                            : await composePdf(data.inputs, data.even);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {
