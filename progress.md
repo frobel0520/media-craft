@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - PDF 壓到指定大小：輸入上限（例如 2 MB），自動找出放得下的最好畫質。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-target-size-20261225.md)；Safari 與真實掃描檔待驗。
   - 圖片轉正：在裁切視窗轉任意角度，也能自動找水平線。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/image-straighten-20261225.md)；Safari 與真實照片待驗。
   - 圖片銳利度、色溫、暗角與負片：色溫也適用於影片；新增暖色、冷色與復古三種風格。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/picture-look-20261225.md)；Safari 與真實顯示卡待驗。
   - 第六次盤點：用 286 個常見說法檢查搜尋，補上做得到卻找不到的說法，並說明做不到的事（例如 AVI、下載網路影片、相機 RAW）；14 項候選見[路線圖](docs/05-roadmap.md#2-後續功能候選)。

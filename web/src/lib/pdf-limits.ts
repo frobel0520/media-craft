@@ -36,9 +36,13 @@ export type PdfRequest =
   | { type: 'images'; files: File[]; size: PdfImageSize; wasmUrl: string };
 /** 畫質優先、建議、檔案最小。 */
 export type PdfCompressLevel = 'clear' | 'balanced' | 'small';
-export type PdfCompressRequest = { type: 'compress'; file: File; level: PdfCompressLevel };
+/** 依畫質壓縮，或壓到不超過指定的大小。 */
+export type PdfCompressGoal = PdfCompressLevel | { targetBytes: number };
+/** 指定大小的結果；`dpi` 是圖片放滿整頁時的解析度，沒有動到圖片時是 null。 */
+export type PdfFit = { reached: boolean; dpi: number | null };
+export type PdfCompressRequest = { type: 'compress'; file: File; goal: PdfCompressGoal };
 export type PdfCompressResponse =
-  | { ok: true; buffer: ArrayBuffer; pageCount: number; signed: boolean }
+  | { ok: true; buffer: ArrayBuffer; pageCount: number; signed: boolean; fit: PdfFit | null }
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
 export type PdfSplitRequest = { type: 'split'; file: File; parts: PdfPart[] };
