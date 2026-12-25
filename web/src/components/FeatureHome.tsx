@@ -4,6 +4,7 @@ import { FEATURE_ACCEPT, featuresFor, searchFeatures, type Feature } from '../li
 import { hashOf, type CategoryTitle } from '../lib/modules';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
+import { HomeHelp } from './HomeHelp';
 import { ModuleIcon } from './ModuleIcon';
 
 const COMMON_TAB = '常用';
@@ -119,6 +120,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
               {listSections([{ title: '常用功能', features: COMMON_FEATURES.filter((feature) => !used.includes(feature)) }])}
             </>
           )}
+          <HomeHelp />
         </>
       )}
     </>

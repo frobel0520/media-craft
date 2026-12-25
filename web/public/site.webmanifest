@@ -1,7 +1,7 @@
 {
-  "name": "media-craft · 本地多媒體工作台",
+  "name": "media-craft · 圖片、影片與 PDF 工具，檔案不上傳",
   "short_name": "media-craft",
-  "description": "免費的圖片、影片、GIF、音訊與 PDF 工具：壓縮、轉檔、去背、浮水印與清除照片隱私資訊，全部在你的瀏覽器裡完成，檔案不會上傳。",
+  "description": "免費的圖片、影片、GIF、音訊與 PDF 工具：壓縮、轉檔、去背、剪輯、合併、簽名與打碼。不用註冊，檔案在你的裝置上處理，不會上傳。",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0F1115",

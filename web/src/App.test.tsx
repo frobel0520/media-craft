@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { SITE_TITLE } from './lib/modules';
 import type { InspectReport, WorkerRequest, WorkerResponse } from './types';
 
 const report: InspectReport = {
@@ -296,7 +297,7 @@ const home = () => screen.getByRole('heading', { name: '想做什麼？' }).clos
 it('starts from the list of features and returns to it from the logo', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  expect(document.title).toBe('media-craft · 本地多媒體工作台');
+  expect(document.title).toBe(SITE_TITLE);
   fireEvent.click(within(home()).getByRole('radio', { name: 'PDF' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^PDF 轉圖片/ }));
   expect(window.location.hash).toBe('#pdf/export');
@@ -394,4 +395,13 @@ it('asks for the video first when trimming, and shows the size settings when com
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
   expect(more()).toBe('更多設定720p · 30 fps · 原速');
+});
+
+it('answers common questions on the home page until something is searched', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  expect(screen.getByRole('region', { name: '常見問題' })).toBeTruthy();
+  expect(screen.getByText('檔案真的不會上傳嗎？')).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜尋想做的事' }), { target: { value: '去背' } });
+  expect(screen.queryByRole('region', { name: '常見問題' })).toBeNull();
 });

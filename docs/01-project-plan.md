@@ -1,6 +1,6 @@
 # 01 — Project Plan（media-craft）
 
-- **專案名稱**：`media-craft`（多媒體微服務中心 / 本地多媒體工作台）
+- **專案名稱**：`media-craft`（對外名稱：圖片、影片與 PDF 工具，檔案不上傳）
 - **專案級別**：公開級（純靜態 Web App + Rust WebAssembly，無後端、無資料庫、無帳號登入）
 - **目標網址**：Cloudflare Pages（`https://media-craft.pages.dev`，零月費）
 - **建立日期**：2026-11-20

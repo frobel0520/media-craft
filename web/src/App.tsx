@@ -28,7 +28,7 @@ import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
 import { searchFeatures, type Feature } from './lib/features';
-import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
+import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, SITE_TITLE, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
 import { explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
@@ -252,7 +252,7 @@ export function App() {
   const activeEntry = activeModule && entries[activeModule];
   useEffect(() => {
     // 工具的分頁標題由 Hero 決定，才會跟著選的功能。
-    if (!activeModule) document.title = 'media-craft · 本地多媒體工作台';
+    if (!activeModule) document.title = SITE_TITLE;
     document.documentElement.scrollTop = 0;
   }, [activeModule, activeEntry]);
 
@@ -1299,7 +1299,7 @@ export function App() {
 
           <footer className="footer">
             <p>
-              media-craft · 以 Rust 與 WebAssembly 打造，檔案只在你的瀏覽器裡處理
+              media-craft · 檔案只在你的裝置上處理
             </p>
             <p>
               <a href={`${import.meta.env.BASE_URL}licenses/index.html`}>第三方授權聲明</a>

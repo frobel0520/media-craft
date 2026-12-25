@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { arrange, CATEGORIES, COMMON_FEATURES } from './catalog';
 import { FEATURES, featuresFor } from './features';
@@ -28,4 +29,12 @@ it('arranges what a file can do, each once', () => {
   const sections = arrange(possible);
   expect(sections.flatMap(({ features }) => features)).toHaveLength(possible.length);
   expect(sections.map(({ title }) => title)).toContain('轉成其他檔案');
+});
+
+it('lists the same features in the README', () => {
+  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+  for (const { title, sections } of CATEGORIES) {
+    const names = new Set(sections.flatMap(({ features }) => features.map((feature) => feature.title)));
+    expect(readme).toContain(`\n| ${title} | ${[...names].join('、')} |\n`);
+  }
 });
