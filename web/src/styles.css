@@ -2304,6 +2304,22 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface-subtle);
 }
 
+.home-help {
+  display: grid;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.home-help .fold__head strong {
+  flex: 1;
+}
+
+.home-help .fold__body {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
 .fold-list {
   display: grid;
   gap: 14px;

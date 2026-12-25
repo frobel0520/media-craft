@@ -1,6 +1,6 @@
 # media-craft
 
-> 瀏覽器本地多媒體工作台，檔案處理在使用者裝置上執行。
+> 免費的圖片、影片、GIF、音訊與 PDF 工具：壓縮、轉檔、去背、剪輯、合併、簽名與打碼。不用註冊，檔案在你的裝置上處理，不會上傳。
 
-- [首頁與工具](https://media-craft.pages.dev/)：圖片壓縮、圖片格式轉換、無損去 EXIF、批次 ZIP、影片轉檔與抽音、SVG 清理。
+- [首頁與全部功能](https://media-craft.pages.dev/)：圖片、影片、GIF、音訊、PDF，以及 QR Code、條碼、SVG 與網站圖示。
 - [Sitemap](https://media-craft.pages.dev/sitemap.xml)：正式站目前的公開入口。

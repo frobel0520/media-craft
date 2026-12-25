@@ -8,6 +8,9 @@ export interface ToolModule {
 
 /** 首頁與側欄用同一套分類、同一個順序。 */
 export const CATEGORY_TITLES = ['圖片', '影片', 'GIF', '音訊', 'PDF', '其他'] as const;
+/** 首頁的分頁標題；`index.html` 與 `site.webmanifest` 要一樣。 */
+export const SITE_TITLE = 'media-craft · 圖片、影片與 PDF 工具，檔案不上傳';
+
 export type CategoryTitle = (typeof CATEGORY_TITLES)[number];
 
 export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: readonly ToolModule[] }> = [
