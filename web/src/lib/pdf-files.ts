@@ -25,7 +25,7 @@ export class PdfProblem extends Error {}
 export function describePdfFailure(file: File, error: unknown): Error {
   // pdf-lib 的錯誤類別經過轉譯，instanceof 認不出來，只能看訊息。
   const message = error instanceof Error && /is encrypted/.test(error.message)
-    ? '不支援加密 PDF'
+    ? '這份 PDF 有密碼或限制，請先用「PDF 解除密碼」'
     : error instanceof PdfProblem || (error instanceof Error && /^(頁碼|輸出頁數)/.test(error.message))
       ? error.message : '無法讀取 PDF，請檢查檔案是否完整';
   return new Error(`${file.name}：${message}`);

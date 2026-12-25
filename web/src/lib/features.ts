@@ -303,6 +303,9 @@ export const FEATURES: readonly Feature[] = [
     keywords: '文件 屬性 內容屬性 改作者 改標題 作者名字 姓名 個資 隱私 中繼資料 移除 去除 刪除 修改 編輯 建立時間 建立日期 修改日期 主旨 關鍵字 metadata properties author title remove clean exif' },
   { title: 'PDF 加密碼', slug: 'protect-pdf', desc: '打開檔案時要輸入密碼', tool: 'pdf', mode: 'protect', about: ['PDF'], accept: PDF,
     keywords: '文件 加密 上鎖 鎖住 鎖定 保護 設密碼 設定密碼 密碼保護 防止偷看 機密 合約 薪資單 password encrypt lock protect secure' },
+  { title: 'PDF 解除密碼', slug: 'unlock-pdf', desc: '知道密碼，存成打開不用再輸入的檔案', tool: 'pdf', mode: 'unlock', about: ['PDF'], accept: PDF,
+    hint: '加入有密碼的 PDF，輸入一次密碼；同一個密碼可以一次解除好幾份。',
+    keywords: '文件 解鎖 解密 移除密碼 去除密碼 取消密碼 拿掉密碼 刪除密碼 不用密碼 免密碼 加密檔案 打不開 帳單 電子帳單 信用卡帳單 對帳單 薪資單 報稅 身分證字號 無法列印 印不出來 權限 unlock decrypt remove password' },
   { title: 'PDF 拆成多份', slug: 'split-pdf', desc: '每幾頁一份，或選從哪一頁分開', tool: 'pdf', mode: 'split', about: ['PDF'], accept: PDF,
     keywords: '文件 分割 拆分 拆開 切開 切割 切成 分開 分成多份 分檔 分批 每頁一份 每一頁 單頁 一頁一頁 一頁一檔 章節 split separate burst divide' },
   { title: 'PDF 裁白邊', slug: 'crop-pdf', desc: '去掉四周空白，手機上字比較大', tool: 'pdf', mode: 'crop', about: ['PDF'], accept: PDF,
@@ -386,7 +389,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader)\b|^pdf\/(pages|images|arrange|unlock)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

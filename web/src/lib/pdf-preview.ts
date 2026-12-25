@@ -178,6 +178,6 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
     };
   } catch (error) {
     void task.destroy();
-    throw new Error(`${file.name}：${error instanceof PasswordException ? '不支援加密 PDF' : '無法讀取 PDF，請檢查檔案是否完整'}`);
+    throw new Error(`${file.name}：${error instanceof PasswordException ? '這份 PDF 有密碼或限制，請先用「PDF 解除密碼」' : '無法讀取 PDF，請檢查檔案是否完整'}`);
   }
 }

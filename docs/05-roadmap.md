@@ -40,7 +40,7 @@
 | 音訊切成好幾段 | 依長度、段數、檔案大小或章節時間切成好幾個檔案，音質不變；標題放進檔名；ZIP | 一次一段；MP3、M4A（AAC）、WAV、FLAC、OGG、AAC；200 段 |
 | 修改歌曲資訊與封面 | 歌名、演出者、專輯、專輯演出者、曲目編號、年份、類型與封面；多首一起改、依檔名填寫、依順序編號；修正 Big5、GBK 等舊編碼造成的亂碼；聲音不重新壓縮 | 100 首；MP3、M4A、FLAC、OGG、WAV；AAC 檔存不了資訊；封面縮到 1000 像素 |
 | 音訊工具 | 波形選取、剪掉中間、自動剪掉停頓、去除雜音、變速不變調、升降 key、單聲道與左右對調、淡入淡出、調到最大或統一音量、倒轉、試聽；輸出 WAV、M4A、Opus、iPhone 鈴聲（M4R） | 鈴聲要短於 30 秒；只去除一直都在的雜音；升降最多一個八度；M4A 與 Opus 依瀏覽器支援 |
-| PDF 工具 | 合併（PDF 與圖片可以混著排）、擷取與刪除頁面（點縮圖選）、拆成多份（固定頁數或自己選）、自動裁白邊、統一紙張大小（A3–A5、B4、B5、Letter）、多頁合一（一張 2–16 頁）與小冊子、轉灰階（文字與線條不會變成圖片）、逐頁旋轉、刪除、排序與加空白頁（有縮圖）、圖片轉 PDF（不重新壓縮）、填寫文字、日期與打勾、畫重點（螢光筆、底線、刪除線會對齊文字）、手寫、箭頭、方框與圓圈、手寫簽名或簽名圖、塗黑個資（真的移除底下的內容）、加頁碼、加文字或商標浮水印、固定表單與註解、移除註解、查看與清除作者等資訊、加密碼（AES-256）、PDF 轉 JPEG 或 PNG、轉長圖、取出裡面原本的圖片、壓縮（三種程度或指定大小，可逐頁比較） | 合併與圖片轉 PDF：100 個、200 MB、2,000 頁；排序：20 份、100 MB、400 頁；轉圖片與長圖：一份、100 MB、一次 400 頁；壓縮：一份、100 MB，只縮小圖片；塗黑：頁面會變成圖片；填寫的文字是圖片，不能選取 |
+| PDF 工具 | 合併（PDF 與圖片可以混著排）、擷取與刪除頁面（點縮圖選）、拆成多份（固定頁數或自己選）、自動裁白邊、統一紙張大小（A3–A5、B4、B5、Letter）、多頁合一（一張 2–16 頁）與小冊子、轉灰階（文字與線條不會變成圖片）、逐頁旋轉、刪除、排序與加空白頁（有縮圖）、圖片轉 PDF（不重新壓縮）、填寫文字、日期與打勾、畫重點（螢光筆、底線、刪除線會對齊文字）、手寫、箭頭、方框與圓圈、手寫簽名或簽名圖、塗黑個資（真的移除底下的內容）、加頁碼、加文字或商標浮水印、固定表單與註解、移除註解、查看與清除作者等資訊、加密碼（AES-256）、解除密碼（知道密碼時，可以多份）、PDF 轉 JPEG 或 PNG、轉長圖、取出裡面原本的圖片、壓縮（三種程度或指定大小，可逐頁比較） | 合併與圖片轉 PDF：100 個、200 MB、2,000 頁；排序：20 份、100 MB、400 頁；轉圖片與長圖：一份、100 MB、一次 400 頁；壓縮：一份、100 MB，只縮小圖片；塗黑：頁面會變成圖片；填寫的文字是圖片，不能選取 |
 | 拍照轉掃描檔 | 自動找出紙張的四個角並拉正，也能自己拖曳；去陰影（彩色或黑白）；自動判斷紙張比例；轉向、排序；輸出一份 PDF 或 JPEG（多張打包成 ZIP） | 20 張、每張 50 MB；彎曲或摺過的紙只能拉正四個角；白紙放在白桌上可能要自己拉 |
 
 共用：首頁依類型分頁並記得最近用過的功能、先放檔案再選功能、功能搜尋、結果直接接著用其他工具、檔案不上傳、開啟過一次後可離線使用、每個工具與模式有自己的網址、拖放與貼上、深淺色主題。
@@ -49,18 +49,18 @@
 
 挑選原則是「常用程度高、不必加新套件」。以下是 2026-12-25 第六次盤點：拿 286 個常見的說法去搜尋，挑出找不到功能、或回答「還不能做」的事。
 
-這一次挑出的項目都做完了，下一批要重新盤點。
+這一次挑出的項目都做完了。之後補上的功能直接列在「已完成」。
 
 暫時不做：
 
-- 要加新套件或模型：放大畫質、自動找人臉打碼、自動產生字幕、文字辨識、Word 互轉、解除 PDF 密碼。
+- 要加新套件或模型：放大畫質、自動找人臉打碼、自動產生字幕、文字辨識、Word 互轉。
 - 要放寬網站目前關閉的麥克風等權限：錄音、螢幕錄影。
 - 不做 MP3 輸出：常用編碼器 LAME 是 LGPL 授權，以 M4A 或 Opus 代替。
 - HEIC 轉檔維持暫緩，原因見 [`progress.md`](../progress.md#暫緩)。日後重新評估時，除了自帶解碼器，也可以考慮請瀏覽器解碼：Safari 能直接打開 HEIC，部分裝置的 Chrome 能用內建的 HEVC 解碼器，兩者都不必加入 LGPL 套件；打不開的瀏覽器仍要說明。尚未驗證。
 
 ### 已完成（2026-12-25 第六次盤點）
 
-讀取 AC-3 聲音（[驗收](evidence/ac3-sound-20261225.md)）、TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
+PDF 解除密碼（[驗收](evidence/pdf-unlock-20261225.md)）、讀取 AC-3 聲音（[驗收](evidence/ac3-sound-20261225.md)）、TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 

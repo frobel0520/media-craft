@@ -20,6 +20,8 @@ export const PDF_MERGE_MAX_PAGES = 2000;
 export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_STAMP_MAX_BYTES = 100 * 1024 * 1024;
+/** 帳單常常一次好幾個月。 */
+export const PDF_UNLOCK_MAX_FILES = 50;
 export const PDF_SPLIT_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_SPLIT_MAX_PARTS = 400;
 export const PDF_SPLIT_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
@@ -38,7 +40,8 @@ export type PdfImageSize = 'a4' | 'a4-portrait' | 'original';
 export type PdfRequest =
   /** `even`：雙面列印時，每份檔案都從正面開始。 */
   | { type: 'merge'; inputs: PdfInput[]; even: boolean; size: PdfImageSize; wasmUrl: string }
-  | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] };
+  | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
+  | { type: 'unlock'; file: File; password: string };
 /** 畫質優先、建議、檔案最小。 */
 export type PdfCompressLevel = 'clear' | 'balanced' | 'small';
 /** 依畫質壓縮，或壓到不超過指定的大小。 */
@@ -75,6 +78,10 @@ export interface PdfInfo {
   /** 其中沒有存下外觀、不能固定在頁面上的數量。 */
   bare: number;
 }
+/** 沒有加密、有加密但不用密碼就能解除、打開要密碼，或打開不用密碼但限制了列印或編輯。 */
+export type PdfLock = 'none' | 'free' | 'password' | 'limits';
+export type PdfLockRequest = { type: 'read-lock'; file: File };
+export type PdfLockResponse = { ok: true; lock: PdfLock } | { ok: false; error: string };
 export type PdfInfoRequest = { type: 'read-info'; file: File };
 export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
 /** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
@@ -101,6 +108,6 @@ export interface PdfGrayResult {
   notes: number;
 }
 export type PdfResponse =
-  | { ok: true; buffer: ArrayBuffer; pageCount: number; gray?: PdfGrayResult }
+  | { ok: true; buffer: ArrayBuffer; pageCount: number; gray?: PdfGrayResult; /** 解除密碼時：簽章會失效、原本限制列印或編輯。 */ signed?: boolean; limited?: boolean }
   | { ok: false; error: string };
 export type PdfEditResponse = PdfResponse | { ok: null; done: number; total: number };
