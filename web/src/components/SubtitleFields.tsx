@@ -6,9 +6,9 @@ import {
   CUE_MAX_TEXT, cleanCueText, decodeSubtitleFile, drawSubtitle, parseSubtitles, sortCues, SUBTITLE_ACCEPT, SUBTITLE_MAX_BYTES, textAt, writeSrt,
   type Cue, type Subtitles, type SubtitleStyle,
 } from '../lib/subtitles';
-import { formatTimestamp } from '../lib/video-compress';
-import { MIN_CLIP_SEC } from '../lib/video-merge-plan';
+import { middleOf, type Playhead } from '../lib/playhead';
 import { boxStyle } from './AdjustableBox';
+import { VIDEO_TIMELINE } from './ClipRangeFields';
 import { NumberField } from './NumberField';
 import { useEdits } from './useEdits';
 
@@ -18,23 +18,21 @@ const STYLE: SubtitleStyle = { look: 'white', scale: 6, place: 'bottom', inset: 
 const LOOKS: ReadonlyArray<{ id: SubtitleStyle['look']; label: string }> = [
   { id: 'white', label: '白字黑邊' }, { id: 'yellow', label: '黃字黑邊' }, { id: 'box', label: '黑底白字' },
 ];
-/** 一句話通常說這麼久；說完再按「到目前畫面消失」調整。 */
-const NEW_CUE_SEC = 3;
 const NO_TIME = '找不到時間。每一句前面要有「00:00:01,000 --> 00:00:03,000」這樣的時間；只有文字的話，請按「在目前畫面加一句」。';
 const PREVIEW_MAX_SIDE = 1920;
 const round = (sec: number) => Number(sec.toFixed(2));
 
-/** 影片的字幕。換影片時留著，同一份字幕可以用在另一個版本。 */
-export function useSubtitles() {
+/** 影片或 GIF 的字幕。換檔案時留著，同一份字幕可以用在另一個版本。 */
+export function useSubtitles(timeline = VIDEO_TIMELINE, defaults: Partial<SubtitleStyle> = {}) {
   const edits = useEdits<Row>();
-  const [style, setStyle] = useState(STYLE);
+  const [style, setStyle] = useState<SubtitleStyle>({ ...STYLE, ...defaults });
   const { items } = edits;
   const subtitles = useMemo<Subtitles | null>(() => {
     const cues = items.map(({ startSec, endSec, text }) => ({ startSec, endSec, text: cleanCueText(text) })).filter(({ text }) => text);
     return cues.length ? { cues, style } : null;
   }, [items, style]);
   return {
-    edits, style, subtitles,
+    timeline, edits, style, subtitles,
     current: edits.current ?? items[0],
     changeStyle: (patch: Partial<SubtitleStyle>) => setStyle((previous) => ({ ...previous, ...patch })),
     summary: subtitles ? `${subtitles.cues.length} 句` : '沒有加',
@@ -43,16 +41,16 @@ export function useSubtitles() {
 
 interface SubtitleFieldsProps {
   videoSubtitles: ReturnType<typeof useSubtitles>;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
   durationSec: number;
-  /** 影片保留的各段。 */
+  /** 保留的各段。 */
   kept: readonly Span[] | null;
   baseName: string;
   disabled: boolean;
 }
 
 export function SubtitleFields({ videoSubtitles, player, durationSec, kept, baseName, disabled }: SubtitleFieldsProps) {
-  const { edits, style, changeStyle, subtitles, current } = videoSubtitles;
+  const { timeline: { what, shortestSec, cueSec, cutAway, format }, edits, style, changeStyle, subtitles, current } = videoSubtitles;
   const { items } = edits;
   const input = useRef<HTMLInputElement>(null);
   const textField = useRef<HTMLTextAreaElement>(null);
@@ -62,7 +60,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [shiftSec, setShiftSec] = useState(0.5);
   const total = Math.floor(durationSec * 100) / 100;
-  const span = Math.min(MIN_CLIP_SEC, total);
+  const span = Math.min(shortestSec, total);
 
   // 只捲動清單，頁面不動。
   const currentId = current?.id;
@@ -112,10 +110,14 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
     const last = Math.max(0, total - span);
     let start = Math.min(now(), last);
     // 同一個時間已經有一句：接在它後面。
-    for (let near; start < last && (near = written.find(({ startSec }) => Math.abs(startSec - start) < span));) start = Math.min(last, Math.max(near.endSec, start + span));
+    for (let near; start < last && (near = written.find(({ startSec }) => Math.abs(startSec - start) < span));) {
+      start = Math.min(last, Math.max(near.endSec, start + span));
+      // 那一句已經到最後：各分一半，新的一句才看得到。
+      if (start === last) start = Math.min(last, Math.max(near.startSec + span, (near.startSec + total) / 2));
+    }
     start = round(start);
     const next = written.find(({ startSec }) => startSec > start);
-    const row = { id: edits.newId(), startSec: start, endSec: round(Math.max(start + span, Math.min(start + NEW_CUE_SEC, next?.startSec ?? total, total))), text: '' };
+    const row = { id: edits.newId(), startSec: start, endSec: round(Math.max(start + span, Math.min(start + cueSec, next?.startSec ?? total, total))), text: '' };
     // 說到新的一句，上一句就該消失。
     const before = written.map((cue) => (cue.startSec < start && cue.endSec > start ? { ...cue, endSec: start } : cue));
     edits.commit(sortCues([...before, row]));
@@ -153,7 +155,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
   }
 
   const late = subtitles?.cues.filter(({ startSec, endSec }) => startSec >= total || endSec <= 0).length ?? 0;
-  const cutAway = kept && subtitles && !subtitles.cues.some((cue) => kept.some(({ startSec, endSec }) => cue.startSec < endSec && cue.endSec > startSec));
+  const allCut = kept && subtitles && !subtitles.cues.some((cue) => kept.some(({ startSec, endSec }) => cue.startSec < endSec && cue.endSec > startSec));
 
   return (
     <div className="subtitle-fields">
@@ -183,7 +185,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
         </div>
       )}
       {message && <p role={message.failed ? 'alert' : 'status'} className={message.failed ? 'alert alert--error' : 'field__hint'}>{message.text}</p>}
-      {!current && !message && <p className="field__hint">可以用 SRT、VTT 字幕檔，或邊播放邊逐句輸入。字幕會直接畫在影片上。</p>}
+      {!current && !message && <p className="field__hint">可以用 SRT、VTT 字幕檔，或邊播放邊逐句輸入。字幕會直接畫在{what === 'GIF' ? ' GIF ' : what}上。</p>}
 
       {(current || edits.canUndo || edits.canRedo) && (
         <div className="transform-toolbar">
@@ -207,7 +209,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
                     edits.select(item.id);
                     seek(item.startSec);
                   }}>
-                    <span className="cue-list__time">{formatTimestamp(Math.max(0, item.startSec))}</span>
+                    <span className="cue-list__time">{format(Math.max(0, item.startSec))}</span>
                     <span className="cue-list__text">{cleanCueText(item.text).replace(/\n/g, ' ') || '（還沒有文字）'}</span>
                   </button>
                 </li>
@@ -236,8 +238,8 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
               <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} onClick={remove}>移除這一句</button>
             </div>
           </div>
-          {late > 0 && <p className="alert alert--note" role="status">有 {late} 句不在影片的時間內，不會出現。</p>}
-          {cutAway && late < subtitles.cues.length && <p className="alert alert--note" role="status">字幕都不在「時間裁切」保留的片段裡，輸出的影片不會出現。</p>}
+          {late > 0 && <p className="alert alert--note" role="status">有 {late} 句不在{what === 'GIF' ? ' GIF ' : what}的時間內，不會出現。</p>}
+          {allCut && late < subtitles.cues.length && <p className="alert alert--note" role="status">字幕的時間都{cutAway}</p>}
 
           <div className="field-grid">
             <label className="field">
@@ -263,7 +265,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
             </label>
           </div>
           <div className="subtitle-shift">
-            <NumberField id="subtitle-shift" label="字幕和聲音對不上時，全部移動（秒）" decimals={2} value={shiftSec} min={0.05} max={3600} onChange={setShiftSec} />
+            <NumberField id="subtitle-shift" label="時間對不上時，全部移動（秒）" decimals={2} value={shiftSec} min={0.05} max={3600} onChange={setShiftSec} />
             <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => shift(-shiftSec)}>全部提早</button>
             <button type="button" className="btn btn--secondary" disabled={disabled} onClick={() => shift(shiftSec)}>全部延後</button>
           </div>
@@ -279,7 +281,7 @@ interface SubtitlePreviewProps {
   area: Box;
   /** 轉好方向之後的整個畫面。 */
   frame: Size;
-  player: RefObject<HTMLVideoElement | null>;
+  player: RefObject<Playhead | null>;
 }
 
 /** 蓋在預覽上的字幕，位置和輸出的一樣。 */
@@ -297,7 +299,7 @@ export function SubtitlePreview({ subtitles, area, frame, player }: SubtitlePrev
     let drawn = '';
     let timer = 0;
     const draw = () => {
-      const text = textAt(subtitles.cues, video.currentTime);
+      const text = textAt(subtitles.cues, middleOf(video));
       if (text === drawn) return;
       context.clearRect(0, 0, width, height);
       if (text) drawSubtitle(context, width, height, text, subtitles.style);

@@ -1,6 +1,7 @@
 import { rgbOf } from './color';
 import type { Box, Size } from './crop-box';
 import { mosaicCell } from './redact';
+import { drawSubtitle, textAt, type Subtitles } from './subtitles';
 import type { Turn } from './turn';
 import type { VideoMark } from './video-mark';
 import { coveredArea, toTurned, type VideoRedaction } from './video-redact';
@@ -67,18 +68,33 @@ function redactionLayer({ id, fill }: VideoRedaction, box: Box, kept: Box): Pick
   return { area, cover: { pixels } };
 }
 
-function markLayer({ options }: VideoMark, { width, height }: Size): Pick<GifLayer, 'area' | 'cover'> | null {
+function pictureLayer({ width, height }: Size, draw: (context: OffscreenCanvasRenderingContext2D) => void): Pick<GifLayer, 'area' | 'cover'> | null {
   const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
-  drawWatermark(context, width, height, options);
+  draw(context);
   const picture = trimPicture(context.getImageData(0, 0, width, height));
   return picture && { area: picture.area, cover: { pixels: picture.pixels } };
 }
 
+/** 每一格的字幕；連續幾格相同的合成一段。看一格的中間，前後兩句才不會擠在同一格。 */
+export function subtitleRuns({ cues }: Subtitles, frames: readonly Times[]): Array<{ text: string; first: number; end: number }> {
+  const runs: Array<{ text: string; first: number; end: number }> = [];
+  for (const [index, { startSec, endSec }] of frames.entries()) {
+    const text = textAt(cues, (startSec + endSec) / 2);
+    const last = runs.at(-1);
+    if (last?.text === text) last.end = index + 1;
+    else runs.push({ text, first: index, end: index + 1 });
+  }
+  return runs.filter(({ text }) => text);
+}
+
 /** 先遮再放文字，文字才不會被蓋住。`source` 是原本畫面的大小，`kept` 是轉好方向之後留下的範圍，`frames` 是原本每一格的時間。 */
-export function gifLayers({ redactions, mark, source, turn, kept, frames }: {
-  redactions: readonly VideoRedaction[]; mark: VideoMark | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
+export function gifLayers({ redactions, mark, subtitles, source, turn, kept, frames }: {
+  redactions: readonly VideoRedaction[]; mark: VideoMark | null; subtitles: Subtitles | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
 }): GifLayer[] {
   const layers = redactions.map((item) => ({ ...redactionLayer(item, toTurned(item.box, source, turn), kept), ...framesDuring(frames, item) }));
-  if (mark) layers.push({ ...markLayer(mark, kept), ...framesDuring(frames, mark) });
+  if (mark) layers.push({ ...pictureLayer(kept, (context) => drawWatermark(context, kept.width, kept.height, mark.options)), ...framesDuring(frames, mark) });
+  for (const { text, first, end } of subtitles ? subtitleRuns(subtitles, frames) : []) {
+    layers.push({ ...pictureLayer(kept, (context) => drawSubtitle(context, kept.width, kept.height, text, subtitles!.style)), first, end });
+  }
   return layers.filter((layer): layer is GifLayer => !!layer.area && layer.end > layer.first);
 }

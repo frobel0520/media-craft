@@ -26,6 +26,7 @@ import { GifCanvas, GifSeek } from './GifPlayerView';
 import { GifTrimFields } from './GifTrimFields';
 import { ModeSwitch } from './ModeSwitch';
 import { CurrentEntry, ToolActive, useEntryMode } from './ToolPane';
+import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
 import { TurnFields } from './TurnFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
@@ -58,7 +59,7 @@ const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
 
 const inspect = (wasmUrl: string, buffer: ArrayBuffer) => startGifJob({ type: 'inspect', wasmUrl, buffer });
 
-/** GIF 裁切、旋轉、剪頭尾、變速、倒著播、加文字、打碼，或轉成影片與圖片。 */
+/** GIF 裁切、旋轉、剪頭尾、變速、倒著播、加文字、上字幕、打碼，或轉成影片與圖片。 */
 export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: boolean; wasmUrl: string }) {
   const [mode, setMode] = useState<Mode>('gif');
   const [source, setSource] = useState<Source | null>(null);
@@ -81,7 +82,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [zipping, setZipping] = useState(false);
   const [error, setError] = useState('');
-  /** 逐格播放的預覽；剪頭尾、加文字或打碼時才需要，第一次展開時才讀取。 */
+  /** 逐格播放的預覽；剪頭尾、打碼、加文字或上字幕時才需要，第一次展開時才讀取。 */
   const [player, setPlayer] = useState<GifPlayer | null>(null);
   const [reading, setReading] = useState(0);
   const [playerError, setPlayerError] = useState('');
@@ -89,11 +90,13 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const stopReading = useRef<AbortController | null>(null);
   const videoMark = useVideoMark(playerRef, GIF_TIMELINE, MARK_DEFAULTS);
   const videoRedact = useVideoRedactions(playerRef, GIF_TIMELINE);
+  const videoSubtitles = useSubtitles(GIF_TIMELINE, { scale: MARK_DEFAULTS.textScale });
   const [redactOpen, setRedactOpen] = useState(false);
   const { mark } = videoMark;
   const { items: redactions } = videoRedact;
+  const { subtitles } = videoSubtitles;
   /** 蓋在畫面上的內容；改過之後，先前的結果就不算數。 */
-  const covers = useMemo(() => ({ redactions, mark }), [redactions, mark]);
+  const covers = useMemo(() => ({ redactions, mark, subtitles }), [redactions, mark, subtitles]);
   const [madeWith, setMadeWith] = useState(covers);
   useEffect(() => { if (player) player.range = trim; }, [player, trim]);
   const active = useContext(ToolActive);
@@ -192,11 +195,15 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     }
   }
 
+  const baseName = source?.file.name.replace(/\.gif$/i, '') ?? '';
   /** 轉好方向之後的畫面。 */
   const frame = turnedSize(source?.info ?? { width: 0, height: 0 }, turn.rotation);
   const area = exactCrop(crop, frame);
   const kept = area ?? { x: 0, y: 0, ...frame };
-  const covered = redactions.length > 0 || mark !== null;
+  const covered = redactions.length > 0 || mark !== null || subtitles !== null;
+  /** 文字與字幕在換檔後會留著，要重新讀取每一格才放得上去。 */
+  const waitsForFrames = source !== null && covered && !player;
+  useEffect(() => { if (waitsForFrames) void openPlayer(); }, [waitsForFrames]);
   const unchanged = mode === 'gif' && !area && !isTurned(turn) && !trim && order === 'forward' && speed === 1 && !covered;
   const [result, images] = madeWith === covers ? [made, madeImages] : [null, []];
   const noVideo = mode === 'video' && formats !== null && !GIF_VIDEO_FORMATS.some(({ id }) => formats.has(id));
@@ -205,7 +212,6 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     if (!source) return;
     const current = restart();
     setBusy(true);
-    const baseName = source.file.name.replace(/\.gif$/i, '');
     setMadeWith(covers);
     playerRef.current?.pause();
     try {
@@ -282,7 +288,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     setError('');
     try {
       const zip = await zipBlobs(chosen.map((file) => ({ name: file.name, blob: file })));
-      saveFile(new File([zip], `${source!.file.name.replace(/\.gif$/i, '')}-images.zip`, { type: zip.type }));
+      saveFile(new File([zip], `${baseName}-images.zip`, { type: zip.type }));
     } catch {
       setError('無法打包 ZIP，請逐張下載');
     } finally {
@@ -301,7 +307,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
     <>
       <section className="hero">
         <h1 className="hero__title">GIF 編輯與轉檔</h1>
-        <p className="hero__desc">裁切、旋轉、剪短、變速、加文字與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">裁切、旋轉、剪短、變速、加文字、上字幕與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
       </section>
       <ModeSwitch label="輸出成" modes={MODES} value={mode} disabled={busy} onChange={changeMode} />
       {noVideo && <p role="alert" className="alert alert--error">這個瀏覽器無法輸出影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
@@ -322,6 +328,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
                 )}
                 {crop && <CropShade frame={frame} crop={crop} />}
                 {player && mark && <VideoMarkPreview mark={mark} area={kept} frame={frame} player={playerRef} />}
+                {player && subtitles && <SubtitlePreview subtitles={subtitles} area={kept} frame={frame} player={playerRef} />}
                 {crop && !busy && <CropBox frame={frame} crop={crop} onChange={changeCrop} />}
               </div>
               {player && <GifSeek player={player} />}
@@ -364,6 +371,9 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
           </Fold>
           <Fold title="文字或商標" value={videoMark.summary} open={part === 'mark'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
             {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
+          </Fold>
+          <Fold title="字幕" value={videoSubtitles.summary} open={part === 'subtitles'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+            {player ? <SubtitleFields videoSubtitles={videoSubtitles} baseName={baseName} {...timeline} /> : waiting}
           </Fold>
 
           <fieldset className="field-grid" disabled={busy}>
@@ -417,10 +427,10 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         <ActionBar error={error} progress={progress} status={
           busy ? (progress === null ? '處理中…' : `處理中 ${progress}%`) : result ? `完成，${formatBytes(source.file.size)} → ${formatBytes(result.file.size)}`
             : zipping ? '正在打包 ZIP…' : images.length > 0 ? `完成 ${images.length} 張。${chosen.length ? `已選 ${chosen.length} 張，合計 ${formatBytes(chosenBytes)}` : '請勾選要下載的圖片'}`
-            : videoMark.missing || (unchanged ? '先選要怎麼改，例如裁切、剪頭尾或變速' : describeGif(source.info))
+            : videoMark.missing || (waitsForFrames ? playerError || `正在讀取每一格 ${reading}%` : '') || (unchanged ? '先選要怎麼改，例如裁切、剪頭尾或變速' : describeGif(source.info))
         }>
           <button type="button" className={`btn ${result || images.length > 0 ? 'btn--secondary' : 'btn--primary'}`}
-            disabled={busy || zipping || unchanged || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
+            disabled={busy || zipping || unchanged || waitsForFrames || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
             {{ gif: '產生 GIF', video: '轉成影片', frames: '拆成圖片' }[mode]}
           </button>
           {busy && <button type="button" className="btn btn--secondary" onClick={restart}>取消</button>}
