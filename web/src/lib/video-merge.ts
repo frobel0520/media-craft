@@ -5,6 +5,7 @@ import {
 import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
+import { LoudnessMeter, scalePlanes, StepLimiter } from './loudness';
 import type { ClipTrim } from './video-merge-plan';
 import { getVideoFormatSpec, type VideoOutputFormatId } from './video-compress';
 import { CODECS, createFormat, openVideo } from './video-fast';
@@ -22,6 +23,8 @@ export interface MergeRequest {
   videoBitsPerSecond: number;
   /** 0 是不要聲音。 */
   audioBitsPerSecond: number;
+  /** 每部的聲音都調成這個音量（LUFS）；null 是維持原本的音量。 */
+  loudness?: number | null;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -99,6 +102,20 @@ async function readClip(input: Input, trim: ClipTrim | null, wantsAudio: boolean
   return { video, sound, start, end, length: end - start, fps: averagePacketRate };
 }
 
+/** 要放大幾倍，聲音才會到 `target`。 */
+async function measureGain({ sound, start, end }: Awaited<ReturnType<typeof readClip>>, target: number, isStopped: () => boolean): Promise<number> {
+  if (!sound) return 1;
+  let meter: LoudnessMeter | null = null;
+  for await (const sample of new AudioSampleSink(sound).samples(start, end)) {
+    const { sampleRate } = sample;
+    const planes = takePlanes(sample);
+    if (isStopped()) break;
+    meter ??= new LoudnessMeter(sampleRate);
+    meter.push(planes);
+  }
+  return meter?.gainTo(target) ?? 1;
+}
+
 /**
  * 依序解碼每部影片，換成同樣的尺寸與取樣率再接起來。取消時回傳 null。
  * 每部的長度取畫面與聲音中較長的那個：畫面先結束就停在最後一格，聲音先結束就補靜音。
@@ -161,13 +178,22 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
         }
       }
     };
-    const addAudio = async (pieces: Iterable<Stereo>) => {
+    const pack = async (pieces: Iterable<Stereo>) => {
       for (const piece of pieces) await encodeAudio(blocks.push(piece));
+    };
+    const loudness = req.loudness ?? null;
+    const limiter = loudness === null ? null : new StepLimiter(sampleRate);
+    const addAudio = async (pieces: Iterable<Stereo>) => {
+      if (!limiter) return pack(pieces);
+      for (const piece of pieces) await pack(limiter.push(piece));
     };
 
     let offset = 0;
-    for (const { video, sound, start, end, length, fps } of clips) {
+    for (const clip of clips) {
+      const { video, sound, start, end, length, fps } = clip;
       const clipOffset = offset;
+      const gain = loudness === null ? 1 : await measureGain(clip, loudness, () => stopped);
+      if (cancelled) return null;
       const addFrames = async () => {
         const limitFps = retimeFrames(1, fps, MAX_FPS);
         let isFirst = true;
@@ -196,7 +222,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
             const { sampleRate: sourceRate, timestamp } = sample;
             const planes = takePlanes(sample);
             if (stopped) break;
-            await addAudio(joiner.push(planes, sourceRate, timestamp - start));
+            await addAudio(joiner.push(scalePlanes(planes, gain), sourceRate, timestamp - start));
           }
         }
         if (!stopped) await addAudio(joiner.end());
@@ -213,6 +239,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
       offset += length;
     }
 
+    if (limiter && audioSource) await pack(limiter.end());
     await encodeAudio(blocks.end());
     videoSource.close();
     audioSource?.close();

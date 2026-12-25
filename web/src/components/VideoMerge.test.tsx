@@ -72,11 +72,16 @@ it('drops the finished video when a setting changes, and passes the new settings
   expect(revoke).toHaveBeenCalledWith('blob:merged');
   fireEvent.change(screen.getByLabelText('比例不同的影片'), { target: { value: 'cover' } });
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'webm-vp9' } });
+  fireEvent.change(screen.getByLabelText(/^音量/), { target: { value: '-14' } });
+  fireEvent.click(button('合併影片'));
+  await screen.findByRole('link', { name: '下載 MP4' });
+  expect(request().loudness).toBe(-14);
   fireEvent.click(screen.getByLabelText('保留聲音'));
+  expect(screen.queryByLabelText(/^音量/)).toBeNull();
   mergeVideos.mockResolvedValue({ ...merged, mimeType: 'video/webm' });
   fireEvent.click(button('合併影片'));
   await screen.findByRole('link', { name: '下載 WebM' });
-  expect(request()).toMatchObject({ width: 1080, height: 1920, fit: 'cover', formatId: 'webm-vp9', audioBitsPerSecond: 0 });
+  expect(request()).toMatchObject({ width: 1080, height: 1920, fit: 'cover', formatId: 'webm-vp9', audioBitsPerSecond: 0, loudness: null });
 });
 
 describe('joining without compressing again', () => {

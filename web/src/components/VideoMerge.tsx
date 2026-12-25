@@ -10,6 +10,7 @@ import { describeCopyProblem, type CopySpec } from '../lib/video-copy-plan';
 import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
+import { VolumeField } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
@@ -17,11 +18,11 @@ import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableC
 import { TrimDialog } from './TrimDialog';
 
 type Entry = { id: number; file: File; info: VideoInfo; trim: ClipTrim | null; copy: CopySpec | null };
-type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean };
+type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean; loudness: number | null };
 
 const MODES = [
   { id: 'copy', title: '直接接合', desc: '畫質不變，也快很多' },
-  { id: 'encode', title: '重新壓縮', desc: '可以改尺寸、畫質與格式' },
+  { id: 'encode', title: '重新壓縮', desc: '可以改尺寸、畫質、格式與音量' },
 ] as const;
 
 const toClips = (entries: readonly Entry[]) => entries.map(({ file, info, trim }) => ({ bytes: file.size, info, trim }));
@@ -31,7 +32,7 @@ const thumbnailKey = ({ id, trim }: Entry) => (trim ? `${id}:${trim.startSec}-${
 /** 把多部影片依序接成一部。 */
 export function VideoMerge() {
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true });
+  const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true, loudness: null });
   /** 還在偵測時是 null。 */
   const [formats, setFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
@@ -163,6 +164,7 @@ export function VideoMerge() {
           fit: options.fit,
           videoBitsPerSecond: plan.videoBitsPerSecond,
           audioBitsPerSecond: plan.audioBitsPerSecond,
+          loudness: options.keepAudio ? options.loudness : null,
           ...control,
         }));
       if (run.current === current) setResult(merged);
@@ -239,6 +241,8 @@ export function VideoMerge() {
                 {MERGE_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
               </select>
             </label>
+            {options.keepAudio && <VolumeField value={options.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
+              onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />}
           </fieldset>}
           <label className="checkbox-row">
             <input type="checkbox" checked={options.keepAudio} disabled={busy} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />

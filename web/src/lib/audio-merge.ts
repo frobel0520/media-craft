@@ -7,8 +7,7 @@ import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import type { AudioInfo } from './audio-merge-plan';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
-import { LoudnessMeter } from './loudness';
-import { Limiter } from './music-mix';
+import { LoudnessMeter, scalePlanes, StepLimiter } from './loudness';
 
 export interface AudioMergeRequest {
   clips: ReadonlyArray<{ file: File; info: AudioInfo }>;
@@ -132,8 +131,7 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   const joiner = new AudioJoiner(sampleRate);
   // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間；WAV 不壓縮，一次送一秒比較快。
   const blocks = new FixedBlocks(req.format === 'wav' ? sampleRate : packetFrames(codec, sampleRate));
-  const limiter = new Limiter();
-  const limiterBlocks = new FixedBlocks(Math.round(sampleRate / 50));
+  const limiter = loudness === null ? null : new StepLimiter(sampleRate);
   const soundSec = req.clips.reduce((sum, { info }) => sum + info.durationSec, 0);
   const encodeFrom = loudness === null ? 0 : MEASURE_SHARE;
   let written = 0;
@@ -154,8 +152,8 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
     for (const piece of pieces) await encode(blocks.push(piece));
   };
   const addSound = async (pieces: Iterable<Stereo>) => {
-    if (loudness === null) return pack(pieces);
-    for (const piece of pieces) for (const block of limiterBlocks.push(piece)) await pack(limiter.push(block));
+    if (!limiter) return pack(pieces);
+    for (const piece of pieces) await pack(limiter.push(piece));
   };
   /** 每段要放大幾倍。 */
   const gains: number[] = [];
@@ -188,15 +186,11 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
       joiner.begin(info.durationSec);
       for await (const { planes, sampleRate: sourceRate, atSec } of readSound(file, info)) {
         if (cancelled) return null;
-        const gain = gains[index] ?? 1;
-        await addSound(joiner.push(gain === 1 ? planes : planes.map((plane) => plane.map((value) => value * gain)), sourceRate, atSec));
+        await addSound(joiner.push(scalePlanes(planes, gains[index] ?? 1), sourceRate, atSec));
       }
       await addSound(joiner.end());
     }
-    if (loudness !== null) {
-      for (const block of limiterBlocks.end()) await pack(limiter.push(block));
-      await pack(limiter.end());
-    }
+    if (limiter) await pack(limiter.end());
     await encode(blocks.end());
     if (cancelled) return null;
     source.close();

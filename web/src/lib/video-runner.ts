@@ -1,4 +1,4 @@
-import { createAudioClip, joinSpans } from './audio-clip';
+import { createAudioClip, joinSpans, NO_AUDIO_EFFECTS, type AudioEffects } from './audio-clip';
 import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
 import { Timeline, type Span } from './cuts';
 import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
@@ -88,6 +88,7 @@ export interface ExtractAudioRequest {
   formatId: AudioFormatId;
   /** WAV 沒有壓縮，用不到。 */
   bitrate: number;
+  volume?: AudioEffects['volume'];
   encodeWav: (pcmBuffer: ArrayBuffer, sampleRate: number, channels: number) => Promise<ArrayBuffer>;
   onProgress: (percent: number) => void;
   registerAbort: (abortFn: () => void) => void;
@@ -471,7 +472,7 @@ export async function runExtractAudio(req: ExtractAudioRequest): Promise<VideoRu
     if (spans.length === 0) throw new Error('選取的這段沒有聲音');
     const joined = spans.length > 1 ? joinSpans(audioBuf, spans) : audioBuf;
     const { startSec, endSec } = spans.length > 1 ? { startSec: 0, endSec: joined.duration } : spans[0]!;
-    const clip = createAudioClip(joined, String(startSec), String(Math.min(endSec, joined.duration)));
+    const clip = createAudioClip(joined, String(startSec), String(Math.min(endSec, joined.duration)), { ...NO_AUDIO_EFFECTS, volume: req.volume ?? 'original' });
 
     const { extension, mimeType, name } = AUDIO_FORMATS.find(({ id }) => id === req.formatId)!;
     const encode = async (formatId: CompressedFormatId) => {

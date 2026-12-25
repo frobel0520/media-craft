@@ -1,5 +1,5 @@
-import { toStereo } from './audio-join';
-import { limitStep, neededGain } from './music-mix';
+import { FixedBlocks, toStereo, type Stereo } from './audio-join';
+import { Limiter, limitStep, neededGain } from './music-mix';
 
 /** 統一音量的目標，單位是 LUFS，越接近 0 越大聲。 */
 export const LOUDNESS_TARGETS = [
@@ -156,3 +156,25 @@ export class LoudnessMeter {
     return limits;
   }
 }
+
+/** 放大之後壓低太大聲的瞬間。每 20 毫秒一塊，和 `LoudnessMeter` 估算時相同。 */
+export class StepLimiter {
+  private readonly blocks: FixedBlocks;
+  private readonly limiter = new Limiter();
+
+  constructor(sampleRate: number) {
+    this.blocks = new FixedBlocks(Math.round(sampleRate / STEPS_PER_SEC));
+  }
+
+  *push(piece: Stereo): Generator<Stereo> {
+    for (const block of this.blocks.push(piece)) yield* this.limiter.push(block);
+  }
+
+  *end(): Generator<Stereo> {
+    for (const block of this.blocks.end()) yield* this.limiter.push(block);
+    yield* this.limiter.end();
+  }
+}
+
+export const scalePlanes = (planes: Float32Array[], gain: number): Float32Array[] =>
+  (gain === 1 ? planes : planes.map((plane) => plane.map((value) => value * gain)));

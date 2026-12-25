@@ -6,6 +6,7 @@ import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import { Timeline, type Span } from './cuts';
+import { LoudnessMeter } from './loudness';
 import { addMusic, Limiter, scaleSound } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
 import { getVideoFormatSpec } from './video-compress';
@@ -54,7 +55,7 @@ type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSe
  */
 export async function transcodeWithSound<T extends SoundRequest>(
   req: T,
-  { originalVolume, music }: VideoSound,
+  { originalVolume: chosenVolume, loudness = null, music }: VideoSound,
   transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
@@ -78,7 +79,7 @@ export async function transcodeWithSound<T extends SoundRequest>(
   const codec = codecs[canUse.indexOf(true)];
   if (!codec) throw new Error('這個瀏覽器無法處理影片的聲音，請改用其他瀏覽器');
 
-  const original = originalVolume > 0 ? openVideo(req.file) : null;
+  const original = chosenVolume > 0 ? openVideo(req.file) : null;
   let pictureInput: Input | null = null;
   let output: Output | null = null;
 
@@ -122,6 +123,18 @@ export async function transcodeWithSound<T extends SoundRequest>(
       videoSource.close();
     };
 
+    const end = req.kept?.at(-1)?.endSec ?? start + seconds * req.speed;
+    let originalVolume = chosenVolume;
+    if (sound && loudness !== null) {
+      // 變速不影響音量，所以量的時候不變速，比較快。
+      let meter: LoudnessMeter | null = null;
+      for await (const { planes, sampleRate } of readOriginal(sound, start, end, 1, req.kept)) {
+        if (stopped) return null;
+        meter ??= new LoudnessMeter(sampleRate);
+        meter.push(planes);
+      }
+      originalVolume = meter?.gainTo(loudness) ?? 1;
+    }
     const mix = music && planMix(music, originalVolume, totalFrames);
     const joiner = new AudioJoiner(MUSIC_RATE);
     // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
@@ -155,7 +168,7 @@ export async function transcodeWithSound<T extends SoundRequest>(
     const mixAudio = async () => {
       joiner.begin(seconds);
       if (sound) {
-        for await (const part of readOriginal(sound, start, req.kept?.at(-1)?.endSec ?? start + seconds * req.speed, req.speed, req.kept)) {
+        for await (const part of readOriginal(sound, start, end, req.speed, req.kept)) {
           if (stopped) return;
           await addSound(joiner.push(part.planes, part.sampleRate, part.timestamp));
         }
