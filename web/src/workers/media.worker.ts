@@ -5,6 +5,7 @@ import { decodeImage } from '../lib/decode-image';
 import { drawPlan } from '../lib/draw-plan';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
+import { sameFormat } from '../lib/image-settings';
 import { findUnsupportedFormats, formatName } from '../lib/image-encoders';
 import { encodeLosslessPng, encodePalettePng } from '../lib/png';
 import { encodePngToTarget, encodeToTarget } from '../lib/target-size';
@@ -45,7 +46,12 @@ interface Converted {
   target: TargetOutcome | null;
 }
 
-function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: number, options: ProcessOptions) {
+/** 已經決定要存成什麼格式。 */
+type ConvertOptions = ProcessOptions & { outputFormat: OutputFormat };
+
+let unsupported: OutputFormat[] = [];
+
+function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: number, options: ConvertOptions) {
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -66,14 +72,28 @@ function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: numb
   return { canvas, ctx };
 }
 
+/** 用原尺寸檢查；縮小時邊緣會變成半透明，看起來都像有透明。 */
+async function hasTransparency(bytes: Uint8Array, type: string): Promise<boolean> {
+  const bitmap = await decodeImage(new Blob([bytes.slice().buffer], { type }));
+  try {
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    for (let at = 3; at < data.length; at += 4) if (data[at]! < 255) return true;
+    return false;
+  } finally {
+    bitmap.close();
+  }
+}
+
 async function compressAndConvert(
   engine: MediaWasmEngine,
   inputBytes: Uint8Array,
   inputMime: string,
-  options: ProcessOptions,
+  options: ConvertOptions,
   crop: CropSelection | null,
 ): Promise<Converted> {
-  const { outputFormat: mimeType } = options;
+  const mimeType = options.outputFormat;
   const inputBlob = new Blob([inputBytes.slice().buffer], { type: inputMime || 'application/octet-stream' });
   const bitmap = await decodeImage(inputBlob);
   try {
@@ -162,7 +182,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     if (req.type === 'init') {
       enginePromise = MediaWasmEngine.load(req.wasmUrl);
       await enginePromise;
-      post({ type: 'ready', unsupported: await findUnsupportedFormats() });
+      unsupported = await findUnsupportedFormats();
+      post({ type: 'ready', unsupported });
       return;
     }
 
@@ -209,7 +230,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         return;
       }
 
-      const converted = await compressAndConvert(engine, inputBytes, beforeReport.mimeType, req.options, req.crop);
+      const { outputFormat } = req.options;
+      const converted = await compressAndConvert(engine, inputBytes, beforeReport.mimeType, {
+        ...req.options,
+        outputFormat: outputFormat !== 'same' ? outputFormat
+          : sameFormat(beforeReport.format, unsupported) ?? (await hasTransparency(inputBytes, beforeReport.mimeType) ? 'image/png' : 'image/jpeg'),
+      }, req.crop);
       // Verify output has 0 EXIF/metadata via Rust WASM; strip if browser added any ancillary chunk.
       let finalBytes = converted.bytes;
       let afterReport = engine.inspectImage(finalBytes);

@@ -65,7 +65,8 @@ export interface InspectReport {
 
 export interface ProcessOptions extends PictureLook {
   mode: ProcessMode;
-  outputFormat: OutputFormat;
+  /** same 是每張都跟原檔一樣，處理時才決定。 */
+  outputFormat: OutputFormat | 'same';
   quality: number; // 10..100
   /** 有值時改為自動找出品質與尺寸，讓每張不超過這個大小。 */
   targetBytes: number | null;

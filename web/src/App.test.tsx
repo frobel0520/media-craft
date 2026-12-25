@@ -115,7 +115,7 @@ it.each(['read', 'send', 'worker'] as const)('allows batch retry after a %s fail
   expect(screen.getAllByRole('button', { name: '下載 PNG' })).toHaveLength(2);
   expect(screen.getAllByText(/^輸出 PNG · /)).toHaveLength(2);
   // 改回原本的設定，先前的結果就又適用了。
-  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'image/webp' } });
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'same' } });
   expect(screen.queryByRole('button', { name: '重新處理' })).toBeNull();
   expect(screen.getAllByRole('button', { name: '比較' })).toHaveLength(2);
 });
@@ -181,7 +181,7 @@ it.each([
   expect(attempts).toBe(2);
 });
 
-it('switches the output to JPEG when the browser cannot write WebP', async () => {
+it('says which formats the browser cannot write', async () => {
   class LimitedWorker extends EventTarget {
     onmessage: ((message: MessageEvent<WorkerResponse>) => void) | null = null;
     postMessage(request: WorkerRequest): void {
@@ -193,12 +193,19 @@ it('switches the output to JPEG when the browser cannot write WebP', async () =>
   }
   vi.stubGlobal('Worker', LimitedWorker);
   openImageTool();
-  render(<App />);
+  const { container } = render(<App />);
+  // 沒有圖片時先不顯示設定。
+  expect(screen.queryByRole('region', { name: '處理設定' })).toBeNull();
+  addImages(container, 'a.webp');
 
   expect(await screen.findByText('這個瀏覽器無法輸出 WebP、AVIF')).toBeTruthy();
   const select = screen.getByLabelText<HTMLSelectElement>('輸出格式', { selector: '#output-format' });
-  expect(select.value).toBe('image/jpeg');
+  expect(select.value).toBe('same');
   expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp', 'image/avif']);
+});
+
+const addImages = (container: Element, ...names: string[]) => fireEvent.change(container.querySelector('#file-picker')!, {
+  target: { files: names.map((name) => new File(['x'], name, { type: 'image/jpeg' })) },
 });
 
 class IdleWorker extends EventTarget {
@@ -357,21 +364,69 @@ it('says where to do it when several features share one screen', () => {
   fireEvent.click(within(home()).getByRole('link', { name: /^調整圖片尺寸/ }));
   expect(screen.getByRole('heading', { level: 1, name: '調整圖片尺寸' })).toBeTruthy();
   expect(screen.getByText('在「輸出尺寸」選最長邊、寬、高或百分比。檔案不會離開你的裝置。')).toBeTruthy();
-  // 換到別的模式後，就不是在做剛才選的事了。
-  fireEvent.click(screen.getByRole('radio', { name: /^只清除隱私資訊/ }));
-  expect(screen.getByRole('heading', { level: 1, name: '圖片壓縮與轉檔' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('radio', { name: /^壓縮與轉檔/ }));
-  expect(screen.getByRole('heading', { level: 1, name: '調整圖片尺寸' })).toBeTruthy();
+  // 從同一個畫面換成另一件事。
+  fireEvent.click(screen.getByRole('button', { name: '換成其他圖片功能' }));
+  fireEvent.click(screen.getByRole('button', { name: '清除照片隱私資訊' }));
+  expect(screen.getByRole('heading', { level: 1, name: '清除照片隱私資訊' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '換成其他圖片功能' }));
+  fireEvent.click(screen.getByRole('button', { name: '調整圖片尺寸' }));
   fireEvent.click(screen.getByRole('button', { name: '圖片壓縮與轉檔' }));
   expect(screen.queryByRole('heading', { level: 1, name: '調整圖片尺寸' })).toBeNull();
 });
 
 it('is ready to shrink a PNG when that is what the user picked', () => {
   vi.stubGlobal('Worker', IdleWorker);
-  render(<App />);
+  const { container } = render(<App />);
   fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮 PNG/ }));
+  addImages(container, 'a.png');
   expect(['輸出格式', '壓縮方式', '最多幾種顏色'].map((label) => screen.getByLabelText<HTMLSelectElement>(label).value)).toEqual(['image/png', 'colors', '256']);
+});
+
+it('shows only the settings for the chosen feature, and keeps earlier ones while working on the same picture', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  vi.stubGlobal('Image', class { decode = () => new Promise(() => {}); });
+  const { container } = render(<App />);
+  const pick = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: '換成其他圖片功能' }));
+    fireEvent.click(screen.getByRole('button', { name }));
+  };
+  const groups = () => [...within(screen.getByRole('region', { name: '處理設定' })).getAllByText((_, node) => node?.tagName === 'SUMMARY')]
+    .filter((summary) => !summary.closest('.fold .fold')).map((summary) => summary.textContent);
+  fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
+  fireEvent.click(within(home()).getByRole('link', { name: /^調整圖片尺寸/ }));
+  addImages(container, 'a.jpg', 'b.jpg');
+  expect(groups()).toEqual(['輸出尺寸最長邊 1920 px', '其他調整壓縮、裁切與旋轉、調色、銳利度、檔名', '輸出格式跟原檔一樣']);
+  pick('圖片轉檔');
+  expect(groups()).toEqual(['輸出格式JPEG', '其他調整已改：輸出尺寸']);
+  pick('壓縮圖片');
+  expect(groups()).toEqual(['壓縮品質 82%', '其他調整已改：輸出尺寸', '輸出格式JPEG']);
+  // 清除隱私資訊沒有東西要設定。
+  pick('清除照片隱私資訊');
+  expect(screen.queryByRole('region', { name: '處理設定' })).toBeNull();
+  // 清空後換功能就從頭開始。
+  fireEvent.click(screen.getByRole('button', { name: '清空' }));
+  pick('圖片調色');
+  addImages(container, 'c.jpg');
+  expect(groups()).toEqual(['調色原色', '其他調整壓縮、尺寸、裁切與旋轉、銳利度、檔名', '輸出格式跟原檔一樣']);
+});
+
+it('opens the crop window right away when there is only one picture', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  const { container } = render(<App />);
+  const dialog = () => screen.queryByRole('dialog', { name: /裁切/ });
+  fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
+  fireEvent.click(within(home()).getByRole('link', { name: /^裁切與旋轉圖片/ }));
+  addImages(container, 'a.jpg', 'b.jpg');
+  expect(dialog()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '清空' }));
+  addImages(container, 'a.jpg');
+  expect(dialog()).toBeTruthy();
+  fireEvent.click(within(dialog()!).getByRole('button', { name: '取消' }));
+  // 手上只有一張時，換到轉正也直接打開。
+  fireEvent.click(screen.getByRole('button', { name: '換成其他圖片功能' }));
+  fireEvent.click(screen.getByRole('button', { name: '照片轉正' }));
+  expect(dialog()).toBeTruthy();
 });
 
 it('searches by what the user wants to do and opens the first match', () => {
@@ -381,7 +436,7 @@ it('searches by what the user wants to do and opens the first match', () => {
   fireEvent.change(search, { target: { value: '照片去gps' } });
   fireEvent.submit(search.closest('form')!);
   expect(window.location.hash).toBe('#image/lossless-strip');
-  expect(screen.getByRole('radio', { name: /^只清除隱私資訊/ }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('heading', { level: 1, name: '清除照片隱私資訊' })).toBeTruthy();
 });
 
 it('asks for the video first when trimming, and shows the size settings when compressing', () => {
