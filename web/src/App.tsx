@@ -893,7 +893,7 @@ export function App() {
                 </div>
 
                 {savings?.larger && !outdated && !isSvgFile(task.file) && (
-                  <p className="field__hint">{explainLargerImage(task.output!.blob.type)}</p>
+                  <p className="field__hint">{explainLargerImage(task.output!.blob.type, task.processedWith?.options.pngColors != null)}</p>
                 )}
                 {task.error && (
                   <p className="task-card__error" role="alert">

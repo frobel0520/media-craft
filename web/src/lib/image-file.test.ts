@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCropRect, formatOutputFileName, isAcceptedImageFile, planOutput } from './image-file';
+import { computeCropRect, explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './image-file';
 
 describe('image workbench file selection', () => {
   it('accepts image MIME types reported by the browser', () => {
@@ -15,6 +15,11 @@ describe('image workbench file selection', () => {
     expect(isAcceptedImageFile({ name: 'sample.png.txt', type: 'text/plain' })).toBe(false);
     expect(isAcceptedImageFile({ name: 'clip.mp4', type: 'video/mp4' })).toBe(false);
   });
+});
+
+it('does not suggest reducing the colours when that is already done', () => {
+  expect(explainLargerImage('image/png', false)).toContain('減少顏色');
+  expect(explainLargerImage('image/png', true)).toBe('比原檔大：照片不適合存成 PNG，想縮小請改選 WebP 或 JPEG。');
 });
 
 describe('computeCropRect', () => {
