@@ -1,5 +1,6 @@
 import type { Box } from './crop-box';
 import type { PdfMark } from './pdf-marks';
+import type { FoundPictures } from './pdf-picture-list';
 import type { PdfPart } from './pdf-range';
 import type { PdfRedactedPage } from './pdf-redact';
 import type { SheetPlan } from './pdf-sheets';
@@ -41,6 +42,11 @@ export type PdfCompressResponse =
 export type PdfSplitRequest = { type: 'split'; file: File; parts: PdfPart[] };
 export type PdfSplitResponse =
   | { ok: true; buffers: ArrayBuffer[] }
+  | { ok: false; error: string }
+  | { ok: null; done: number; total: number };
+export type PdfPicturesRequest = { type: 'pictures'; file: File };
+export type PdfPicturesResponse =
+  | { ok: true } & FoundPictures
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
 /** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。 */

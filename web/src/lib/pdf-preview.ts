@@ -71,7 +71,7 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
     const paint = async (
       index: number,
       scaleFor: (width: number, height: number) => number,
-      output?: { type: string; quality: number; signal: AbortSignal },
+      output?: { type: string; quality: number; clear?: boolean; signal: AbortSignal },
     ) => {
       const page = await pdf.getPage(index + 1);
       const { width, height } = page.getViewport({ scale: 1 });
@@ -80,7 +80,9 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
       canvas.width = Math.max(1, Math.round(viewport.width));
       canvas.height = Math.max(1, Math.round(viewport.height));
       const size = { width: canvas.width, height: canvas.height };
-      const rendering = page.render({ canvas, viewport, annotationMode: annotations ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
+      // 只給畫布時 PDF.js 會用不透明的畫布，透明的地方變成黑色。
+      const target = output?.clear ? { canvas: null, canvasContext: canvas.getContext('2d')!, background: 'rgba(0, 0, 0, 0)' } : { canvas };
+      const rendering = page.render({ ...target, viewport, annotationMode: annotations ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
       const cancel = () => rendering.cancel();
       output?.signal.addEventListener('abort', cancel);
       try {
@@ -118,14 +120,14 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
           return url;
         });
       },
-      image(page, { type, dpi, quality }, signal) {
+      image(page, { type, dpi, quality, clear, large }, signal) {
         return enqueue(async () => {
           signal.throwIfAborted();
           let fitted = { scale: 1, reduced: false };
           const painted = await paint(page, (width, height) => {
-            fitted = pageImageScale(width, height, dpi);
+            fitted = pageImageScale(width, height, dpi, large);
             return fitted.scale;
-          }, { type, quality, signal });
+          }, { type, quality, clear, signal });
           return { ...painted, ...fitted };
         });
       },

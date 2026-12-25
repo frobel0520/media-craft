@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 取出 PDF 裡的圖片：拿到原本的照片與插圖，JPEG 是原檔、其他格式的像素不變，透明背景保留。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-pictures-20261225.md)；Safari 與實體手機待驗。
   - PDF 裁白邊：打開檔案就自動找出四周的空白，也能拖曳或輸入寬度；滿版的封面不裁，掃描檔的黑邊與灰塵會忽略，文字、連結與書籤都保留。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-crop-20261225.md)；Safari 與實體手機待驗。
   - 統一音量：處理音訊與影片時，可以調成一樣大聲（-16 或 -14 LUFS），不會破音。響度和 ffmpeg 量到的一致，Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/loudness-20261224.md)；影片剪輯、批次處理與合併影片也能用，見[驗收](docs/evidence/video-loudness-20261225.md)。Safari 與實體手機待驗。
   - 影片淡入淡出：開頭漸漸出現、結尾漸漸變暗，聲音與配樂一起；倒轉與重複播放也適用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/video-fade-20261224.md)；Safari 與實體手機待驗。
