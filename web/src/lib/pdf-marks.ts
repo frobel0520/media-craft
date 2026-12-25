@@ -1,7 +1,8 @@
 import type { PDFImage } from 'pdf-lib';
 import type { Size } from './crop-box';
 import { parsePdfPages } from './pdf-range';
-import { editPdf, shownSize, stampPage, type Placement } from './pdf-stamp';
+import { shownSize } from './pdf-page-box';
+import { editPdf, stampPage, type Placement } from './pdf-stamp';
 import { layoutWatermark, type WatermarkOptions } from './watermark';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;

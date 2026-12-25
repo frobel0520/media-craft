@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { toArrangement, turnPages, type PdfPageItem } from './pdf-page-list';
+import { insertBlank, toArrangement, turnPages, type PdfPageItem } from './pdf-page-list';
 
 const a = new File(['a'], 'a.pdf');
 const b = new File(['b'], 'b.pdf');
@@ -12,6 +12,12 @@ const pages: PdfPageItem[] = [
 it('turns one page or all of them clockwise', () => {
   expect(turnPages(pages, 2).map(({ turn }) => turn)).toEqual([0, 0, 0]);
   expect(turnPages(pages).map(({ turn }) => turn)).toEqual([90, 0, 90]);
+});
+
+it('adds blank pages after a page, each with its own number', () => {
+  const twice = insertBlank(insertBlank(pages, 2), 2);
+  expect(twice.map(({ id, blank }) => [id, Boolean(blank)])).toEqual([[1, false], [2, false], [-2, true], [-1, true], [3, false]]);
+  expect(toArrangement(twice).pages[2]).toEqual({ file: 0, page: 1, turn: 270, blank: true });
 });
 
 it('sends each file once and points pages at it', () => {

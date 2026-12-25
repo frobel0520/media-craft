@@ -83,6 +83,29 @@ it('turns, moves, and deletes pages from several files, then exports exactly tha
   expect(screen.queryByRole('link', { name: '下載 PDF' })).toBeNull();
 });
 
+it('adds a blank page after any page', async () => {
+  await openPages('two2.pdf');
+  click('在第 1 頁後面加一張空白頁');
+  expect(screen.getByRole('status').textContent).toBe('已在第 1 頁後面加一張空白頁');
+  expect(screen.getByRole('button', { name: '刪除第 3 頁' })).toBeTruthy();
+  click('產生 PDF');
+  await screen.findByRole('link', { name: '下載 PDF' });
+  const [request] = requests;
+  expect(request.type === 'arrange' && request.pages).toEqual([{ file: 0, page: 0, turn: 0 }, { file: 0, page: 0, turn: 0, blank: true }, { file: 0, page: 1, turn: 0 }]);
+});
+
+it('can start every merged file on the front side', async () => {
+  const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
+  add(container, 'one1.pdf');
+  await screen.findByText('one1.pdf');
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  add(container, 'two2.pdf');
+  fireEvent.click(await screen.findByRole('checkbox', { name: /雙面列印/ }));
+  click('產生 PDF');
+  await screen.findByRole('link', { name: '下載 PDF' });
+  expect(requests[0]).toMatchObject({ type: 'pages', even: true });
+});
+
 it('undoes each step, even after the last page is gone', async () => {
   await openPages('one1.pdf');
   click('第 1 頁向右轉 90 度');

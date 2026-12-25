@@ -5,7 +5,8 @@ import {
 import type { Box } from './crop-box';
 import { keepKeys } from './pdf-resources';
 import { fitInside, type SheetPlan } from './pdf-sheets';
-import { areaOf, editPdf, shownSize } from './pdf-stamp';
+import { areaOf, shownSize } from './pdf-page-box';
+import { editPdf } from './pdf-stamp';
 import { dropUnused, EveryName } from './pdf-unused';
 import { drawAnnotations } from './pdf-widgets';
 

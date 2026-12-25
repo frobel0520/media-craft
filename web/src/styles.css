@@ -2723,6 +2723,12 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+/* 插入的空白頁：形狀和前一頁一樣，內容塗白。 */
+.pdf-page__sheet--blank img {
+  filter: brightness(0) invert(1);
+  box-shadow: none;
+}
+
 /* 拆成多份：縮圖不能拖曳；不輸出的頁變淡。份數很多時，清單自己捲動，不把縮圖推太遠。 */
 .pdf-split .pdf-page__thumb {
   cursor: default;

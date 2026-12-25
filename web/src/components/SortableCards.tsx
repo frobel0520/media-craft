@@ -154,8 +154,8 @@ function PositionField({ label, position, max, disabled, onMove }: {
 }
 
 /** 捲到附近才畫的縮圖。`load` 在輪到時如果已經捲走，應該回傳 null。 */
-export function LazyThumbnail({ name, turn = 0, load }: {
-  name: string; turn?: number; load: (isWanted: () => boolean) => Promise<string | null>;
+export function LazyThumbnail({ name, turn = 0, blank = false, load }: {
+  name: string; turn?: number; /** 只要這張圖的形狀，內容塗白。 */ blank?: boolean; load: (isWanted: () => boolean) => Promise<string | null>;
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -183,7 +183,7 @@ export function LazyThumbnail({ name, turn = 0, load }: {
   }, []);
 
   return (
-    <span ref={box} className="pdf-page__sheet" style={{ transform: `rotate(${turn}deg)` }}>
+    <span ref={box} className={`pdf-page__sheet ${blank ? 'pdf-page__sheet--blank' : ''}`} style={{ transform: `rotate(${turn}deg)` }}>
       {url && <img src={url} alt={`${name}的縮圖`} draggable={false} />}
       {failed && <span>無法顯示縮圖</span>}
     </span>

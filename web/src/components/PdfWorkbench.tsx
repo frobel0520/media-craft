@@ -15,6 +15,7 @@ import { PdfCrop } from './PdfCrop';
 import { PdfFill } from './PdfFill';
 import { PdfMarks } from './PdfMarks';
 import { PdfPageGrid } from './PdfPageGrid';
+import { PdfPaper } from './PdfPaper';
 import { PdfPictures } from './PdfPictures';
 import { PdfProtect } from './PdfProtect';
 import { PdfRedact } from './PdfRedact';
@@ -27,7 +28,7 @@ import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 import { usePdfPages } from './usePdfPages';
 
 type Entry = PdfInput & { id: number };
-type Mode = PdfRequest['type'] | 'export' | 'pictures' | 'split' | 'crop' | 'sheets' | 'compress' | 'fill' | 'sign' | 'redact' | 'number' | 'watermark' | 'protect';
+type Mode = PdfRequest['type'] | 'export' | 'pictures' | 'split' | 'crop' | 'paper' | 'sheets' | 'compress' | 'fill' | 'sign' | 'redact' | 'number' | 'watermark' | 'protect';
 type Result = { url: string; file: File; pageCount: number };
 const TIMEOUT_MS = 30_000;
 /** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
@@ -35,9 +36,10 @@ const SUFFIXES: Record<PdfRequest['type'], string> = { pages: 'pages', arrange: 
 
 const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'pages', title: '合併／擷取頁面', desc: '合併檔案，或只留需要的頁' },
-  { id: 'arrange', title: '調整頁面', desc: '看著縮圖旋轉、刪除或重新排序' },
+  { id: 'arrange', title: '調整頁面', desc: '旋轉、刪除、排序或加空白頁' },
   { id: 'split', title: '拆成多份', desc: '每幾頁一份，或自己選' },
   { id: 'crop', title: '裁切頁面', desc: '去掉白邊，手機上字比較大' },
+  { id: 'paper', title: '統一紙張大小', desc: '每一頁都改成 A4 或其他尺寸' },
   { id: 'sheets', title: '多頁合一', desc: '一張紙放好幾頁，或做成小冊子' },
   { id: 'compress', title: '壓縮 PDF', desc: '縮小圖片，文字不變' },
   { id: 'fill', title: '填寫文字', desc: '填表單、打勾、寫日期' },
@@ -55,10 +57,12 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   const toolActive = useContext(ToolActive);
   const entry = useContext(CurrentEntry);
   const [mode, setMode] = useState<Mode>('pages');
-  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], pictures: [], split: [], crop: [], sheets: [], compress: [], fill: [], sign: [], redact: [], number: [], watermark: [], protect: [] });
+  const [lists, setLists] = useState<Record<Mode, Entry[]>>({ pages: [], arrange: [], images: [], export: [], pictures: [], split: [], crop: [], paper: [], sheets: [], compress: [], fill: [], sign: [], redact: [], number: [], watermark: [], protect: [] });
   const arranged = usePdfPages();
   const [message, setMessage] = useState('');
   const [size, setSize] = useState<PdfImageSize>('a4');
+  /** 雙面列印：每份補成偶數頁。 */
+  const [even, setEven] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
@@ -184,7 +188,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
           }
         : arrange
           ? { type: 'arrange', ...toArrangement(arranged.pages) }
-          : { type: 'pages', inputs: entries.map(({ file, range }) => ({ file, range })) };
+          : { type: 'pages', inputs: entries.map(({ file, range }) => ({ file, range })), even: even && entries.length > 1 };
       worker.postMessage(request);
     } catch {
       fail('無法產生 PDF，請重新整理頁面後再試');
@@ -202,7 +206,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
     <>
       <section className="hero">
         <h1 className="hero__title">PDF 工具</h1>
-        <p className="hero__desc">合併、拆開、裁切、多頁合一、壓縮、填寫、簽名、塗黑個資、加頁碼、浮水印與密碼，也能把圖片和 PDF 互相轉換，或取出裡面的圖片。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">合併、拆開、裁切、統一紙張大小、多頁合一、壓縮、填寫、簽名、塗黑個資、加頁碼、浮水印與密碼，也能把圖片和 PDF 互相轉換，或取出裡面的圖片。檔案不會離開你的裝置。</p>
       </section>
       <section className="panel" aria-label="處理方式">
         <ModeSwitch label="處理方式" modes={MODES} value={mode} disabled={busy} onChange={openMode} />
@@ -244,7 +248,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
             )}
             {arranged.pages.length > 1 && <p className="field__hint">拖曳縮圖可以調整順序，也可以直接輸入頁次。</p>}
             {arranged.pages.length > 0 && (
-              <PdfPageGrid pages={arranged.pages} disabled={busy} loadThumbnail={arranged.thumbnail} onChange={changePages} />
+              <PdfPageGrid pages={arranged.pages} disabled={busy} full={arranged.pages.length >= PDF_MAX_OUTPUT_PAGES} loadThumbnail={arranged.thumbnail} onChange={changePages} />
             )}
           </>
         )}
@@ -284,6 +288,15 @@ export function PdfWorkbench(props: PdfToImagesProps) {
                 </li>
               ))}
             </ol>
+            {mode === 'pages' && entries.length > 1 && (
+              <label className="checkbox-row">
+                <input type="checkbox" checked={even} disabled={busy} onChange={(event) => {
+                  setEven(event.currentTarget.checked);
+                  setResult(null);
+                }} />
+                雙面列印用：頁數是單數的檔案後面補一張空白頁，下一份就會從正面開始
+              </label>
+            )}
           </>
         )}
       </section>
@@ -304,6 +317,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'pictures'} entry={entry}><PdfPictures {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'split'} entry={entry}><PdfSplit {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'crop'} entry={entry}><PdfCrop /></ToolPane>
+      <ToolPane active={toolActive && mode === 'paper'} entry={entry}><PdfPaper /></ToolPane>
       <ToolPane active={toolActive && mode === 'sheets'} entry={entry}><PdfSheets /></ToolPane>
       <ToolPane active={toolActive && mode === 'compress'} entry={entry}><PdfCompress /></ToolPane>
       <ToolPane active={toolActive && mode === 'fill'} entry={entry}><PdfFill /></ToolPane>

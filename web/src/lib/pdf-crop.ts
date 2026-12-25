@@ -1,5 +1,6 @@
 import type { Box } from './crop-box';
-import { boundsOnPage, editPdf, shownSize } from './pdf-stamp';
+import { shownSize } from './pdf-page-box';
+import { boundsOnPage, editPdf } from './pdf-stamp';
 
 /** 改每一頁顯示的範圍。`boxes` 是占頁面的比例，左上角為原點；null 是不裁。頁面的內容、連結與書籤都不動。 */
 export function cropPdf(file: File, boxes: ReadonlyArray<Box | null>) {
