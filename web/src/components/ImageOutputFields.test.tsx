@@ -12,7 +12,7 @@ function setup(initial: Partial<ProcessOptions> = {}) {
   let latest!: ProcessOptions;
   function Form() {
     const [options, setOptions] = useState<ProcessOptions>({
-      mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, sizeMode: 'original', sizeValue: 1920,
+      mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, pngColors: null, sizeMode: 'original', sizeValue: 1920,
       rotate: 0, flipH: false, flipV: false, cropRatio: 'original', ...PLAIN_LOOK, fileNameTemplate: '{name}', ...initial,
     });
     latest = options;
@@ -32,6 +32,20 @@ it('switches between a fixed quality and a size limit in KB', () => {
   expect(options().targetBytes).toBe(200 * 1024);
   change('壓縮方式', 'quality');
   expect(options().targetBytes).toBeNull();
+});
+
+it('reduces the colours of a PNG, and only of a PNG', () => {
+  const options = setup({ outputFormat: 'image/png' });
+  change('壓縮方式', 'colors');
+  expect(options()).toMatchObject({ pngColors: 256, targetBytes: null });
+  change('最多幾種顏色', '64');
+  expect(options().pngColors).toBe(64);
+  change('壓縮方式', 'target');
+  expect(options()).toMatchObject({ pngColors: null, targetBytes: 500 * 1024 });
+  cleanup();
+  setup({ pngColors: 64 });
+  expect(screen.queryByLabelText('最多幾種顏色')).toBeNull();
+  expect(screen.queryByRole('option', { name: /減少顏色/ })).toBeNull();
 });
 
 it('keeps the last usable number while typing and corrects it on leaving the field', () => {

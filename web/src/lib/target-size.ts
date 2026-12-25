@@ -13,8 +13,6 @@ interface Encoded {
 
 export interface TargetRequest<T extends Encoded> {
   targetBytes: number;
-  /** 有品質設定的格式（JPEG、WebP、AVIF）；無損格式只能靠縮小尺寸。 */
-  lossy: boolean;
   longestSide: number;
   encode: (scale: number, quality: number) => Promise<T>;
 }
@@ -27,18 +25,23 @@ export interface TargetResult<T> {
 }
 
 /** 告訴使用者為了符合上限做了哪些調整。 */
-export function describeTarget({ reached, quality, scale }: TargetOutcome): string {
+export function describeTarget({ reached, quality, colors, scale }: TargetOutcome): string {
   if (!reached) return '壓不到上限，這是最小的版本';
   const changes = [
     quality !== null && `品質 ${Math.round(quality * 100)}%`,
+    colors !== null && `減為 ${colors} 色`,
     scale < 1 && `尺寸縮為 ${Math.max(1, Math.round(scale * 100))}%`,
   ].filter(Boolean);
   return changes.join('，') || '符合上限';
 }
 
+/** 檔案大小大致和面積成正比；多縮一點，避免停在差一點點的地方。 */
+const smallerScale = (scale: number, size: number, targetBytes: number, longestSide: number) => (
+  Math.max(Math.min(1, MIN_SIDE / longestSide), scale * Math.min(0.9, Math.sqrt(targetBytes / size) * 0.97)));
+
 /** 找出不超過目標大小的最好版本：先降品質，品質到底了才縮小尺寸。 */
 export async function encodeToTarget<T extends Encoded>({
-  targetBytes, lossy, longestSide, encode,
+  targetBytes, longestSide, encode,
 }: TargetRequest<T>): Promise<TargetResult<T>> {
   const attempt = async (scale: number, quality: number): Promise<TargetResult<T>> => {
     const output = await encode(scale, quality);
@@ -64,15 +67,40 @@ export async function encodeToTarget<T extends Encoded>({
 
   const full = await attempt(1, MAX_QUALITY);
   if (full.reached) return full;
-  let current = lossy ? await attempt(1, MIN_QUALITY) : full;
+  let current = await attempt(1, MIN_QUALITY);
   if (current.reached) return improve(current);
 
-  const minScale = Math.min(1, MIN_SIDE / longestSide);
-  for (let step = 0; step < SHRINK_STEPS && current.scale > minScale; step++) {
-    // 檔案大小大致和面積成正比；多縮一點，避免停在差一點點的地方。
-    const ratio = Math.min(0.9, Math.sqrt(targetBytes / current.output.size) * 0.97);
-    current = await attempt(Math.max(minScale, current.scale * ratio), current.quality);
-    if (current.reached) return lossy ? improve(current) : current;
+  for (let step = 0; step < SHRINK_STEPS; step++) {
+    const scale = smallerScale(current.scale, current.output.size, targetBytes, longestSide);
+    if (scale >= current.scale) break;
+    current = await attempt(scale, current.quality);
+    if (current.reached) return improve(current);
+  }
+  return current;
+}
+
+/** 依序嘗試的顏色數；再少就會看出明顯的雜點，寧可縮小尺寸。 */
+const COLOR_STEPS = [256, 128, 64];
+
+/** PNG 沒有品質設定：先減少顏色，還是太大才縮小尺寸。`encode` 的 `colors` 是 null 時不減少。 */
+export async function encodePngToTarget<T extends Encoded>({ targetBytes, longestSide, encode }: {
+  targetBytes: number;
+  longestSide: number;
+  encode: (scale: number, colors: number | null) => Promise<T>;
+}): Promise<{ output: T; scale: number; reached: boolean }> {
+  const attempt = async (scale: number, colors: number | null) => {
+    const output = await encode(scale, colors);
+    return { output, scale, reached: output.size <= targetBytes };
+  };
+  let current = await attempt(1, null);
+  for (const colors of COLOR_STEPS) {
+    if (current.reached) return current;
+    current = await attempt(1, colors);
+  }
+  for (let step = 0; step < SHRINK_STEPS && !current.reached; step++) {
+    const scale = smallerScale(current.scale, current.output.size, targetBytes, longestSide);
+    if (scale >= current.scale) break;
+    current = await attempt(scale, COLOR_STEPS.at(-1)!);
   }
   return current;
 }

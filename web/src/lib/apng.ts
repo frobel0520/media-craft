@@ -1,36 +1,12 @@
 import { buildColorTable } from './color-table';
 import type { Box, Size } from './crop-box';
-import { updateCrc } from './zip-blob';
+import { deflate, filterRows, joinBytes, paletteChunks, plainRows, PNG_SIGNATURE, pngChunk as chunk, u16, u32 } from './png';
 
 export interface ApngTiming {
   /** 每一格停留幾分之幾秒。 */
   delay: readonly [numerator: number, denominator: number];
   /** 播放幾次；0 是一直重複。 */
   plays: number;
-}
-
-const encoder = new TextEncoder();
-const u32 = (...values: number[]) => values.flatMap((value) => [value >>> 24, (value >>> 16) & 255, (value >>> 8) & 255, value & 255]);
-const u16 = (...values: number[]) => values.flatMap((value) => [value >> 8, value & 255]);
-
-function join(parts: readonly ArrayLike<number>[]): Uint8Array<ArrayBuffer> {
-  const all = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
-  let at = 0;
-  for (const part of parts) {
-    all.set(part, at);
-    at += part.length;
-  }
-  return all;
-}
-
-function chunk(type: string, data: ArrayLike<number>): Uint8Array {
-  const body = join([encoder.encode(type), data]);
-  return join([u32(data.length), body, u32((updateCrc(0xffffffff, body) ^ 0xffffffff) >>> 0)]);
-}
-
-async function deflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  if (typeof CompressionStream === 'undefined') throw new Error('這個瀏覽器版本太舊，請更新後再試');
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 }
 
 /** 和前一格不同的範圍；完全一樣時仍要有一個像素，格數才不會變少。 */
@@ -48,43 +24,6 @@ export function changedArea(before: Uint32Array, after: Uint32Array, { width, he
   return top < 0 ? { x: 0, y: 0, width: 1, height: 1 } : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-/** PNG 的列差值：每一列從五種算法裡選數字最小的，壓縮後才會小。 */
-function filterRows(pixels: Uint8Array, stride: number): Uint8Array<ArrayBuffer> {
-  const rows = pixels.length / stride;
-  const output = new Uint8Array(rows * (stride + 1));
-  const [line, best] = [new Uint8Array(stride), new Uint8Array(stride)];
-  for (let row = 0; row < rows; row++) {
-    const [start, above] = [row * stride, (row - 1) * stride];
-    let [kind, least] = [0, Infinity];
-    for (let filter = 0; filter < 5 && least > 0; filter++) {
-      let sum = 0;
-      for (let at = 0; at < stride && sum < least; at++) {
-        const left = at >= 4 ? pixels[start + at - 4]! : 0;
-        const up = row ? pixels[above + at]! : 0;
-        const corner = row && at >= 4 ? pixels[above + at - 4]! : 0;
-        let guess = 0;
-        if (filter === 1) guess = left;
-        else if (filter === 2) guess = up;
-        else if (filter === 3) guess = (left + up) >> 1;
-        else if (filter === 4) {
-          const [toLeft, toUp, toCorner] = [Math.abs(up - corner), Math.abs(left - corner), Math.abs(left + up - 2 * corner)];
-          guess = toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner;
-        }
-        const value = (pixels[start + at]! - guess) & 255;
-        line[at] = value;
-        sum += value < 128 ? value : 256 - value;
-      }
-      if (sum < least) {
-        [kind, least] = [filter, sum];
-        best.set(line);
-      }
-    }
-    output[row * (stride + 1)] = kind;
-    output.set(best, row * (stride + 1) + 1);
-  }
-  return output;
-}
-
 /**
  * 把同樣大小的 RGBA 畫面做成會動的 PNG。`colors` 是整段共用幾種顏色，null 是保留所有顏色。
  * 每一格只存和前一格不同的範圍；不支援動畫的程式會顯示第一格。
@@ -94,14 +33,11 @@ export async function encodeApng(
 ): Promise<Uint8Array<ArrayBuffer>> {
   const table = colors === null ? null : buildColorTable(frames, colors);
   const parts = [
-    Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+    PNG_SIGNATURE,
     chunk('IHDR', [...u32(size.width, size.height), 8, table ? 3 : 6, 0, 0, 0]),
     chunk('acTL', u32(frames.length, plays)),
   ];
-  if (table) {
-    const entries = Array.from({ length: table.colors.length / 4 }, (_, index) => table.colors.subarray(index * 4, index * 4 + 4));
-    parts.push(chunk('PLTE', entries.flatMap(([r, g, b]) => [r!, g!, b!])), chunk('tRNS', entries.map(([, , , a]) => a!)));
-  }
+  if (table) parts.push(...paletteChunks(table.colors));
   let sequence = 0;
   for (const [index, frame] of frames.entries()) {
     signal?.throwIfAborted();
@@ -114,15 +50,13 @@ export async function encodeApng(
       const from = ((area.y + y) * size.width + area.x) * bytes;
       pixels.set(source.subarray(from, from + stride), y * stride);
     }
-    // 用編號的顏色彼此沒有大小關係，相減反而變亂。
-    const rows = table ? new Uint8Array((stride + 1) * area.height) : filterRows(pixels, stride);
-    if (table) for (let y = 0; y < area.height; y++) rows.set(pixels.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+    const rows = table ? plainRows(pixels, stride) : filterRows(pixels, stride, 4);
     const packed = await deflate(rows);
     // 直接換掉這個範圍（不混合），畫完留著給下一格用。
     parts.push(chunk('fcTL', [...u32(sequence++, area.width, area.height, area.x, area.y), ...u16(...delay), 0, 0]));
-    parts.push(index ? chunk('fdAT', join([u32(sequence++), packed])) : chunk('IDAT', packed));
+    parts.push(index ? chunk('fdAT', joinBytes([u32(sequence++), packed])) : chunk('IDAT', packed));
   }
-  return join([...parts, chunk('IEND', [])]);
+  return joinBytes([...parts, chunk('IEND', [])]);
 }
 
 /** 依序減少顏色，直到檔案小於上限。`colors` 是最後用了幾色，null 是沒有減少。 */

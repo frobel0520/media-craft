@@ -329,6 +329,13 @@ it('says where to do it when several features share one screen', () => {
   expect(screen.queryByText(/^調整圖片尺寸：/)).toBeNull();
 });
 
+it('is ready to shrink a PNG when that is what the user picked', () => {
+  vi.stubGlobal('Worker', IdleWorker);
+  render(<App />);
+  fireEvent.click(within(home()).getByRole('link', { name: /^壓縮 PNG/ }));
+  expect(['輸出格式', '壓縮方式', '最多幾種顏色'].map((label) => screen.getByLabelText<HTMLSelectElement>(label).value)).toEqual(['image/png', 'colors', '256']);
+});
+
 it('searches by what the user wants to do and opens the first match', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
