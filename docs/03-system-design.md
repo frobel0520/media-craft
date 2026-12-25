@@ -40,7 +40,8 @@
     - 「合併相近顏色」允許像素沿用左邊或上一格的顏色，誤差以原始顏色計算，不會逐格累積。
     - 指定大小由 `web/src/lib/gif-target.ts` 先降畫質、再縮尺寸，最多壓縮 8 次。工作放在獨立的 `gif.worker.ts`，取消時直接終止，不影響其他工具。
   - `gif_build.rs`：多張圖片合成 GIF，或把好幾個 GIF 接成一個。
-    - 和上一張相同的像素只存一次，GIF 接起來才不會變大。保持透明時每張都要清掉再畫，所以存完整的畫面。
+    - 和上一張相同的像素只存一次，GIF 接起來才不會變大。保持透明時也一樣，只有某個地方要變回透明時，才清掉上一張再存完整的畫面。
+    - 播放次數由 `gif_begin` 指定：0 是一直重播，1 是只播一次。檔案裡記的是「播完再播幾次」，所以少 1。
     - 每張圖片各有自己的調色盤（最多 256 色）。不同照片的顏色差很多，共用一份會明顯失真。
     - 「照片」以 Floyd–Steinberg 混色，把顏色誤差分給旁邊的像素，減少漸層的色塊；「插圖、截圖」不混色，檔案較小。
     - 圖片逐張送入（`gif_begin`、`gif_add_frame`、`gif_finish`），記憶體只保留最近一張原圖與已壓縮的內容。
@@ -55,6 +56,11 @@
     - 能用公式算的表都用公式算（重疊用的窗函數、音量相加），只有標準指定的門檻與量化表照列。
     - 每格先核對檢查碼，壞掉的換成等長的靜音，開頭接著上一格淡出，不會有「啪」一聲。版本編號大於 8 的（E-AC-3）不支援。
     - 固定樣本在 `crates/media-core/fixtures/`：一段合成音，和一段用到格式所有功能的亂數。
+  - `webp/`：不失真的 WebP（VP8L）編碼，依 Google 公開的格式規格自行撰寫，沒有看過 libwebp 的原始碼。輸出只有畫面資料，檔頭由網頁那邊加上，靜態與會動的 WebP 共用。
+    - `colors.rs`：256 色以內只記第幾色；顏色多時，用旁邊的像素猜每個像素的顏色，只存差距，紅、綠、藍之間相似的部分也扣掉。
+    - `matches.rs` 找出重複出現的像素，`codes.rs` 依出現的次數決定每個符號的長度；內容差很多的區域用不同的編碼表。
+    - 用「顏色表」「預測」「都不做」估計大小，選最小的。範例圖片與 GIF 的影格合計和 libwebp（method 4）差 0.3%。
+    - `decode.rs` 是只在測試用的解碼器，依規格寫，不和編碼器共用計算。
   - `mp3/`：MP3 編碼，依公開標準 ISO/IEC 11172-3 的格式自行撰寫。32、44.1、48 kHz，單聲道或立體聲，32 到 320 kbps 固定位元率。
     - `filterbank.rs` 把聲音分成 576 條頻率，突然變大聲的地方改用短的區段，才不會在聲音前面先聽到雜音。
     - `hearing.rs` 估計每段頻率可以藏多少雜音，`quantize.rs` 在位元率內把雜音壓到那條線以下。安靜的地方省下的位元留給後面用（bit reservoir）。
@@ -71,7 +77,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 316 KiB（gzip 約 140 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`encode_webp_wasm`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 379 KiB（gzip 約 164 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -422,7 +428,7 @@
 
 ## 首頁與功能分類
 
-- 使用者想的是「要做什麼」，不是「哪個工具」。35 個工具能做 135 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
+- 使用者想的是「要做什麼」，不是「哪個工具」。36 個工具能做 138 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
 - 首頁一次只看一類。預設是「常用」：最近用過的 6 個，加上 12 個各類型的代表功能；其他分類依「想做的事」再分小標題，每段 2 到 8 個。先放檔案時，結果也用同樣的小標題分段。側欄只展開目前工具的那一類。
 - 先選檔案時，`arrange`（`catalog.ts`）把檔案自己那一類排最前面，再把最近用過、這個檔案也能用的功能放到最上面；只有一個功能的小標題併成「其他」。
 - 首頁最下方是常見問題（`HomeHelp.tsx`），回答會不會上傳、要不要錢、離線與格式；搜尋或選了檔案時不顯示。只寫做得到、查證過的內容，行為改變時一起改。
@@ -553,6 +559,22 @@
   - 透明的地方會透出下面的畫面，所以打碼的預覽自己畫出整格，不是只蓋上方框。
 - 逐句字幕沿用影片的 `SubtitleFields.tsx`，差別放在 `Timeline`：GIF 新加的一句先給 1 秒，影片是 3 秒。每一格看中間的時間決定要放哪幾句（`middleOf`），前後兩句才不會擠在同一格，很短的句子也不會落在兩格之間；連續幾格相同就合成一層。
 - 換檔案時文字、商標與字幕會留著。這時重新讀取每一格，讀完才能輸出。
+
+## GIF、WebP、APNG 互轉
+
+- `MovingConvert.tsx` 收 GIF、WebP 與 PNG（含 APNG），每張 32 MB、最多 50 張，清單沿用批次處理影片的 `useMediaBatch`。每張在自己的 `moving.worker.ts` 轉換，取消時直接終止。
+- 讀取在 `moving-image.ts`。GIF 用 Rust 核心逐格取出；WebP 與 APNG 自己拆開檔案，把每一格包成單獨的圖片交給瀏覽器解碼，再依檔案指定的方式疊上去（留著、清掉、變回上一格；換掉或混合）。這樣三個瀏覽器都能用，不必等 `ImageDecoder` 普及。
+  - 顯示時間 0.01 秒以下的，照瀏覽器的慣例當成 0.1 秒。
+  - APNG 第一個 `fcTL` 之前的圖是給不支援動畫的程式看的，不算進動畫。
+  - 瀏覽器交出半透明的像素時，顏色已經乘過不透明度，所以會有肉眼看不出的誤差；完全不透明或完全透明的像素不變。
+- 輸出在 `moving-convert.ts`，一次只留兩格，格數多也不會用光記憶體。
+  - 每一格只存和前一格不同的範圍，沒有變的像素改成透明；兩種存法選小的，沒有變的超過四分之三就不必比。和前一格完全一樣時，只讓前一格停久一點。
+  - WebP 預設用自己的不失真編碼器，Safari 也能存。選「檔案較小」時，每一格再和瀏覽器的壓縮比一次，留小的。
+  - APNG 先看過所有的顏色：整段不超過 256 種時每個像素只記第幾色，否則直接存 RGBA。
+  - GIF 的時間單位是 0.01 秒，每一格都結束在最接近的時間，誤差不會累積；最短 0.02 秒。半透明的地方只能變成透明或不透明，也可以改填底色。
+  - 只有一格時存成一般的圖片。
+- 重播次數預設和原檔一樣。GIF 記的是「播完再播幾次」，WebP 與 APNG 記的是總共幾次，在讀取時換算。
+- 動圖的長度常不到一秒，所以清單寫「1.2 秒」，也不加總。[驗收](evidence/animated-image-convert-20261225.md)
 
 見[文字與打碼驗收](evidence/gif-cover-20261224.md)與[字幕驗收](evidence/gif-subtitles-20261225.md)。
 

@@ -3,7 +3,7 @@
 //! The pictures can look nothing alike, so each one gets its own palette of up to 256 colours.
 //! Dithering spreads the remaining colour error over nearby pixels, which hides bands in photos.
 //! Pixels that stay the same are stored once, so the frames of another GIF stay small.
-//! Pictures are added one at a time; only the finished bytes and the latest picture stay in memory.
+//! Pictures are added one at a time; only the finished bytes and the latest two pictures stay in memory.
 
 use crate::gif_codec::{CLEAR, LzwEncoder, MAX_PIXELS, Rgba};
 use crate::gif_compress::{ColorCounts, ColorMapper, bits_for, build_palette};
@@ -14,8 +14,8 @@ pub struct GifBuildOptions {
     /// Keeps see-through pixels; otherwise every pixel is treated as solid.
     pub transparent: bool,
     pub dither: bool,
-    /// Plays forever instead of once.
-    pub repeat: bool,
+    /// How many times it plays; 0 is forever.
+    pub plays: u16,
 }
 
 pub struct GifBuilder {
@@ -24,9 +24,10 @@ pub struct GifBuilder {
     options: GifBuildOptions,
     encoder: LzwEncoder,
     out: Vec<u8>,
-    frames: usize,
-    /// The picture on screen; empty before the first one.
-    previous: Vec<Rgba>,
+    /// What is on screen before the waiting picture is drawn.
+    canvas: Vec<Rgba>,
+    /// The latest picture and its delay. How it is stored depends on what the next one needs.
+    waiting: Option<(Vec<Rgba>, u16)>,
 }
 
 impl GifBuilder {
@@ -38,10 +39,13 @@ impl GifBuilder {
         out.extend_from_slice(&(width as u16).to_le_bytes());
         out.extend_from_slice(&(height as u16).to_le_bytes());
         out.extend_from_slice(&[0x70, 0, 0]); // no shared palette
-        if options.repeat {
-            out.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00");
+        if options.plays != 1 {
+            // A GIF stores how often it starts again.
+            out.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01");
+            out.extend_from_slice(&options.plays.saturating_sub(1).to_le_bytes());
+            out.push(0);
         }
-        Some(GifBuilder { width, height, options, encoder: LzwEncoder::new(), out, frames: 0, previous: Vec::new() })
+        Some(GifBuilder { width, height, options, encoder: LzwEncoder::new(), out, canvas: vec![CLEAR; width * height], waiting: None })
     }
 
     /// Adds one picture shown for `delay` hundredths of a second. Returns false when the size does not match.
@@ -50,23 +54,30 @@ impl GifBuilder {
         if pixels.len() != self.width * self.height || !rest.is_empty() {
             return false;
         }
-        let solid = |pixel: Rgba| [pixel[0], pixel[1], pixel[2], 255];
-        let whole = GifArea { left: 0, top: 0, width: self.width, height: self.height };
-        let (area, mut drawn) = if self.options.transparent {
-            // Every picture is wiped before the next one, so it has to be complete.
-            (whole, pixels.iter().map(|pixel| if pixel[3] < 128 { CLEAR } else { solid(*pixel) }).collect())
-        } else {
-            let changed = |at: usize| self.previous.get(at) != Some(&pixels[at]);
-            // A picture that changes nothing still has to exist to hold its delay.
-            let area = bounds(self.width, self.height, changed).unwrap_or(GifArea { width: 1, height: 1, ..whole });
-            (area, positions(area, self.width).map(|at| if changed(at) { solid(pixels[at]) } else { CLEAR }).collect::<Vec<_>>())
-        };
+        let transparent = self.options.transparent;
+        let picture: Vec<Rgba> =
+            pixels.iter().map(|&[red, green, blue, alpha]| if transparent && alpha < 128 { CLEAR } else { [red, green, blue, 255] }).collect();
+        if let Some((last, last_delay)) = self.waiting.take() {
+            self.write(last, last_delay, |at| picture[at] == CLEAR);
+        }
+        self.waiting = Some((picture, delay));
+        true
+    }
+
+    /// Writes one picture. Pixels that `disappears` picks out have to be gone before the next one.
+    fn write(&mut self, mut picture: Vec<Rgba>, delay: u16, disappears: impl Fn(usize) -> bool) {
+        let changed = |at: usize| picture[at] != CLEAR && picture[at] != self.canvas[at];
+        let gone = |at: usize| picture[at] != CLEAR && disappears(at);
+        let wipes = (0..picture.len()).any(gone);
+        // A picture that changes nothing still has to exist to hold its delay.
+        let area = bounds(self.width, self.height, |at| changed(at) || gone(at)).unwrap_or(GifArea { left: 0, top: 0, width: 1, height: 1 });
+        let mut drawn: Vec<Rgba> = positions(area, self.width).map(|at| if changed(at) { picture[at] } else { CLEAR }).collect();
         let mut counts = count_colors(&drawn);
-        if counts.len() == 256 && !self.options.transparent && drawn.contains(&CLEAR) {
+        if counts.len() == 256 && drawn.contains(&CLEAR) {
             // Skipping pixels takes a palette entry. Drawing all of them keeps every colour exact, if they fit.
-            let all: Vec<Rgba> = positions(area, self.width).map(|at| solid(pixels[at])).collect();
+            let all: Vec<Rgba> = positions(area, self.width).map(|at| picture[at]).collect();
             let all_counts = count_colors(&all);
-            if all_counts.len() == 256 {
+            if all_counts.len() == 256 && !all.contains(&CLEAR) {
                 (drawn, counts) = (all, all_counts);
             }
         }
@@ -74,7 +85,7 @@ impl GifBuilder {
         let palette = build_palette(&counts, 256 - usize::from(has_clear));
         let clear = palette.len() as u8; // only used when there is room for it
         let table_bits = bits_for(palette.len() + usize::from(has_clear));
-        let disposal = if self.options.transparent { 2u8 } else { 1 };
+        let disposal = if wipes { 2u8 } else { 1 };
 
         self.out.extend_from_slice(&[0x21, 0xf9, 4, disposal << 2 | u8::from(has_clear)]);
         self.out.extend_from_slice(&delay.to_le_bytes());
@@ -94,15 +105,19 @@ impl GifBuilder {
             drawn.iter().map(|pixel| if *pixel == CLEAR { clear } else { mapper.nearest(*pixel) }).collect()
         };
         self.encoder.encode(&indices, table_bits.max(2) as u8, &mut self.out);
-        self.previous.clear();
-        self.previous.extend_from_slice(pixels);
-        self.frames += 1;
-        true
+        if wipes {
+            positions(area, self.width).for_each(|at| picture[at] = CLEAR);
+        }
+        self.canvas = picture;
     }
 
     pub fn finish(mut self) -> Option<Vec<u8>> {
+        let (last, delay) = self.waiting.take()?;
+        // Some programs start again without wiping the screen.
+        let see_through = last.contains(&CLEAR);
+        self.write(last, delay, |_| see_through);
         self.out.push(0x3b);
-        (self.frames > 0).then_some(self.out)
+        Some(self.out)
     }
 }
 
@@ -154,7 +169,7 @@ mod tests {
     use super::*;
     use crate::gif_codec::GifPlayer;
 
-    const PLAIN: GifBuildOptions = GifBuildOptions { transparent: false, dither: false, repeat: true };
+    const PLAIN: GifBuildOptions = GifBuildOptions { transparent: false, dither: false, plays: 0 };
 
     fn build(width: usize, height: usize, options: GifBuildOptions, frames: &[(Vec<Rgba>, u16)]) -> Vec<u8> {
         let mut builder = GifBuilder::new(width, height, options).unwrap();
@@ -255,7 +270,7 @@ mod tests {
 
     #[test]
     fn transparent_pictures_do_not_show_the_previous_one() {
-        let options = GifBuildOptions { transparent: true, dither: true, repeat: true };
+        let options = GifBuildOptions { transparent: true, dither: true, plays: 0 };
         let dot = |at: usize| (0..16).map(|i| if i == at { [200, 10, 10, 255] } else { [50, 60, 70, 100] }).collect::<Vec<Rgba>>();
         let frames = play(&build(4, 4, options, &[(dot(0), 5), (dot(9), 5)]));
         for (at, (pixels, _)) in [0, 9].into_iter().zip(&frames) {
@@ -268,10 +283,33 @@ mod tests {
     }
 
     #[test]
+    fn transparent_pictures_store_only_what_changed_too() {
+        // A still figure on a transparent background with a small light that turns on, moves and turns off.
+        let figure = |light: Option<usize>| {
+            let inside = |at: usize| (20..80).contains(&(at % 100)) && (10..90).contains(&(at / 100));
+            (0..100 * 100)
+                .map(|at| match light {
+                    Some(place) if (place..place + 6).contains(&at) => [255, 250, 0, 255],
+                    _ if inside(at) => [(at * at % 13) as u8, (at / 1000) as u8, 90, 255],
+                    _ => CLEAR,
+                })
+                .collect::<Vec<Rgba>>()
+        };
+        let options = GifBuildOptions { transparent: true, dither: false, plays: 3 };
+        let one = build(100, 100, options, &[(figure(None), 5)]);
+        // First on the figure, then partly and completely outside of it.
+        let frames = [figure(None), figure(Some(3030)), figure(Some(3017)), figure(Some(505)), figure(Some(505)), figure(None)].map(|picture| (picture, 5));
+        let all = build(100, 100, options, &frames);
+        assert!(play(&all).iter().zip(&frames).all(|(shown, frame)| shown.0 == frame.0));
+        assert!(all.len() < one.len() * 2, "{} -> {}", one.len(), all.len());
+        assert_eq!(GifPlayer::new(&all).map(|mut player| (player.next_frame(), player.loops).1), Some(Some(2)));
+    }
+
+    #[test]
     fn full_palette_leaves_room_for_transparency() {
         let mut picture: Vec<Rgba> = (0..64 * 64).map(|at| [(at % 64 * 4) as u8, (at / 64 * 4) as u8, 128, 255]).collect();
         picture[5] = CLEAR;
-        let options = GifBuildOptions { transparent: true, dither: false, repeat: false };
+        let options = GifBuildOptions { transparent: true, dither: false, plays: 1 };
         let output = build(64, 64, options, &[(picture, 5)]);
         let shown = &play(&output)[0].0;
         assert_eq!(shown.iter().filter(|pixel| pixel[3] == 0).count(), 1);

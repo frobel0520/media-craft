@@ -8,6 +8,9 @@ import { ContinueButton } from './ContinueButton';
 import { ListTools } from './SortableCards';
 import { asFile, type BatchEntry, type MediaBatch } from './useMediaBatch';
 
+/** 換行時只在「·」後面斷開，數字和單位留在同一行。 */
+const KEEP_TOGETHER = /(?<!·) /g;
+
 interface MediaBatchQueueProps<Info extends { durationSec: number }> {
   batch: MediaBatch<Info>;
   /** 還在準備、不能開始。 */
@@ -22,6 +25,8 @@ interface MediaBatchQueueProps<Info extends { durationSec: number }> {
 /** 批次處理的清單與操作列。 */
 export function MediaBatchQueue<Info extends { durationSec: number }>({ batch, notReady, comparesSize, describe, thumbnail }: MediaBatchQueueProps<Info>) {
   const { unit, what, entries, problems, reading, working, zipping, busy, message, waiting, failed, blocked, finished, outdated, ready } = batch;
+  /** 沒有長度的檔案（例如動圖）不加總。 */
+  const total = entries.reduce((sum, { info }) => sum + info.durationSec, 0);
   const bytesBefore = ready.reduce((sum, { file }) => sum + file.size, 0);
   const bytesAfter = ready.reduce((sum, { result }) => sum + result!.byteLength, 0);
   const tooLargeToZip = ready.length > 1 && bytesAfter > ZIP_MAX_BYTES * 0.999;
@@ -45,7 +50,7 @@ export function MediaBatchQueue<Info extends { durationSec: number }>({ batch, n
     <>
       {entries.length > 0 && (
         <section className="panel queue" aria-label={`${what}清單`}>
-          <ListTools count={`${entries.length} ${unit}${what}，共 ${formatDuration(entries.reduce((sum, { info }) => sum + info.durationSec, 0))}`} disabled={busy}
+          <ListTools count={`${entries.length} ${unit}${what}${total > 0 ? `，共 ${formatDuration(total)}` : ''}`} disabled={busy}
             onSort={entries.length > 1 ? batch.sort : undefined} onClear={() => batch.remove(entries, '')} />
           <ul className="task-list">
             {entries.map((entry) => {
@@ -59,7 +64,7 @@ export function MediaBatchQueue<Info extends { durationSec: number }>({ batch, n
                   <div className="task-card__body">
                     <div className="task-card__top">
                       <strong className="task-card__name" title={file.name}>{file.name}</strong>
-                      <span className="task-card__dims">{[describe?.(info), formatDuration(info.durationSec), formatBytes(file.size)].filter(Boolean).join(' · ')}</span>
+                      <span className="task-card__dims">{[describe?.(info), info.durationSec > 0 && formatDuration(info.durationSec), formatBytes(file.size)].filter(Boolean).join(' · ').replace(KEEP_TOGETHER, '\u00a0')}</span>
                     </div>
                     <div className="badges">
                       {active && <span className="badge badge--info">處理中 {active.percent}%</span>}

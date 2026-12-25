@@ -55,6 +55,7 @@ const GIF_WORKER_TIMEOUT_MS = 30_000;
 const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 const AnnotateWorkbench = lazy(() => import('./components/AnnotateWorkbench'));
 const GifEditWorkbench = lazy(() => import('./components/GifEditWorkbench'));
+const MovingConvert = lazy(() => import('./components/MovingConvert'));
 const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
 const VideoLayout = lazy(() => import('./components/VideoLayout'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
@@ -820,6 +821,7 @@ export function App() {
     'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
     'audio-merge': <AudioMerge />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
+    'gif-convert': <Suspense fallback={<p role="status">正在載入動圖轉檔…</p>}><MovingConvert wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'photo-video': <Suspense fallback={<p role="status">正在載入照片做成影片…</p>}><PhotoVideo /></Suspense>,
     video: <VideoWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} unsupported={unsupported} />,
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,

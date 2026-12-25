@@ -25,9 +25,13 @@ export function decodePng(bytes: Uint8Array) {
   const canvas = new Uint8ClampedArray(width * height * 4);
   const frames: Uint8ClampedArray[] = [];
   let area = { width, height, x: 0, y: 0 };
+  let blends = false;
   for (const { type, data } of chunks) {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    if (type === 'fcTL') area = { width: view.getUint32(4), height: view.getUint32(8), x: view.getUint32(12), y: view.getUint32(16) };
+    if (type === 'fcTL') {
+      area = { width: view.getUint32(4), height: view.getUint32(8), x: view.getUint32(12), y: view.getUint32(16) };
+      blends = data[25] === 1;
+    }
     if (type !== 'IDAT' && type !== 'fdAT') continue;
     const raw = inflateSync(type === 'fdAT' ? data.subarray(4) : data);
     const unit = { 2: 3, 3: 1, 6: 4 }[kind]!;
@@ -47,8 +51,10 @@ export function decodePng(bytes: Uint8Array) {
       for (let x = 0; x < area.width; x++) {
         const color = rows.subarray(y * stride + x * unit, y * stride + (x + 1) * unit);
         const index = (rows[y * stride + ((x * bits) >> 3)]! >> (8 - bits - ((x * bits) & 7))) & ((1 << bits) - 1);
-        canvas.set(kind === 3 ? [...plte!.subarray(index * 3, index * 3 + 3), trns?.[index] ?? 255] : kind === 2 ? [...color, 255] : color,
-          ((area.y + y) * width + area.x + x) * 4);
+        const rgba = kind === 3 ? [...plte!.subarray(index * 3, index * 3 + 3), trns?.[index] ?? 255] : kind === 2 ? [...color, 255] : [...color];
+        // 我們疊上去的像素不是全透明就是不透明。
+        if (blends) expect([0, 255]).toContain(rgba[3]);
+        if (!blends || rgba[3]) canvas.set(rgba, ((area.y + y) * width + area.x + x) * 4);
       }
     }
     frames.push(canvas.slice());

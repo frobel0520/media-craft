@@ -49,7 +49,7 @@ describe('buildGif', () => {
     const progress: number[] = [];
     const { info } = await build([[400, 200], [50, 900]], OPTIONS, progress);
     expect(info).toEqual({ width: 100, height: 50, frames: 2, durationMs: 2000 });
-    expect(engine.beginGif).toHaveBeenCalledExactlyOnceWith(100, 50, OPTIONS);
+    expect(engine.beginGif).toHaveBeenCalledExactlyOnceWith(100, 50, { ...OPTIONS, plays: 0 });
     expect(engine.addGifFrame.mock.calls.map(([bytes, delay]) => [bytes.length, delay])).toEqual([[20_000, 50], [20_000, 150]]);
     expect([progress, closed.mock.calls.length]).toEqual([[1, 2], 2]);
   });
@@ -76,7 +76,7 @@ describe('buildGif', () => {
     const progress: number[] = [];
     const run = (sources: GifFrameSource[]) => buildGif({ ...engine, gifFrames } as unknown as MediaWasmEngine, sources, OPTIONS, (done) => progress.push(done));
     const { info } = await run(source);
-    expect(engine.beginGif).toHaveBeenCalledExactlyOnceWith(40, 20, OPTIONS);
+    expect(engine.beginGif).toHaveBeenCalledExactlyOnceWith(40, 20, { ...OPTIONS, plays: 0 });
     expect(engine.addGifFrame.mock.calls.map(([, delay]) => delay)).toEqual([7, 65_535, 100, 7, 65_535]);
     expect([info.frames, info.durationMs, progress]).toEqual([5, 1_311_840, [1, 2, 3, 4, 5]]);
     // 太大時不會開始，也會放掉正在讀的 GIF。

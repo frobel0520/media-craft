@@ -398,6 +398,17 @@ describe('searchFeatures', () => {
     ['timelapse', '縮時影片'],
     ['影片快轉', '剪影片與變速'],
     ['影片加速', '剪影片與變速'],
+    ['gif轉webp', 'GIF 轉 WebP'],
+    ['動圖轉webp', 'GIF 轉 WebP'],
+    ['gif轉apng', 'GIF 轉 APNG'],
+    ['webp轉gif', 'WebP 轉 GIF'],
+    ['apng轉gif', 'WebP 轉 GIF'],
+    ['會動的webp轉gif', 'WebP 轉 GIF'],
+    ['webp轉動圖', 'WebP 轉 GIF'],
+    ['動態png', 'GIF 轉 APNG'],
+    ['webp轉png', '圖片轉檔'],
+    ['webp轉jpg', '圖片轉檔'],
+    ['png轉webp', '圖片轉檔'],
     ['gif轉jpg', 'GIF 拆成圖片'],
     ['拆解動圖', 'GIF 拆成圖片'],
     ['gif每一格', 'GIF 拆成圖片'],
@@ -479,8 +490,10 @@ describe('searchFeatures', () => {
     ['下載ig影片', '不能下載網路上的影片', []],
     ['影片畫質提升', '不能提高影片的解析度', ['影片調色']],
     ['圖片去模糊', '救不回失焦或晃動的照片', ['加強照片銳利度']],
-    ['gif轉webp', '不能讀取或製作會動的 WebP', ['GIF 轉影片']],
-    ['apng', '不能讀取或製作會動的 WebP', ['GIF 轉影片']],
+    ['影片轉webp', '影片不能直接轉成會動的 WebP', ['影片轉 GIF', 'GIF 轉 WebP']],
+    ['webp轉mp4', '要先轉成 GIF', ['WebP 轉 GIF', 'GIF 轉影片']],
+    ['剪會動的webp', '剪輯與壓縮動圖只收 GIF', ['WebP 轉 GIF']],
+    ['mov轉webp', '影片不能直接轉成會動的 WebP', ['影片轉 GIF', 'GIF 轉 WebP']],
     ['gif加聲音', 'GIF 沒有聲音', ['GIF 轉影片', '影片換配樂']],
     ['iphone照片轉jpg', 'HEIC 照片只能看拍攝資訊', ['看照片的拍攝資訊']],
     ['raw轉jpg', '打不開 TIFF、PSD 與相機的 RAW 檔', ['圖片轉檔']],
@@ -544,7 +557,7 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', '取出 PDF 裡的圖片', '批次改檔名']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', 'GIF 轉 WebP', 'GIF 轉 APNG', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
