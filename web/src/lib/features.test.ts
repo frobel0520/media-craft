@@ -139,6 +139,15 @@ describe('searchFeatures', () => {
     ['pdf填表', '在 PDF 上填寫文字'],
     ['申請書', '在 PDF 上填寫文字'],
     ['pdf遮個資', 'PDF 塗黑個資'],
+    ['pdf 攤平', 'PDF 固定表單與註解'],
+    ['flatten pdf', 'PDF 固定表單與註解'],
+    ['pdf 表單鎖定', 'PDF 固定表單與註解'],
+    ['刪除pdf註解', '移除 PDF 註解'],
+    ['pdf 移除螢光筆', '移除 PDF 註解'],
+    ['pdf 作者', '查看與清除 PDF 資訊'],
+    ['pdf 改標題', '查看與清除 PDF 資訊'],
+    ['pdf metadata', '查看與清除 PDF 資訊'],
+    ['清除 pdf 資訊', '查看與清除 PDF 資訊'],
     ['pdf打碼', 'PDF 塗黑個資'],
     ['照片太暗', '圖片調色'],
     ['黑白照片', '圖片調色'],
@@ -444,7 +453,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '看影片、GIF 與音訊規格', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');

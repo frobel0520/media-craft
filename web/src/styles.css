@@ -1868,6 +1868,8 @@ input[type='range']::-moz-range-thumb {
   :is(.mode-switch--three, .mode-switch--five, .mode-switch--eight) .mode-card {
     align-items: center;
     padding: 8px 4px;
+    text-align: center;
+    text-wrap: balance;
   }
 
   :is(.mode-switch--three, .mode-switch--four, .mode-switch--five, .mode-switch--eight) .mode-card span {
@@ -3857,6 +3859,28 @@ input[type='range']::-moz-range-thumb {
 
 .pdf-protect .checkbox-row {
   justify-self: start;
+}
+
+.pdf-info {
+  display: grid;
+  gap: 16px;
+}
+
+.pdf-info > * {
+  margin-block: 0;
+}
+
+.pdf-info .checkbox-row {
+  justify-self: start;
+}
+
+.pdf-info .info-list {
+  gap: 0;
+}
+
+.pdf-info__wiped dd {
+  color: var(--text-muted);
+  text-decoration: line-through;
 }
 
 .pdf-stage {

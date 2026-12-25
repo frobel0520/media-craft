@@ -20,7 +20,7 @@ function overlap(a: Box, b: Box): number {
 }
 
 /** 欄位目前的外觀；勾選方塊有好幾種，取現在的狀態。 */
-function appearanceOf(widget: PDFDict): PDFRef | null {
+export function appearanceOf(widget: PDFDict): PDFRef | null {
   const looks = widget.lookup(name('AP'));
   if (!(looks instanceof PDFDict)) return null;
   const normal = looks.lookup(name('N'));
@@ -31,7 +31,7 @@ function appearanceOf(widget: PDFDict): PDFRef | null {
 }
 
 /** 把外觀畫進頁面，位置和閱讀器顯示的一樣（PDF 32000-1 §12.5.5）。 */
-function drawAppearance(page: PDFPage, look: PDFRef, rect: Box) {
+export function drawAppearance(page: PDFPage, look: PDFRef, rect: Box) {
   const { dict } = page.doc.context.lookup(look) as PDFStream;
   const bounds = numbers(dict.lookup(name('BBox')), 4) ?? [0, 0, rect.width, rect.height];
   const [a, b, c, d, e, f] = numbers(dict.lookup(name('Matrix')), 6) ?? [1, 0, 0, 1, 0, 0];
@@ -52,7 +52,7 @@ function drawAppearance(page: PDFPage, look: PDFRef, rect: Box) {
 }
 
 /** 註解或欄位的位置；隱藏的不會擋住別的內容，也不能讓它顯示出來，回傳 null。 */
-function shownRect(annotation: PDFDict): Box | null {
+export function shownRect(annotation: PDFDict): Box | null {
   const flags = annotation.lookup(name('F'));
   const corners = numbers(annotation.lookup(name('Rect')), 4);
   return !corners || (flags instanceof PDFNumber && flags.asNumber() & 0b100010) ? null : toBox(corners);

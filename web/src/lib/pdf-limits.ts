@@ -1,4 +1,5 @@
 import type { Box } from './crop-box';
+import type { InfoRow } from './file-info';
 import type { PdfDrawing } from './pdf-drawing';
 import type { PdfMark } from './pdf-marks';
 import type { FoundPictures } from './pdf-picture-list';
@@ -56,7 +57,26 @@ export type PdfPicturesResponse =
   | { ok: true } & FoundPictures
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
-/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。 */
+export type PdfInfoField = 'title' | 'author' | 'subject' | 'keywords';
+export type PdfInfoTexts = Record<PdfInfoField, string>;
+export interface PdfInfo {
+  texts: PdfInfoTexts;
+  /** 只能看或清除的資訊。 */
+  rows: InfoRow[];
+  /** 附件的檔名。 */
+  attachments: string[];
+  /** 表單欄位的數量。 */
+  fields: number;
+  /** 螢光筆、便利貼等註解的數量；連結不算。 */
+  notes: number;
+  /** 其中沒有存下外觀、不能固定在頁面上的數量。 */
+  bare: number;
+}
+export type PdfInfoRequest = { type: 'read-info'; file: File };
+export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
+/** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
+export type PdfFlattenOptions = { fields: boolean; notes: 'fix' | 'remove' | 'keep' };
+/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'draw'; file: File; items: PdfDrawing[]; fixed: boolean }
@@ -65,7 +85,9 @@ export type PdfEditRequest =
   | { type: 'protect'; file: File; password: string }
   | { type: 'sheets'; file: File; plan: SheetPlan }
   | { type: 'crop'; file: File; boxes: Array<Box | null> }
-  | { type: 'paper'; file: File; options: PaperOptions };
+  | { type: 'paper'; file: File; options: PaperOptions }
+  | { type: 'info'; file: File; texts: PdfInfoTexts; wipe: boolean }
+  | { type: 'flatten'; file: File; options: PdfFlattenOptions };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
   | { ok: false; error: string };

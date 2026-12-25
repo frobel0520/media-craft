@@ -15,7 +15,13 @@ export function moveRadio(event: KeyboardEvent<HTMLElement>): void {
   radios[next].click();
 }
 
-const COLUMNS: Record<number, string> = { 3: 'mode-switch--three', 4: 'mode-switch--four', 5: 'mode-switch--five', 8: 'mode-switch--eight', 10: 'mode-switch--five', 11: 'mode-switch--eight', 12: 'mode-switch--eight' };
+/** 依選項數量決定一列放幾個；兩個選項或排不滿的數量放兩欄。 */
+function columnsFor(count: number): string {
+  if (count === 3) return 'mode-switch--three';
+  if (count === 4) return 'mode-switch--four';
+  if (count === 5 || count === 10) return 'mode-switch--five';
+  return count >= 8 ? 'mode-switch--eight' : '';
+}
 
 interface ModeSwitchProps<T extends string> {
   label: string;
@@ -28,7 +34,7 @@ interface ModeSwitchProps<T extends string> {
 /** 工具上方的模式選擇，例如「壓縮與轉檔／只清除隱私資訊」。 */
 export function ModeSwitch<T extends string>({ label, modes, value, disabled = false, onChange }: ModeSwitchProps<T>) {
   return (
-    <div className={`mode-switch ${COLUMNS[modes.length] ?? ''}`} role="radiogroup" aria-label={label} onKeyDown={moveRadio}>
+    <div className={`mode-switch ${columnsFor(modes.length)}`} role="radiogroup" aria-label={label} onKeyDown={moveRadio}>
       {modes.map(({ id, title, desc, disabled: unavailable }) => (
         <button key={id} type="button" role="radio" aria-checked={value === id} tabIndex={value === id ? 0 : -1} disabled={disabled || unavailable}
           className={`mode-card ${value === id ? 'mode-card--active' : ''}`} onClick={() => onChange(id)}>

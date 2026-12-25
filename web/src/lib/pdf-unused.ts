@@ -83,3 +83,22 @@ export function dropUnused({ context }: PDFDocument, unreadable: () => Set<PDFNa
   const used = findUsed(context, [Root!, ...(Info ? [Info] : [])], unreadable);
   for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref);
 }
+
+/** 刪掉從文件走不到的物件，例如改版前的舊資料；用得到的一律不動。 */
+export function dropUnreachable({ context }: PDFDocument) {
+  const { Root, Info } = context.trailerInfo;
+  const used = new Set<PDFObject>();
+  const pending: PDFObject[] = [Root!, ...(Info ? [Info] : [])];
+  while (pending.length) {
+    let value: PDFObject | undefined = pending.pop();
+    if (value instanceof PDFRef) {
+      if (used.has(value)) continue;
+      used.add(value);
+      value = context.lookup(value);
+    }
+    if (value instanceof PDFArray) for (const item of value.asArray()) pending.push(item);
+    const dict = value instanceof PDFStream ? value.dict : value;
+    if (dict instanceof PDFDict) for (const item of dict.values()) pending.push(item);
+  }
+  for (const [ref] of context.enumerateIndirectObjects()) if (!used.has(ref)) context.delete(ref);
+}
