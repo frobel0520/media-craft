@@ -32,6 +32,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
   const possible = featuresFor(files);
   const { features: found, note } = searchFeatures(query, possible);
   const used = featuresNamed(recent);
+  const usedHere = used.filter((feature) => possible.includes(feature));
   const narrowed = files.length > 0 || query.trim() !== '';
 
   function choose(feature: Feature) {
@@ -78,7 +79,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
         // 做不到或只找到接近的功能時，先看說明再選，不直接打開。
         if (query.trim() && found[0] && !note) choose(found[0]);
       }}>
-        <input type="search" className="field__input" aria-label="搜尋想做的事" placeholder="例如：去背、合併 PDF、影片轉 GIF"
+        <input type="search" className="field__input" aria-label="搜尋想做的事" placeholder={files.length > 0 && possible.length > 8 ? `在這 ${possible.length} 個功能裡找` : '例如：去背、合併 PDF、影片轉 GIF'}
           value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
       </form>
       <FilePicker what="檔案" accept={FEATURE_ACCEPT} formats="圖片、影片、GIF、音訊、PDF、SVG" multiple
@@ -88,7 +89,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
         <section aria-label="符合的功能">
           <div className="feature-heading">
             <h2 className="feature-title" role="status">
-              {files.length > 0 && possible.length === 0 ? '沒有功能可以同時處理這幾種檔案，請分開選'
+              {files.length > 1 && possible.every(({ tool }) => tool === 'rename') ? '不同種類的檔案只能一起改檔名'
                 : note ?? (files.length ? `可以對${files.length > 1 ? '這些檔案' : '這個檔案'}做的事` : `找到 ${found.length} 個功能`)}
             </h2>
             <button type="button" className="btn btn--ghost" onClick={() => {
@@ -96,8 +97,15 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
               setQuery('');
             }}>看全部功能</button>
           </div>
-          {files.length > 0 && !query.trim() ? <div className="feature-sections">{listSections(arrange(found))}</div> : list(found)}
-          {files.length > 1 && <p className="field__hint feature-more">其他功能一次處理一個檔案，請分開選。</p>}
+          {files.length > 0 && !query.trim() ? (
+            <div className="feature-sections">
+              {listSections([
+                ...(usedHere.length ? [{ title: '最近用過', features: usedHere }] : []),
+                ...arrange(found, files),
+              ])}
+            </div>
+          ) : list(found)}
+          {files.length > 1 && <p className="field__hint feature-more">其他功能請分開選檔案。</p>}
         </section>
       ) : (
         <>

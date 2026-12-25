@@ -43,7 +43,7 @@ it('lists what can be done with the files that were handed over, replacing earli
   rerender(<FeatureHome recent={[]} onForget={vi.fn()} given={both} onOpen={onOpen} />);
   expect(screen.getByText('b.png 等 2 個檔案')).toBeTruthy();
   expect(screen.queryByText('圖片去背')).toBeNull();
-  expect(screen.getByText('其他功能一次處理一個檔案，請分開選。')).toBeTruthy();
+  expect(screen.getByText('其他功能請分開選檔案。')).toBeTruthy();
   fireEvent.click(screen.getByText('拼貼與並排'));
   expect(onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tool: 'collage' }), both);
   // 選了以後就清掉，回到首頁時不會留著舊檔案。

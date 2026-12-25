@@ -29,7 +29,10 @@ const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
 const PDF = '.pdf,application/pdf';
-const ANY_MEDIA = `${PHOTO},.heic,.heif,.avif,image/*,${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT}`;
+/** 首頁能選的檔案都能改檔名。 */
+const ANY_FILE = [STILL, '.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT].join(',');
+/** 相機拍的照片與影片，才有拍攝日期。 */
+const CAPTURED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif,${VIDEO_INPUT_ACCEPT}`;
 
 export const FEATURES: readonly Feature[] = [
   { title: '壓縮圖片', slug: 'compress-image', desc: '縮小檔案，可指定 KB 上限', tool: 'image', mode: 'compress', preset: 'compress', part: 'compress', about: ['圖片'], accept: STILL,
@@ -351,9 +354,9 @@ export const FEATURES: readonly Feature[] = [
   { title: '製作發票載具條碼', slug: 'invoice-carrier-barcode', desc: '手機條碼變成圖片，可以印出來或放桌面', tool: 'barcode', mode: 'carrier', about: ['圖片'], accept: '',
     keywords: '雲端發票 電子發票 統一發票 載具 手機載具 手機條碼 財政部 一維條碼 barcode code39' },
 
-  { title: '批次改檔名', slug: 'batch-rename', desc: '加上編號或文字，一次改好很多檔案', tool: 'rename', preset: 'number', about: ['圖片'], accept: ANY_MEDIA,
+  { title: '批次改檔名', slug: 'batch-rename', desc: '加上編號或文字，一次改好很多檔案', tool: 'rename', preset: 'number', about: ['圖片', 'PDF'], accept: ANY_FILE,
     keywords: 'photo photos 照片 圖片 檔案 重新命名 改名 更名 改名字 檔名 編號 流水號 序號 批量 整批 大量 多個 排序 取代 文字 img dsc rename files batch bulk number sequence' },
-  { title: '照片依拍攝日期改名', slug: 'rename-photos-by-date', desc: '檔名換成拍攝的日期與時間，方便排序', tool: 'rename', preset: 'date', about: ['圖片'], accept: ANY_MEDIA,
+  { title: '照片依拍攝日期改名', slug: 'rename-photos-by-date', desc: '檔名換成拍攝的日期與時間，方便排序', tool: 'rename', preset: 'date', about: ['圖片'], accept: CAPTURED,
     hint: '加入照片後，新檔名就會用拍攝日期，也可以再放入「時間」。',
     keywords: '影片 圖片 檔案 檔名 重新命名 整理照片 整理相簿 日期命名 時間命名 照時間排序 年月日 民國 rename by date taken exif organize' },
 ];

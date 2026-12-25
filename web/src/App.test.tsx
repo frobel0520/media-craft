@@ -359,7 +359,8 @@ it('explains when the chosen files cannot be handled together', () => {
   render(<App />);
   const files = [new File(['x'], 'a.jpg', { type: 'image/jpeg' }), new File(['x'], 'b.pdf', { type: 'application/pdf' })];
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files } });
-  expect(within(home()).getByText(/沒有功能可以同時處理/)).toBeTruthy();
+  expect(within(home()).getByText('不同種類的檔案只能一起改檔名')).toBeTruthy();
+  expect(within(home()).getByRole('link', { name: /^批次改檔名/ })).toBeTruthy();
   fireEvent.click(within(home()).getByRole('button', { name: '看全部功能' }));
   expect(within(home()).getByRole('heading', { name: '常用功能' })).toBeTruthy();
 });
