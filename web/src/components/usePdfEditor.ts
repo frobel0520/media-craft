@@ -59,7 +59,7 @@ export function usePdfEditor() {
       setStatus('');
       setError('');
     },
-    async openFile(file: File, onOpen?: () => void) {
+    async openFile(file: File, onOpen?: (preview: PdfPreview) => void) {
       setLoading(true);
       setError('');
       try {
@@ -70,7 +70,7 @@ export function usePdfEditor() {
         setSource({ file, preview });
         setPage(0);
         setStatus('');
-        onOpen?.();
+        onOpen?.(preview);
       } catch (failure) {
         setError(errorMessage(failure, '無法讀取 PDF，請重試'));
       } finally {
