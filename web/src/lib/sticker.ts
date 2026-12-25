@@ -1,24 +1,32 @@
 import type { Size } from './crop-box';
 
-/** LINE Creators Market 靜態貼圖的規格；來源見 docs/03-system-design.md 的「LINE 貼圖」。 */
+/** LINE Creators Market 靜態貼圖的規格；來源見 docs/03-system-design.md 的「貼圖製作」。 */
 export const STICKER: Size = { width: 370, height: 320 };
 export const MAIN_IMAGE: Size = { width: 240, height: 240 };
 export const TAB_IMAGE: Size = { width: 96, height: 74 };
 export const STICKER_COUNTS = [8, 16, 24, 32, 40] as const;
-export const STICKER_MAX = 40;
 /** 圖案和邊緣要留 10 px。 */
 export const STICKER_MARGIN = 10;
 export const STICKER_TEXT_MAX = 12;
 
 /** ZIP 裡的檔名要照規定，上傳時才對得上。 */
-export const stickerName = (index: number) => `${String(index + 1).padStart(2, '0')}.png`;
+export const stickerName = (index: number, digits = 2, extension = 'png') => `${String(index + 1).padStart(digits, '0')}.${extension}`;
+
+/** 一組可以有幾張：固定的幾種張數，或一個範圍。 */
+export type CountRule = { name: string } & ({ counts: readonly number[] } | { min: number; max: number });
 
 /** 還差幾張才能上傳；可以上傳時是空字串。 */
-export function countProblem(count: number, counts: readonly number[] = STICKER_COUNTS): string {
+export function countProblem(count: number, rule: CountRule): string {
+  if ('min' in rule) {
+    if (count < rule.min) return `${rule.name} 一組至少 ${rule.min} 張，請再加 ${rule.min - count} 張`;
+    return count > rule.max ? `${rule.name} 一組最多 ${rule.max} 張，請移除 ${count - rule.max} 張` : '';
+  }
+  const { name, counts } = rule;
   if (counts.includes(count)) return '';
-  const next = counts.find((allowed) => allowed > count)!;
+  const next = counts.find((allowed) => allowed > count);
   const extra = count - (counts.filter((allowed) => allowed < count).at(-1) ?? count);
-  return `LINE 一組要 ${counts.slice(0, -1).join('、')} 或 ${counts.at(-1)} 張，請再加 ${next - count} 張${extra ? `或移除 ${extra} 張` : ''}`;
+  const fixes = [next && `再加 ${next - count} 張`, extra && `移除 ${extra} 張`].filter(Boolean);
+  return `${name} 一組要 ${counts.slice(0, -1).join('、')} 或 ${counts.at(-1)} 張，請${fixes.join('或')}`;
 }
 
 export interface Pixels extends Size {

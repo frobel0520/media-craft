@@ -3,8 +3,9 @@ import type { Size } from './crop-box';
 import type { CutoutEngine } from './cutout-engine';
 import { decodeRetouchImage } from './retouch-canvas';
 import {
-  chooseMethod, hasTransparency, MAIN_IMAGE, plainColor, removePlain, STICKER, STICKER_MARGIN, stickerName, TAB_IMAGE, type Method,
+  chooseMethod, hasTransparency, plainColor, removePlain, STICKER, STICKER_MARGIN, type Method,
 } from './sticker';
+import type { StickerImage, StickerPlatform } from './sticker-platforms';
 import { placeMoving, STILL, type Movement } from './sticker-motion';
 
 /** 貼圖最大只有 370 × 320，先縮到這個大小再去背，40 張也不會等太久。 */
@@ -170,26 +171,54 @@ export function drawSticker(
   return outline > 0 ? outlined(layer, outline) : layer.canvas;
 }
 
-/** 主要圖片與聊天室標籤圖片很小，不放文字，外框依比例變細。 */
-export const drawMain = (art: HTMLCanvasElement, style: StickerStyle) =>
-  drawSticker(art, '', { ...style, outline: Math.round(style.outline * 0.65) }, MAIN_IMAGE, 8);
-export const drawTab = (art: HTMLCanvasElement, style: StickerStyle) =>
-  drawSticker(art, '', { ...style, outline: Math.round(style.outline * 0.25) }, TAB_IMAGE, 2);
+/** 照平台的尺寸畫一張。外框的粗細以 LINE 貼圖為準，依比例放大縮小。 */
+export const drawImage = (art: HTMLCanvasElement, text: string, style: StickerStyle, { size, margin }: Pick<StickerImage, 'size' | 'margin'>) =>
+  drawSticker(art, text, { ...style, outline: Math.round((style.outline * size.width) / STICKER.width) }, size, margin);
+
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 
 export async function png(canvas: HTMLCanvasElement): Promise<ArrayBuffer> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const blob = await toBlob(canvas, 'image/png');
   if (!blob) throw new Error('無法輸出 PNG，請重試');
   return blob.arrayBuffer();
 }
 
-/** 一組貼圖的所有檔案，檔名照上傳的規定。 */
+const WEBP_QUALITIES = [0.95, 0.85, 0.7, 0.5, 0.3];
+
+/** 存成平台要的格式，太大時降低品質或減少顏色。 */
+async function encode(canvas: HTMLCanvasElement, { type, maxBytes }: StickerImage): Promise<ArrayBuffer> {
+  if (type === 'image/webp') {
+    for (const quality of WEBP_QUALITIES) {
+      const blob = await toBlob(canvas, type, quality);
+      if (blob?.type !== type) throw new Error('這個瀏覽器無法輸出 WebP，請改用 Chrome、Edge 或 Firefox');
+      if (blob.size <= maxBytes) return blob.arrayBuffer();
+    }
+  } else {
+    const file = await png(canvas);
+    if (file.byteLength <= maxBytes) return file;
+    const { encodePalettePng } = await import('./png');
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (const colors of [256, 128, 64]) {
+      const { buffer } = await encodePalettePng(pixels, canvas, colors);
+      if (buffer.byteLength <= maxBytes) return buffer;
+    }
+  }
+  throw new Error('圖案太複雜，檔案超過上限');
+}
+
+/** 一組貼圖的所有檔案，檔名照平台的規定。 */
 export async function stickerFiles(
-  stickers: ReadonlyArray<{ art: HTMLCanvasElement; text: string }>, cover: number, style: StickerStyle,
+  stickers: ReadonlyArray<{ art: HTMLCanvasElement; text: string }>, cover: number, style: StickerStyle, { image, extras, fileName }: StickerPlatform,
 ): Promise<Array<{ name: string; buffer: ArrayBuffer }>> {
-  const files = [
-    { name: 'main.png', buffer: await png(drawMain(stickers[cover]!.art, style)) },
-    { name: 'tab.png', buffer: await png(drawTab(stickers[cover]!.art, style)) },
-  ];
-  for (const [index, { art, text }] of stickers.entries()) files.push({ name: stickerName(index), buffer: await png(drawSticker(art, text, style)) });
+  const files = [];
+  for (const extra of extras) files.push({ name: extra.name, buffer: await encode(drawImage(stickers[cover]!.art, '', style, extra), extra) });
+  for (const [index, { art, text }] of stickers.entries()) {
+    const name = fileName(index);
+    try {
+      files.push({ name, buffer: await encode(drawImage(art, text, style, image), image) });
+    } catch (failure) {
+      throw failure instanceof Error ? new Error(`${name}：${failure.message}`, { cause: failure }) : failure;
+    }
+  }
   return files;
 }

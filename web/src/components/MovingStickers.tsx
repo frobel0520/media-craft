@@ -3,11 +3,12 @@ import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { saveFile } from '../lib/save-file';
 import { countProblem, STICKER_TEXT_MAX } from '../lib/sticker';
-import { MOTIONS, MOVING_COUNTS, MOVING_MAX, MOVING_SECONDS, SPEEDS, type Motion, type Speed } from '../lib/sticker-motion';
+import { MOTIONS, MOVING_COUNTS, MOVING_MAX, MOVING_SECONDS, MOVING_STICKER, SPEEDS, type Motion, type Speed } from '../lib/sticker-motion';
 import {
   drawMovingFrame, drawMovingMain, isMoving, movingStickerFiles, playbackOf, prepareMoving, type Clip, type MovingArt, type Playback,
 } from '../lib/sticker-moving';
-import { drawTab, type StickerStyle } from '../lib/sticker-render';
+import { TAB } from '../lib/sticker-platforms';
+import { drawImage, type StickerStyle } from '../lib/sticker-render';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
@@ -67,7 +68,7 @@ export function MovingStickers() {
   const finished = entries.length > 0 && ready === entries.length;
   const coverIndex = Math.max(0, entries.findIndex(({ id }) => id === cover));
   const coverEntry = entries[coverIndex];
-  const problem = countProblem(entries.length, MOVING_COUNTS);
+  const problem = countProblem(entries.length, { name: 'LINE', counts: MOVING_COUNTS });
   const hasPictures = entries.some(({ file }) => !isMoving(file));
 
   async function download() {
@@ -164,7 +165,7 @@ export function MovingStickers() {
                         <ClipFields id={id} clip={clip} duration={duration} disabled={busy} onChange={(next) => edit(id, { clip: next, art: null, problem: '' })} />
                       )}
                     </div>
-                    {art && <StickerWarning note={note} opaque={art.opaque} width={art.frames[0]!.width} height={art.frames[0]!.height} />}
+                    {art && <StickerWarning note={note} opaque={art.opaque} size={MOVING_STICKER} width={art.frames[0]!.width} height={art.frames[0]!.height} />}
                   </>
                 );
               }} />
@@ -255,7 +256,7 @@ function TabPreview({ canvas: art, style }: { canvas: HTMLCanvasElement | undefi
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!canvas.current || !art) return;
-    const image = drawTab(art, style);
+    const image = drawImage(art, '', style, TAB);
     [canvas.current.width, canvas.current.height] = [image.width, image.height];
     canvas.current.getContext('2d')?.drawImage(image, 0, 0);
   }, [art, style]);
