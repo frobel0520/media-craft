@@ -1,8 +1,9 @@
 import {
-  AnnotationMode, getDocument, GlobalWorkerOptions, PasswordException, PDFWorker,
+  AnnotationMode, getDocument, GlobalWorkerOptions, PasswordException, PDFWorker, Util,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type { Size } from './crop-box';
+import { toRun, type TextRun } from './pdf-text-pick';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -27,6 +28,8 @@ export interface PdfPreview {
   hasForm: boolean;
   /** 頁面顯示的大小，單位是點（1/72 吋）。 */
   size: (page: number) => Promise<Size>;
+  /** 頁面上橫排的文字在哪裡；掃描檔沒有文字，會是空的。 */
+  text: (page: number) => Promise<TextRun[]>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -41,6 +44,20 @@ class BundledData {
     if (!response?.ok) throw new Error(`Missing PDF data: ${filename}`);
     return new Uint8Array(await response.arrayBuffer());
   }
+}
+
+/** 字的上緣與下緣離基線多遠，占字級的幾成。 */
+const [ABOVE, BELOW] = [0.88, 0.2];
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/** 一段文字在頁面上的範圍；斜的與直排的回傳 null。PDF 只記整段的寬度，每個字照一般字型的比例分。 */
+function runOf({ str, width, transform }: { str: string; width: number; transform: number[] }, view: number[], family: string): TextRun | null {
+  const [a, b, c, d, x, y] = Util.transform(view, transform) as number[];
+  const size = Math.hypot(c, d);
+  if (!str.trim() || width <= 0 || !size || a <= 0 || Math.abs(b) > a * 0.05) return null;
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (ruler) ruler.font = `100px ${family}`;
+  return toRun(str, { x, y: y - size * ABOVE, width, height: size * (ABOVE + BELOW) }, (letter) => ruler?.measureText(letter).width ?? 1);
 }
 
 let sharedWorker: PDFWorker | null = null;
@@ -108,6 +125,15 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
       async size(page) {
         const { width, height } = (await pdf.getPage(page + 1)).getViewport({ scale: 1 });
         return { width, height };
+      },
+      async text(index) {
+        const page = await pdf.getPage(index + 1);
+        const { transform } = page.getViewport({ scale: 1 });
+        const { items, styles } = await page.getTextContent({ disableNormalization: true });
+        return items.flatMap((item) => {
+          const run = 'str' in item && !styles[item.fontName]?.vertical ? runOf(item, transform, styles[item.fontName]?.fontFamily ?? 'sans-serif') : null;
+          return run ?? [];
+        });
       },
       thumbnail(page, isWanted) {
         return enqueue(async () => {

@@ -1,6 +1,7 @@
 import { errorMessage } from '../lib/error-message';
 import { compressPdf } from '../lib/pdf-compress';
 import { cropPdf } from '../lib/pdf-crop';
+import { drawPdf } from '../lib/pdf-draw';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
@@ -50,7 +51,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
                     ? await cropPdf(data.file, data.boxes)
                     : data.type === 'paper'
                       ? await resizePdf(data.file, data.options)
-                      : await composePdf(data.inputs, data.even);
+                      : data.type === 'draw'
+                        ? await drawPdf(data.file, data.items, data.fixed)
+                        : await composePdf(data.inputs, data.even);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {

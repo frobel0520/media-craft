@@ -3984,6 +3984,18 @@ input[type='range']::-moz-range-thumb {
   background: rgba(0, 0, 0, 0.6);
 }
 
+/* 畫重點：整頁都能拖曳。 */
+.pdf-draw-layer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.pdf-draw-layer[data-tool='text'] {
+  cursor: text;
+}
+
 /* 填寫：整頁都能點，放大後用手指捲動。 */
 .pdf-fill-layer {
   position: absolute;
