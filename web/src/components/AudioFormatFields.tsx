@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { LOUDNESS_TARGETS } from '../lib/loudness';
 
@@ -44,6 +45,19 @@ export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, 
         </label>
       )}
     </>
+  );
+}
+
+/** 單聲道、左右對調，或只用有聲音的那一邊。 */
+export function SidesField({ value, disabled, hint, onChange }: { value: SoundSides; disabled: boolean; hint?: string; onChange: (value: SoundSides) => void }) {
+  return (
+    <label className="field">
+      <span className="field__label">聲道</span>
+      <select className="field__input" value={value} disabled={disabled} onChange={({ currentTarget }) => onChange(currentTarget.value as SoundSides)}>
+        {SOUND_SIDES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      {hint && <span className="field__hint">{hint}</span>}
+    </label>
   );
 }
 

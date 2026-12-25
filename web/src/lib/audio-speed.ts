@@ -1,3 +1,4 @@
+import { Resampler } from './audio-resample';
 import { Denoiser, NoiseMeter, type DenoiseLevel } from './denoise';
 import { TimeStretcher } from './time-stretch';
 
@@ -13,15 +14,42 @@ export const AUDIO_SPEEDS = [
   { value: 3, label: '3x' },
 ] as const;
 
-/** 從第 `first` 格到第 `last` 格變速，音高不變。一次只算大約半秒，畫面才不會停住，試聽也能邊算邊播。 */
-export function* stretchPieces(source: AudioBuffer, first: number, last: number, speed: number): Generator<Float32Array[], void> {
+/** 最多升降一個八度。 */
+export const MAX_SEMITONES = 12;
+
+/** 速度與音高分開調整。 */
+export interface SoundChange {
+  speed: number;
+  /** 升降幾個半音，負的是降。 */
+  semitones: number;
+}
+
+/** 升降幾個半音等於頻率變成幾分之幾。分母越大越準，但要準備的權重也越多；這樣的誤差聽不出來。 */
+export function pitchFraction(semitones: number): { from: number; to: number } {
+  const ratio = 2 ** (semitones / 12);
+  let best = { from: Math.round(ratio) || 1, to: 1 };
+  for (let to = 1; to <= 400; to++) {
+    const from = Math.round(ratio * to);
+    if (from > 0 && Math.abs(from / to - ratio) < Math.abs(best.from / best.to - ratio) - 1e-12) best = { from, to };
+  }
+  return best;
+}
+
+/**
+ * 從第 `first` 格到第 `last` 格改變速度與音高。一次只算大約半秒，畫面才不會停住，試聽也能邊算邊播。
+ * 升高音高的做法是先把聲音拉長，再用較快的速度播回原本的長度。
+ */
+export function* stretchPieces(source: AudioBuffer, first: number, last: number, { speed, semitones }: SoundChange): Generator<Float32Array[], void> {
   const channels = Array.from({ length: source.numberOfChannels }, (_, channel) => source.getChannelData(channel));
-  const stretcher = new TimeStretcher(speed, source.sampleRate, channels.length);
+  const { from: faster, to: slower } = pitchFraction(semitones);
+  const stretcher = new TimeStretcher((speed * slower) / faster, source.sampleRate, channels.length);
+  const resampler = new Resampler(faster, slower, channels.length);
   const step = Math.max(1, Math.round(source.sampleRate / 2));
   for (let from = first; from < last; from += step) {
-    yield stretcher.push(channels.map((samples) => samples.subarray(from, Math.min(last, from + step))));
+    yield resampler.push(stretcher.push(channels.map((samples) => samples.subarray(from, Math.min(last, from + step)))));
   }
-  yield stretcher.finish();
+  yield resampler.push(stretcher.finish());
+  yield resampler.finish();
 }
 
 /** 讓瀏覽器先處理按鈕與畫面。用計時器的話，切到別的分頁會慢到每秒一次。 */
@@ -34,13 +62,13 @@ const breathe = () => new Promise<void>((resolve) => {
   port2.postMessage(null);
 });
 
-/** 選取的片段變速後的整段聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
-export async function changeAudioSpeed(
-  source: AudioBuffer, startSec: number, endSec: number, speed: number, onProgress: (percent: number) => void,
+/** 選取的片段改變速度與音高後的整段聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
+export async function changeSound(
+  source: AudioBuffer, startSec: number, endSec: number, change: SoundChange, onProgress: (percent: number) => void,
 ): Promise<AudioBuffer> {
   const first = Math.round(startSec * source.sampleRate);
   const last = Math.min(source.length, Math.round(endSec * source.sampleRate));
-  const length = Math.round((last - first) / speed);
+  const length = Math.round((last - first) / change.speed);
   if (length < 1) throw new Error('選取的區間太短');
   let result: AudioBuffer;
   try {
@@ -49,9 +77,10 @@ export async function changeAudioSpeed(
     throw new Error('這段太長，裝置的記憶體不夠。請縮短選取區間，或選快一點的速度');
   }
   let at = 0;
-  for (const planes of stretchPieces(source, first, last, speed)) {
-    planes.forEach((plane, channel) => result.getChannelData(channel).set(plane, at));
-    at += planes[0]!.length;
+  for (const planes of stretchPieces(source, first, last, change)) {
+    // 換算取樣率時，總長可能因為四捨五入多出一格。
+    planes.forEach((plane, channel) => result.getChannelData(channel).set(plane.subarray(0, length - at), at));
+    at = Math.min(length, at + planes[0]!.length);
     onProgress(Math.floor((at / length) * 100));
     await breathe();
   }

@@ -5,6 +5,7 @@ import {
 import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
+import { arrangePlanes, type SoundSides } from './audio-sides';
 import { Timeline, type Span } from './cuts';
 import { LoudnessMeter } from './loudness';
 import { addMusic, Limiter, scaleSound } from './music-mix';
@@ -18,7 +19,7 @@ import type { TranscodeRequest, VideoRunResult } from './video-runner';
 import { stretchAudio } from './video-speed';
 
 /** 影片原本的聲音，時間從輸出的開頭算起。 */
-async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, kept?: readonly Span[]) {
+async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, sides: SoundSides, kept?: readonly Span[]) {
   const timeline = new Timeline((kept ?? [{ startSec: start, endSec: end }]).map(({ startSec, endSec }) => (
     { startSec: Math.max(0, startSec - start), endSec: endSec - start }
   )));
@@ -36,7 +37,7 @@ async function* readOriginal(track: InputAudioTrack, start: number, end: number,
     if (change) piece.close();
     for (const part of parts) {
       const { sampleRate, timestamp } = part;
-      yield { planes: takePlanes(part), sampleRate, timestamp };
+      yield { planes: arrangePlanes(takePlanes(part), sides), sampleRate, timestamp };
     }
   }
 }
@@ -51,12 +52,12 @@ const planMix = ({ buffer, startSec, loop, volume, fadeOut }: VideoMusic, origin
 type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSecond' | 'speed' | 'trimStartSec' | 'kept' | 'soundFade' | 'onProgress' | 'registerAbort'>;
 
 /**
- * 調整音量、去除雜音或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
+ * 調整音量、聲道、去除雜音或加配樂：先照原本的流程產生只有畫面的影片，再把處理好的聲音接上去。
  * 畫面只處理一次；畫面沒有要改時直接複製，畫質不變。取消時回傳 null。
  */
 export async function transcodeWithSound<T extends SoundRequest>(
   req: T,
-  { originalVolume: chosenVolume, loudness = null, denoise = null, music }: VideoSound,
+  { originalVolume: chosenVolume, loudness = null, denoise = null, sides = 'keep', music }: VideoSound,
   transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
@@ -126,10 +127,10 @@ export async function transcodeWithSound<T extends SoundRequest>(
 
     const end = req.kept?.at(-1)?.endSec ?? start + seconds * req.speed;
     // 剪掉的停頓也拿來量雜音，所以不管 `kept`。
-    const noise = sound && denoise && await measureNoise(readOriginal(sound, start, end, 1), denoise, () => stopped);
+    const noise = sound && denoise && await measureNoise(readOriginal(sound, start, end, 1, sides), denoise, () => stopped);
     if (stopped) return null;
     const read = (track: InputAudioTrack, speed: number) => {
-      const pieces = readOriginal(track, start, end, speed, req.kept);
+      const pieces = readOriginal(track, start, end, speed, sides, req.kept);
       return noise ? removeNoise(pieces, noise) : pieces;
     };
     let originalVolume = chosenVolume;

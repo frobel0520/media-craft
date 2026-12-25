@@ -1,7 +1,8 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
 import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, type AudioFormatId } from '../lib/audio-format';
-import { AUDIO_SPEEDS, changeAudioSpeed, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
+import { arrangeSides, onlySide, type SoundSides } from '../lib/audio-sides';
+import { AUDIO_SPEEDS, changeSound, MAX_SEMITONES, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import type { DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
@@ -9,7 +10,7 @@ import { formatBytes } from '../lib/format';
 import { measureBuffer } from '../lib/silence';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
-import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField } from './AudioFormatFields';
+import { AudioFormatFields, DenoiseField, SidesField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { SilenceFields } from './SilenceFields';
@@ -50,6 +51,12 @@ const secondsText = (seconds: number): string => String(Number(seconds.toFixed(3
 /** 顯示的秒數四捨五入過，和整段長度只差一點時就當作剪到最後。 */
 const isWholeEnd = (text: string, duration: number): boolean => Math.abs(readSeconds(text, 0) - duration) <= 0.001;
 
+const PITCH_CHOICES = Array.from({ length: MAX_SEMITONES * 2 + 1 }, (_, index) => {
+  const value = MAX_SEMITONES - index;
+  const name = `${value > 0 ? '升' : '降'} ${Math.abs(value)} 個半音`;
+  return { value, label: value === 0 ? '維持原本' : Math.abs(value) === 12 ? `${name}（${value > 0 ? '高' : '低'}八度）` : name };
+});
+
 export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const active = useContext(ToolActive);
   const player = useRef<AudioContext | null>(null);
@@ -61,6 +68,10 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [end, setEnd] = useState('');
   const [cuts, setCuts] = useState<readonly Span[]>([]);
   const [speed, setSpeed] = useState(1);
+  const [semitones, setSemitones] = useState(0);
+  /** 檔案原本的聲音；`source` 是調整聲道後的。 */
+  const [original, setOriginal] = useState<AudioBuffer | null>(null);
+  const [sides, setSides] = useState<SoundSides>('keep');
   const [denoise, setDenoise] = useState<DenoiseLevel | null>(null);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
   const [formatId, setFormatId] = useState<AudioFormatId>('wav');
@@ -70,6 +81,12 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+
+  const changed = speed !== 1 || semitones !== 0;
+  const heardSide = useMemo(() => original && onlySide(original), [original]);
+  const sidesHint = !original ? '' : original.numberOfChannels === 1 ? '這段是單聲道，兩邊本來就一樣'
+    : original.numberOfChannels > 2 ? '超過兩個聲道，只能維持原本'
+      : sides === 'keep' && heardSide ? `只有${heardSide === 'left' ? '左' : '右'}邊有聲音，選「兩邊都用${heardSide === 'left' ? '左' : '右'}聲道」就都聽得到` : '';
 
   useEffect(() => () => { revision.current++; }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
@@ -88,6 +105,8 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
       if (revision.current === current) {
         setSource(decoded);
+        setOriginal(decoded);
+        setSides('keep');
         setStart('0');
         setEnd(secondsText(decoded.duration));
         setCuts([]);
@@ -120,7 +139,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     try {
       const clipEnd = isWholeEnd(end, source.duration) ? String(source.duration) : end;
       // 取消或換檔後丟出錯誤，還沒做完的工作就會停下來。
-      const stages = 1 + Number(denoise !== null) + Number(speed !== 1);
+      const stages = 1 + Number(denoise !== null) + Number(changed);
       let stage = 0;
       const report = (percent: number) => {
         if (revision.current !== current) throw new Error('已取消');
@@ -132,13 +151,13 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
       let range = kept.length > 1 ? { startSec: 0, endSec: sound.duration } : kept[0]!;
       // 先檢查範圍與淡入淡出，不合理就不必白等。
       createAudioClip(sound, String(range.startSec), String(range.endSec), speed === 1 ? { ...effects, volume: 'original' } : NO_AUDIO_EFFECTS);
-      const replace = (changed: AudioBuffer) => {
-        sound = changed;
-        range = { startSec: 0, endSec: changed.duration };
+      const replace = (next: AudioBuffer) => {
+        sound = next;
+        range = { startSec: 0, endSec: next.duration };
         stage++;
       };
       if (denoise) replace(await reduceNoise(source, sound, range.startSec, range.endSec, denoise, report));
-      if (speed !== 1) replace(await changeAudioSpeed(sound, range.startSec, range.endSec, speed, report));
+      if (changed) replace(await changeSound(sound, range.startSec, range.endSec, { speed, semitones }, report));
       const clip = createAudioClip(sound, String(range.startSec), String(range.endSec), effects);
       const encoded = await encode(clip, report);
       if (revision.current === current) {
@@ -172,7 +191,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     setPlaying(false);
   }
 
-  /** 剪之前先聽位置與速度對不對；其他效果要產生後才聽得到。 */
+  /** 剪之前先聽位置、速度與音高對不對；其他效果要產生後才聽得到。 */
   function play() {
     if (!source) return;
     let sound = source;
@@ -187,7 +206,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     }
     const context = new AudioContext();
     const ended = () => { if (player.current === context) stopPlaying(); };
-    if (speed === 1) {
+    if (!changed) {
       const node = context.createBufferSource();
       node.buffer = sound;
       node.connect(context.destination);
@@ -196,7 +215,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     } else {
       const first = Math.round(from * sound.sampleRate);
       const last = Math.min(sound.length, first + Math.round(keptSeconds * sound.sampleRate));
-      playPieces(context, stretchPieces(sound, first, last, speed), sound.sampleRate, ended);
+      playPieces(context, stretchPieces(sound, first, last, { speed, semitones }), sound.sampleRate, ended);
     }
     player.current = context;
     setPlaying(true);
@@ -218,6 +237,17 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     clearResult();
   };
 
+  function changeSides(next: SoundSides) {
+    if (!original) return;
+    clearResult();
+    try {
+      setSource(arrangeSides(original, next));
+      setSides(next);
+    } catch (failure) {
+      setError(errorMessage(failure, '無法調整聲道，請重試'));
+    }
+  }
+
   const format = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
   const whole = { startSec: 0, endSec: source?.duration ?? 0 };
   const selected = {
@@ -235,7 +265,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     <>
       <section className="hero">
         <h1 className="hero__title">音訊剪輯</h1>
-        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、升降 key、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
       </section>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
@@ -284,8 +314,17 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                 onChange={(event) => { setSpeed(Number(event.currentTarget.value)); clearResult(); }}>
                 {AUDIO_SPEEDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
-              {speed !== 1 && <span className="field__hint">聲音不會變尖或變低</span>}
+              {speed !== 1 && semitones === 0 && <span className="field__hint">聲音不會變尖或變低</span>}
             </label>
+            <label className="field">
+              <span className="field__label">音高（升降 key）</span>
+              <select className="field__input" value={semitones} disabled={busy}
+                onChange={(event) => { setSemitones(Number(event.currentTarget.value)); clearResult(); }}>
+                {PITCH_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              {semitones !== 0 && <span className="field__hint">1 個半音就是 1 個 key，長度不變</span>}
+            </label>
+            <SidesField value={sides} disabled={busy || original?.numberOfChannels !== 2} hint={sidesHint} onChange={changeSides} />
             {([['淡入', 'fadeInSeconds'], ['淡出', 'fadeOutSeconds']] as const).map(([label, key]) => (
               <label className="field" key={key}>
                 <span className="field__label">{label}</span>
