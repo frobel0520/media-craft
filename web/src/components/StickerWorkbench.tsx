@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { MovingStickers } from './MovingStickers';
 import { StillStickers, type StickersProps } from './StillStickers';
@@ -18,12 +19,7 @@ export default function StickerWorkbench(props: StickersProps) {
   useEntryMode(MODES, false, setMode);
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">貼圖製作</h1>
-        <p className="hero__desc">
-          自動去背、縮放到 LINE、Telegram、WhatsApp 或 Discord 規定的尺寸，打包成 ZIP。檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="sticker" mode={mode}>自動去背、縮放到 LINE、Telegram、WhatsApp 或 Discord 規定的尺寸，打包成 ZIP。</Hero>
       <ModeSwitch label="貼圖種類" modes={MODES} value={mode} onChange={setMode} />
       <ToolPane active={active && mode === 'still'} entry={entry}><StillStickers {...props} /></ToolPane>
       <ToolPane active={active && mode === 'moving'} entry={entry}><MovingStickers /></ToolPane>

@@ -61,6 +61,7 @@ import { CutFields, useSkipCuts } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { Filmstrip } from './Filmstrip';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { ModeSwitch, moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
@@ -867,12 +868,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">影片壓縮與轉檔</h1>
-        <p className="hero__desc">
-          縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、調整音量、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="video" mode={mode}>縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、調整音量、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。</Hero>
 
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、OGV、3GP、M4V、AVI"
         limits="實際能開啟的格式依瀏覽器而定" inputId="video-file-picker" disabled={busy} current={file?.name}

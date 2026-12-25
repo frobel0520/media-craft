@@ -12,6 +12,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 import { useEntryMode } from './ToolPane';
@@ -161,10 +162,7 @@ export function CollageWorkbench() {
   const sizeLabel = layout === 'row' ? '高度' : '寬度';
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片拼貼與長圖</h1>
-        <p className="hero__desc">把多張圖片接成一張長圖、左右並排，或排成格子。聊天截圖重複的部分會自動接起來，檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="collage" mode={layout}>把多張圖片接成一張長圖、左右並排，或排成格子。聊天截圖重複的部分會自動接起來。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${COLLAGE_MAX_FILES} 張、合計 200 MB`} disabled={busy}
         current={items.length ? `已加入 ${items.length} 張圖片` : undefined} onFiles={(files) => void addFiles(files)} />

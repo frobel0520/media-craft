@@ -13,6 +13,7 @@ import { ColorField } from './ColorField';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { LayoutPreview, type PreviewClip } from './LayoutPreview';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
@@ -144,10 +145,7 @@ export default function VideoLayout() {
   const edit = (id: number, patch: Partial<Entry>) => replace(clips.map((clip) => (clip.id === id ? { ...clip, ...patch } : clip)));
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">影片並排與子母畫面</h1>
-        <p className="hero__desc">兩到四部影片放在同一個畫面同時播放：左右或上下對照、排成格子，或把小畫面放在角落。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="video-layout" mode={layout === 'inset' ? layout : 'columns'}>兩到四部影片放在同一個畫面同時播放：左右或上下對照、排成格子，或把小畫面放在角落。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法製作影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <ModeSwitch label="排法" modes={LAYOUTS} value={layout} disabled={busy} onChange={(next) => change({ layout: next })} />
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple

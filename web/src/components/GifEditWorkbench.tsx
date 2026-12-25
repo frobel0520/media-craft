@@ -24,6 +24,7 @@ import { Fold } from './Fold';
 import { GifImageList } from './GifImageList';
 import { GifCanvas, GifSeek } from './GifPlayerView';
 import { GifTrimFields } from './GifTrimFields';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { CurrentEntry, ToolActive, useEntryMode } from './ToolPane';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
@@ -305,10 +306,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">GIF 編輯與轉檔</h1>
-        <p className="hero__desc">裁切、旋轉、剪短、變速、加文字、上字幕與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="gif-edit" mode={mode}>裁切、旋轉、剪短、變速、加文字、上字幕與打碼，或把 GIF 轉成 MP4、拆成一張張圖片。</Hero>
       <ModeSwitch label="輸出成" modes={MODES} value={mode} disabled={busy} onChange={changeMode} />
       {noVideo && <p role="alert" className="alert alert--error">這個瀏覽器無法輸出影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}

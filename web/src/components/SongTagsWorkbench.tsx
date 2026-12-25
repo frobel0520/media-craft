@@ -11,6 +11,7 @@ import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { Modal } from './Modal';
 import { CoverField, CoverImage, FIELD_LABELS, SongTextFields } from './SongFields';
 import { ListTools, sortByName } from './SortableCards';
@@ -157,10 +158,7 @@ export default function SongTagsWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">歌曲資訊與封面</h1>
-        <p className="hero__desc">修改歌名、演出者、專輯與封面，修正變成亂碼的中文歌名，可以一次改很多首。聲音不重新壓縮，檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="audio-tags">修改歌名、演出者、專輯與封面，修正變成亂碼的中文歌名，可以一次改很多首。聲音不重新壓縮。</Hero>
       <FilePicker what="歌曲" accept={AUDIO_INPUT_ACCEPT} formats="MP3、M4A、FLAC、OGG、WAV" limits={`最多 ${MAX_FILES} 首`} multiple disabled={busy !== null}
         current={entries.length ? `已加入 ${entries.length} 首` : undefined} onFiles={(files) => void addFiles(files)} />
       {garbledTexts.length > 0 && (

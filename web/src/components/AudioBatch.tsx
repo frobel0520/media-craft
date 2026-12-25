@@ -5,6 +5,7 @@ import type { DenoiseLevel } from '../lib/denoise';
 import { formatBytes } from '../lib/format';
 import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { MediaBatchQueue } from './MediaBatchQueue';
 import { ModuleIcon } from './ModuleIcon';
 import { BATCH_MAX_FILES, useMediaBatch } from './useMediaBatch';
@@ -47,10 +48,7 @@ export default function AudioBatch() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">批次轉換音訊</h1>
-        <p className="hero__desc">多段錄音或音樂用同一組設定，一次轉檔或壓縮。依序處理，其中一段失敗也不影響其他段。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="audio-batch">多段錄音或音樂用同一組設定，一次轉檔或壓縮。依序處理，其中一段失敗也不影響其他段。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法轉換音訊，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG、FLAC 等瀏覽器能播放的格式" multiple
         limits={`最多 ${BATCH_MAX_FILES} 段`} disabled={busy || unsupported}
@@ -67,7 +65,7 @@ export default function AudioBatch() {
             保留歌名、演出者、專輯與封面
           </label>
         )}
-        <p className="field__hint video-tip">要剪片段或變速，請用 <a href="#audio">音訊剪輯</a>，一次處理一段。</p>
+        <p className="field__hint video-tip">要剪片段或變速，請用 <a href="#audio">剪輯音訊</a>，一次處理一段。</p>
       </section>
       <MediaBatchQueue<AudioInfo> batch={batch} notReady={unsupported} comparesSize thumbnail={() => <ModuleIcon id="audio" />} />
     </>

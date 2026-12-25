@@ -12,6 +12,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { NumberField } from './NumberField';
 import { ListTools } from './SortableCards';
 
@@ -126,10 +127,7 @@ export default function RenameWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">批次改檔名</h1>
-        <p className="hero__desc">依拍攝日期、編號或自訂文字，一次改好很多檔案的名稱。內容完全不變，檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="rename">依拍攝日期、編號或自訂文字，一次改好很多檔案的名稱。內容完全不變。</Hero>
       <FilePicker what="檔案" accept="" accepts={() => true} formats="照片、影片、聲音、PDF 與其他檔案" limits={`一次最多 ${MAX_FILES} 個`} multiple disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 個檔案（${formatBytes(totalBytes)}）` : undefined} onFiles={(files) => void addFiles(files)} />
       {entries.length > 0 && (

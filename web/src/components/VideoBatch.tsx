@@ -9,6 +9,7 @@ import type { SizeStage } from '../lib/video-target';
 import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { MediaBatchQueue } from './MediaBatchQueue';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
@@ -107,10 +108,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">批次處理影片</h1>
-        <p className="hero__desc">多部影片套用同一組設定，一次壓縮、轉檔或取出音訊。依序處理，其中一部失敗也不影響其他部。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="video-batch">多部影片套用同一組設定，一次壓縮、轉檔或取出音訊。依序處理，其中一部失敗也不影響其他部。</Hero>
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
         limits={`最多 ${BATCH_MAX_FILES} 部`} disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 部影片` : undefined} onFiles={(files) => void batch.addFiles(files)} />

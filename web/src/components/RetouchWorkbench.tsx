@@ -7,6 +7,7 @@ import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
 
@@ -273,14 +274,11 @@ export default function RetouchWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片修整</h1>
-        <p className="hero__desc">塗掉雜物、用別處的畫面修補，或推移調整形狀。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="retouch" mode={tool}>塗掉雜物、用別處的畫面修補，或推移調整形狀。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
         limits="最大 20 MB，較大的圖片會縮到最長邊 2,048 px" maxBytes={RETOUCH_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
-      <section className="panel retouch-panel" aria-label="圖片修整" hidden={!photo}>
+      <section className="panel retouch-panel" aria-label="修圖" hidden={!photo}>
         {photo && <>
           <ModeSwitch label="修整方式" modes={TOOLS} value={tool} disabled={locked} onChange={openTool} />
           <p className="muted" id="retouch-help">{descriptions[tool]}</p>
@@ -324,7 +322,7 @@ export default function RetouchWorkbench() {
         </>}
         <div className="retouch-viewport" hidden={!photo}>
           <div className="retouch-stage" style={photo && { '--photo-ratio': photo.width / photo.height } as CSSProperties} data-zoom={zoom} data-panning={panning} data-previewing={previewing}>
-            <canvas ref={canvas} className="retouch-image" aria-label="圖片修整畫布" aria-describedby="retouch-help"
+            <canvas ref={canvas} className="retouch-image" aria-label="修圖畫布" aria-describedby="retouch-help"
               onPointerDown={beginStroke} onPointerMove={moveStroke} onPointerUp={finishStroke} onPointerCancel={finishStroke}
               onLostPointerCapture={finishStroke} onPointerLeave={() => { if (cursor.current) cursor.current.hidden = true; }} />
             <canvas ref={mask} className="retouch-layer retouch-mask" aria-hidden="true" hidden={tool !== 'remove' || previewing} />

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PdfRequest } from '../lib/pdf-limits';
 import { PdfWorkbench } from './PdfWorkbench';
+import { CurrentEntry } from './ToolPane';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
@@ -43,8 +44,7 @@ function add(container: HTMLElement, ...names: string[]) {
 }
 
 async function openPages(...names: string[]) {
-  const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
-  fireEvent.click(screen.getByRole('radio', { name: /調整頁面/ }));
+  const { container } = render(<CurrentEntry value={{ mode: 'arrange' }}><PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} /></CurrentEntry>);
   add(container, ...names);
   await screen.findByRole('list', { name: '輸出頁面' });
   return container;

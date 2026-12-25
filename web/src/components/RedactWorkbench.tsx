@@ -8,6 +8,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { DEFAULT_CUSTOM_COLOR, fillOf, RedactFillFields, styleOf, type RedactStyle } from './RedactFillFields';
@@ -143,10 +144,7 @@ export default function RedactWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片打碼</h1>
-        <p className="hero__desc">遮住臉、車牌、地址與號碼。被遮的內容不會留在下載的圖片裡，拍攝地點等隱私資訊也會一併清除。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="redact">遮住臉、車牌、地址與號碼。被遮的內容不會留在下載的圖片裡，拍攝地點等隱私資訊也會一併清除。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
         limits="最大 20 MB、2,400 萬像素，照原尺寸輸出" maxBytes={RETOUCH_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />

@@ -7,6 +7,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { moveRadio } from './ModeSwitch';
 import { AnnotationFrames, useAnnotating } from './useAnnotating';
 import { useEdits } from './useEdits';
@@ -138,10 +139,7 @@ export default function AnnotateWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片加文字與標註</h1>
-        <p className="hero__desc">在截圖或照片上加文字、箭頭、方框、圓圈與螢光筆，也能做迷因圖。加上去的都能再移動與修改，輸出時清除拍攝地點等隱私資訊。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="annotate">在截圖或照片上加文字、箭頭、方框、圓圈與螢光筆，也能做迷因圖。加上去的都能再移動與修改，輸出時清除拍攝地點等隱私資訊。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
         limits="最大 20 MB、2,400 萬像素，照原尺寸輸出" maxBytes={RETOUCH_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />

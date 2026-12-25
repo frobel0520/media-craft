@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { CornerStage } from './CornerStage';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 
 const PHOTOS = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
@@ -166,10 +167,7 @@ export default function ScanWorkbench({ wasmReady, buildZip }: ScanWorkbenchProp
     : busy ? `處理中 ${progress}／${entries.length} 張` : message || `${entries.length} 張照片`;
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">拍照轉掃描檔</h1>
-        <p className="hero__desc">把手機拍的文件拉正、去掉陰影，存成 PDF 或圖片。可以一次處理很多張，檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="scan">把手機拍的文件拉正、去掉陰影，存成 PDF 或圖片。可以一次處理很多張。</Hero>
       <FilePicker what="照片" accept={PHOTOS} formats="JPEG、PNG、WebP" multiple limits={`最多 ${SCAN_MAX_FILES} 張，單張最大 ${SCAN_MAX_BYTES / 1024 / 1024} MB`}
         maxBytes={SCAN_MAX_BYTES} disabled={locked} current={entries.length ? `已加入 ${entries.length} 張照片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel scan" aria-label="掃描設定" aria-busy={locked} hidden={!entries.length}>

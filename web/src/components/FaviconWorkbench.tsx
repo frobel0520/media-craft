@@ -8,6 +8,7 @@ import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 
 interface FaviconWorkbenchProps {
   wasmReady: boolean;
@@ -111,12 +112,7 @@ export function FaviconWorkbench({ wasmReady, generate }: FaviconWorkbenchProps)
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">網站圖示 Favicon</h1>
-        <p className="hero__desc">
-          用一張圖片產生網站需要的整組圖示、設定檔與 HTML，並預覽在各平台的樣子。檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="favicon">用一張圖片產生網站需要的整組圖示、設定檔與 HTML，並預覽在各平台的樣子。</Hero>
       <FilePicker what="圖片" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp,image/x-icon,image/gif,image/svg+xml,.ico,.avif,.svg"
         formats="SVG、PNG、JPEG、WebP、AVIF、BMP、ICO、GIF" limits="最大 32 MB，建議用 SVG，或 512 × 512 以上的正方形圖片" maxBytes={MAX_FILE_BYTES}
         disabled={busy && !bundle} loading={!wasmReady} current={source?.name}

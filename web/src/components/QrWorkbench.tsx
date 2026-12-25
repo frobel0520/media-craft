@@ -7,6 +7,7 @@ import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { ContinueButton } from './ContinueButton';
+import { Hero } from './Hero';
 import { LogoField, useLogo } from './LogoField';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
@@ -110,10 +111,7 @@ export default function QrWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">產生 QR Code</h1>
-        <p className="hero__desc">內容直接寫在圖案裡，不經過任何網站，也不會過期。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="qr-code">內容直接寫在圖案裡，不經過任何網站，也不會過期。</Hero>
       <section className="panel" aria-label="QR Code 的內容">
         <ModeSwitch label="內容" modes={MODES} value={mode} onChange={setMode} />
         {mode === 'text' && (

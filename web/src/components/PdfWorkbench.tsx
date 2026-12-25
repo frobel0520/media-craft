@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { FEATURES } from '../lib/features';
 import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
@@ -9,7 +10,7 @@ import { currentWasmUrl } from '../lib/wasm-url';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
-import { ModeSwitch } from './ModeSwitch';
+import { Hero } from './Hero';
 import { PdfCompress } from './PdfCompress';
 import { PdfCrop } from './PdfCrop';
 import { PdfDraw } from './PdfDraw';
@@ -17,6 +18,7 @@ import { PdfFill } from './PdfFill';
 import { PdfFlatten } from './PdfFlatten';
 import { PdfInfo } from './PdfInfo';
 import { PdfMarks } from './PdfMarks';
+import { PdfMenu } from './PdfMenu';
 import { PdfPageGrid } from './PdfPageGrid';
 import { PdfPaper } from './PdfPaper';
 import { PdfPictures } from './PdfPictures';
@@ -37,27 +39,10 @@ const TIMEOUT_MS = 30_000;
 /** 接在第一個檔名後面，下載後才分得出和原檔的差別。 */
 const SUFFIXES: Record<PdfRequest['type'], string> = { pages: 'pages', arrange: 'arranged', images: 'images' };
 
-const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
-  { id: 'pages', title: '合併／擷取頁面', desc: '合併檔案，或只留需要的頁' },
-  { id: 'arrange', title: '調整頁面', desc: '旋轉、刪除、排序或加空白頁' },
-  { id: 'split', title: '拆成多份', desc: '每幾頁一份，或自己選' },
-  { id: 'crop', title: '裁切頁面', desc: '去掉白邊，手機上字比較大' },
-  { id: 'paper', title: '統一紙張大小', desc: '每一頁都改成 A4 或其他尺寸' },
-  { id: 'sheets', title: '多頁合一', desc: '一張紙放好幾頁，或做成小冊子' },
-  { id: 'compress', title: '壓縮 PDF', desc: '縮小圖片，文字不變' },
-  { id: 'fill', title: '填寫文字', desc: '填表單、打勾、寫日期' },
-  { id: 'draw', title: '畫重點與標註', desc: '螢光筆、底線、箭頭與手寫' },
-  { id: 'sign', title: '簽名', desc: '手寫，或放上簽名圖' },
-  { id: 'redact', title: '塗黑個資', desc: '真的移除底下的文字' },
-  { id: 'number', title: '加頁碼', desc: '可以跳過封面' },
-  { id: 'watermark', title: '加浮水印', desc: '標示用途或放上商標' },
-  { id: 'flatten', title: '固定表單與註解', desc: '欄位不能再改，或移除註解' },
-  { id: 'info', title: '文件資訊', desc: '查看或清除作者、標題與軟體' },
-  { id: 'protect', title: '加密碼', desc: '打開時要輸入密碼' },
-  { id: 'images', title: '圖片轉 PDF', desc: '每張圖片做成一頁，可調整順序' },
-  { id: 'export', title: 'PDF 轉圖片', desc: '每頁存成一張 JPEG 或 PNG' },
-  { id: 'pictures', title: '取出圖片', desc: '拿到裡面原本的照片與插圖' },
-];
+const MODES: ReadonlyArray<{ id: Mode }> = ([
+  'pages', 'arrange', 'split', 'crop', 'paper', 'sheets', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
+  'watermark', 'flatten', 'info', 'protect', 'images', 'export', 'pictures',
+] as const).map((id) => ({ id }));
 
 export function PdfWorkbench(props: PdfToImagesProps) {
   const toolActive = useContext(ToolActive);
@@ -89,6 +74,15 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   }
 
   useEntryMode(MODES, busy, openMode);
+
+  // 沒有指定要做什麼（例如從側欄進來）時先列出來；選好就收起，畫面只留那件事。
+  const [menuOpen, setMenuOpen] = useState(!entry?.feature);
+  const [seen, setSeen] = useState(entry);
+  if (entry !== seen) {
+    setSeen(entry);
+    setMenuOpen(!entry?.feature);
+  }
+  const current = entry?.feature ?? FEATURES.find((feature) => feature.tool === 'pdf' && feature.mode === mode);
 
   function stop() {
     const current = operation.current;
@@ -210,13 +204,12 @@ export function PdfWorkbench(props: PdfToImagesProps) {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">PDF 工具</h1>
-        <p className="hero__desc">合併、拆開、裁切、統一紙張大小、多頁合一、壓縮、填寫、畫重點、簽名、塗黑個資、加頁碼、浮水印與密碼、固定表單、清除作者資訊，也能把圖片和 PDF 互相轉換，或取出裡面的圖片。檔案不會離開你的裝置。</p>
-      </section>
-      <section className="panel" aria-label="處理方式">
-        <ModeSwitch label="處理方式" modes={MODES} value={mode} disabled={busy} onChange={openMode} />
-      </section>
+      <Hero tool="pdf" mode={mode} action={(
+        <button type="button" className="btn btn--secondary" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? '收起' : '換成其他 PDF 功能'}
+        </button>
+      )}>先選要做的事，再加入 PDF。</Hero>
+      {menuOpen && <PdfMenu current={current} disabled={busy} onPick={() => setMenuOpen(false)} />}
       {separate ? null : images ? (
         <FilePicker key="images" what="圖片" accept=".jpg,.jpeg,.png,image/jpeg,image/png" formats="JPEG、PNG" multiple
           limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素，任一邊最多 8,192 px，全部合計最多 4,000 萬像素`}

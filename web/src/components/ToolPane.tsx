@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Feature } from '../lib/features';
 
 /** 目前是否為畫面上的工具；切走的工具不接收拖放與貼上。 */
 export const ToolActive = createContext(true);
@@ -6,8 +7,8 @@ export const ToolActive = createContext(true);
 /** 從首頁或搜尋進入工具時，要直接切到的模式與已經選好的檔案。每次進入都是新的物件。 */
 export interface ToolEntry {
   mode?: string;
-  /** 使用者點的功能和工具名稱不同時，說明在哪裡操作。 */
-  hint?: string;
+  /** 使用者選的功能，用來決定標題與說明。 */
+  feature?: Feature;
   /** 工具裡要先展開的那一組設定。 */
   part?: string;
   /** 加入後會清掉，換模式時才不會重複加入。 */
@@ -15,6 +16,9 @@ export interface ToolEntry {
 }
 
 export const CurrentEntry = createContext<ToolEntry | undefined>(undefined);
+
+/** 從工具裡換到另一個功能，效果和在首頁點它一樣。 */
+export const OpenFeature = createContext<(feature: Feature) => void>(() => {});
 
 /**
  * 進入工具時切到指定的模式；處理中先不切，等處理完。

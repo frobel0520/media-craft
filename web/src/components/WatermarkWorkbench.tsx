@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DATE_STYLES, parseTaken, readTaken, writeTaken, type DateStyle, type TakenAt } from '../lib/photo-date';
 import { currentWasmUrl } from '../lib/wasm-url';
 import { drawWatermark, renderWatermark, type WatermarkOptions } from '../lib/watermark';
+import { Hero } from './Hero';
 import { ImageBatch } from './ImageBatch';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
@@ -93,7 +94,7 @@ export function WatermarkWorkbench() {
   const missing = reading ? '正在讀取拍攝日期…' : marks.texts!.size < files.length ? `${undated} 張沒有拍攝日期，請填日期或移除` : '';
 
   return (
-    <ImageBatch title="圖片浮水印" desc="一次替多張圖片加上文字、圖片、商標或拍攝日期，並清除照片裡的拍攝地點與相機資訊。" what={dated ? '日期' : '浮水印'}
+    <ImageBatch hero={<Hero tool="watermark" mode={mode}>一次替多張圖片加上文字、圖片、商標或拍攝日期，並清除照片裡的拍攝地點與相機資訊。</Hero>} what={dated ? '日期' : '浮水印'}
       options={dated ? marks : watermark.options} ready={dated ? !missing : watermark.ready} missing={dated ? missing : watermark.missing}
       preview={drawPreview} render={renderMarks} zipName={dated ? 'dated-photos.zip' : 'watermarked-images.zip'} onFiles={setFiles} onBusy={setBusy}
       detail={dated ? (file) => (dates.has(file) ? marks.texts!.get(file) ?? '沒有拍攝日期' : '讀取日期中…') : undefined}
