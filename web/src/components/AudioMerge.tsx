@@ -9,6 +9,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModuleIcon } from './ModuleIcon';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 import { ToolActive } from './ToolPane';
@@ -170,10 +171,7 @@ export function AudioMerge() {
     || (tooLarge ? `預估 ${formatBytes(plan.estimatedBytes)}，超過 ${formatBytes(AUDIO_MERGE_MAX_OUTPUT_BYTES)} 的上限。請${formatId === 'wav' ? '改用 M4A 或 Opus，或' : ''}移除幾段音訊。` : '');
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">合併音訊</h1>
-        <p className="hero__desc">把多段錄音或音樂依序接成一段，格式不同也能合併。可以試聽、調整順序，並在每段之間留空白。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="audio-merge">把多段錄音或音樂依序接成一段，格式不同也能合併。可以試聽、調整順序，並在每段之間留空白。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法合併音訊，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG、FLAC 等瀏覽器能播放的格式" multiple
         limits={`最多 ${AUDIO_MERGE_MAX_FILES} 段`} disabled={busy || unsupported}

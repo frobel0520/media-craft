@@ -8,6 +8,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { SvgPreviewModal } from './SvgPreviewModal';
 
 interface SvgWorkbenchProps {
@@ -159,12 +160,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">SVG 清理與壓縮</h1>
-        <p className="hero__desc">
-          移除 SVG 裡的腳本、外部連結、編輯器資料與註解，圖形保持不變，檔案也會變小。檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="svg">移除 SVG 裡的腳本、外部連結、編輯器資料與註解，圖形保持不變，檔案也會變小。</Hero>
 
       <FilePicker what="SVG" accept="image/svg+xml,.svg" formats="SVG" limits="單檔最大 20 MB" maxBytes={MAX_FILE_BYTES} multiple
         inputId="svg-file-picker" loading={!wasmReady} current={tasks.length ? `已加入 ${tasks.length} 個 SVG` : undefined}

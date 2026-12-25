@@ -12,6 +12,7 @@ import { ActionBar } from './ActionBar';
 import { VolumeField } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 import { TrimDialog } from './TrimDialog';
@@ -136,10 +137,7 @@ export function VideoMerge() {
     || (tooLarge ? `預估 ${formatBytes(outputBytes)}，超過 ${formatBytes(MERGE_MAX_OUTPUT_BYTES)} 的上限。請${copying ? '改選「重新壓縮」' : '降低畫質、選較小的尺寸'}，或移除幾部影片。` : '');
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">合併影片</h1>
-        <p className="hero__desc">把多部影片依序接成一部。可以調整順序、剪掉每部的頭尾，尺寸或格式不同也能合併；規格相同時直接接合，畫質不變。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="video-merge">把多部影片依序接成一部。可以調整順序、剪掉每部的頭尾，尺寸或格式不同也能合併；規格相同時直接接合，畫質不變。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法合併影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
         limits={`最多 ${MERGE_MAX_FILES} 部`} disabled={busy || unsupported}

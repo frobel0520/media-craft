@@ -15,6 +15,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { SplitTimeline } from './SplitTimeline';
@@ -33,13 +34,13 @@ interface Source extends SplitSource {
 
 const WORDS = {
   video: {
-    title: '影片分段', what: '影片', accept: VIDEO_INPUT_ACCEPT, formats: 'MP4、MOV、WebM、MKV', seconds: 60, here: '從目前的畫面分開',
-    desc: '把一部長影片切成好幾段，方便上傳或傳送。直接切開，不必重新壓縮，畫質不變。檔案不會離開你的裝置。',
+    tool: 'video-split', what: '影片', accept: VIDEO_INPUT_ACCEPT, formats: 'MP4、MOV、WebM、MKV', seconds: 60, here: '從目前的畫面分開',
+    desc: '把一部長影片切成好幾段，方便上傳或傳送。直接切開，不必重新壓縮，畫質不變。',
     waysDesc: '例如限時動態每段 60 秒',
   },
   audio: {
-    title: '音訊分段', what: '音訊', accept: AUDIO_INPUT_ACCEPT, formats: 'MP3、M4A、WAV、FLAC、OGG、AAC', seconds: 600, here: '從目前的位置分開',
-    desc: '把長錄音、課程或整張專輯切成好幾段。直接切開，不必重新壓縮，音質不變。檔案不會離開你的裝置。',
+    tool: 'audio-split', what: '音訊', accept: AUDIO_INPUT_ACCEPT, formats: 'MP3、M4A、WAV、FLAC、OGG、AAC', seconds: 600, here: '從目前的位置分開',
+    desc: '把長錄音、課程或整張專輯切成好幾段。直接切開，不必重新壓縮，音質不變。',
     waysDesc: '例如每 10 分鐘一段',
   },
 } as const;
@@ -232,15 +233,12 @@ export default function MediaSplit({ kind }: MediaSplitProps) {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">{words.title}</h1>
-        <p className="hero__desc">{words.desc}</p>
-      </section>
+      <Hero tool={words.tool}>{words.desc}</Hero>
       <FilePicker what={words.what} accept={words.accept} formats={words.formats} limits={`最多切成 ${SPLIT_MAX_PARTS} 段`} disabled={busy}
         current={source ? `${source.file.name}（${formatTime(source.points.durationSec)}，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void open(file!)} />
       {source && (
-        <section className="panel media-split" aria-label={words.title} aria-busy={busy}>
+        <section className="panel media-split" aria-label={`分段${words.what}`} aria-busy={busy}>
           {kind === 'video' ? (
             <div className="video-preview" hidden={!playable}>
               <div className="video-player-wrap">

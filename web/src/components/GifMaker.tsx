@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { NumberField } from './NumberField';
 import { SecondsField } from './SecondsField';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
@@ -149,10 +150,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">合成與合併 GIF</h1>
-        <p className="hero__desc">把多張圖片做成會動的 GIF，或把好幾個 GIF 接成一個，兩種也可以混著接。順序、時間與尺寸都能調整。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="gif-maker">把多張圖片做成會動的 GIF，或把好幾個 GIF 接成一個，兩種也可以混著接。順序、時間與尺寸都能調整。</Hero>
       <FilePicker what="圖片或 GIF" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" formats="JPEG、PNG、WebP、GIF" multiple
         limits={`最多 ${GIF_BUILD_MAX_FILES} 個、合計 200 MB`} disabled={busy}
         current={entries.length ? `已加入 ${amount}` : undefined} onFiles={(files) => void addFiles(files)} />
@@ -218,7 +216,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
               <span>
                 {result.info.width} × {result.info.height} · {result.info.frames} {hasGif ? '格' : '張'} · {(result.info.durationMs / 1000).toFixed(1)} 秒
               </span>
-              <span>檔案太大時可以縮小尺寸，或用 <a href="#gif">GIF 壓縮</a> 指定大小。</span>
+              <span>檔案太大時可以縮小尺寸，或用 <a href="#gif">壓縮 GIF</a> 指定大小。</span>
             </figcaption>
           </figure>
         )}

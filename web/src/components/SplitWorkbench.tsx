@@ -10,6 +10,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { useEntryMode } from './ToolPane';
@@ -171,10 +172,7 @@ export default function SplitWorkbench({ wasmReady, buildZip }: SplitWorkbenchPr
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片分割</h1>
-        <p className="hero__desc">把照片切成九宮格，或把長截圖切成好幾張。尺寸不縮小，格式和原圖一樣，檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="split" mode={mode}>把照片切成九宮格，或把長截圖切成好幾張。尺寸不縮小，格式和原圖一樣。</Hero>
       <ModeSwitch label="切法" modes={MODES} value={mode} disabled={busy !== null} onChange={changeMode} />
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
         limits="最大 50 MB、6,400 萬像素" maxBytes={SPLIT_MAX_BYTES} disabled={busy !== null} current={photo?.file.name}

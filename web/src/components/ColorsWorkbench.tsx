@@ -5,6 +5,7 @@ import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
 import type { Point } from '../lib/retouch';
 import { ActionBar } from './ActionBar';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { pointAt, usePhoto } from './usePhoto';
 
 /** 放大鏡一邊看得到幾個像素；單數，正中間才是指到的那一個。 */
@@ -146,10 +147,7 @@ export default function ColorsWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">查圖片色碼</h1>
-        <p className="hero__desc">點一下圖片就知道是什麼顏色，也會自動找出主要顏色。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="colors">點一下圖片就知道是什麼顏色，也會自動找出主要顏色。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
         limits="最大 20 MB、2,400 萬像素" maxBytes={RETOUCH_MAX_BYTES}
         disabled={busy !== null} current={photo?.name} onFiles={([file]) => void load(file)} />

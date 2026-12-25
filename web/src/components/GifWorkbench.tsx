@@ -6,6 +6,7 @@ import { describeGif, type GifInfo, type GifSettings } from '../lib/gif-target';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 
 interface GifWorkbenchProps {
@@ -203,17 +204,12 @@ export function GifWorkbench({ wasmReady, wasmUrl, optimize }: GifWorkbenchProps
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">GIF 壓縮</h1>
-        <p className="hero__desc">
-          可以維持原畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度不變，檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="gif">可以維持原畫面只精簡檔案，也可以指定大小上限，或自己調整寬度、顏色數與影格數。播放速度不變。</Hero>
 
       <FilePicker what="GIF" accept="image/gif,.gif" formats="GIF" limits="最大 32 MB" maxBytes={MAX_FILE_BYTES}
         disabled={busy} loading={!wasmReady} current={source?.file.name} onFiles={([file]) => void openFile(file)} />
 
-      <section className="panel gif-controls" aria-label="GIF 壓縮" aria-busy={busy}>
+      <section className="panel gif-controls" aria-label="壓縮 GIF" aria-busy={busy}>
         <ModeSwitch label="壓縮方式" modes={MODES} value={mode} onChange={changeMode} />
 
         {mode !== 'lossless' && (

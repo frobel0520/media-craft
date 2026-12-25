@@ -13,6 +13,7 @@ import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, DenoiseField, SidesField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { SilenceFields } from './SilenceFields';
 import { ToolActive } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
@@ -266,10 +267,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">音訊剪輯</h1>
-        <p className="hero__desc">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、升降 key、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="audio">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、升降 key、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。</Hero>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
         onFiles={([file]) => void decode(file)} />

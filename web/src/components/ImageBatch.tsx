@@ -15,8 +15,8 @@ const PREVIEW_MAX_SIDE = 1200;
 type Entry = { id: number; file: File };
 
 interface ImageBatchProps<Options extends object> {
-  title: string;
-  desc: string;
+  /** 標題與說明，用 `Hero`。 */
+  hero: ReactNode;
   /** 套用的東西叫什麼，例如「浮水印」。 */
   what: string;
   fields: (busy: boolean) => ReactNode;
@@ -37,7 +37,7 @@ interface ImageBatchProps<Options extends object> {
 
 /** 替多張圖片套用同一組設定：選檔、預覽、逐張處理與下載。 */
 export function ImageBatch<Options extends object>({
-  title, desc, what, fields, options, ready = !!options, missing = '', preview, render, zipName, onFiles, detail, onBusy,
+  hero, what, fields, options, ready = !!options, missing = '', preview, render, zipName, onFiles, detail, onBusy,
 }: ImageBatchProps<Options>) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState(0);
@@ -145,10 +145,7 @@ export function ImageBatch<Options extends object>({
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">{title}</h1>
-        <p className="hero__desc">{desc}檔案不會離開你的裝置。</p>
-      </section>
+      {hero}
       <FilePicker what="圖片" accept={BATCH_IMAGE_ACCEPT} formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${BATCH_MAX_FILES} 張、合計 200 MB；單張最多 2,400 萬像素，任一邊最多 8,192 px`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />

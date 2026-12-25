@@ -15,6 +15,7 @@ import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { Hero } from './Hero';
 import { SecondsField } from './SecondsField';
 import { SlidePreview } from './SlidePreview';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
@@ -169,10 +170,7 @@ export default function PhotoVideo() {
   const shownError = error || (tooLong ? `影片最長 ${SLIDESHOW_MAX_SEC / 60} 分鐘，請縮短每張停留的時間或減少照片。` : '');
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">照片做成影片</h1>
-        <p className="hero__desc">把照片依序做成影片，可以加上音樂、淡入淡出與慢慢放大的效果。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="photo-video">把照片依序做成影片，可以加上音樂、淡入淡出與慢慢放大的效果。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法製作影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <FilePicker what="照片" accept={PHOTOS} formats="JPEG、PNG、WebP" multiple limits={`最多 ${SLIDE_MAX_FILES} 張、合計 500 MB`}
         disabled={busy || unsupported} current={entries.length ? `已加入 ${entries.length} 張照片` : undefined} onFiles={addFiles} />

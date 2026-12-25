@@ -8,6 +8,7 @@ import { currentWasmUrl } from '../lib/wasm-url';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { ListTools } from './SortableCards';
 
 const INFO_ACCEPT = `.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,.gif,.bmp,.ico,.svg,image/*,${VIDEO_INPUT_ACCEPT},.ts,.mts,${AUDIO_INPUT_ACCEPT},.opus`;
@@ -96,10 +97,7 @@ export default function InfoWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">查看檔案資訊</h1>
-        <p className="hero__desc">列出照片的拍攝時間、地點與相機，以及影片和聲音的長度、每秒格數、編碼與位元率。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="info">列出照片的拍攝時間、地點與相機，以及影片和聲音的長度、每秒格數、編碼與位元率。</Hero>
       <FilePicker what="檔案" accept={INFO_ACCEPT} formats="照片（含 HEIC）、GIF、SVG、影片與聲音檔" multiple limits={`一次最多 ${MAX_FILES} 個`}
         current={entries.length ? `已加入 ${entries.length} 個檔案` : undefined} onFiles={addFiles} />
       {entries.length > 0 ? (

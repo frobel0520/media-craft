@@ -9,6 +9,7 @@ import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { useCutout, type CutoutBrush } from './useCutout';
@@ -128,10 +129,7 @@ export default function IdPhotoWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">證件照</h1>
-        <p className="hero__desc">裁成 1 吋、2 吋或其他尺寸，需要時換底色，再排滿一張 4 × 6 吋拿去沖印。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="id-photo">裁成 1 吋、2 吋或其他尺寸，需要時換底色，再排滿一張 4 × 6 吋拿去沖印。</Hero>
       <FilePicker what="照片" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" formats="JPEG、PNG、WebP"
         limits="最大 20 MB；第一次換底色會先下載約 20 MB 的工具" maxBytes={RETOUCH_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />

@@ -6,6 +6,7 @@ import { saveFile } from '../lib/save-file';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
+import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
 
@@ -106,10 +107,7 @@ export default function BarcodeWorkbench() {
 
   return (
     <>
-      <section className="hero">
-        <h1 className="hero__title">產生條碼</h1>
-        <p className="hero__desc">商品條碼、貨號或發票載具，存成可以印刷的圖片，也能一次做很多個。檔案不會離開你的裝置。</p>
-      </section>
+      <Hero tool="barcode" mode={mode}>商品條碼、貨號或發票載具，存成可以印刷的圖片，也能一次做很多個。</Hero>
       <section className="panel" aria-label="條碼的內容">
         <ModeSwitch label="用途" modes={MODES} value={mode} onChange={setMode} />
         <div className="field-grid">

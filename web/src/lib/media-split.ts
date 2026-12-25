@@ -61,7 +61,7 @@ const toBytes = (source: AllowSharedBufferSource) =>
 async function pickContainer(input: Input, video: InputVideoTrack | null, audio: InputAudioTrack | null): Promise<Container> {
   const [format, videoCodec, audioCodec] = await Promise.all([input.getFormat(), video?.getCodec(), audio?.getCodec()]);
   if (video && !videoCodec) throw new Error('認不得這部影片的影像格式，不能直接切');
-  if (audio && !audioCodec) throw new Error(video ? '認不得這部影片的聲音格式，不能直接切' : '認不得這段音訊的格式，請先用「音訊剪輯」轉成 M4A');
+  if (audio && !audioCodec) throw new Error(video ? '認不得這部影片的聲音格式，不能直接切' : '認不得這段音訊的格式，請先用「剪輯音訊」轉成 M4A');
   const { name } = format;
   if (video) {
     if (name === 'WebM') return 'webm';
@@ -76,12 +76,12 @@ async function pickContainer(input: Input, video: InputVideoTrack | null, audio:
   if (audioCodec === 'mp3') return 'mp3';
   if (audioCodec === 'flac') return 'flac';
   if (audioCodec === 'aac') return 'm4a';
-  throw new Error('這種音訊不能直接切，請先用「音訊剪輯」轉成 M4A 或 WAV');
+  throw new Error('這種音訊不能直接切，請先用「剪輯音訊」轉成 M4A 或 WAV');
 }
 
 const readTracks = async (input: Input, kind: SplitRequest['kind']) => {
   const [video, audio] = await Promise.all([kind === 'video' ? input.getPrimaryVideoTrack() : null, input.getPrimaryAudioTrack()]);
-  if (kind === 'video' && !video) throw new Error('這個檔案沒有影像，請改用「音訊分段」');
+  if (kind === 'video' && !video) throw new Error('這個檔案沒有影像，請改用「音訊切成好幾段」');
   if (kind === 'audio' && !audio) throw new Error('這個檔案沒有聲音');
   const tracks = [video, audio].filter((track) => track !== null);
   const start = Math.max(0, await input.getFirstTimestamp(tracks));

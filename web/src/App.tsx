@@ -9,6 +9,7 @@ import { CropDialog } from './components/CropDialog';
 import { FaviconWorkbench } from './components/FaviconWorkbench';
 import { FeatureHome } from './components/FeatureHome';
 import { FilePicker } from './components/FilePicker';
+import { Hero } from './components/Hero';
 import { ImageColorFields } from './components/ImageColorFields';
 import { ImageOutputFields, supportsTarget } from './components/ImageOutputFields';
 import { WatermarkWorkbench } from './components/WatermarkWorkbench';
@@ -18,7 +19,7 @@ import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { ModeSwitch } from './components/ModeSwitch';
 import { ModuleIcon } from './components/ModuleIcon';
-import { ToolPane, type ToolEntry } from './components/ToolPane';
+import { OpenFeature, ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { PLAIN_LOOK } from './lib/picture-look';
@@ -26,7 +27,7 @@ import { angleLabel } from './lib/straighten';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
-import { searchFeatures } from './lib/features';
+import { featureAt, searchFeatures, type Feature } from './lib/features';
 import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
@@ -126,6 +127,12 @@ function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** 沒有指定功能，但這個模式只做一件事時（例如 #pdf/number），就當成選了那個功能。 */
+function entryFor(place: Place | Feature, files?: File[]): ToolEntry {
+  const feature = 'title' in place ? place : featureAt(place);
+  return { mode: place.mode, part: feature?.part, feature, files };
+}
+
 export function App() {
   const [initialPlace] = useState(() => placeFromHash(window.location.hash));
   /** null 是首頁。 */
@@ -134,7 +141,7 @@ export function App() {
   const [openedModules, setOpenedModules] = useState<readonly ModuleId[]>([]);
   if (activeModule && !openedModules.includes(activeModule)) setOpenedModules([...openedModules, activeModule]);
   const [entries, setEntries] = useState<Partial<Record<ModuleId, ToolEntry>>>(
-    () => (initialPlace ? { [initialPlace.tool]: { mode: initialPlace.mode } } : {}),
+    () => (initialPlace ? { [initialPlace.tool]: entryFor(initialPlace) } : {}),
   );
   const [theme, setTheme] = useState<ThemePreference>(getInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
@@ -225,17 +232,18 @@ export function App() {
   }, [sidebarCollapsed]);
 
   /** 換到指定的工具與模式，並交給它已經選好的檔案；沒有指定就回首頁。 */
-  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint' | 'part'> & { title?: string }) | null, files?: File[]) => {
+  const show = useCallback((place: Place | Feature | null, files?: File[]) => {
     setActiveModule(place?.tool ?? null);
     setMobileNavOpen(false);
     setToolQuery('');
     if (!place) return;
     setOpenCategory(categoryOf(place.tool));
-    setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, part: place.part, files } }));
+    const entry = entryFor(place, files);
+    setEntries((previous) => ({ ...previous, [place.tool]: entry }));
     if (place.mode === 'compress' || place.mode === 'lossless-strip') {
       setOptions((previous) => ({
         ...previous, mode: place.mode as ProcessMode,
-        ...(place.part === 'png' && { outputFormat: 'image/png', targetBytes: null, pngColors: 256 }),
+        ...(entry.part === 'png' && { outputFormat: 'image/png', targetBytes: null, pngColors: 256 }),
       }));
     }
   }, []);
@@ -247,14 +255,16 @@ export function App() {
   }, [show]);
 
   const activeLabel = MODULES.find(({ id }) => id === activeModule)?.label;
+  const activeEntry = activeModule && entries[activeModule];
   useEffect(() => {
-    document.title = activeLabel ? `${activeLabel} · media-craft` : 'media-craft · 本地多媒體工作台';
+    // 工具的分頁標題由 Hero 決定，才會跟著選的功能。
+    if (!activeModule) document.title = 'media-craft · 本地多媒體工作台';
     document.documentElement.scrollTop = 0;
-  }, [activeLabel]);
+  }, [activeModule, activeEntry]);
 
   const open = useCallback((place: Parameters<typeof show>[0], files?: File[]) => {
     show(place, files);
-    if (place?.title) setRecent((titles) => addRecent(titles, place.title!));
+    if (place && 'title' in place) setRecent((titles) => addRecent(titles, place.title));
     const hash = place ? hashOf(place) : '';
     if (window.location.hash !== hash) window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
   }, [show]);
@@ -759,7 +769,7 @@ export function App() {
     watermark: <WatermarkWorkbench />,
     info: <Suspense fallback={<p role="status">正在載入檔案資訊…</p>}><InfoWorkbench /></Suspense>,
     collage: <CollageWorkbench />,
-    sticker: <Suspense fallback={<p role="status">正在載入貼圖製作…</p>}><StickerWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
+    sticker: <Suspense fallback={<p role="status">正在載入貼圖工具…</p>}><StickerWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     frame: <Suspense fallback={<p role="status">正在載入邊框與圓角…</p>}><FrameWorkbench /></Suspense>,
     split: <Suspense fallback={<p role="status">正在載入圖片分割…</p>}><SplitWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
@@ -768,11 +778,11 @@ export function App() {
     barcode: <Suspense fallback={<p role="status">正在載入條碼工具…</p>}><BarcodeWorkbench /></Suspense>,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
-    'video-split': <Suspense fallback={<p role="status">正在載入影片分段…</p>}><MediaSplit kind="video" /></Suspense>,
+    'video-split': <Suspense fallback={<p role="status">正在載入影片工具…</p>}><MediaSplit kind="video" /></Suspense>,
     'audio-batch': <Suspense fallback={<p role="status">正在載入批次轉換音訊…</p>}><AudioBatch /></Suspense>,
     rename: <Suspense fallback={<p role="status">正在載入批次改檔名…</p>}><RenameWorkbench /></Suspense>,
     'audio-tags': <Suspense fallback={<p role="status">正在載入歌曲資訊…</p>}><SongTagsWorkbench /></Suspense>,
-    'audio-split': <Suspense fallback={<p role="status">正在載入音訊分段…</p>}><MediaSplit kind="audio" /></Suspense>,
+    'audio-split': <Suspense fallback={<p role="status">正在載入音訊工具…</p>}><MediaSplit kind="audio" /></Suspense>,
     'video-batch': <Suspense fallback={<p role="status">正在載入批次處理影片…</p>}><VideoBatch wasmReady={wasmReady} encodeWav={encodeWavViaWorker} /></Suspense>,
     'video-merge': <VideoMerge />,
     'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
@@ -784,7 +794,7 @@ export function App() {
     pdf: <PdfWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     scan: <Suspense fallback={<p role="status">正在載入掃描工具…</p>}><ScanWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     cutout: <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>,
-    retouch: <Suspense fallback={<p role="status">正在載入圖片修整…</p>}><RetouchWorkbench /></Suspense>,
+    retouch: <Suspense fallback={<p role="status">正在載入修圖工具…</p>}><RetouchWorkbench /></Suspense>,
     'id-photo': <Suspense fallback={<p role="status">正在載入證件照…</p>}><IdPhotoWorkbench /></Suspense>,
     redact: <Suspense fallback={<p role="status">正在載入圖片打碼…</p>}><RedactWorkbench /></Suspense>,
     annotate: <Suspense fallback={<p role="status">正在載入圖片標註…</p>}><AnnotateWorkbench /></Suspense>,
@@ -792,12 +802,7 @@ export function App() {
 
   const imageWorkbench = (
     <>
-      <section className="hero">
-        <h1 className="hero__title">圖片壓縮與轉檔</h1>
-        <p className="hero__desc">
-          縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張，檔案不會離開你的裝置。
-        </p>
-      </section>
+      <Hero tool="image" mode={options.mode}>縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張。</Hero>
 
       <FilePicker what="圖片" accept={IMAGE_ACCEPT} accepts={isAcceptedImageFile} multiple
         formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
@@ -1279,6 +1284,7 @@ export function App() {
 
         <div className="workspace">
           <ContinueWith value={continueWith}>
+          <OpenFeature value={open}>
           <main className="main">
             {wasmError && (
               <div className="alert alert--error" role="alert">
@@ -1290,11 +1296,11 @@ export function App() {
             </ToolPane>
             {MODULES.filter(({ id }) => openedModules.includes(id)).map(({ id }) => (
               <ToolPane key={id} active={id === activeModule} entry={entries[id]}>
-                {entries[id]?.hint && <p className="tool-hint">{entries[id].hint}</p>}
                 {id === 'image' ? imageWorkbench : tools[id]}
               </ToolPane>
             ))}
           </main>
+          </OpenFeature>
           </ContinueWith>
 
           <footer className="footer">

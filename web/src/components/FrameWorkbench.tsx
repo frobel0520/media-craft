@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { drawFrame, frameLayout, renderFrame, type FrameOptions } from '../lib/frame';
 import { ColorField } from './ColorField';
+import { Hero } from './Hero';
 import { ImageBatch } from './ImageBatch';
 import { ModeSwitch } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
@@ -84,7 +85,7 @@ export default function FrameWorkbench() {
   );
 
   return (
-    <ImageBatch title="圖片邊框與圓角" desc="一次替多張圖片加上圓角、邊框、背景或陰影，裁成圓形頭像，或不裁切補成正方形。" what="外框"
+    <ImageBatch hero={<Hero tool="frame" mode={mode}>一次替多張圖片加上圓角、邊框、背景或陰影，裁成圓形頭像，或不裁切補成正方形。</Hero>} what="外框"
       options={options} preview={drawPreview} render={renderFrame} zipName="framed-images.zip" onBusy={setLocked}
       fields={(busy) => (
         <>

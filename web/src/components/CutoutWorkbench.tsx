@@ -10,6 +10,7 @@ import { AdjustableBox, CORNERS } from './AdjustableBox';
 import { ColorField } from './ColorField';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Hero } from './Hero';
 import { moveRadio } from './ModeSwitch';
 import { useEntryMode } from './ToolPane';
 import { drawCutout, useCutout, type CutoutBrush, type CutoutPhoto } from './useCutout';
@@ -157,10 +158,7 @@ export default function CutoutWorkbench() {
   }
 
   return <>
-    <section className="hero">
-      <h1 className="hero__title">圖片去背</h1>
-      <p className="hero__desc">選好照片就會自動去掉背景。可以存成透明 PNG，也能換成單一顏色、自己的照片，或把原本的背景變模糊。檔案不會離開你的裝置。</p>
-    </section>
+    <Hero tool="cutout" mode={backdrop}>選好照片就會自動去掉背景。可以存成透明 PNG，也能換成單一顏色、自己的照片，或把原本的背景變模糊。</Hero>
     <FilePicker what="圖片" accept={ACCEPT} formats={FORMATS}
       limits="最大 20 MB，輸出最長邊 2,048 px；第一次使用會先下載約 20 MB 的工具" maxBytes={RETOUCH_MAX_BYTES}
       disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />

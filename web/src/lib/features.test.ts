@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES, featuresFor, searchFeatures } from './features';
+import { featureAt, FEATURES, featuresFor, searchFeatures } from './features';
 import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
@@ -13,6 +13,23 @@ describe('feature list', () => {
   it('covers every tool and gives each feature its own name', () => {
     expect(new Set(FEATURES.map(({ tool }) => tool))).toEqual(new Set(MODULES.map(({ id }) => id)));
     expect(new Set(FEATURES.map(({ title }) => title)).size).toBe(FEATURES.length);
+  });
+
+  it('uses the same name for a tool and its only feature', () => {
+    for (const { id, label } of MODULES) {
+      const own = FEATURES.filter(({ tool }) => tool === id);
+      if (own.length === 1) expect(own[0]!.title).toBe(label);
+    }
+  });
+
+  it('does not repeat the name in the instructions, which are shown right under it', () => {
+    for (const { title, hint } of FEATURES) expect([title, hint?.startsWith(title) ?? false, hint?.endsWith('。') ?? true]).toEqual([title, false, true]);
+  });
+
+  it('finds the feature behind an address only when it is the only one', () => {
+    expect(featureAt({ tool: 'pdf', mode: 'number' })?.title).toBe('PDF 加頁碼');
+    expect(featureAt({ tool: 'video', mode: 'edit' })).toBeUndefined();
+    expect(featureAt({ tool: 'colors' })).toBeUndefined();
   });
 });
 
@@ -261,7 +278,7 @@ describe('searchFeatures', () => {
     ['長截圖分割', '長圖切成多張'],
     ['對話截圖合併', '截圖接成長圖'],
     ['前後對照', '拼貼與並排'],
-    ['logo', '加浮水印'],
+    ['logo', '圖片加浮水印'],
     ['鈴聲', '做手機鈴聲'],
     ['合併錄音', '合併音訊'],
     ['壓縮音檔', '壓縮音訊'],
@@ -494,7 +511,7 @@ describe('featuresFor', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁']);
     expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片並排', '子母畫面', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
     expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
-    expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
+    expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '圖片加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });
 });
