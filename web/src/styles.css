@@ -3029,8 +3029,18 @@ input[type='range']::-moz-range-thumb {
   border-color: var(--accent);
 }
 
-.pdf-page:not(.pdf-page--picked) .pdf-page__pick .pdf-page__sheet {
+/* 還沒選任何一頁時全部清楚，才看得到內容。 */
+.pdf-pages:not(.pdf-pages--removing):has(.pdf-page--picked) .pdf-page:not(.pdf-page--picked) .pdf-page__pick .pdf-page__sheet,
+.pdf-pages--removing .pdf-page--picked .pdf-page__sheet {
   opacity: 0.45;
+}
+
+.pdf-pages--removing .pdf-page--picked {
+  border-color: var(--danger);
+}
+
+.pdf-pages--removing .pdf-page__pick input {
+  accent-color: var(--danger);
 }
 
 /* 透明的地方看得出來。 */

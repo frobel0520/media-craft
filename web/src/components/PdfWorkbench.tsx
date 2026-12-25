@@ -10,6 +10,7 @@ import { PdfInfo } from './PdfInfo';
 import { PdfMarks } from './PdfMarks';
 import { PdfMerge } from './PdfMerge';
 import { PdfPaper } from './PdfPaper';
+import { PdfPick } from './PdfPick';
 import { PdfPictures } from './PdfPictures';
 import { PdfProtect } from './PdfProtect';
 import { PdfRedact } from './PdfRedact';
@@ -20,7 +21,7 @@ import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
 import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = ([
-  'pages', 'arrange', 'split', 'crop', 'paper', 'sheets', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
+  'pages', 'pick', 'remove', 'arrange', 'split', 'crop', 'paper', 'sheets', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
   'watermark', 'flatten', 'info', 'protect', 'images', 'export', 'pictures',
 ] as const).map((id) => ({ id }));
 type Mode = (typeof MODES)[number]['id'];
@@ -37,6 +38,8 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <Hero tool="pdf" mode={mode} menu="換成其他 PDF 功能">先選要做的事，再加入 PDF。</Hero>
       <ToolPane active={toolActive && mode === 'pages'} entry={entry}><PdfMerge /></ToolPane>
       <ToolPane active={toolActive && mode === 'images'} entry={entry}><PdfMerge pictures /></ToolPane>
+      <ToolPane active={toolActive && mode === 'pick'} entry={entry}><PdfPick /></ToolPane>
+      <ToolPane active={toolActive && mode === 'remove'} entry={entry}><PdfPick remove /></ToolPane>
       <ToolPane active={toolActive && mode === 'arrange'} entry={entry}><PdfArrange /></ToolPane>
       <ToolPane active={toolActive && mode === 'export'} entry={entry}><PdfToImages {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'pictures'} entry={entry}><PdfPictures {...props} /></ToolPane>

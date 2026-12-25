@@ -5,12 +5,12 @@ import { formatName } from '../lib/image-encoders';
 import { PDF_MAX_OUTPUT_PAGES, PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_BYTES } from '../lib/pdf-limits';
 import { pageImageName, type PageImage, type PageImageOptions } from '../lib/pdf-page-image';
 import type { PdfPreview } from '../lib/pdf-preview';
-import { formatPdfPages, parsePdfPages } from '../lib/pdf-range';
+import { formatPdfPages } from '../lib/pdf-range';
 import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
-import { LazyThumbnail } from './SortableCards';
+import { PagePickGrid, PagePickTools, PageRangeField, usePagePick } from './PagePicker';
 
 export interface PdfToImagesProps {
   wasmReady: boolean;
@@ -28,15 +28,9 @@ const RESOLUTIONS = [
 
 const toFile = ({ blob, name }: { blob: Blob; name: string }) => new File([blob], name, { type: blob.type });
 
-const allPages = (count: number) => Array.from({ length: Math.min(count, PDF_MAX_OUTPUT_PAGES) }, (_, page) => page);
-
 /** 把選取的頁面各存成一張圖片。 */
 export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
   const [source, setSource] = useState<Source | null>(null);
-  /** 由小到大。 */
-  const [selected, setSelected] = useState<number[]>([]);
-  /** 正在輸入的頁碼；沒有在輸入時顯示 `selected`。 */
-  const [draft, setDraft] = useState<string | null>(null);
   const [options, setOptions] = useState<PageImageOptions>({ type: 'image/jpeg', dpi: 150, quality: 0.9 });
   const [outputs, setOutputs] = useState<ReadonlyMap<number, Output>>(new Map());
   const [status, setStatus] = useState('');
@@ -56,41 +50,14 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     open.current?.close();
   }, []);
 
-  let draftError = '';
-  if (draft !== null) {
-    try {
-      parsePdfPages(draft, pageCount, PDF_MAX_OUTPUT_PAGES);
-    } catch (failure) {
-      draftError = (failure as Error).message;
-    }
-  }
-
   function reset() {
     setOutputs(new Map());
     setStatus('');
     setError('');
   }
 
-  function select(pages: number[]) {
-    setSelected([...pages].sort((a, b) => a - b));
-    reset();
-  }
-
-  function type(text: string) {
-    setDraft(text);
-    try {
-      select(parsePdfPages(text, pageCount, PDF_MAX_OUTPUT_PAGES));
-    } catch {
-      // 還沒輸入完；欄位下方會說明格式。
-    }
-  }
-
-  function toggle(page: number) {
-    setDraft(null);
-    if (selected.includes(page)) select(selected.filter((item) => item !== page));
-    else if (selected.length < PDF_MAX_OUTPUT_PAGES) select([...selected, page]);
-    else setError(`一次最多轉 ${PDF_MAX_OUTPUT_PAGES} 頁`);
-  }
+  const pick = usePagePick(pageCount, PDF_MAX_OUTPUT_PAGES, reset);
+  const { selected } = pick;
 
   function change(patch: Partial<PageImageOptions>) {
     setOptions((current) => ({ ...current, ...patch }));
@@ -106,8 +73,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
       open.current?.close();
       open.current = preview;
       setSource({ id: ++nextId.current, file, preview });
-      setDraft(null);
-      select(allPages(preview.pageCount));
+      pick.start(preview.pageCount, true);
     } catch (failure) {
       setError(errorMessage(failure, '無法讀取 PDF，請重試'));
     } finally {
@@ -119,7 +85,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     const controller = new AbortController();
     work.current = controller;
     reset();
-    setDraft(null);
+    pick.finishTyping();
     setRunning(controller);
     const done = new Map<number, Output>();
     const failed: number[] = [];
@@ -172,7 +138,6 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
   }
 
   const finished = !running && outputs.size > 0;
-  const everything = selected.length === allPages(pageCount).length;
   const resolution = RESOLUTIONS.find(({ dpi }) => dpi === options.dpi)!;
 
   return (
@@ -208,61 +173,32 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
                     onChange={(event) => change({ quality: Number(event.currentTarget.value) / 100 })} />
                 </label>
               )}
-              <label className="field">
-                <span className="field__label">要轉的頁碼</span>
-                <input className="field__input" value={draft ?? formatPdfPages(selected)} placeholder="例如 1,3-5" maxLength={4096}
-                  disabled={busy} aria-invalid={Boolean(draftError)} onChange={(event) => type(event.currentTarget.value)}
-                  onBlur={() => { if (!draftError) setDraft(null); }} />
-                <span className="field__hint">{draftError || '也可以直接點下面的縮圖'}</span>
-              </label>
+              <PageRangeField label="要轉的頁碼" pick={pick} disabled={busy} />
             </div>
-            <div className="list-tools">
-              <strong>已選 {selected.length}／{pageCount} 頁</strong>
-              <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => {
-                setDraft(null);
-                select(everything ? [] : allPages(pageCount));
-              }}>{everything ? '取消全選' : '全選'}</button>
-            </div>
+            <PagePickTools pick={pick} disabled={busy} />
+            <PagePickGrid key={source.id} name={source.file.name} preview={source.preview} pick={pick} disabled={busy}
+              onFull={() => setError(`一次最多轉 ${PDF_MAX_OUTPUT_PAGES} 頁`)}
+              details={(page) => {
+                const output = outputs.get(page);
+                return output && (
+                  <>
+                    <span className="pdf-page__name">
+                      <span>{output.width.toLocaleString()} × {output.height.toLocaleString()} px</span>
+                      <span>{formatBytes(output.blob.size)}</span>
+                    </span>
+                    {outputs.size > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${page + 1} 頁`}
+                      onClick={() => saveFile(toFile(output))}>下載</button>}
+                  </>
+                );
+              }} />
           </>
-        )}
-        {source && (
-          <ul key={source.id} className="pdf-pages" aria-label="PDF 頁面">
-            {Array.from({ length: pageCount }, (_, page) => {
-              const output = outputs.get(page);
-              return (
-                <li key={page} className={`pdf-page ${selected.includes(page) ? 'pdf-page--picked' : ''}`}>
-                  <label className="pdf-page__pick">
-                    <span className="pdf-page__thumb">
-                      <LazyThumbnail name={`${source.file.name} 第 ${page + 1} 頁`}
-                        load={(isWanted) => source.preview.thumbnail(page, isWanted)} />
-                    </span>
-                    <span>
-                      <input type="checkbox" aria-label={`第 ${page + 1} 頁`} checked={selected.includes(page)} disabled={busy}
-                        onChange={() => toggle(page)} />
-                      第 {page + 1} 頁
-                    </span>
-                  </label>
-                  {output && (
-                    <>
-                      <span className="pdf-page__name">
-                        <span>{output.width.toLocaleString()} × {output.height.toLocaleString()} px</span>
-                        <span>{formatBytes(output.blob.size)}</span>
-                      </span>
-                      {outputs.size > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${page + 1} 頁`}
-                        onClick={() => saveFile(toFile(output))}>下載</button>}
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         )}
       </section>
       {source || loading ? (
         <ActionBar error={error} progress={running && progress}
           status={loading ? '正在讀取 PDF…' : zipping ? '正在打包 ZIP…' : status || `已選 ${selected.length} 頁`}>
           {source && (
-            <button type="button" className={`btn ${finished ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || !selected.length || Boolean(draftError)}
+            <button type="button" className={`btn ${finished ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || !selected.length || Boolean(pick.error)}
               onClick={() => void convert(source)}>轉成 {formatName(options.type)}</button>
           )}
           {running && <button type="button" className="btn btn--secondary" onClick={() => running.abort()}>取消</button>}

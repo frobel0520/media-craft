@@ -46,7 +46,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['歌曲資訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格'],
   ],
   PDF: [
-    ['整理頁面', '合併 PDF', 'PDF 拆成多份', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁'],
+    ['整理頁面', '合併 PDF', 'PDF 拆成多份', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁'],
     ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', 'PDF 轉圖片', '取出 PDF 裡的圖片', '拍照轉掃描檔'],
     ['填寫與標註', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 畫重點', 'PDF 手寫與標註', 'PDF 加頁碼', 'PDF 加浮水印'],
     ['保護與清除', 'PDF 加密碼', 'PDF 塗黑個資', '查看與清除 PDF 資訊', 'PDF 固定表單與註解', '移除 PDF 註解'],
