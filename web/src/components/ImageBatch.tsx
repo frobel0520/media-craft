@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, uniqueNames } from '../lib/format';
 import { BATCH_IMAGE_ACCEPT, BATCH_MAX_FILES, decodeBatchImage, validateBatchImages } from '../lib/image-batch';
-import { formatName } from '../lib/image-encoders';
 import { saveFile } from '../lib/save-file';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
@@ -107,8 +106,10 @@ export function ImageBatch<Options extends object>({
     setError('');
   }
 
-  async function apply() {
+  /** 設定沒改過就用做好的，不重做一次。 */
+  async function make(deliver: (files: File[]) => void | Promise<void>) {
     if (!options) return;
+    if (outputs.length) return deliver(outputs);
     const job = ++run.current;
     setResult(null);
     setError('');
@@ -126,7 +127,9 @@ export function ImageBatch<Options extends object>({
       }
       if (run.current !== job) return;
       const names = uniqueNames(files.map(({ name }) => name));
-      setResult({ options, files: files.map((file, index) => new File([file], names[index]!, { type: file.type })) });
+      const named = files.map((file, index) => new File([file], names[index]!, { type: file.type }));
+      setResult({ options, files: named });
+      await deliver(named);
     } catch (reason) {
       if (run.current === job) setError(errorMessage(reason, failure));
     } finally {
@@ -134,12 +137,12 @@ export function ImageBatch<Options extends object>({
     }
   }
 
-  async function download() {
+  async function download(files: File[]) {
+    if (files.length === 1) return saveFile(files[0]!);
     try {
-      if (outputs.length === 1) saveFile(outputs[0]!);
-      else saveFile(new File([await zipBlobs(outputs.map((file) => ({ name: file.name, blob: file })))], zipName, { type: 'application/zip' }));
+      saveFile(new File([await zipBlobs(files.map((file) => ({ name: file.name, blob: file })))], zipName, { type: 'application/zip' }));
     } catch (reason) {
-      setError(errorMessage(reason, '無法打包 ZIP'));
+      throw new Error(errorMessage(reason, '無法打包 ZIP'));
     }
   }
 
@@ -184,20 +187,15 @@ export function ImageBatch<Options extends object>({
         <ActionBar error={error} progress={progress && Math.round((progress.done / progress.total) * 100)}
           status={progress ? `處理中 ${progress.done}／${progress.total} 張` : outputs.length ? `完成 ${outputs.length} 張`
             : missing || `${entries.length} 張圖片`}>
-          <button type="button" className={`btn ${outputs.length ? 'btn--secondary' : 'btn--primary'}`}
-            disabled={busy || !ready} onClick={() => void apply()}>
-            套用到 {entries.length} 張
+          {busy ? (
+            <button type="button" className="btn btn--secondary" onClick={() => {
+              run.current++;
+              setProgress(null);
+            }}>取消</button>
+          ) : <ContinueButton disabled={!ready} onUse={(deliver) => void make((files) => deliver(...files))} />}
+          <button type="button" className="btn btn--primary" disabled={busy || !ready} onClick={() => void make(download)}>
+            {entries.length > 1 ? '下載全部（ZIP）' : '下載圖片'}
           </button>
-          {busy && <button type="button" className="btn btn--secondary" onClick={() => {
-            run.current++;
-            setProgress(null);
-          }}>取消</button>}
-          {outputs.length > 0 && <ContinueButton onUse={(deliver) => deliver(...outputs)} />}
-          {outputs.length > 0 && (
-            <button type="button" className="btn btn--primary" onClick={() => void download()}>
-              {outputs.length > 1 ? '下載全部（ZIP）' : `下載 ${formatName(outputs[0]!.type)}`}
-            </button>
-          )}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>

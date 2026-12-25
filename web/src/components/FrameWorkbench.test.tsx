@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import FrameWorkbench from './FrameWorkbench';
 import { CurrentEntry } from './ToolPane';
 
+const saved: string[] = [];
+vi.mock('../lib/save-file', () => ({ saveFile: (file: File) => saved.push(file.name) }));
 const sizes: string[] = [];
 
 class FakeCanvas {
@@ -19,7 +21,7 @@ class FakeCanvas {
 }
 
 beforeEach(() => {
-  sizes.length = 0;
+  sizes.length = saved.length = 0;
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
   vi.stubGlobal('createImageBitmap', async (file: File) => {
     if (file.name.startsWith('broken')) throw new Error('broken');
@@ -38,18 +40,21 @@ const add = (...names: string[]) => fireEvent.change(document.querySelector('inp
   target: { files: names.map((name) => new File(['x'], name, { type: `image/${name.split('.')[1]}` })) },
 });
 const style = (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
-const apply = () => fireEvent.click(screen.getByRole('button', { name: /^套用到/ }));
+const download = async () => {
+  fireEvent.click(screen.getByRole('button', { name: /^下載/ }));
+  await screen.findByText(/^完成/);
+};
 
 it('saves transparent corners as PNG and a plain border as JPEG', async () => {
   render(<FrameWorkbench />);
   add('a.jpg');
-  apply();
-  await screen.findByRole('button', { name: '下載 PNG' });
+  await download();
+  // 設定沒改就不重做；換了樣式才重做。
+  await download();
   style(/^邊框/);
-  // 換了樣式，先前的結果就不能下載。
-  expect(screen.queryByRole('button', { name: /^下載/ })).toBeNull();
-  apply();
-  await screen.findByRole('button', { name: '下載 JPEG' });
+  expect(screen.queryByText(/^完成/)).toBeNull();
+  await download();
+  expect(saved).toEqual(['a-frame.png', 'a-frame.png', 'a-frame.jpg']);
   expect(sizes).toEqual(['1000x800 image/png', '1064x864 image/jpeg']);
 });
 
@@ -59,12 +64,10 @@ it('pads to a square, or another shape, without asking for anything else', async
   style(/^補成方形/);
   expect(screen.queryByLabelText(/^圓角：|^邊框粗細|^陰影/)).toBeNull();
   expect(screen.queryByLabelText('背景顏色')).toBeNull();
-  apply();
-  await screen.findByRole('button', { name: '下載 JPEG' });
+  await download();
   fireEvent.change(screen.getByLabelText('比例'), { target: { value: String(16 / 9) } });
   fireEvent.change(screen.getByLabelText('背景'), { target: { value: 'none' } });
-  apply();
-  await screen.findByRole('button', { name: '下載 PNG' });
+  await download();
   expect(sizes).toEqual(['1000x1000 image/jpeg', '1422x800 image/png']);
 });
 
@@ -116,6 +119,6 @@ it('opens the style picked on the home page', () => {
 it('names the picture that cannot be read', async () => {
   render(<FrameWorkbench />);
   add('a.png', 'broken.png');
-  apply();
+  fireEvent.click(screen.getByRole('button', { name: '下載全部（ZIP）' }));
   expect((await screen.findByRole('alert')).textContent).toMatch(/^broken\.png：無法讀取這張圖片/);
 });

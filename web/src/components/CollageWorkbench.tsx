@@ -7,6 +7,7 @@ import { drawPlacement, type CollageType, type LoadedImage } from '../lib/collag
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
+import { saveFile, type Deliver } from '../lib/save-file';
 import { findOverlap, trimOverlaps, type RowSignature } from '../lib/screenshot-overlap';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
@@ -33,7 +34,7 @@ const RATIOS = [
 ];
 
 type Item = LoadedImage & { id: number; file: File };
-type Result = { url: string; file: File; width: number; height: number; reduced: boolean };
+type Result = { file: File; width: number; height: number; reduced: boolean };
 type Settings = Omit<CollageOptions, 'gap' | 'size'> & {
   /** 每種排法各自記住尺寸（寬或高）與間距。 */
   sizes: Record<CollageLayout, number | null>;
@@ -70,7 +71,6 @@ export function CollageWorkbench() {
   const latest = useRef(items);
   latest.current = items;
   const busy = progress !== null;
-  const resultUrl = result?.url;
   const { sizes, gaps, joinOverlaps, format, quality, ...rest } = settings;
   const { layout } = settings;
   const options: CollageOptions = { ...rest, size: sizes[layout], gap: gaps[layout] };
@@ -79,9 +79,6 @@ export function CollageWorkbench() {
     task.current?.cancel();
     for (const { preview } of latest.current) preview.close();
   }, []);
-  useEffect(() => () => {
-    if (resultUrl) URL.revokeObjectURL(resultUrl);
-  }, [resultUrl]);
 
   const { trims, joined, reversed } = useMemo(() => {
     const signatures = items.map(({ signature }) => (layout === 'column' && joinOverlaps ? signature : null));
@@ -137,7 +134,9 @@ export function CollageWorkbench() {
     setProgress(null);
   }
 
-  async function render() {
+  /** 設定沒改過就用做好的，不重做一次。 */
+  async function make(deliver: Deliver) {
+    if (result) return deliver(result.file);
     outdate();
     setProgress({ action: '處理', done: 0, total: items.length });
     const current = startCollageTask({
@@ -152,7 +151,9 @@ export function CollageWorkbench() {
       const { blob, ...size } = output;
       const base = items[0].file.name.replace(/\.[^.]+$/, '') || 'image';
       const name = `${base}-${layout === 'grid' ? 'collage' : 'joined'}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`;
-      setResult({ ...size, url: URL.createObjectURL(blob), file: new File([blob], name, { type: blob.type }) });
+      const file = new File([blob], name, { type: blob.type });
+      setResult({ ...size, file });
+      deliver(file);
     } catch (failure) {
       setError(errorMessage(failure, '無法產生圖片'));
     } finally {
@@ -281,15 +282,15 @@ export function CollageWorkbench() {
           status={progress ? `正在${progress.action} ${progress.done}／${progress.total} 張…` : result
             ? `完成，${result.width} × ${result.height}，${formatBytes(result.file.size)}${result.reduced ? '（已縮小到可以處理的尺寸）' : ''}`
             : message || (items.length === 1 ? '請再加入至少一張圖片' : `${items.length} 張圖片`)}>
-          <button type="button" className={`btn ${result ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || items.length < 2}
-            onClick={() => void render()}>產生圖片</button>
           {progress?.action === '處理' && <button type="button" className="btn btn--secondary" onClick={() => {
             task.current?.cancel();
             setProgress(null);
             setMessage('已取消');
           }}>取消</button>}
-          {result && <ContinueButton onUse={(deliver) => deliver(result.file)} />}
-          {result && <a className="btn btn--primary" href={result.url} download={result.file.name}>下載 {formatName(result.file.type)}</a>}
+          {!busy && <ContinueButton disabled={items.length < 2} onUse={(deliver) => void make(deliver)} />}
+          <button type="button" className="btn btn--primary" disabled={busy || items.length < 2} onClick={() => void make(saveFile)}>
+            下載 {formatName(format)}
+          </button>
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error collage-errors">{error}</p>}
     </>
