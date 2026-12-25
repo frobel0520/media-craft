@@ -28,16 +28,38 @@ export const CurrentEntry = createContext<ToolEntry | undefined>(undefined);
 export const OpenFeature = createContext<(feature: Feature) => void>(() => {});
 
 /**
- * 進入工具時切到指定的模式；處理中先不切，等處理完。
- * 在繪製時就切好，而不是等畫面更新後，選檔區才會是新模式的那一個。
+ * 進入工具時照選的功能準備好；處理中先不動，等處理完。
+ * 在繪製時就準備好，而不是等畫面更新後，選檔區才會是新模式的那一個。
  */
-export function useEntryMode<T extends string>(modes: ReadonlyArray<{ id: T }>, busy: boolean, openMode: (mode: T, entry: ToolEntry) => void): void {
+export function useEntry(busy: boolean, open: (entry: ToolEntry) => void): void {
   const entry = useContext(CurrentEntry);
   const [handled, setHandled] = useState<ToolEntry>();
   if (!entry || entry === handled || busy) return;
   setHandled(entry);
-  const mode = modes.find(({ id }) => id === entry.mode)?.id;
-  if (mode) openMode(mode, entry);
+  open(entry);
+}
+
+/** 進入工具時切到指定的模式。 */
+export function useEntryMode<T extends string>(modes: ReadonlyArray<{ id: T }>, busy: boolean, openMode: (mode: T, entry: ToolEntry) => void): void {
+  useEntry(busy, (entry) => {
+    const mode = modes.find(({ id }) => id === entry.mode)?.id;
+    if (mode) openMode(mode, entry);
+  });
+}
+
+/**
+ * 替使用者先設好選項（`Feature.preset`）。
+ * 還在處理同一個檔案時，之前設好的都留著，才能一次做好幾件事；還沒選檔或帶著新檔案進來時全部還原。
+ */
+export function usePresets(presets: Record<string, (on: boolean) => void>, hasFile: boolean): (entry: ToolEntry) => void {
+  const [applied, setApplied] = useState<readonly string[]>([]);
+  return ({ feature, files }) => {
+    const kept = hasFile && !files ? applied : [];
+    if (kept !== applied) for (const name of applied) presets[name]?.(false);
+    const preset = feature?.preset;
+    setApplied(preset ? [...kept.filter((name) => name !== preset), preset] : kept);
+    if (preset) presets[preset]?.(true);
+  };
 }
 
 /** 切換工具時只隱藏不移除，選好的檔案、設定與結果切回來還在。 */

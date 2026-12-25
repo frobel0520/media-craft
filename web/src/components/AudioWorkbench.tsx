@@ -1,21 +1,24 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
-import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, type ClipFormatId } from '../lib/audio-format';
-import { arrangeSides, onlySide, type SoundSides } from '../lib/audio-sides';
+import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, suggestAudio, type ClipFormatId } from '../lib/audio-format';
+import { arrangeSides, onlySide, SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
 import { AUDIO_SPEEDS, changeSound, MAX_SEMITONES, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
-import type { DenoiseLevel } from '../lib/denoise';
+import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { measureBuffer } from '../lib/silence';
+import { formatTime } from '../lib/waveform';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, DenoiseField, SidesField, useAudioFormats, VolumeField } from './AudioFormatFields';
 import { CutFields } from './CutFields';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
+import { FoldStack } from './FoldStack';
 import { Hero } from './Hero';
 import { SilenceFields } from './SilenceFields';
-import { ToolActive } from './ToolPane';
+import { CurrentEntry, ToolActive, useEntry, usePresets } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
 
 interface AudioWorkbenchProps {
@@ -60,11 +63,13 @@ const PITCH_CHOICES = Array.from({ length: MAX_SEMITONES * 2 + 1 }, (_, index) =
 
 export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const active = useContext(ToolActive);
+  const feature = useContext(CurrentEntry)?.feature;
   const player = useRef<AudioContext | null>(null);
   const [playing, setPlaying] = useState(false);
   const revision = useRef(0);
   const [source, setSource] = useState<AudioBuffer | null>(null);
   const [sourceName, setSourceName] = useState('');
+  const [sourceBytes, setSourceBytes] = useState(0);
   const [start, setStart] = useState('0');
   const [end, setEnd] = useState('');
   const [cuts, setCuts] = useState<readonly Span[]>([]);
@@ -75,9 +80,15 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [sides, setSides] = useState<SoundSides>('keep');
   const [denoise, setDenoise] = useState<DenoiseLevel | null>(null);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
-  const [formatId, setFormatId] = useState<ClipFormatId>('wav');
-  const [bitrate, setBitrate] = useState<number>(128_000);
+  /** 還沒選時是 null，依檔案決定。 */
+  const [chosenFormat, setFormatId] = useState<ClipFormatId | null>(null);
+  const [chosenBitrate, setBitrate] = useState<number | null>(null);
   const supported = useAudioFormats();
+  const suggested = suggestAudio(sourceName, sourceBytes, source?.duration ?? 0);
+  const bitrate = chosenBitrate ?? suggested.bitrate;
+  // 替使用者選的格式，這個瀏覽器不一定做得到。
+  const wanted = chosenFormat ?? suggested.formatId;
+  const formatId = supported.has(wanted) ? wanted : chosenFormat === 'm4a' && supported.has('opus') ? 'opus' : 'wav';
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +107,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     const current = ++revision.current;
     if (player.current) stopPlaying();
     setSourceName(file.name);
+    setSourceBytes(file.size);
     setSource(null);
     setPreview(null);
     setError(null);
@@ -108,8 +120,9 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
         setSource(decoded);
         setOriginal(decoded);
         setSides('keep');
+        if (feature?.preset === 'both-sides') arrange(decoded, onlySide(decoded) ?? 'keep');
         setStart('0');
-        setEnd(secondsText(decoded.duration));
+        setEnd(secondsText(feature?.preset === 'ringtone' && decoded.duration > RINGTONE_MAX_SEC ? RINGTONE_KEEP_SEC * speed : decoded.duration));
         setCuts([]);
       }
     } catch {
@@ -238,15 +251,19 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     clearResult();
   };
 
-  function changeSides(next: SoundSides) {
-    if (!original) return;
-    clearResult();
+  function arrange(sound: AudioBuffer, next: SoundSides) {
     try {
-      setSource(arrangeSides(original, next));
+      setSource(arrangeSides(sound, next));
       setSides(next);
     } catch (failure) {
       setError(errorMessage(failure, '無法調整聲道，請重試'));
     }
+  }
+
+  function changeSides(next: SoundSides) {
+    if (!original) return;
+    clearResult();
+    arrange(original, next);
   }
 
   const format = CLIP_FORMATS.find(({ id }) => id === formatId)!;
@@ -265,9 +282,35 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     ? '選取的範圍全部剪掉了，請還原其中一段，或改選其他範圍'
     : tooLong ? `iPhone 鈴聲要短於 30 秒，目前是 ${outputSeconds.toFixed(1)} 秒` : null;
 
+  const keepRingtone = () => setEnd(secondsText(timeline.toSource(RINGTONE_KEEP_SEC * speed)));
+  const applyPreset = usePresets({
+    denoise: (on) => setDenoise(on ? 'normal' : null),
+    compress: (on) => {
+      setFormatId(on ? 'm4a' : null);
+      setBitrate(on ? 64_000 : null);
+    },
+    ringtone: (on) => {
+      setFormatId(on ? 'm4r' : null);
+      if (on && source && outputSeconds > RINGTONE_MAX_SEC) keepRingtone();
+    },
+    'both-sides': (on) => {
+      const next = on && original ? onlySide(original) ?? sides : 'keep';
+      if (original && next !== sides) arrange(original, next);
+    },
+  }, source !== null);
+  useEntry(busy, (entry) => {
+    applyPreset(entry);
+    if (entry.feature?.preset) setPreview(null);
+  });
+
+  const labelOf = <T,>(choices: ReadonlyArray<{ value: T; label: string }>, value: T) => choices.find((each) => each.value === value)!.label;
+  const volumeSummary = [effects.volume === 'peak' ? '調到最大' : effects.volume !== 'original' && `${effects.volume} LUFS`, effects.fadeInSeconds > 0 && `淡入 ${effects.fadeInSeconds} 秒`,
+    effects.fadeOutSeconds > 0 && `淡出 ${effects.fadeOutSeconds} 秒`, effects.reverse && '倒轉'].filter(Boolean).join('，');
+  const isWhole = selected.startSec < 0.05 && isWholeEnd(end, whole.endSec);
+
   return (
     <>
-      <Hero tool="audio">在波形上拖曳選取片段，可以剪掉中間、自動剪掉停頓、去除雜音、變速、升降 key、淡入淡出、調整音量或倒轉，再存成 WAV、M4A 或 Opus。</Hero>
+      <Hero tool="audio" menu="換成其他音訊功能" busy={busy}>先選要做的事，再加入音訊。</Hero>
       <FilePicker what="音訊" accept={AUDIO_INPUT_ACCEPT} formats="MP3、WAV、M4A、OGG 等瀏覽器能播放的格式"
         limits="最大 32 MB" maxBytes={MAX_FILE_BYTES} disabled={busy} current={source ? sourceName : undefined}
         onFiles={([file]) => void decode(file)} />
@@ -288,84 +331,105 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
           <button type="button" className="btn btn--secondary waveform-play" disabled={busy || spans.length === 0} onClick={playing ? stopPlaying : play}>
             {playing ? '■ 停止' : '▶ 播放選取的片段'}
           </button>
-          <CutFields selected={selected} whole={whole} cuts={cuts} disabled={busy}
-            onRestore={(next) => { setCuts(next); clearResult(); }}
-            onCut={(next) => {
-              setCuts(next);
-              setStart('0');
-              setEnd(secondsText(source.duration));
+          <div className="fold-list">
+            <FoldStack part={feature?.part} others="剪輯、雜音、速度、音量">
+              {[
+                <Fold key="cut" title="選取與剪掉" open changed={!isWhole || cuts.length > 0}
+                  value={`${isWhole ? '整段' : `${formatTime(selected.startSec)} – ${formatTime(selected.endSec)}`}${cuts.length > 0 ? `，剪掉 ${cuts.length} 段` : ''}`}>
+                  <div className="controls-grid audio-options">
+                    <label className="field">
+                      <span className="field__label">開始秒數</span>
+                      <input className="field__input" type="number" min={0} max={source.duration} step="any" value={start} disabled={busy}
+                        onChange={(event) => { setStart(event.currentTarget.value); clearResult(); }} />
+                    </label>
+                    <label className="field">
+                      <span className="field__label">結束秒數</span>
+                      <input className="field__input" type="number" min={0} max={source.duration} step="any" value={end} disabled={busy}
+                        onChange={(event) => { setEnd(event.currentTarget.value); clearResult(); }} />
+                    </label>
+                  </div>
+                  <CutFields selected={selected} whole={whole} cuts={cuts} disabled={busy}
+                    onRestore={(next) => { setCuts(next); clearResult(); }}
+                    onCut={(next) => {
+                      setCuts(next);
+                      setStart('0');
+                      setEnd(secondsText(source.duration));
+                      clearResult();
+                    }} />
+                </Fold>,
+                <Fold key="silence" title="自動剪掉停頓" value="找出安靜的地方，一次剪掉">
+                  <SilenceFields source={source} measure={(onProgress, signal) => measureBuffer(source, onProgress, signal)} selected={selected} cuts={cuts} disabled={busy}
+                    onCut={(next) => { setCuts(next); clearResult(); }} />
+                </Fold>,
+                <Fold key="denoise" title="去除雜音" value={denoise ? DENOISE_LEVELS.find(({ id }) => id === denoise)!.label : '不去除'} changed={denoise !== null}>
+                  <DenoiseField label="強度" value={denoise} disabled={busy} onChange={(level) => { setDenoise(level); clearResult(); }} />
+                </Fold>,
+                <Fold key="speed" title="播放速度" value={labelOf(AUDIO_SPEEDS, speed)} changed={speed !== 1}>
+                  <label className="field">
+                    <span className="field__label">速度</span>
+                    <select className="field__input" value={speed} disabled={busy}
+                      onChange={(event) => { setSpeed(Number(event.currentTarget.value)); clearResult(); }}>
+                      {AUDIO_SPEEDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                    {speed !== 1 && semitones === 0 && <span className="field__hint">聲音不會變尖或變低</span>}
+                  </label>
+                </Fold>,
+                <Fold key="pitch" title="音高（升降 key）" value={labelOf(PITCH_CHOICES, semitones)} changed={semitones !== 0}>
+                  <label className="field">
+                    <span className="field__label">升降幾個半音</span>
+                    <select className="field__input" value={semitones} disabled={busy}
+                      onChange={(event) => { setSemitones(Number(event.currentTarget.value)); clearResult(); }}>
+                      {PITCH_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                    {semitones !== 0 && <span className="field__hint">1 個半音就是 1 個 key，長度不變</span>}
+                  </label>
+                </Fold>,
+                <Fold key="sides" title="聲道" value={SOUND_SIDES.find(({ id }) => id === sides)!.label} changed={sides !== 'keep'}>
+                  <SidesField label="左右聲道" value={sides} disabled={busy || original?.numberOfChannels !== 2} hint={sidesHint} onChange={changeSides} />
+                </Fold>,
+                <Fold key="volume" title="音量與淡入淡出" value={volumeSummary || '維持原本'} changed={volumeSummary !== ''}>
+                  <div className="controls-grid audio-options">
+                    <VolumeField peak value={effects.volume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={(volume) => changeEffects({ volume })} />
+                    {([['淡入', 'fadeInSeconds'], ['淡出', 'fadeOutSeconds']] as const).map(([label, key]) => (
+                      <label className="field" key={key}>
+                        <span className="field__label">{label}</span>
+                        <select className="field__input" value={effects[key]} disabled={busy}
+                          onChange={(event) => changeEffects({ [key]: Number(event.currentTarget.value) })}>
+                          {FADE_CHOICES.map(({ value, label: text }) => <option key={value} value={value}>{text}</option>)}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  <label className="checkbox-row">
+                    <input type="checkbox" checked={effects.reverse} disabled={busy}
+                      onChange={(event) => changeEffects({ reverse: event.currentTarget.checked })} />
+                    <span>倒轉播放</span>
+                  </label>
+                </Fold>,
+                <Fold key="output" title="輸出格式" value={formatId === 'wav' ? format.name : `${format.name} · ${bitrate / 1000} kbps`}>
+                  <div className="controls-grid">
+                    <AudioFormatFields<ClipFormatId> id="audio-format" formats={CLIP_FORMATS} formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy}
+                      onChange={(next) => {
+                        if (next.formatId) setFormatId(next.formatId);
+                        if (next.bitrate) setBitrate(next.bitrate);
+                        clearResult();
+                      }} />
+                  </div>
+                  {formatId === 'm4r' && (
+                    <p className="muted">
+                      iPhone 接上電腦後，用 Finder（Windows 用「Apple 裝置」）把做好的檔案拖進 iPhone，就能在鈴聲設定裡選。
+                      iOS 26 以後可以改存 M4A，傳到手機後在「檔案」App 長按檔案、按「分享」就能設成鈴聲，不必接電腦，一樣要短於 30 秒。
+                    </p>
+                  )}
+                </Fold>,
+              ]}
+            </FoldStack>
+          </div>
+          {tooLong && (
+            <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => {
+              keepRingtone();
               clearResult();
-            }} />
-          <SilenceFields source={source} measure={(onProgress, signal) => measureBuffer(source, onProgress, signal)} selected={selected} cuts={cuts} disabled={busy}
-            onCut={(next) => { setCuts(next); clearResult(); }} />
-          <div className="controls-grid audio-options">
-            <label className="field">
-              <span className="field__label">開始秒數</span>
-              <input className="field__input" type="number" min={0} max={source.duration} step="any" value={start} disabled={busy}
-                onChange={(event) => { setStart(event.currentTarget.value); clearResult(); }} />
-            </label>
-            <label className="field">
-              <span className="field__label">結束秒數</span>
-              <input className="field__input" type="number" min={0} max={source.duration} step="any" value={end} disabled={busy}
-                onChange={(event) => { setEnd(event.currentTarget.value); clearResult(); }} />
-            </label>
-            <label className="field">
-              <span className="field__label">播放速度</span>
-              <select className="field__input" value={speed} disabled={busy}
-                onChange={(event) => { setSpeed(Number(event.currentTarget.value)); clearResult(); }}>
-                {AUDIO_SPEEDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-              {speed !== 1 && semitones === 0 && <span className="field__hint">聲音不會變尖或變低</span>}
-            </label>
-            <label className="field">
-              <span className="field__label">音高（升降 key）</span>
-              <select className="field__input" value={semitones} disabled={busy}
-                onChange={(event) => { setSemitones(Number(event.currentTarget.value)); clearResult(); }}>
-                {PITCH_CHOICES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-              </select>
-              {semitones !== 0 && <span className="field__hint">1 個半音就是 1 個 key，長度不變</span>}
-            </label>
-            <SidesField value={sides} disabled={busy || original?.numberOfChannels !== 2} hint={sidesHint} onChange={changeSides} />
-            {([['淡入', 'fadeInSeconds'], ['淡出', 'fadeOutSeconds']] as const).map(([label, key]) => (
-              <label className="field" key={key}>
-                <span className="field__label">{label}</span>
-                <select className="field__input" value={effects[key]} disabled={busy}
-                  onChange={(event) => changeEffects({ [key]: Number(event.currentTarget.value) })}>
-                  {FADE_CHOICES.map(({ value, label: text }) => <option key={value} value={value}>{text}</option>)}
-                </select>
-              </label>
-            ))}
-            <DenoiseField value={denoise} disabled={busy} onChange={(level) => { setDenoise(level); clearResult(); }} />
-            <VolumeField peak value={effects.volume} disabled={busy} hint="太大聲的瞬間會自動壓低。" onChange={(volume) => changeEffects({ volume })} />
-          </div>
-          <div className="audio-toggles">
-            <label className="checkbox-row">
-              <input type="checkbox" checked={effects.reverse} disabled={busy}
-                onChange={(event) => changeEffects({ reverse: event.currentTarget.checked })} />
-              <span>倒轉播放</span>
-            </label>
-          </div>
-          <div className="controls-grid">
-            <AudioFormatFields<ClipFormatId> id="audio-format" formats={CLIP_FORMATS} formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy}
-              onChange={(next) => {
-                if (next.formatId) setFormatId(next.formatId);
-                if (next.bitrate) setBitrate(next.bitrate);
-                clearResult();
-              }} />
-          </div>
-          {formatId === 'm4r' && (
-            <>
-              <p className="muted">
-                iPhone 接上電腦後，用 Finder（Windows 用「Apple 裝置」）把做好的檔案拖進 iPhone，就能在鈴聲設定裡選。
-                iOS 26 以後可以改存 M4A，傳到手機後在「檔案」App 長按檔案、按「分享」就能設成鈴聲，不必接電腦，一樣要短於 30 秒。
-              </p>
-              {tooLong && (
-                <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => {
-                  setEnd(secondsText(timeline.toSource(RINGTONE_KEEP_SEC * speed)));
-                  clearResult();
-                }}>只留前 {RINGTONE_KEEP_SEC} 秒</button>
-              )}
-            </>
+            }}>只留前 {RINGTONE_KEEP_SEC} 秒</button>
           )}
           {preview && <audio controls preload="metadata" src={preview.url} aria-label="試聽成品" className="video-result__audio" />}
         </section>
@@ -377,7 +441,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             <span className="muted">
               {preview ? `完成，${formatBytes(preview.file.size)}` : `檔案約 ${formatBytes(estimateAudioBytes(formatId, outputSeconds, bitrate, {
                 sampleRate: source.sampleRate, channels: source.numberOfChannels,
-              }))}`}
+              }))}，原本 ${formatBytes(sourceBytes)}`}
             </span>
           </>
         )}>

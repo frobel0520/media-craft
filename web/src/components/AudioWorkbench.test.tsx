@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FEATURES } from '../lib/features';
 import { AudioWorkbench } from './AudioWorkbench';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const encodeCompressedAudio = vi.hoisted(() => vi.fn());
 vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
@@ -44,7 +46,7 @@ it('exports the chosen format and names the file after it', async () => {
   expect(screen.getByRole<HTMLOptionElement>('option', { name: /M4A/ }).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'opus' } });
   fireEvent.change(screen.getByLabelText('音質'), { target: { value: '64000' } });
-  expect(screen.getByText('檔案約 15.6 KB')).toBeTruthy();
+  expect(screen.getByText('檔案約 15.6 KB，原本 1 B')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '產生 Opus' }));
   const link = await screen.findByRole<HTMLAnchorElement>('link', { name: '下載 Opus' });
   expect(link.download).toBe('talk-clip.ogg');
@@ -88,10 +90,10 @@ it('changes the speed first, then applies the effects to the shorter sound', asy
   speed.change.mockResolvedValue({ length: 100, sampleRate: 100, duration: 1, numberOfChannels: 1, getChannelData: () => new Float32Array(100).fill(0.5) });
   encodeCompressedAudio.mockResolvedValue(new ArrayBuffer(2048));
   fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'opus' } });
-  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
   fireEvent.change(screen.getByLabelText('淡出'), { target: { value: '0.5' } });
   expect(screen.getByText('選取 2.0 秒，變速後 1.0 秒')).toBeTruthy();
-  expect(screen.getByText('檔案約 15.6 KB')).toBeTruthy();
+  expect(screen.getByText('檔案約 7.8 KB，原本 1 B')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '產生 Opus' }));
   await screen.findByRole('link', { name: '下載 Opus' });
   expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 2, { speed: 2, semitones: 0 }]);
@@ -107,7 +109,7 @@ it('stops the work when cancelled and can start again', async () => {
     report = onProgress;
     return new Promise(() => undefined);
   });
-  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '1.5' } });
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '1.5' } });
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
   report(50);
   fireEvent.click(await screen.findByRole('button', { name: '取消' }));
@@ -145,7 +147,7 @@ it('cuts out the middle, then changes the speed of what is left', async () => {
 
   speed.change.mockClear();
   speed.change.mockResolvedValue({ length: 75, sampleRate: 100, duration: 0.75, numberOfChannels: 1, getChannelData: () => new Float32Array(75) });
-  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
   await screen.findByRole('link', { name: '下載 WAV' });
   expect(speed.change.mock.calls[0][0].length).toBe(150);
@@ -166,8 +168,8 @@ it('removes noise measured on the whole file, before changing the speed', async 
   speed.reduceNoise.mockResolvedValue(quiet);
   speed.change.mockReset().mockResolvedValue(buffer(75));
   fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: '1.5' } });
-  fireEvent.change(screen.getByLabelText(/^去除雜音/), { target: { value: 'normal' } });
-  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText(/^強度/), { target: { value: 'normal' } });
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: /^產生/ }));
   await screen.findByRole('link', { name: /^下載/ });
   const [whole, source, start, end, level] = speed.reduceNoise.mock.calls[0];
@@ -191,8 +193,8 @@ it('changes the pitch and uses the side that has sound', async () => {
   });
   await openFile();
   expect(screen.getByText('只有左邊有聲音，選「兩邊都用左聲道」就都聽得到')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText(/^聲道/), { target: { value: 'left' } });
-  fireEvent.change(screen.getByLabelText(/^音高/), { target: { value: '-3' } });
+  fireEvent.change(screen.getByLabelText(/^左右聲道/), { target: { value: 'left' } });
+  fireEvent.change(screen.getByLabelText(/^升降幾個半音/), { target: { value: '-3' } });
   expect(screen.getByText('1 個半音就是 1 個 key，長度不變')).toBeTruthy();
   speed.change.mockReset().mockImplementation(async (source) => source);
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
@@ -203,7 +205,7 @@ it('changes the pitch and uses the side that has sound', async () => {
 
 it('cannot rearrange sound that has only one channel', async () => {
   await openFile();
-  expect(screen.getByLabelText<HTMLSelectElement>(/^聲道/).disabled).toBe(true);
+  expect(screen.getByLabelText<HTMLSelectElement>(/^左右聲道/).disabled).toBe(true);
   expect(screen.getByText('這段是單聲道，兩邊本來就一樣')).toBeTruthy();
 });
 
@@ -225,7 +227,7 @@ it('keeps a ringtone under 30 seconds and names it .m4r', async () => {
   expect(start.disabled).toBe(true);
 
   // 變速 2 倍時，要留原本的 58 秒才會是 29 秒。
-  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: '只留前 29 秒' }));
   expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('118');
   expect(screen.queryByRole('alert')).toBeNull();
@@ -234,5 +236,73 @@ it('keeps a ringtone under 30 seconds and names it .m4r', async () => {
   encodeCompressedAudio.mockResolvedValue(new ArrayBuffer(8));
   fireEvent.click(start);
   expect((await screen.findByRole<HTMLAnchorElement>('link', { name: '下載 iPhone 鈴聲' })).download).toBe('song-clip.m4r');
-  expect(encodeCompressedAudio.mock.calls[0].slice(1, 3)).toEqual(['m4r', 128000]);
+  expect(encodeCompressedAudio.mock.calls[0].slice(1, 3)).toEqual(['m4r', 64000]);
 });
+
+/** 從首頁的某個功能進來。`rate` 是每秒幾個取樣，`channels` 是各聲道的聲音。 */
+async function openFeature(title: string, { rate = 100, channels = [new Float32Array(200)], aac = true } = {}) {
+  vi.stubGlobal('AudioContext', class {
+    decodeAudioData = async () => ({
+      length: channels[0].length, sampleRate: rate, duration: channels[0].length / rate, numberOfChannels: channels.length, getChannelData: (index: number) => channels[index],
+    });
+    close = async () => undefined;
+  });
+  vi.stubGlobal('AudioBuffer', class {
+    data: Float32Array[];
+    constructor({ length, sampleRate, numberOfChannels }: AudioBufferOptions & { numberOfChannels: number }) {
+      Object.assign(this, { length, sampleRate, numberOfChannels, duration: length / sampleRate });
+      this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+    }
+    getChannelData(index: number) { return this.data[index]; }
+    copyToChannel(from: Float32Array, index: number) { this.data[index].set(from); }
+  });
+  vi.stubGlobal('AudioEncoder', { isConfigSupported: async ({ codec }: { codec: string }) => ({ supported: aac || codec === 'opus' }) });
+  const entry = (name: string) => entryFor(FEATURES.find((each) => each.title === name)!);
+  const page = (name: string) => <CurrentEntry value={entry(name)}><AudioWorkbench wasmReady encodeWav={vi.fn()} /></CurrentEntry>;
+  const { container, rerender } = render(page(title));
+  const file = Object.assign(new File(['x'], 'song.mp3', { type: 'audio/mpeg' }), { arrayBuffer: async () => new ArrayBuffer(1) });
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+  await screen.findByRole('button', { name: '▶ 播放選取的片段' });
+  await vi.waitFor(() => expect(screen.getByRole<HTMLOptionElement>('option', { name: /Opus/ }).disabled).toBe(false));
+  return { container, openNext: (name: string) => rerender(page(name)) };
+}
+
+const openTitles = (container: HTMLElement) => [...container.querySelectorAll<HTMLDetailsElement>('.fold-list > details')]
+  .map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
+
+it.each([
+  ['剪輯音訊', ['＊選取與剪掉', '其他調整', '輸出格式']],
+  ['自動剪掉停頓', ['＊自動剪掉停頓', '其他調整', '輸出格式']],
+  ['音訊變速', ['＊播放速度', '其他調整', '輸出格式']],
+  ['音訊轉檔', ['＊輸出格式', '其他調整']],
+])('%s puts its own setting first', async (title, expected) => {
+  const { container } = await openFeature(title);
+  expect(openTitles(container)).toEqual(expected);
+});
+
+it('prepares a ringtone of 29 seconds, and lets another part be chosen', async () => {
+  await openFeature('做手機鈴聲', { rate: 1 });
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('m4r');
+  expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('29');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 iPhone 鈴聲' }).disabled).toBe(false);
+});
+
+it('falls back to a format the browser can write', async () => {
+  await openFeature('壓縮音訊', { aac: false });
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('opus');
+  expect(screen.getByLabelText<HTMLSelectElement>('音質').value).toBe('64000');
+  cleanup();
+  await openFeature('做手機鈴聲', { aac: false });
+  expect(screen.getByLabelText<HTMLSelectElement>('輸出格式').value).toBe('wav');
+});
+
+it('turns on noise removal and both sides, and keeps them for the same file', async () => {
+  const left = Float32Array.from({ length: 200 }, (_, index) => Math.sin(index));
+  const { container, openNext } = await openFeature('單聲道與左右聲道', { channels: [left, new Float32Array(200)] });
+  expect(screen.getByLabelText<HTMLSelectElement>(/^左右聲道/).value).toBe('left');
+  openNext('去除雜音');
+  expect(screen.getByLabelText<HTMLSelectElement>(/^強度/).value).toBe('normal');
+  openNext('音訊變速');
+  expect(container.querySelectorAll('.fold-list > details')[1].querySelector('summary')!.textContent).toBe('其他調整已改：去除雜音、聲道');
+  });

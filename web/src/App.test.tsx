@@ -225,7 +225,7 @@ it('finds a tool by keyword, opens it with Enter and restores the full list', ()
   expect(screen.getByRole('heading', { name: '剪輯音訊' })).toBeTruthy();
   expect(window.location.hash).toBe('#audio');
   // 側欄跟著展開目前工具的那一類，其他收起來。
-  expect(screen.getByRole('button', { name: '剪輯音訊' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('button', { name: '音訊工具' }).getAttribute('aria-current')).toBe('page');
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
 
   fireEvent.change(search, { target: { value: '沒有這個' } });

@@ -52,10 +52,10 @@ export function AudioFormatFields<Id extends ClipFormatId = AudioFormatId>({
 }
 
 /** 單聲道、左右對調，或只用有聲音的那一邊。 */
-export function SidesField({ value, disabled, hint, onChange }: { value: SoundSides; disabled: boolean; hint?: string; onChange: (value: SoundSides) => void }) {
+export function SidesField({ value, disabled, hint, label = '聲道', onChange }: { value: SoundSides; disabled: boolean; hint?: string; label?: string; onChange: (value: SoundSides) => void }) {
   return (
     <label className="field">
-      <span className="field__label">聲道</span>
+      <span className="field__label">{label}</span>
       <select className="field__input" value={value} disabled={disabled} onChange={({ currentTarget }) => onChange(currentTarget.value as SoundSides)}>
         {SOUND_SIDES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
       </select>
@@ -65,10 +65,10 @@ export function SidesField({ value, disabled, hint, onChange }: { value: SoundSi
 }
 
 /** 壓低風扇、冷氣與底噪；null 是不去除。 */
-export function DenoiseField({ value, disabled, onChange }: { value: DenoiseLevel | null; disabled: boolean; onChange: (value: DenoiseLevel | null) => void }) {
+export function DenoiseField({ value, disabled, label = '去除雜音', onChange }: { value: DenoiseLevel | null; disabled: boolean; label?: string; onChange: (value: DenoiseLevel | null) => void }) {
   return (
     <label className="field">
-      <span className="field__label">去除雜音</span>
+      <span className="field__label">{label}</span>
       <select className="field__input" value={value ?? ''} disabled={disabled} onChange={({ currentTarget }) => onChange((currentTarget.value || null) as DenoiseLevel | null)}>
         <option value="">不去除</option>
         {DENOISE_LEVELS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
