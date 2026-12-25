@@ -123,7 +123,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '1080轉720 4k轉1080 1080p 720p 傳不出去 line影片 whatsapp messenger 變小 太大 容量 檔案大小 指定大小 上限 MB 附件 寄信 瘦身 解析度 compress video 影片改fps 降低fps 30fps 影格率 每秒格數' },
   { title: '影片轉檔', slug: 'convert-video', desc: '轉成 MP4、WebM 或 MKV', tool: 'video', mode: 'transcode', preset: 'convert', part: 'format', accept: VIDEO_INPUT_ACCEPT,
     hint: '選好要轉成的格式就能開始，會盡量維持原本的畫質。',
-    keywords: 'iphone影片 打不開 轉換 格式 mov轉mp4 h264 vp9 av1 convert video' },
+    keywords: 'iphone影片 打不開 轉換 格式 mov轉mp4 ts轉mp4 mts轉mp4 m2ts 攝影機 錄影檔 電視節目 obs h264 vp9 av1 convert video' },
   { title: '剪影片與變速', slug: 'trim-video', desc: '留下需要的片段，也能旋轉', tool: 'video', mode: 'edit', part: 'trim', accept: VIDEO_INPUT_ACCEPT,
     hint: '加入影片後，在「時間裁切」選要留下的片段，在「播放速度」加快或放慢。',
     keywords: '調速 剪掉頭尾 去頭去尾 去片頭 去片尾 剪輯 裁切 剪片 剪接 加速 快轉 慢動作 速度 轉正 翻轉 trim cut speed' },

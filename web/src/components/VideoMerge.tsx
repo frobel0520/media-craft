@@ -164,7 +164,7 @@ export function VideoMerge() {
     <>
       <Hero tool="video-merge">把多部影片依序接成一部。可以調整順序、剪掉每部的頭尾，尺寸或格式不同也能合併；規格相同時直接接合，畫質不變。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法合併影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
-      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
+      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、MTS 等瀏覽器能播放的影片" multiple
         limits={`最多 ${MERGE_MAX_FILES} 部`} disabled={busy || unsupported}
         current={entries.length ? `已加入 ${entries.length} 部影片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="合併設定" aria-busy={busy} hidden={!entries.length}>

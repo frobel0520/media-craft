@@ -11,6 +11,10 @@ export function matchesAccept(file: FileInfo, accept: string): boolean {
   });
 }
 
+/** 攝影機、電視錄影與串流用的格式。瀏覽器打不開，選檔時先換成 MP4，見 `transport-stream.ts`。 */
+export const STREAM_ACCEPT = 'video/mp2t,.ts,.mts,.m2ts,.m2t';
+export const isStream = (file: FileInfo) => matchesAccept(file, STREAM_ACCEPT);
+
 export interface PickRules {
   accepts: (file: File) => boolean;
   /** 給使用者看的格式說明，例如「JPEG、PNG、WebP」。 */
@@ -19,7 +23,7 @@ export interface PickRules {
   maxBytes?: number;
 }
 
-function listNames(files: FileInfo[]): string {
+export function listNames(files: ReadonlyArray<Pick<File, 'name'>>): string {
   const names = files.slice(0, 3).map(({ name }) => `「${name}」`).join('、');
   return files.length > 3 ? `${names}等 ${files.length} 個檔案` : names;
 }

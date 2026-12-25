@@ -125,7 +125,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
   return (
     <>
       <Hero tool="video-batch">多部影片套用同一組設定，一次壓縮、轉檔或取出音訊。依序處理，其中一部失敗也不影響其他部。</Hero>
-      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
+      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、MTS 等瀏覽器能播放的影片" multiple
         limits={`最多 ${BATCH_MAX_FILES} 部`} disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 部影片` : undefined} onFiles={(files) => void batch.addFiles(files)} />
 

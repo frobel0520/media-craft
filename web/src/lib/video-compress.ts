@@ -1,5 +1,6 @@
 import type { Box, Size } from './crop-box';
 import { Timeline, type Span } from './cuts';
+import { STREAM_ACCEPT } from './file-accept';
 
 export type VideoOutputFormatId =
   | 'mp4-h264'
@@ -31,7 +32,7 @@ export interface VideoOutputFormatSpec {
 }
 
 export const VIDEO_INPUT_ACCEPT =
-  'video/mp4,video/webm,video/quicktime,video/ogg,video/x-matroska,video/3gpp,video/x-msvideo,.mp4,.m4v,.webm,.mov,.ogv,.ogg,.mkv,.3gp,.avi';
+  `video/mp4,video/webm,video/quicktime,video/ogg,video/x-matroska,video/3gpp,video/x-msvideo,.mp4,.m4v,.webm,.mov,.ogv,.ogg,.mkv,.3gp,.avi,${STREAM_ACCEPT}`;
 
 export const VIDEO_OUTPUT_FORMATS: readonly VideoOutputFormatSpec[] = [
   {

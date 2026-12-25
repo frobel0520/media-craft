@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
+
+const { unwrapStreams } = vi.hoisted(() => ({ unwrapStreams: vi.fn() }));
+vi.mock('../lib/transport-stream', () => ({ unwrapStreams }));
 
 afterEach(cleanup);
 
@@ -94,4 +97,40 @@ it('does nothing for a tool that is not on screen', () => {
   fireEvent.drop(document.body, transfer(png()));
   fireEvent.paste(document.body, { clipboardData: { files: [png()] } });
   expect(onFiles).not.toHaveBeenCalled();
+});
+
+describe('files the browser cannot open as they are', () => {
+  const stream = (name: string) => new File(['x'], name, { type: '' });
+  const video = { what: '影片', accept: 'video/mp4,.mp4,.mts', formats: 'MP4、MTS', multiple: true };
+
+  it('turns them into MP4 first, holds other files back meanwhile, and says what it did', async () => {
+    let finish!: (value: unknown) => void;
+    unwrapStreams.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const onFiles = setup(video);
+    fireEvent.drop(document.body, transfer(stream('trip.mts')));
+    expect((await screen.findByRole('status')).textContent).toBe('正在把 TS 檔換成 MP4，畫質不變…');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '選取影片' }).disabled).toBe(true);
+    await vi.waitFor(() => expect(unwrapStreams).toHaveBeenCalled());
+    const ready = new File(['y'], 'trip.mp4', { type: 'video/mp4' });
+    finish({ files: [ready], changed: ['trip.mts'], mute: ['trip.mts'], problems: [] });
+    await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([ready]));
+    expect((await screen.findByRole('status')).textContent).toBe('已把「trip.mts」換成 MP4，畫質不變。「trip.mts」的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。');
+  });
+
+  it('names the ones that did not work, next to the ones it could not take at all', async () => {
+    unwrapStreams.mockResolvedValueOnce({ files: [], changed: [], mute: [], problems: ['「old.mts」讀不到畫面。'] });
+    const onFiles = setup(video);
+    fireEvent.drop(document.body, transfer(stream('old.mts'), stream('a.txt')));
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('無法加入「a.txt」，這裡支援 MP4、MTS。「old.mts」讀不到畫面。'));
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it('passes the original on to tools that ask for it', () => {
+    unwrapStreams.mockClear();
+    const onFiles = setup({ ...video, asIs: true });
+    const file = stream('trip.mts');
+    fireEvent.drop(document.body, transfer(file));
+    expect(onFiles).toHaveBeenCalledWith([file]);
+    expect(unwrapStreams).not.toHaveBeenCalled();
+  });
 });

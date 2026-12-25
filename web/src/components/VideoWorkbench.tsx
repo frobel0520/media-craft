@@ -1174,7 +1174,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     <>
       <Hero tool="video" mode={mode} menu="換成其他影片功能" busy={busy}>先選要做的事，再加入影片。</Hero>
 
-      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、OGV、3GP、M4V、AVI"
+      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、TS、MTS、OGV、3GP、M4V、AVI"
         limits="實際能開啟的格式依瀏覽器而定" inputId="video-file-picker" disabled={busy} current={file?.name}
         onFiles={([selected]) => handleSelectFile(selected)} />
 

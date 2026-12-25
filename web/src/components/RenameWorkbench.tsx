@@ -134,7 +134,7 @@ export default function RenameWorkbench() {
   return (
     <>
       <Hero tool="rename">依拍攝日期、編號或自訂文字，一次改好很多檔案的名稱。內容完全不變。</Hero>
-      <FilePicker what="檔案" accept="" accepts={() => true} formats="照片、影片、聲音、PDF 與其他檔案" limits={`一次最多 ${MAX_FILES} 個`} multiple disabled={busy}
+      <FilePicker what="檔案" asIs accept="" accepts={() => true} formats="照片、影片、聲音、PDF 與其他檔案" limits={`一次最多 ${MAX_FILES} 個`} multiple disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 個檔案（${formatBytes(totalBytes)}）` : undefined} onFiles={(files) => void addFiles(files)} />
       {entries.length > 0 && (
         <>
