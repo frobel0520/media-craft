@@ -338,6 +338,10 @@ export const FEATURES: readonly Feature[] = [
     keywords: '主畫面 應用程式圖示 app pwa ico icon apple touch manifest' },
   { title: '產生 QR Code', desc: '網址、Wi-Fi 或聯絡人變成 QR Code', tool: 'qr-code', groups: ['圖片', '網站素材'], accept: '',
     keywords: '圖片 二維碼 二維條碼 行動條碼 qrcode qr碼 連結 網址轉 wifi 無線網路 分享密碼 名片 電子名片 通訊錄 vcard 掃碼 掃一掃 立牌' },
+  { title: '產生商品條碼', desc: 'EAN-13、UPC 或貨號條碼，可以一次做很多個', tool: 'barcode', mode: 'retail', groups: ['圖片', '網站素材'], accept: '',
+    keywords: '圖片 一維條碼 國際條碼 barcode ean ean13 ean8 upc jan isbn 書號 gs1 商品編號 商品標籤 價格標籤 貼紙 庫存 倉庫 序號條碼 sku code128 code 128 code39 code 39 批次 產生器 generator' },
+  { title: '製作發票載具條碼', desc: '手機條碼變成圖片，可以印出來或放桌面', tool: 'barcode', mode: 'carrier', groups: ['圖片'], accept: '',
+    keywords: '雲端發票 電子發票 統一發票 載具 手機載具 手機條碼 財政部 一維條碼 barcode code39' },
 
   { title: '批次改檔名', desc: '加上編號或文字，一次改好很多檔案', tool: 'rename', groups: ['圖片', '影片與 GIF'], accept: ANY_MEDIA,
     keywords: 'photo photos 照片 圖片 檔案 重新命名 改名 更名 改名字 檔名 編號 流水號 序號 批量 整批 大量 多個 排序 取代 文字 img dsc rename files batch bulk number sequence' },

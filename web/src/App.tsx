@@ -65,6 +65,7 @@ const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
 const ColorsWorkbench = lazy(() => import('./components/ColorsWorkbench'));
 const QrWorkbench = lazy(() => import('./components/QrWorkbench'));
+const BarcodeWorkbench = lazy(() => import('./components/BarcodeWorkbench'));
 const InfoWorkbench = lazy(() => import('./components/InfoWorkbench'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
@@ -758,6 +759,7 @@ export function App() {
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     colors: <Suspense fallback={<p role="status">正在載入查色碼工具…</p>}><ColorsWorkbench /></Suspense>,
     'qr-code': <Suspense fallback={<p role="status">正在載入 QR Code 工具…</p>}><QrWorkbench /></Suspense>,
+    barcode: <Suspense fallback={<p role="status">正在載入條碼工具…</p>}><BarcodeWorkbench /></Suspense>,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'video-split': <Suspense fallback={<p role="status">正在載入影片分段…</p>}><MediaSplit kind="video" /></Suspense>,
