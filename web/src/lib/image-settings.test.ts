@@ -58,6 +58,11 @@ it('sums up each group in a few words', () => {
   expect(describeCompression(DEFAULT_IMAGE_SETTINGS, kinds)).toBe('品質 82% · PNG 256 色');
   expect(describeCompression(DEFAULT_IMAGE_SETTINGS, { png: false, lossy: true })).toBe('品質 82%');
   expect(describeCompression({ ...DEFAULT_IMAGE_SETTINGS, outputFormat: 'image/png', pngColors: null }, kinds)).toBe('PNG 無損');
+  const webp = { ...DEFAULT_IMAGE_SETTINGS, outputFormat: 'image/webp' as const };
+  expect(describeCompression(webp, kinds)).toBe('品質 82%');
+  expect(describeCompression({ ...webp, webpLossless: true }, kinds)).toBe('WebP 無損');
+  expect(describeCompression(webp, kinds, ['image/webp'])).toBe('WebP 無損');
+  expect(describeCompression({ ...webp, targetBytes: 200 * 1024 }, kinds, ['image/webp'])).toBe('每張不超過 200.0 KB');
   expect(describeCompression({ ...DEFAULT_IMAGE_SETTINGS, targetBytes: 200 * 1024 }, kinds)).toBe('每張不超過 200.0 KB');
   expect(describeCompression({ ...DEFAULT_IMAGE_SETTINGS, outputFormat: 'image/bmp', targetBytes: 1 }, kinds)).toBe('不壓縮');
   expect(describeSize(start('調整圖片尺寸'))).toBe('最長邊 1920 px');

@@ -226,10 +226,16 @@ it('says which formats the browser cannot write', async () => {
   expect(screen.queryByRole('region', { name: '處理設定' })).toBeNull();
   addImages(container, 'a.webp');
 
-  expect(await screen.findByText('這個瀏覽器無法輸出 WebP、AVIF')).toBeTruthy();
+  expect(await screen.findByText('這個瀏覽器無法輸出 AVIF')).toBeTruthy();
   const select = screen.getByLabelText<HTMLSelectElement>('輸出格式', { selector: '#output-format' });
   expect(select.value).toBe('same');
-  expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/webp', 'image/avif']);
+  expect(Array.from(select.options).filter((option) => option.disabled).map((option) => option.value)).toEqual(['image/avif']);
+
+  // WebP 用自己的編碼器，只能存成無損。
+  fireEvent.change(select, { target: { value: 'image/webp' } });
+  const by = screen.getByLabelText<HTMLSelectElement>('壓縮方式', { selector: '#compress-by' });
+  expect([by.value, ...Array.from(by.options, (option) => option.textContent)]).toEqual(['lossless', '無損（畫質不變）', '限制檔案大小']);
+  expect(screen.getByText(/這個瀏覽器只能存成無損的 WebP/)).toBeTruthy();
 });
 
 const addImages = (container: Element, ...names: string[]) => fireEvent.change(container.querySelector('#file-picker')!, {

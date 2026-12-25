@@ -1,6 +1,7 @@
 import type { CutoutEngine } from './cutout-engine';
 import { isGif } from './gif-build';
 import { startGifFrames } from './gif-job';
+import { canWriteWebp } from './image-encoders';
 import type { MovingImage, MovingPlatform } from './moving-platforms';
 import { STICKER, type Method } from './sticker';
 import { MOVING_MAX_FRAMES, movementOf, playsWithin, sampleTimes, SPEEDS, STILL, type Motion, type Movement, type Speed } from './sticker-motion';
@@ -125,7 +126,10 @@ export interface MovingSticker { art: MovingArt; text: string; motion: Motion }
 const TYPES = { apng: 'image/png', webp: 'image/webp', webm: 'video/webm' } as const;
 
 async function encode(frames: readonly ImageData[], seconds: number, plays: number, { format, maxBytes }: MovingImage, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-  if (format === 'webp') return (await import('./webp-anim')).encodeWebpWithin(frames, { seconds, plays }, maxBytes, signal);
+  if (format === 'webp') {
+    if (!(await canWriteWebp())) return new Uint8Array(await (await import('./moving-job')).webpWithoutBrowser(frames, { seconds, plays }, maxBytes, signal));
+    return (await import('./webp-anim')).encodeWebpWithin(frames, { seconds, plays }, maxBytes, signal);
+  }
   if (format === 'webm') return (await import('./clear-webm')).encodeClearWebm(frames, seconds, maxBytes, signal);
   const { encodeApngWithin } = await import('./apng');
   return (await encodeApngWithin(frames.map(({ data }) => data), frames[0]!, { delay: [seconds, frames.length], plays }, maxBytes, signal)).bytes;

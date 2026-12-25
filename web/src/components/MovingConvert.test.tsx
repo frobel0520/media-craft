@@ -3,16 +3,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FEATURES } from '../lib/features';
 import type { MovingInfo } from '../lib/moving-image';
-import type { MovingRequest, MovingResponse } from '../workers/moving.worker';
+import type { ConvertRequest, MovingResponse } from '../workers/moving.worker';
 import MovingConvert from './MovingConvert';
 import { ToolPane } from './ToolPane';
 
-let jobs: Array<{ request: MovingRequest; reply: (data: MovingResponse) => void; terminated: boolean }> = [];
+let jobs: Array<{ request: ConvertRequest; reply: (data: MovingResponse) => void; terminated: boolean }> = [];
 
 class FakeWorker {
   onmessage: ((event: { data: MovingResponse }) => void) | null = null;
-  readonly job = { request: null as unknown as MovingRequest, reply: (data: MovingResponse) => this.onmessage?.({ data }), terminated: false };
-  postMessage(request: MovingRequest): void {
+  readonly job = { request: null as unknown as ConvertRequest, reply: (data: MovingResponse) => this.onmessage?.({ data }), terminated: false };
+  postMessage(request: ConvertRequest): void {
     this.job.request = request;
     jobs.push(this.job);
     if (request.settings) return;
@@ -96,5 +96,5 @@ it('explains that only exact WebP is possible when the browser cannot write WebP
   open('gif-to-webp');
   await add('a.gif');
   expect(screen.getByRole<HTMLOptionElement>('option', { name: /檔案較小/ }).disabled).toBe(true);
-  expect(screen.getByText('這個瀏覽器只能存成不失真的 WebP')).toBeTruthy();
+  expect(screen.getByText('這個瀏覽器只能存成無損的 WebP')).toBeTruthy();
 });

@@ -56,7 +56,7 @@
     - 能用公式算的表都用公式算（重疊用的窗函數、音量相加），只有標準指定的門檻與量化表照列。
     - 每格先核對檢查碼，壞掉的換成等長的靜音，開頭接著上一格淡出，不會有「啪」一聲。版本編號大於 8 的（E-AC-3）不支援。
     - 固定樣本在 `crates/media-core/fixtures/`：一段合成音，和一段用到格式所有功能的亂數。
-  - `webp/`：不失真的 WebP（VP8L）編碼，依 Google 公開的格式規格自行撰寫，沒有看過 libwebp 的原始碼。輸出只有畫面資料，檔頭由網頁那邊加上，靜態與會動的 WebP 共用。
+  - `webp/`：無損的 WebP（VP8L）編碼，依 Google 公開的格式規格自行撰寫，沒有看過 libwebp 的原始碼。輸出只有畫面資料，檔頭由網頁那邊加上，靜態與會動的 WebP 共用。每個像素的「往前抄」用 32 位元記長度與距離，抄附近的和抄所有的兩種起點選估計較小的。
     - `colors.rs`：256 色以內只記第幾色；顏色多時，用旁邊的像素猜每個像素的顏色，只存差距，紅、綠、藍之間相似的部分也扣掉。
     - `matches.rs` 找出重複出現的像素，`codes.rs` 依出現的次數決定每個符號的長度；內容差很多的區域用不同的編碼表。
     - 用「顏色表」「預測」「都不做」估計大小，選最小的。範例圖片與 GIF 的影格合計和 libwebp（method 4）差 0.3%。
@@ -77,7 +77,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`encode_webp_wasm`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 379 KiB（gzip 約 164 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`encode_webp_wasm`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 380 KiB（gzip 約 164 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -97,7 +97,12 @@
   - 證件照選項固定輸出像素（300 dpi），不受輸出尺寸設定影響；範圍比例不符時在範圍內重新取，人像不會變形。
   - 滑鼠與觸控可拖曳範圍、角與邊；鍵盤用方向鍵移動、用數字欄位改大小。
   - 比較視窗把原圖畫成與輸出相同的範圍與方向（`draw-plan.ts` 與 Worker 共用），兩邊才對得起來。
-- 輸出格式支援（`image-encoders.ts`）：瀏覽器不支援 WebP 或 AVIF 編碼時不會報錯，而是改給 PNG。Worker 啟動時各試編一張 1×1 的圖，不支援的格式不能選。影片擷取畫面共用同一份結果。
+- 輸出格式支援（`image-encoders.ts`）：瀏覽器不支援 WebP 或 AVIF 編碼時不會報錯，而是改給 PNG。Worker 啟動時各試編一張 1×1 的圖，存不了的 AVIF 不能選；存不了 WebP 時仍可以選，但只能存成無損的。影片擷取畫面共用同一份結果，不支援 WebP 時不能選。
+- 無損的 WebP（`webp-lossless.ts`）：
+  - 200 萬像素以內用自己的編碼器，比瀏覽器的小一到三成。更大的圖看內容：像素大多和左邊或上面相同（截圖）也自己壓，因為 Chrome 對這種圖會大好幾十倍；照片交給瀏覽器，品質設成 1 就是無損，存完確認是 VP8L 才採用。
+  - 自己壓最多 840 萬像素（夠放 4K 畫面）；超過而瀏覽器又存不了時，請使用者縮小或換格式。
+  - 超過 100 萬像素時另開一份 WASM，用完就丟。WebAssembly 的記憶體只會變大，留著會一直佔用。
+  - 瀏覽器存不了 WebP 又要限制大小時，和 PNG 一樣先減少顏色再縮小尺寸。照片從 420 萬像素開始試，截圖先試原本的尺寸。
 - 輸出格式預設「跟原檔一樣」（`outputFormat: 'same'`），由 Worker 依檔案內容決定，不看副檔名：JPEG、PNG、WebP 維持原格式，AVIF 存不了時改 WebP，GIF、BMP、ICO 與 SVG 存成 PNG。瀏覽器存不了 WebP 時看圖片：有透明存 PNG，沒有就存 JPEG；一律存 PNG 的話，照片會變大好幾倍。
 - 選了哪個功能就先設好什麼，集中在 `image-settings.ts` 的 `settingsFor`：壓縮用品質 82、PNG 減到 256 色；轉檔先選 JPEG；調整尺寸先填最長邊 1,920 px；裁切與調色這類不是為了變小的功能用品質 92、不動 PNG 的顏色。手上沒有圖片就從頭開始；還在處理同一批時保留前面的設定，自己選過的格式與尺寸不會被蓋掉。
 - 裁切與轉正只有一張圖時，加入後直接打開裁切視窗。
@@ -374,7 +379,7 @@
 - 沒有把握時不硬猜，顯示整張照片，請使用者自己拉四個點。拖曳時在另一側顯示放大鏡，因為手指會擋住要對準的地方。
 - **比例（`scan-flatten.ts`）**：斜拍時遠的一邊會變短，不能直接量邊長。紙張的兩個方向互相垂直，由此反推鏡頭的焦距，再算出實際的寬高比；角度太正、推算不出來時，用手機常見的焦距。和 A4 差 5% 以內就當作 A4。
 - **去陰影**：把頁面分成小格，取每格偏亮的值當作紙的亮度，填平文字後，每點除以附近紙張的亮度。比平常暗過六成的地方當成印上去的色塊或照片，不洗成白色。
-- 輸出用原圖重新處理，長邊最多 3508 px（A4 的 300 dpi），一次只解碼一張。彩色頁存成 JPEG；黑白頁存成 16 階灰階、不失真壓縮，大小約是 JPEG 的一半，文字邊緣也不會糊。
+- 輸出用原圖重新處理，長邊最多 3508 px（A4 的 300 dpi），一次只解碼一張。彩色頁存成 JPEG；黑白頁存成 16 階灰階、無損壓縮，大小約是 JPEG 的一半，文字邊緣也不會糊。
 - PDF 頁面放進 A4；選「證件或卡片」時是實際大小（85.6 × 54 mm）。
 
 ## 圖片轉正
@@ -569,7 +574,7 @@
   - 瀏覽器交出半透明的像素時，顏色已經乘過不透明度，所以會有肉眼看不出的誤差；完全不透明或完全透明的像素不變。
 - 輸出在 `moving-convert.ts`，一次只留兩格，格數多也不會用光記憶體。
   - 每一格只存和前一格不同的範圍，沒有變的像素改成透明；兩種存法選小的，沒有變的超過四分之三就不必比。和前一格完全一樣時，只讓前一格停久一點。
-  - WebP 預設用自己的不失真編碼器，Safari 也能存。選「檔案較小」時，每一格再和瀏覽器的壓縮比一次，留小的。
+  - WebP 預設用自己的無損編碼器，Safari 也能存。選「檔案較小」時，每一格再和瀏覽器的壓縮比一次，留小的。
   - APNG 先看過所有的顏色：整段不超過 256 種時每個像素只記第幾色，否則直接存 RGBA。
   - GIF 的時間單位是 0.01 秒，每一格都結束在最接近的時間，誤差不會累積；最短 0.02 秒。半透明的地方只能變成透明或不透明，也可以改填底色。
   - 只有一格時存成一般的圖片。
@@ -610,7 +615,7 @@
 
 - `StickerWorkbench.tsx` 一次處理一張，全部做好才能打包。規格與去底色的計算在 `sticker.ts`，繪製與輸出在 `sticker-render.ts`。
 - 尺寸、張數與留邊依 LINE Creators Market 的[製作準則](https://creator.line.me/zh-hant/guideline/sticker/)：貼圖最大 370 × 320、主要圖片 240 × 240、聊天室標籤 96 × 74，一組 8、16、24、32 或 40 張。ZIP 裡的檔名是 `main.png`、`tab.png` 與 `01.png` 起連號。
-- 其他平台的規格在 `sticker-platforms.ts`，來源與核對結果見[驗收](evidence/sticker-platforms-20261225.md)。去背的結果共用，換平台只重畫。外框的粗細以 LINE 貼圖為準，依寬度等比例放大縮小。檔案太大時，WebP 降低品質，PNG 減少顏色。
+- 其他平台的規格在 `sticker-platforms.ts`，來源與核對結果見[驗收](evidence/sticker-platforms-20261225.md)。去背的結果共用，換平台只重畫。外框的粗細以 LINE 貼圖為準，依寬度等比例放大縮小。檔案太大時，WebP 降低品質，PNG 減少顏色。瀏覽器存不了 WebP 時（Safari）改用自己的編碼器，在 `moving.worker.ts` 裡依序減少顏色，直到不超過上限。
 - 自動選擇去背方式：
   - 原本就有透明的地方：不處理。
   - 最外圈八成五以上是同一個顏色：從四周往內清掉那個顏色，圖案裡面同色的地方會留著。邊緣混到底色的像素依比例變成半透明，並去掉混到的顏色。
@@ -622,7 +627,7 @@
 ### 會動的貼圖
 
 - 規格依[動態貼圖製作準則](https://creator.line.me/zh-hant/guideline/animationsticker/)：最大 320 × 270，5–20 格，1–4 次合計 4 秒以內，每個檔案 1 MB 以內，一組 8、16 或 24 張。播放時間一律是整數秒。[驗收](evidence/animated-stickers-20261225.md)
-- 其他平台的規格在 `moving-platforms.ts`，來源見[驗收](evidence/moving-platforms-20261225.md)。會動的 WebP（`webp-anim.ts`）是瀏覽器輸出的每一格重新包裝，一樣只存不同的範圍，太大時降低品質；Telegram 用透明背景的 VP9（`clear-webm.ts`），太大時降低位元率。
+- 其他平台的規格在 `moving-platforms.ts`，來源見[驗收](evidence/moving-platforms-20261225.md)。會動的 WebP（`webp-anim.ts`）是瀏覽器輸出的每一格重新包裝，一樣只存不同的範圍，太大時降低品質；瀏覽器存不了 WebP 時改用自己的編碼器（`encodeWebpFrames`），太大時減少顏色；Telegram 用透明背景的 VP9（`clear-webm.ts`），太大時降低位元率。
 - 影片與 GIF 取好的每一格都留在記憶體，大小依平台決定。換平台時，長度上限或大小不同才重新取格。
 - 動作（`sticker-motion.ts`）是一串姿勢（移動、旋轉、縮放）。先算出整段動作佔的範圍，再放到最大，所以不會動到一半被切掉。第一格是最自然的樣子，因為商店與舊裝置只顯示第一格。
 - GIF 每一格的時間可能不同，先看過一遍再決定取多密，並平均取樣。不到 0.7 秒的重複幾輪湊成一秒，不會變成慢動作。

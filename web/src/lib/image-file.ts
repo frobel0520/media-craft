@@ -141,8 +141,9 @@ export function formatOutputFileName(
   return `${safe || base}.${ext}`;
 }
 
-/** 輸出比原檔大時，說明原因與可以怎麼做。`reduced` 是已經減少過顏色。 */
-export function explainLargerImage(mimeType: string, reduced: boolean): string {
+/** 輸出比原檔大時，說明原因與可以怎麼做。`reduced` 是已經減少過顏色，`exact` 是選了無損的 WebP。 */
+export function explainLargerImage(mimeType: string, reduced: boolean, exact = false): string {
+  if (exact) return '比原檔大：照片和雜點多的圖不適合存成無損的 WebP，想縮小請改選「限制檔案大小」或 JPEG。';
   if (mimeType === 'image/png') return `比原檔大：照片不適合存成 PNG，想縮小請改選 WebP 或 JPEG${reduced ? '' : '；截圖與圖示可以在「壓縮方式」選「減少顏色」'}。`;
   return ['image/bmp', 'image/x-icon'].includes(mimeType)
     ? `比原檔大：${formatName(mimeType)} 是無損格式，檔案通常比較大。想縮小請改選 WebP 或 JPEG。`

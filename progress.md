@@ -1,6 +1,6 @@
 # media-craft Progress
 
-更新：2026-12-24（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
+更新：2026-12-25（Asia/Taipei）。專案級別：**公開級**（100% 純靜態 Cloudflare Pages + Rust WebAssembly，零後端、零資料庫、零月費）。
 
 ## 現況
 
@@ -27,6 +27,7 @@
   - UX 整理第二十步：新增「檔案與隱私」頁（`/privacy/`），寫明檔案怎麼處理、瀏覽器裡存了什麼、Cloudflare 會收到什麼。見[驗收](docs/evidence/privacy-page-20261225.md)。
   - UX 整理第二十一步：排順序的縮圖卡片少一到兩列按鈕，移除改成右上角的 ✕。見[驗收](docs/evidence/compact-cards-20261225.md)。
   - 128 個功能在 375 px 重新用網址打開並放入檔案，沒有左右捲動或程式錯誤；修正壓縮 PNG 變大時叫人選「已經選了」的減少顏色。
+  - 無損的 WebP：圖片轉檔選 WebP 時可以選「無損（畫質不變）」；Safari 原本不能存 WebP，現在也能存，WhatsApp 貼圖也能做。三個瀏覽器核心驗收通過，見[驗收](docs/evidence/lossless-webp-20261225.md)；真的 Safari 尚未驗證。
   - GIF、動態 WebP 與 APNG 互轉：新增工具「GIF、WebP 互轉」與三個功能，首頁共 138 個功能。不失真的 WebP 編碼器自己寫，Safari 也能輸出；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/animated-image-convert-20261225.md)；真的 Safari 與聊天軟體尚未驗證。
   - 輸出 MP3：所有輸出聲音的工具都能存成 MP3，新增「影片轉 MP3」與「音訊轉 MP3」，首頁共 135 個功能。編碼器自己寫，三個瀏覽器核心驗收通過，見[驗收](docs/evidence/mp3-output-20261225.md)；人耳試聽、車用音響與舊播放器尚未驗證。
   - PDF 解除密碼：知道密碼就能存成不用密碼的檔案，帳單可以一次解除 50 份；各種加密方式的 119 個輸出和原檔內容相同，三個瀏覽器核心驗收通過，見[驗收](docs/evidence/pdf-unlock-20261225.md)；真的帳單待 Owner 驗證。

@@ -30,7 +30,7 @@ import { categoryOf, MODULES, MODULE_GROUPS, SITE_TITLE, type CategoryTitle, typ
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
 import { explainLargerImage, isAcceptedImageFile, planOutput } from './lib/image-file';
-import { DEFAULT_IMAGE_SETTINGS, settingsFor, supportsTarget } from './lib/image-settings';
+import { DEFAULT_IMAGE_SETTINGS, isExactWebp, missingFormats, settingsFor, supportsTarget } from './lib/image-settings';
 import { describeTags } from './lib/metadata-labels';
 import { onFilesOpened } from './lib/launch-files';
 import { useOfflineReady } from './lib/offline';
@@ -344,7 +344,7 @@ export function App() {
       if (msg.type === 'ready') {
         initialized = true;
         setUnsupported(msg.unsupported);
-        setOptions((prev) => (prev.outputFormat !== 'same' && msg.unsupported.includes(prev.outputFormat) ? { ...prev, outputFormat: 'image/jpeg' } : prev));
+        setOptions((prev) => (prev.outputFormat !== 'same' && missingFormats(msg.unsupported).includes(prev.outputFormat) ? { ...prev, outputFormat: 'image/jpeg' } : prev));
         setWasmReady(true);
         setWasmError(null);
         return;
@@ -897,7 +897,9 @@ export function App() {
                 </div>
 
                 {savings?.larger && !outdated && !isSvgFile(task.file) && (
-                  <p className="field__hint">{explainLargerImage(task.output!.blob.type, task.processedWith?.options.pngColors != null)}</p>
+                  <p className="field__hint">{explainLargerImage(
+                    task.output!.blob.type, task.processedWith?.options.pngColors != null, task.processedWith?.options.targetBytes === null && isExactWebp(task.processedWith.options, unsupported),
+                  )}</p>
                 )}
                 {task.error && (
                   <p className="task-card__error" role="alert">

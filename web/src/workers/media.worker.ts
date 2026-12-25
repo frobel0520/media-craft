@@ -5,10 +5,11 @@ import { decodeImage } from '../lib/decode-image';
 import { drawPlan } from '../lib/draw-plan';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
-import { sameFormat } from '../lib/image-settings';
+import { isExactWebp, sameFormat } from '../lib/image-settings';
 import { findUnsupportedFormats, formatName } from '../lib/image-encoders';
 import { encodeLosslessPng, encodePalettePng } from '../lib/png';
-import { encodePngToTarget, encodeToTarget } from '../lib/target-size';
+import { encodeColorsToTarget, encodeToTarget } from '../lib/target-size';
+import { encodeFewColorsWebp, encodeLosslessWebp, startScale } from '../lib/webp-lossless';
 import type { CropSelection, OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
 
 /** 自己壓的無損 PNG 比瀏覽器的小兩到五成，但比較慢；太大的圖交給瀏覽器。 */
@@ -139,19 +140,30 @@ async function compressAndConvert(
         : pack(new Blob([reduced!], { type: mimeType }), colors);
     };
 
+    /** `colors` 是 null 時無損。 */
+    const encodeExactWebp = async (scale: number, colors: number | null): Promise<{ size: number; blob: Blob; colors: number | null }> => {
+      const { canvas, ctx } = drawAt(scale);
+      const file = colors === null
+        ? await encodeLosslessWebp(engine, canvas)
+        : await encodeFewColorsWebp(engine, ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas, colors);
+      return { size: file.length, blob: new Blob([file], { type: mimeType }), colors };
+    };
+    /** 這兩種不靠品質設定壓縮。 */
+    const byColors = mimeType === 'image/png' ? { encode: encodePng, colors: options.pngColors, start: () => 1 }
+      : options.webpLossless ? { encode: encodeExactWebp, colors: null, start: () => startScale({ width, height }, () => drawAt(1).ctx.getImageData(0, 0, width, height).data) }
+        : null;
+
     let blob: Blob;
     let target: TargetOutcome | null = null;
     let scale = 1;
     const { targetBytes } = options;
     const longestSide = Math.max(width, height);
-    if (mimeType === 'image/png') {
-      if (targetBytes === null) {
-        ({ blob } = await encodePng(1, options.pngColors));
-      } else {
-        const result = await encodePngToTarget({ targetBytes, longestSide, encode: encodePng });
-        [blob, scale] = [result.output.blob, result.scale];
-        target = { reached: result.reached, quality: null, colors: result.output.colors, scale };
-      }
+    if (byColors && targetBytes === null) {
+      ({ blob } = await byColors.encode(1, byColors.colors));
+    } else if (byColors && targetBytes !== null) {
+      const result = await encodeColorsToTarget({ targetBytes, longestSide, start: byColors.start(), encode: byColors.encode });
+      [blob, scale] = [result.output.blob, result.scale];
+      target = { reached: result.reached, quality: null, colors: result.output.colors, scale };
     } else if (targetBytes === null) {
       blob = await encode(1, Math.min(1, Math.max(0.1, options.quality / 100)));
     } else {
@@ -233,6 +245,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       const { outputFormat } = req.options;
       const converted = await compressAndConvert(engine, inputBytes, beforeReport.mimeType, {
         ...req.options,
+        webpLossless: isExactWebp(req.options, unsupported),
         outputFormat: outputFormat !== 'same' ? outputFormat
           : sameFormat(beforeReport.format, unsupported) ?? (await hasTransparency(inputBytes, beforeReport.mimeType) ? 'image/png' : 'image/jpeg'),
       }, req.crop);

@@ -1,10 +1,10 @@
 import { animatedPng, changedArea, packArea, type ApngFrame } from './apng';
-import { ColorList, type ColorTable } from './color-table';
+import { buildColorTable, ColorList, paint, type ColorTable } from './color-table';
 import type { Box, Size } from './crop-box';
 import { inspectMoving, movingFrames, type MovingFrame, type MovingInfo, type MovingKind, type ReadPicture } from './moving-image';
 import { encodeLosslessPng } from './png';
 import type { MediaWasmEngine } from './wasm-client';
-import { animatedWebp, browserPicture, evenArea, webpChunk, webpFile, webpHeader, type WebpFrame } from './webp-anim';
+import { animatedWebp, browserPicture, evenArea, webpChunk, webpFile, webpHeader, type WebpFrame, type WebpTiming } from './webp-anim';
 
 export interface MovingSettings {
   target: MovingKind;
@@ -90,6 +90,11 @@ class WebpWriter extends Writer {
     this.#small = small;
   }
 
+  /** 到目前為止的畫面有多大。 */
+  get bytes(): number {
+    return this.#frames.reduce((sum, { picture }) => sum + picture.length, 0);
+  }
+
   protected stay(ms: number): boolean {
     this.#frames.at(-1)!.ms += ms;
     return true;
@@ -168,6 +173,27 @@ function fill(pixels: Uint8ClampedArray, color: string): void {
     for (let channel = 0; channel < 3; channel++) pixels[at + channel] = pixels[at + channel]! * alpha + under[channel]! * (1 - alpha);
     pixels[at + 3] = 255;
   }
+}
+
+/** 把同樣大小的畫面存成 WebP，依序減少顏色直到不超過上限；只有一格時是一般的圖片。給不能自己存 WebP 的瀏覽器用，在 Worker 裡執行。 */
+export async function encodeWebpFrames(
+  engine: MediaWasmEngine, frames: ReadonlyArray<Uint8ClampedArray<ArrayBuffer>>, size: Size, { seconds, plays }: WebpTiming, maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const timeOf = (index: number) => Math.round((index * seconds * 1000) / frames.length);
+  for (const colors of [null, 256, 128, 64, 32, 16]) {
+    const table = colors === null ? null : buildColorTable(frames, colors);
+    const writer = new WebpWriter(size, plays, engine, false);
+    for (const [index, frame] of frames.entries()) {
+      // 會動時，抖色的雜點每一格都不同，反而讓沒有動的地方也變了。
+      const pixels = table ? paint(table, frames.length > 1 ? table.apply(frame) : table.dither(frame, size.width)) : frame;
+      await writer.add({ pixels, ms: timeOf(index + 1) - timeOf(index) });
+      if (writer.bytes > maxBytes) break;
+    }
+    if (writer.bytes > maxBytes) continue;
+    const file = await writer.finish();
+    if (file.length <= maxBytes) return file;
+  }
+  throw new Error('畫面太複雜，檔案超過上限');
 }
 
 /** 換成另一種會動的圖片。`onProgress` 收到 0 到 99。在 Worker 裡執行。 */

@@ -45,7 +45,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
-    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp convert format jfif' },
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 lossless convert format jfif' },
   { title: '調整圖片尺寸', slug: 'resize-image', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', preset: 'resize', part: 'size', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '在「輸出尺寸」選最長邊、寬、高或百分比。',
     keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize 臉書封面 facebook fb封面 封面照' },

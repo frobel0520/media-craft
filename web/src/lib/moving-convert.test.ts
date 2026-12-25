@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodePng } from '../test/decode-png';
 import { animatedPng, packArea } from './apng';
-import { convertMoving, gifDelays, type MovingSettings } from './moving-convert';
+import { convertMoving, encodeWebpFrames, gifDelays, type MovingSettings } from './moving-convert';
 import { gifPlays, inspectMoving, movingFrames, movingKind, type MovingKind, type ReadPicture } from './moving-image';
 import { joinBytes } from './png';
 import { MediaWasmEngine } from './wasm-client';
@@ -181,5 +181,26 @@ describe('movingFrames', () => {
 describe('gifPlays', () => {
   it.each([0, 1, 2, 7])('reads %i', (plays) => {
     expect(gifPlays(gif([[picture(1), 5], [picture(9), 5]], plays))).toBe(plays);
+  });
+});
+
+describe('frames that a browser without WebP cannot write itself', () => {
+  /** 雜點多的畫面，顏色超過 256 種。 */
+  const noisy = (seed: number) => picture(seed).map((value, at) => (at % 4 === 3 ? 255 : value / 2 + ((at * 7919 + seed * 31) ** 2 % 101))) as Uint8ClampedArray<ArrayBuffer>;
+  const timing = { seconds: 1, plays: 0 };
+
+  it('keeps every pixel when that fits, and reduces the colours when it does not', async () => {
+    const frames = [noisy(1), noisy(5), noisy(9)];
+    const whole = await encodeWebpFrames(engine, frames, SIZE, timing, 1e6);
+    expect(inspectMoving(engine, whole)).toMatchObject({ kind: 'webp', ...SIZE, frames: 3, durationMs: 1000, plays: 0 });
+    const small = await encodeWebpFrames(engine, frames, SIZE, timing, Math.round(whole.length * 0.6));
+    expect(small.length).toBeLessThanOrEqual(whole.length * 0.6);
+    expect(inspectMoving(engine, small).frames).toBe(3);
+    await expect(encodeWebpFrames(engine, frames, SIZE, timing, 200)).rejects.toThrow('檔案超過上限');
+  });
+
+  it('writes an ordinary picture when there is only one frame', async () => {
+    const file = await encodeWebpFrames(engine, [noisy(1)], SIZE, { seconds: 0, plays: 0 }, 1e6);
+    expect(String.fromCharCode(...file.subarray(12, 16))).toBe('VP8L');
   });
 });

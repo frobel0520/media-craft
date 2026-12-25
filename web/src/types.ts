@@ -72,6 +72,8 @@ export interface ProcessOptions extends PictureLook {
   targetBytes: number | null;
   /** 只對 PNG 有效：最多幾種顏色，null 是不減少。 */
   pngColors: number | null;
+  /** 只對 WebP 有效：每個像素都不變。 */
+  webpLossless: boolean;
   sizeMode: SizeMode;
   sizeValue: number; // px，或 percent 時為 1..100
   rotate: RotationDeg;

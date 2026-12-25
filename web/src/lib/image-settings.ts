@@ -5,9 +5,9 @@ import { formatName } from './image-encoders';
 import { PLAIN_LOOK, describeLook } from './picture-look';
 
 /** 選壓縮時看不太出差別的品質。 */
-const COMPRESS = { quality: 82, targetBytes: null, pngColors: 256 };
+const COMPRESS = { quality: 82, targetBytes: null, pngColors: 256, webpLossless: false };
 /** 裁切、調色這類功能不是為了變小，盡量維持原本的畫質。 */
-const KEEP = { quality: 92, targetBytes: null, pngColors: null };
+const KEEP = { quality: 92, targetBytes: null, pngColors: null, webpLossless: false };
 
 export const DEFAULT_IMAGE_SETTINGS: ProcessOptions = {
   mode: 'compress',
@@ -49,6 +49,13 @@ export function settingsFor(feature: Feature, previous: ProcessOptions, fresh: b
   const base = fresh ? { ...DEFAULT_IMAGE_SETTINGS, ...KEEP, fileNameTemplate: previous.fileNameTemplate } : previous;
   return { ...base, ...presetFor(feature, base), mode };
 }
+
+/** 存成無損的 WebP。瀏覽器自己不能存 WebP 時，只有這一種。 */
+export const isExactWebp = ({ outputFormat, webpLossless }: Pick<ProcessOptions, 'outputFormat' | 'webpLossless'>, unsupported: readonly OutputFormat[]): boolean => (
+  outputFormat === 'image/webp' && (webpLossless || unsupported.includes('image/webp')));
+
+/** 這個瀏覽器選不了的格式；WebP 一定能存成無損的。 */
+export const missingFormats = (unsupported: readonly OutputFormat[]): OutputFormat[] => unsupported.filter((type) => type !== 'image/webp');
 
 /** 「跟原檔一樣」實際要存成什麼。null 是這個瀏覽器存不了，要看圖片：有透明存 PNG，沒有就存 JPEG。 */
 export function sameFormat(format: InspectReport['format'], unsupported: readonly OutputFormat[]): OutputFormat | null {
@@ -94,10 +101,11 @@ export function describeTurn({ cropRatio, rotate, flipH, flipV }: ProcessOptions
   ].filter(Boolean).join(' · ') || '維持原樣';
 }
 
-export function describeCompression(options: ProcessOptions, kinds: { png: boolean; lossy: boolean }): string {
+export function describeCompression(options: ProcessOptions, kinds: { png: boolean; lossy: boolean }, unsupported: readonly OutputFormat[] = []): string {
   const { outputFormat, targetBytes, quality, pngColors } = options;
   if (!supportsTarget(options)) return '不壓縮';
   if (targetBytes !== null) return `每張不超過 ${formatBytes(targetBytes)}`;
+  if (isExactWebp(options, unsupported)) return 'WebP 無損';
   const png = outputFormat === 'same' ? kinds.png : outputFormat === 'image/png';
   const lossy = outputFormat === 'same' ? kinds.lossy : outputFormat !== 'image/png';
   return [lossy && `品質 ${quality}%`, png && (pngColors ? `PNG ${pngColors} 色` : 'PNG 無損')].filter(Boolean).join(' · ');

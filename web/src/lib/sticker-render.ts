@@ -190,7 +190,11 @@ async function encode(canvas: HTMLCanvasElement, { type, maxBytes }: StickerImag
   if (type === 'image/webp') {
     for (const quality of WEBP_QUALITIES) {
       const blob = await toBlob(canvas, type, quality);
-      if (blob?.type !== type) throw new Error('這個瀏覽器無法輸出 WebP，請改用 Chrome、Edge 或 Firefox');
+      if (blob?.type !== type) {
+        const { webpWithoutBrowser } = await import('./moving-job');
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+        return webpWithoutBrowser([pixels], { seconds: 0, plays: 0 }, maxBytes);
+      }
       if (blob.size <= maxBytes) return blob.arrayBuffer();
     }
   } else {

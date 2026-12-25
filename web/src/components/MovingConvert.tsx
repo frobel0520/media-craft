@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { canWriteWebp } from '../lib/image-encoders';
 import type { MovingSettings } from '../lib/moving-convert';
 import type { MovingInfo, MovingKind } from '../lib/moving-image';
 import { startMovingJob } from '../lib/moving-job';
@@ -32,24 +33,13 @@ function describe({ kind, width, height, frames, durationMs }: Info): string {
   return `${nameOf(kind)} · ${size} · ${frames} 張影格 · ${Number((durationMs / 1000).toFixed(1)) || 0.1} 秒`;
 }
 
-/** 瀏覽器能不能自己存 WebP；Safari 不行，只能用內建的不失真壓縮。 */
-async function canShrinkWebp(): Promise<boolean> {
-  try {
-    const canvas = new OffscreenCanvas(1, 1);
-    canvas.getContext('2d');
-    return (await canvas.convertToBlob({ type: 'image/webp' })).type === 'image/webp';
-  } catch {
-    return false;
-  }
-}
-
 /** GIF、會動的 WebP 與 APNG 互相轉換，可以一次很多張。 */
 export default function MovingConvert({ wasmReady, wasmUrl }: { wasmReady: boolean; wasmUrl: string }) {
   /** `target` 是 null 時看第一張：GIF 轉 WebP，其他轉 GIF。 */
   const [settings, setSettings] = useState<Omit<MovingSettings, 'target'> & { target: MovingKind | null }>({ target: null, quality: 'exact', plays: null, background: null });
   const [color, setColor] = useState('#ffffff');
   const [canShrink, setCanShrink] = useState(true);
-  useEffect(() => { void canShrinkWebp().then(setCanShrink); }, []);
+  useEffect(() => { void canWriteWebp().then(setCanShrink); }, []);
   const [firstKind, setFirstKind] = useState<MovingKind>('gif');
   const target = settings.target ?? (firstKind === 'gif' ? 'webp' : 'gif');
   const quality = canShrink ? settings.quality : 'exact';
@@ -122,10 +112,10 @@ export default function MovingConvert({ wasmReady, wasmUrl }: { wasmReady: boole
               <label className="field">
                 <span className="field__label">畫質</span>
                 <select className="field__input" value={quality} onChange={(event) => change({ quality: event.currentTarget.value as MovingSettings['quality'] })}>
-                  <option value="exact">不失真（建議）</option>
+                  <option value="exact">無損（建議）</option>
                   <option value="small" disabled={!canShrink}>檔案較小（畫質略降）</option>
                 </select>
-                {!canShrink && <span className="field__hint">這個瀏覽器只能存成不失真的 WebP</span>}
+                {!canShrink && <span className="field__hint">這個瀏覽器只能存成無損的 WebP</span>}
               </label>
             )}
             <label className="field">
