@@ -1,4 +1,5 @@
 import type { Box } from './crop-box';
+import type { PdfDrawing } from './pdf-drawing';
 import type { PdfMark } from './pdf-marks';
 import type { FoundPictures } from './pdf-picture-list';
 import type { PaperOptions } from './pdf-paper';
@@ -55,9 +56,10 @@ export type PdfPicturesResponse =
   | { ok: true } & FoundPictures
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
-/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。 */
+/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
+  | { type: 'draw'; file: File; items: PdfDrawing[]; fixed: boolean }
   | { type: 'mark'; file: File; mark: PdfMark }
   | { type: 'redact'; file: File; pages: PdfRedactedPage[] }
   | { type: 'protect'; file: File; password: string }

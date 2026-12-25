@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - PDF 畫重點與標註：螢光筆、底線與刪除線自動對齊文字，也能手寫、畫箭頭、方框與圓圈；存成標準註解或固定在頁面上。圖片標註同時新增圓圈。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-draw-20261225.md)；Safari、Acrobat 與手寫筆待驗。
   - 音訊升降 key 與左右聲道：最多升降一個八度、速度不變；轉單聲道、左右對調，或讓只有一邊有聲音的錄音與影片兩邊都聽得到。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/audio-pitch-channels-20261225.md)；Safari 與真實歌曲待驗。
   - 去除雜音：壓低風扇、冷氣、電流聲與底噪，有三種強度；音訊剪輯、合併音訊、影片與兩個批次工具都能用。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/audio-denoise-20261225.md)；Safari 與真人錄音待驗。
   - PDF 壓到指定大小：輸入上限（例如 2 MB），自動找出放得下的最好畫質。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-target-size-20261225.md)；Safari 與真實掃描檔待驗。

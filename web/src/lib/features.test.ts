@@ -150,6 +150,15 @@ describe('searchFeatures', () => {
     ['圖片加字', '圖片加文字'],
     ['梗圖', '圖片加文字'],
     ['圖片畫箭頭', '截圖標註'],
+    ['pdf螢光筆', 'PDF 畫重點'],
+    ['pdf畫重點', 'PDF 畫重點'],
+    ['pdf畫線', 'PDF 畫重點'],
+    ['pdf刪除線', 'PDF 畫重點'],
+    ['pdf手寫筆記', 'PDF 手寫與標註'],
+    ['pdf標註', 'PDF 手寫與標註'],
+    ['pdf批改', 'PDF 手寫與標註'],
+    ['pdf畫圖', 'PDF 手寫與標註'],
+    ['pdf簽名', '在 PDF 上簽名'],
     ['gif轉mp4', 'GIF 轉影片'],
     ['mp4轉gif', '影片轉 GIF'],
     ['動圖轉影片', 'GIF 轉影片'],
@@ -423,7 +432,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '看影片、GIF 與音訊規格', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');

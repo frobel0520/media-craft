@@ -22,7 +22,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(^|[^s]|ms)word|docx?(?!u)|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識文字|轉(成)?(純)?文字|轉txt|擷取文字|取出文字|複製.*文字/, note: '不能把圖片、文件或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },
-  { match: both('pdf', '(螢光筆|註解|註記|畫線|標註|標記|畫重點|手寫筆記)'), note: '不能在 PDF 上畫螢光筆或加註解。', instead: ['在 PDF 上填寫文字'] },
   { match: both('pdf', '(修復|損壞|打不開)'), note: '不能修復打不開的 PDF。', instead: [] },
   { match: /epub|(轉|變)(成)?電子書|mobi|azw/, note: '不能打開或製作電子書檔。', instead: [] },
   { match: /svg(轉(成)?|存成|變(成)?)pdf/, note: '不能直接把 SVG 轉成 PDF，可以先轉成 PNG，再做成 PDF。', instead: ['圖片轉檔', '圖片轉 PDF'] },

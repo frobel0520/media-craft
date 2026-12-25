@@ -11,13 +11,15 @@ interface PdfPageStageProps {
   disabled?: boolean;
   /** 頁面圖片外層的元素，蓋上去的東西以它為準定位。 */
   stage?: Ref<HTMLDivElement>;
+  /** 放大後捲動的外框。 */
+  frame?: Ref<HTMLDivElement>;
   /** 放大幾倍；超出時在框裡捲動。 */
   zoom?: number;
   onPage: (page: number) => void;
   /** 這一頁畫好了。 */
   onShow?: (page: number, size: PageOnStage) => void;
   /** 蓋在頁面上的內容。 */
-  children: (page: PageOnStage) => ReactNode;
+  children: (page: PageOnStage & { url: string }) => ReactNode;
 }
 type Shown = PageOnStage & { preview: PdfPreview; page: number; url: string };
 
@@ -52,7 +54,7 @@ export function PageTurner({ page, count, unit = '頁', disabled = false, onPage
 }
 
 /** 一次顯示一頁，可以翻頁或直接輸入頁碼。 */
-export function PdfPageStage({ preview, page, disabled = false, stage, zoom = 1, onPage, onShow, children }: PdfPageStageProps) {
+export function PdfPageStage({ preview, page, disabled = false, stage, frame, zoom = 1, onPage, onShow, children }: PdfPageStageProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [failed, setFailed] = useState(false);
   const { pageCount } = preview;
@@ -79,7 +81,7 @@ export function PdfPageStage({ preview, page, disabled = false, stage, zoom = 1,
   return (
     <div className="pdf-stage">
       <PageTurner page={page} count={pageCount} disabled={disabled} onPage={onPage} />
-      <div className={`pdf-stage__frame ${zoom > 1 ? 'pdf-stage__frame--zoomed' : ''}`}>
+      <div ref={frame} className={`pdf-stage__frame ${zoom > 1 ? 'pdf-stage__frame--zoomed' : ''}`}>
         {ready ? (
           <div ref={stage} className="pdf-stage__page" style={zoom > 1 ? { width: `calc(min(100%, 720px, ${ready.width}px) * ${zoom})`, maxWidth: 'none' } : undefined}>
             <img src={ready.url} width={ready.width} height={ready.height} alt={`第 ${page + 1} 頁`} draggable={false} />
