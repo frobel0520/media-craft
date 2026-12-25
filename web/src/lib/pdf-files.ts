@@ -1,6 +1,7 @@
 import { degrees, PDFDocument, PDFName, type PDFPage } from 'pdf-lib';
 import { formatBytes } from './format';
 import { PDF_MAX_OUTPUT_PAGES, PDF_SPLIT_MAX_OUTPUT_BYTES, type PdfInput, type PdfPageEdit } from './pdf-limits';
+import { shownSize } from './pdf-page-box';
 import { parsePdfPages, type PdfPart } from './pdf-range';
 import { trimResources } from './pdf-resources';
 
@@ -35,13 +36,22 @@ async function finish(output: PDFDocument) {
   return { buffer, pageCount };
 }
 
-export async function composePdf(inputs: PdfInput[]) {
+/** 和這一頁看起來一樣大的白紙。 */
+function addBlank(output: PDFDocument, like: PDFPage, turn = 0) {
+  const { width, height } = shownSize(like);
+  output.addPage(turn % 180 ? [height, width] : [width, height]);
+}
+
+/** `even`：最後一份以外都補成偶數頁，雙面列印時下一份才會從正面開始。 */
+export async function composePdf(inputs: PdfInput[], even = false) {
   const output = await PDFDocument.create();
-  for (const { file, range } of inputs) {
+  for (const [index, { file, range }] of inputs.entries()) {
     try {
       const source = await openSource(file);
       const indices = parsePdfPages(range, source.getPageCount(), PDF_MAX_OUTPUT_PAGES - output.getPageCount());
-      for (const page of await copyPages(output, source, indices)) output.addPage(page);
+      const pages = await copyPages(output, source, indices);
+      for (const page of pages) output.addPage(page);
+      if (even && pages.length % 2 && index < inputs.length - 1) addBlank(output, pages[pages.length - 1]);
     } catch (error) {
       throw describePdfFailure(file, error);
     }
@@ -78,18 +88,27 @@ export async function arrangePdf(files: File[], pages: PdfPageEdit[]) {
   if (pages.length > PDF_MAX_OUTPUT_PAGES) throw new Error('輸出頁數超過上限');
   const output = await PDFDocument.create();
   const copies = new Map<PdfPageEdit, PDFPage>();
+  const blanks = new Map<PdfPageEdit, PDFPage>();
   // 每份檔案只開一次，複製完需要的頁再開下一份。
   for (const [index, file] of files.entries()) {
     const wanted = pages.filter((edit) => edit.file === index);
     if (!wanted.length) continue;
     try {
-      const copied = await copyPages(output, await openSource(file), wanted.map(({ page }) => page));
-      wanted.forEach((edit, at) => copies.set(edit, copied[at]));
+      const source = await openSource(file);
+      const filled = wanted.filter(({ blank }) => !blank);
+      for (const edit of wanted) if (edit.blank) blanks.set(edit, source.getPage(edit.page));
+      const copied = await copyPages(output, source, filled.map(({ page }) => page));
+      filled.forEach((edit, at) => copies.set(edit, copied[at]));
     } catch (error) {
       throw describePdfFailure(file, error);
     }
   }
   for (const edit of pages) {
+    const like = blanks.get(edit);
+    if (like) {
+      addBlank(output, like, edit.turn);
+      continue;
+    }
     const page = copies.get(edit)!;
     page.setRotation(degrees((((page.getRotation().angle + edit.turn) % 360) + 360) % 360));
     output.addPage(page);

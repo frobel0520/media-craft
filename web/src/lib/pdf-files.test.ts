@@ -63,6 +63,25 @@ describe('PDF page arrangement', () => {
     expect(pages[1].node.get(PDFName.of('Annots'))).toBeUndefined();
   });
 
+  it('adds blank pages as big as the page they follow', async () => {
+    const a = await fixture('a.pdf', [100, 110]);
+    const { buffer } = await arrangePdf([a], [
+      { file: 0, page: 1, turn: 0 }, { file: 0, page: 1, turn: 0, blank: true }, { file: 0, page: 1, turn: 90, blank: true },
+    ]);
+    const [page, blank, turned] = (await PDFDocument.load(buffer)).getPages();
+    const { width, height } = page.getSize();
+    expect(blank.getSize()).toEqual({ width, height });
+    expect(turned.getSize()).toEqual({ width: height, height: width });
+    expect(blank.node.Contents()).toBeUndefined();
+  });
+
+  it('starts every file on the front side when printing on both sides', async () => {
+    const [a, b, c] = await Promise.all([fixture('a.pdf', [100]), fixture('b.pdf', [110, 120]), fixture('c.pdf', [130])]);
+    const { buffer } = await composePdf([a, b, c].map((file) => ({ file, range: '' })), true);
+    expect((await PDFDocument.load(buffer)).getPages().map((page) => Boolean(page.node.Contents()))).toHaveLength(5);
+    expect((await composePdf([a, b, c].map((file) => ({ file, range: '' })))).pageCount).toBe(4);
+  });
+
   it('names the file that cannot be read and refuses an empty or oversized result', async () => {
     const a = await fixture('a.pdf', [100]);
     const broken = new File(['invalid'], 'broken.pdf');

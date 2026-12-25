@@ -51,7 +51,7 @@ function useDrawnPages(preview: PdfPreview, pages: readonly number[], dpi: numbe
 }
 
 /** 一張紙排好的樣子，位置和輸出用同一份計算。 */
-function SheetView({ preview, plan: { sheet, cells, sheets, border }, at, first }: { preview: PdfPreview; plan: SheetPlan; at: number; first: Size }) {
+export function SheetView({ preview, plan: { sheet, cells, sheets, border }, at, first }: { preview: PdfPreview; plan: SheetPlan; at: number; first: Size }) {
   const slots = sheets[at];
   const used = [...new Set(slots)].filter((page): page is number => page !== null);
   const scale = fitInside(cells[0], first).width / first.width;

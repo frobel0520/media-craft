@@ -1,7 +1,8 @@
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, PDFString, rgb } from 'pdf-lib';
 import { deflateSync, crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { placeOnPage, stampPdf, visibleArea } from './pdf-stamp';
+import { visibleArea } from './pdf-page-box';
+import { placeOnPage, stampPdf } from './pdf-stamp';
 
 /** 一個像素的 PNG。 */
 function tinyPng(): ArrayBuffer {

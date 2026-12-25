@@ -9,6 +9,7 @@ import { sheetPdf } from '../lib/pdf-nup';
 import { findPictures } from '../lib/pdf-pictures';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
+import { resizePdf } from '../lib/pdf-resize';
 import { stampPdf } from '../lib/pdf-stamp';
 
 self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfEditRequest>) => {
@@ -47,7 +48,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
                   ? await sheetPdf(data.file, data.plan, editing)
                   : data.type === 'crop'
                     ? await cropPdf(data.file, data.boxes)
-                    : await composePdf(data.inputs);
+                    : data.type === 'paper'
+                      ? await resizePdf(data.file, data.options)
+                      : await composePdf(data.inputs, data.even);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {

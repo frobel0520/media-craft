@@ -4,7 +4,8 @@ import {
 } from 'pdf-lib';
 import { PdfProblem } from './pdf-files';
 import { keepKeys } from './pdf-resources';
-import { editPdf, shownSize, stampPage } from './pdf-stamp';
+import { shownSize } from './pdf-page-box';
+import { editPdf, stampPage } from './pdf-stamp';
 import { dropUnused } from './pdf-unused';
 
 /** 塗黑後的一頁：`image` 是整頁的 JPEG，黑塊已經畫在上面。 */

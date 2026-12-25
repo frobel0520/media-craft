@@ -4,8 +4,10 @@ import type { Box, Size } from './crop-box';
 export type SheetWay = 'flow' | 'repeat' | 'booklet';
 export const PER_SHEET = [2, 4, 6, 8, 9, 16] as const;
 
-/** 紙張的短邊與長邊，單位是點（1/72 吋）。 */
-const PAPERS = { a4: [595.28, 841.89], a3: [841.89, 1190.55], letter: [612, 792] } as const;
+/** 紙張的短邊與長邊，單位是點（1/72 吋）。B4、B5 是台灣與日本用的尺寸，和 ISO 的不同。 */
+export const PAPERS = {
+  a4: [595.28, 841.89], a3: [841.89, 1190.55], a5: [419.53, 595.28], b4: [728.5, 1031.81], b5: [515.91, 728.5], letter: [612, 792],
+} as const;
 /** 頁面之間與紙邊的距離，單位是點；分別約 0、4、8 公釐。 */
 const GAPS = { none: 0, small: 11, large: 23 } as const;
 

@@ -1,6 +1,7 @@
 import type { Box } from './crop-box';
 import type { PdfMark } from './pdf-marks';
 import type { FoundPictures } from './pdf-picture-list';
+import type { PaperOptions } from './pdf-paper';
 import type { PdfPart } from './pdf-range';
 import type { PdfRedactedPage } from './pdf-redact';
 import type { SheetPlan } from './pdf-sheets';
@@ -26,10 +27,11 @@ export type PdfInput = { file: File; range: string };
 /** 順時針轉的角度。 */
 export type PdfTurn = 0 | 90 | 180 | 270;
 /** 輸出的一頁：第幾份檔案的第幾頁（從 0 起算），再多轉幾度。 */
-export type PdfPageEdit = { file: number; page: number; turn: PdfTurn };
+export type PdfPageEdit = { file: number; page: number; turn: PdfTurn; /** 不放內容，只要一張和這一頁一樣大的白紙。 */ blank?: boolean };
 export type PdfImageSize = 'a4' | 'original';
 export type PdfRequest =
-  | { type: 'pages'; inputs: PdfInput[] }
+  /** `even`：雙面列印時，每份檔案都從正面開始。 */
+  | { type: 'pages'; inputs: PdfInput[]; even: boolean }
   | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
   | { type: 'images'; files: File[]; size: PdfImageSize; wasmUrl: string };
 /** 畫質優先、建議、檔案最小。 */
@@ -49,14 +51,15 @@ export type PdfPicturesResponse =
   | { ok: true } & FoundPictures
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
-/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。 */
+/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'mark'; file: File; mark: PdfMark }
   | { type: 'redact'; file: File; pages: PdfRedactedPage[] }
   | { type: 'protect'; file: File; password: string }
   | { type: 'sheets'; file: File; plan: SheetPlan }
-  | { type: 'crop'; file: File; boxes: Array<Box | null> };
+  | { type: 'crop'; file: File; boxes: Array<Box | null> }
+  | { type: 'paper'; file: File; options: PaperOptions };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
   | { ok: false; error: string };

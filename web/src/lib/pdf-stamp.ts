@@ -1,8 +1,9 @@
 import {
   concatTransformationMatrix, drawObject, ParseSpeeds, PDFDocument, popGraphicsState, pushGraphicsState, type PDFImage, type PDFPage,
 } from 'pdf-lib';
-import type { Box, Size } from './crop-box';
+import type { Box } from './crop-box';
 import { describePdfFailure } from './pdf-files';
+import { areaOf, normalize, shownSize } from './pdf-page-box';
 import { settleWidgets } from './pdf-widgets';
 
 /** 蓋在頁面上的一張圖。位置是占「畫面上看到的頁面」的比例，左上角為原點。 */
@@ -11,21 +12,6 @@ export interface PdfStamp extends Box {
   page: number;
   /** 用第幾張圖。 */
   image: number;
-}
-
-const normalize = ({ x, y, width, height }: Box): Box => ({
-  x: Math.min(x, x + width), y: Math.min(y, y + height), width: Math.abs(width), height: Math.abs(height),
-});
-
-/** 頁面實際顯示的範圍：裁切框與紙張重疊的部分，和預覽的算法一致。 */
-export function visibleArea(crop: Box, media: Box): Box {
-  const a = normalize(crop);
-  const b = normalize(media);
-  const x = Math.max(a.x, b.x);
-  const y = Math.max(a.y, b.y);
-  const width = Math.min(a.x + a.width, b.x + b.width) - x;
-  const height = Math.min(a.y + a.height, b.y + b.height) - y;
-  return width > 0 && height > 0 ? { x, y, width, height } : b;
 }
 
 /** 一張圖放在哪裡：中心點離頁面左上角多遠，以及寬高。單位是點。 */
@@ -60,15 +46,6 @@ export function boundsOnPage(place: Placement, page: PDFPage): Box {
   const { x, y, width, height, cos, sin } = placeOnPage(place, areaOf(page), page.getRotation().angle);
   const [across, up] = [width * cos - height * sin, width * sin + height * cos];
   return normalize({ x, y, width: across, height: up });
-}
-
-/** 頁面顯示的範圍，用還沒旋轉的 PDF 座標。 */
-export const areaOf = (page: PDFPage) => visibleArea(page.getCropBox(), page.getMediaBox());
-
-/** 頁面在畫面上的大小，單位是點。 */
-export function shownSize(page: PDFPage): Size {
-  const { width, height } = areaOf(page);
-  return Math.abs(page.getRotation().angle % 180) === 90 ? { width: height, height: width } : { width, height };
 }
 
 /** 把同一張圖放在頁面的一個或多個位置；圖片只存一份。 */
