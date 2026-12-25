@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureAt, FEATURES, featuresFor, searchFeatures, type Feature } from './features';
+import { FEATURE_ACCEPT, featureAt, FEATURES, featuresFor, searchFeatures, type Feature } from './features';
 import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
@@ -511,18 +511,19 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片', '批次改檔名']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
-    expect(suggest('a.jpg', 'b.pdf')).toEqual([]);
+    expect(suggest('a.jpg', 'b.pdf')).toEqual(['批次改檔名']);
+    for (const extension of FEATURE_ACCEPT.split(',').filter((each) => each.startsWith('.'))) expect([extension, suggest(`a${extension}`)]).toEqual([extension, expect.arrayContaining(['批次改檔名'])]);
   });
 
   it('leaves out features that take one file at a time when there are several', () => {
-    expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁']);
+    expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', '批次改檔名']);
     expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片並排', '子母畫面', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
-    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '圖片加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });

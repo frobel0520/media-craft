@@ -1,5 +1,8 @@
+import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { FEATURES, type Feature } from './features';
+import { matchesAccept } from './file-accept';
 import { CATEGORY_TITLES, type CategoryTitle } from './modules';
+import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
 export interface Section {
   title: string;
@@ -73,11 +76,22 @@ export const CATEGORIES: ReadonlyArray<{ title: CategoryTitle; sections: readonl
   sections: LAYOUT[category].map(([title, ...names]) => ({ title, features: featuresNamed(names) })),
 }));
 
-/** 把一部分的功能照分類排好；每個功能只出現一次。 */
-export function arrange(features: readonly Feature[]): Section[] {
+const FILE_KINDS: ReadonlyArray<readonly [CategoryTitle, accept: string]> = [
+  ['GIF', '.gif,image/gif'], ['PDF', '.pdf,application/pdf'], ['其他', '.svg,image/svg+xml'], ['影片', VIDEO_INPUT_ACCEPT], ['音訊', AUDIO_INPUT_ACCEPT],
+];
+
+/** 把這些檔案能用的功能照分類排好，檔案自己那一類在最前面，只剩一個功能的小標題併成「其他」；每個功能只出現一次。 */
+export function arrange(features: readonly Feature[], files: readonly File[]): Section[] {
   const left = new Set(features);
-  return CATEGORIES.flatMap(({ sections }) => sections).flatMap(({ title, features: all }) => {
+  const kind = FILE_KINDS.find(([, accept]) => files.every((file) => matchesAccept(file, accept)))?.[0] ?? '圖片';
+  const own = CATEGORIES.filter(({ title }) => title === kind);
+  const sections = [...own, ...CATEGORIES.filter((category) => !own.includes(category))].flatMap(({ sections }) => sections).flatMap(({ title, features: all }) => {
     const some = all.filter((feature) => left.delete(feature));
     return some.length > 0 ? [{ title, features: some }] : [];
   });
+  const single = sections.filter((section) => section.features.length === 1);
+  return [
+    ...sections.filter((section) => !single.includes(section)),
+    ...(single.length ? [{ title: '其他', features: single.flatMap((section) => section.features) }] : []),
+  ];
 }

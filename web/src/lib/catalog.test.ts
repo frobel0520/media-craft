@@ -25,10 +25,19 @@ it('lists conversions under both kinds of file', () => {
 });
 
 it('arranges what a file can do, each once', () => {
-  const possible = featuresFor([new File(['x'], 'a.gif', { type: 'image/gif' })]);
-  const sections = arrange(possible);
+  const files = [new File(['x'], 'a.gif', { type: 'image/gif' })];
+  const possible = featuresFor(files);
+  const sections = arrange(possible, files);
   expect(sections.flatMap(({ features }) => features)).toHaveLength(possible.length);
   expect(sections.map(({ title }) => title)).toContain('轉成其他檔案');
+});
+
+it.each([
+  ['a.jpg', 'image/jpeg', '壓縮圖片'], ['a.mp4', 'video/mp4', '壓縮影片'], ['a.mov', '', '壓縮影片'], ['a.gif', 'image/gif', '壓縮 GIF'],
+  ['a.mp3', 'audio/mpeg', '剪輯音訊'], ['a.pdf', 'application/pdf', '合併 PDF'], ['a.svg', 'image/svg+xml', '清理與壓縮 SVG'],
+])('starts with what suits %s', (name, type, first) => {
+  const files = [new File(['x'], name, { type })];
+  expect(arrange(featuresFor(files), files)[0].features[0].title).toBe(first);
 });
 
 it('lists the same features in the README', () => {
