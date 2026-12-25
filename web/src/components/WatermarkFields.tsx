@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { normalizeWatermarkText, WATERMARK_MAX_TEXT, type WatermarkOptions, type WatermarkPosition } from '../lib/watermark';
 import { ColorField } from './ColorField';
 import { LogoField, useLogo } from './LogoField';
@@ -56,12 +56,14 @@ interface WatermarkFieldsProps {
   id: string;
   placeholder: string;
   textLabel?: string;
+  /** 取代文字的輸入欄。 */
+  textField?: ReactNode;
   /** 文字與圖片的切換；自己做切換時關掉。 */
   showKinds?: boolean;
   disabled: boolean;
 }
 
-export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮水印文字', showKinds = true, disabled }: WatermarkFieldsProps) {
+export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮水印文字', textField, showKinds = true, disabled }: WatermarkFieldsProps) {
   const { settings, change, picked } = watermark;
   return (
     <>
@@ -69,11 +71,11 @@ export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮�
       <div className="field-grid">
         {settings.kind === 'text' ? (
           <>
-            <label className="field">
+            {textField ?? <label className="field">
               <span className="field__label">{textLabel}</span>
               <input className="field__input" value={settings.text} maxLength={WATERMARK_MAX_TEXT} disabled={disabled} placeholder={placeholder}
                 onChange={(event) => change({ text: event.currentTarget.value })} />
-            </label>
+            </label>}
             <ColorField id={`${id}-color`} label="顏色" value={settings.color} disabled={disabled} onChange={(color) => change({ color })} />
           </>
         ) : (
