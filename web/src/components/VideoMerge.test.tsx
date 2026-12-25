@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { MergeRequest } from '../lib/video-merge';
 import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
+import { FEATURES } from '../lib/features';
+import { CurrentEntry, entryFor } from './ToolPane';
 import { VideoMerge } from './VideoMerge';
 
 const { detectFastFormats, inspectVideo, mergeVideos, readCopySpec, joinVideos, revoke } = vi.hoisted(() => ({
@@ -82,6 +84,49 @@ it('drops the finished video when a setting changes, and passes the new settings
   fireEvent.click(button('合併影片'));
   await screen.findByRole('link', { name: '下載 WebM' });
   expect(request()).toMatchObject({ width: 1080, height: 1920, fit: 'cover', formatId: 'webm-vp9', audioBitsPerSecond: 0, loudness: null });
+});
+
+describe('transitions', () => {
+  const kind = () => screen.getByLabelText<HTMLSelectElement>('兩部之間');
+
+  it('passes the transition on and says how it changes the length', async () => {
+    await open('a.mp4', 'b.mp4', 'c.mp4');
+    expect(screen.queryByLabelText(/^轉場長度/)).toBeNull();
+    fireEvent.change(kind(), { target: { value: 'fade' } });
+    expect(screen.getByText('前後兩部會重疊，總長少 2 秒；聲音也一起換過去')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('3 部影片，共 2:58');
+    fireEvent.change(screen.getByLabelText(/^轉場長度/), { target: { value: '0.5' } });
+    fireEvent.click(button('合併影片'));
+    await screen.findByRole('link', { name: '下載 MP4' });
+    expect(request().transition).toEqual({ kind: 'fade', seconds: 0.5 });
+    fireEvent.change(kind(), { target: { value: 'black' } });
+    expect(screen.queryByRole('link', { name: /下載/ })).toBeNull();
+    expect(screen.getByText('聲音也會先變小再變大')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('3 部影片，共 3:00');
+  });
+
+  it('says so when a video is too short for the whole transition', async () => {
+    inspectVideo.mockResolvedValue({ ...info, durationSec: 1 });
+    await open('a.mp4', 'b.mp4');
+    fireEvent.change(kind(), { target: { value: 'push' } });
+    expect(screen.getByText('前後兩部會重疊，總長少 0.5 秒；聲音也一起換過去；太短的影片，轉場會縮短')).toBeTruthy();
+  });
+
+  it('starts with a fade when opened as its own feature, even when the videos could be joined as they are', async () => {
+    readCopySpec.mockResolvedValue({ extension: 'webm', video: 'A', audio: 'S' });
+    const feature = FEATURES.find(({ title }) => title === '影片加轉場')!;
+    render(<CurrentEntry value={entryFor(feature)}><VideoMerge /></CurrentEntry>);
+    await act(async () => undefined);
+    await add('a.webm', 'b.webm');
+    expect(kind().value).toBe('fade');
+    // 直接接合不會加轉場，長度也不變。
+    fireEvent.click(screen.getByRole('radio', { name: /直接接合/ }));
+    expect(screen.getByRole('status').textContent).toBe('2 部影片，共 2:00');
+    fireEvent.click(button('合併影片'));
+    await screen.findByRole('link', { name: '下載 MP4' });
+    expect(joinVideos).toHaveBeenCalled();
+    expect(mergeVideos).not.toHaveBeenCalled();
+  });
 });
 
 describe('joining without compressing again', () => {

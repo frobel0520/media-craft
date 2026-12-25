@@ -1,15 +1,18 @@
 import {
   AudioSampleSink, AudioSampleSource, BufferTarget, canEncodeAudio, canEncodeVideo, CanvasSink,
-  Output, Quality, VideoSampleSink, VideoSampleSource, type Input,
+  Output, Quality, VideoSample, VideoSampleSink, VideoSampleSource, type Input,
 } from 'mediabunny';
 import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import { LoudnessMeter, scalePlanes, StepLimiter } from './loudness';
+import { FrameReader } from './video-frames';
+import { layoutFps, placeInside } from './video-layout-plan';
 import type { ClipTrim } from './video-merge-plan';
 import { getVideoFormatSpec, type VideoOutputFormatId } from './video-compress';
 import { CODECS, createFormat, openVideo } from './video-fast';
 import { MAX_FPS, retimeFrames } from './video-speed';
+import { NO_TRANSITION, overlapShown, paintScene, planJoins, SoundBlender, type JoinPlan, type Transition } from './video-transition';
 import type { VideoRunResult } from './video-runner';
 
 export interface MergeRequest {
@@ -25,6 +28,7 @@ export interface MergeRequest {
   audioBitsPerSecond: number;
   /** 每部的聲音都調成這個音量（LUFS）；null 是維持原本的音量。 */
   loudness?: number | null;
+  transition?: Transition;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -118,6 +122,70 @@ async function measureGain({ sound, start, end }: OpenClip, target: number, isSt
   return meter?.gainTo(target) ?? 1;
 }
 
+/** 有轉場時每一格都重畫，前後的顏色才不會有細微的差別；影格率固定，前後兩部才對得上。 */
+class TransitionFilm {
+  private readonly context: OffscreenCanvasRenderingContext2D;
+  private readonly scratch: OffscreenCanvasRenderingContext2D;
+  private readonly readers = new Map<number, FrameReader>();
+  private readonly lengths: number[];
+  private frame = 0;
+
+  constructor(private readonly clips: readonly OpenClip[], private readonly plan: JoinPlan, private readonly fps: number, private readonly req: MergeRequest) {
+    this.lengths = clips.map(({ length }) => length);
+    [this.context, this.scratch] = [0, 1].map(() => {
+      const context = new OffscreenCanvas(req.width, req.height).getContext('2d', { alpha: false })!;
+      context.imageSmoothingQuality = 'high';
+      return context;
+    }) as [OffscreenCanvasRenderingContext2D, OffscreenCanvasRenderingContext2D];
+  }
+
+  /** 畫完第 `index` 部，包含換到下一部的轉場。`add` 收到每一格，以及這格是不是新的一部的開頭。 */
+  async play(index: number, isStopped: () => boolean, add: (sample: VideoSample, opens: boolean) => Promise<void>): Promise<void> {
+    const { plan, fps, lengths, context, scratch, req } = this;
+    const { width, height } = req;
+    const end = plan.starts[index]! + lengths[index]!;
+    let opens = !this.readers.has(index);
+    for (; !isStopped() && this.frame / fps < end - 1e-6; this.frame++) {
+      const at = this.frame / fps;
+      const shown = overlapShown(plan, lengths, index, at) > 0 ? [index, index + 1] : [index];
+      if (shown.length > 1 && !this.readers.has(index + 1)) opens = true;
+      const samples = new Map(await Promise.all(shown.map(async (each) => {
+        const reader = this.readers.get(each) ?? await this.open(each);
+        return [each, await reader.at(at - plan.starts[each]!, 0.5 / fps)] as const;
+      })));
+      if (isStopped()) return;
+      paintScene(context, scratch, plan, lengths, req.transition!.kind, index, at, (target, each) => {
+        const sample = samples.get(each)!;
+        const box = placeInside({ width: sample.displayWidth, height: sample.displayHeight }, { x: 0, y: 0, width, height }, req.fit);
+        target.fillStyle = '#000000';
+        target.fillRect(0, 0, width, height);
+        sample.draw(target, box.x, box.y, box.width, box.height);
+      });
+      const frame = new VideoSample(context.canvas, { timestamp: at, duration: 1 / fps });
+      try {
+        await add(frame, opens);
+      } finally {
+        frame.close();
+      }
+      opens = false;
+    }
+    await this.readers.get(index)?.stop();
+    this.readers.delete(index);
+  }
+
+  private async open(index: number): Promise<FrameReader> {
+    const reader = new FrameReader(this.clips[index]!);
+    this.readers.set(index, reader);
+    await reader.start();
+    return reader;
+  }
+
+  async stop(): Promise<void> {
+    await Promise.all([...this.readers.values()].map((reader) => reader.stop()));
+    this.readers.clear();
+  }
+}
+
 /**
  * 依序解碼每部影片，換成同樣的尺寸與取樣率再接起來。取消時回傳 null。
  * 每部的長度取畫面與聲音中較長的那個：畫面先結束就停在最後一格，聲音先結束就補靜音。
@@ -127,6 +195,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
   const spec = getVideoFormatSpec(req.formatId);
   const inputs = req.clips.map(({ file }) => openVideo(file));
   let output: Output | null = null;
+  let film: TransitionFilm | null = null;
   let stopped = false;
   let cancelled = false;
   req.registerAbort(() => {
@@ -136,8 +205,13 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
 
   try {
     const clips = await Promise.all(inputs.map((input, index) => readClip(input, req.clips[index]!.trim, req.audioBitsPerSecond > 0)));
-    const total = clips.reduce((sum, { length }) => sum + length, 0);
-    const averageFps = Math.max(1, clips.reduce((sum, { fps, length }) => sum + Math.min(fps, MAX_FPS) * length, 0) / total);
+    const transition = req.transition ?? NO_TRANSITION;
+    const plan = planJoins(clips.map(({ length }) => length), transition);
+    const total = plan.totalSec;
+    // 每秒太少格時，轉場會一頓一頓。
+    const steadyFps = layoutFps(clips.map(({ fps }) => (fps < 20 ? 30 : fps)));
+    if (transition.kind !== 'none') film = new TransitionFilm(clips, plan, steadyFps, req);
+    const averageFps = film ? steadyFps : Math.max(1, clips.reduce((sum, { fps, length }) => sum + Math.min(fps, MAX_FPS) * length, 0) / total);
     const codec = CODECS[req.formatId];
     const quality = new Quality({ bitrate: req.videoBitsPerSecond });
     if (!(await canEncodeVideo(codec, { width: req.width, height: req.height, quality }))) {
@@ -165,6 +239,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     await output.start();
 
     const joiner = new AudioJoiner(sampleRate);
+    const blender = film && new SoundBlender(plan.overlaps);
     // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
     const blocks = new FixedBlocks(packetFrames(audioCodec, sampleRate));
     let audioFrame = 0;
@@ -185,18 +260,29 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     };
     const loudness = req.loudness ?? null;
     const limiter = loudness === null ? null : new StepLimiter(sampleRate);
-    const addAudio = async (pieces: Iterable<Stereo>) => {
+    const limit = async (pieces: Iterable<Stereo>) => {
       if (!limiter) return pack(pieces);
       for (const piece of pieces) await pack(limiter.push(piece));
     };
+    const addAudio = async (pieces: Iterable<Stereo>) => {
+      if (!blender) return limit(pieces);
+      for (const piece of pieces) await limit(blender.push(piece));
+    };
+    /** 經過黑畫面時，前後兩部各用一半的時間。 */
+    const fadeFrames = plan.joins.map((seconds) => Math.round(seconds * (plan.overlaps ? 1 : 0.5) * sampleRate));
 
-    let offset = 0;
-    for (const clip of clips) {
+    for (const [index, clip] of clips.entries()) {
       const { video, sound, start, end, length, fps } = clip;
-      const clipOffset = offset;
+      const clipOffset = plan.starts[index]!;
       const gain = loudness === null ? 1 : await measureGain(clip, loudness, () => stopped);
       if (cancelled) return null;
       const addFrames = async () => {
+        if (film) {
+          return film.play(index, () => stopped, async (sample, opens) => {
+            await videoSource.add(sample, opens ? { keyFrame: true } : undefined);
+            if (!stopped) req.onProgress(Math.min(99, Math.round((sample.timestamp / total) * 100)));
+          });
+        }
         const limitFps = retimeFrames(1, fps, MAX_FPS);
         let isFirst = true;
         for await (const sample of new VideoSampleSink(video).samples(start, end)) {
@@ -218,7 +304,8 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
       };
       const addSound = async () => {
         if (!audioSource) return;
-        joiner.begin(length);
+        const frames = joiner.begin(length);
+        blender?.begin(frames, fadeFrames[index - 1] ?? 0, fadeFrames[index] ?? 0);
         if (sound) {
           for await (const sample of new AudioSampleSink(sound).samples(start, end)) {
             const { sampleRate: sourceRate, timestamp } = sample;
@@ -238,7 +325,6 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
       if (cancelled) return null;
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
-      offset += length;
     }
 
     if (limiter && audioSource) await pack(limiter.end());
@@ -265,6 +351,7 @@ export async function mergeVideos(req: MergeRequest): Promise<VideoRunResult | n
     await output?.cancel().catch(() => undefined);
     throw error;
   } finally {
+    await film?.stop().catch(() => undefined);
     for (const input of inputs) input.dispose();
   }
 }

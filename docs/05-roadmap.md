@@ -28,7 +28,7 @@
 | 讀取 QR Code 與條碼 | 從截圖或照片讀出 QR Code、EAN-13、EAN-8、UPC-A、Code 128 與 Code 39，一張裡有好幾個也可以；整理成網址、Wi-Fi、聯絡人、電子發票等欄位；複製、開啟網址或存成 CSV；一次 50 張 | JPEG、PNG、WebP，50 MB、5,000 萬像素；沒有即時的相機畫面；不讀 ITF、Data Matrix、PDF417 |
 | 影片工具 | 壓到指定大小，或依比例、位元率壓縮；MP4、WebM、MKV；維持原畫質剪片段、剪掉中間、自動剪掉停頓、變速、縮時（最快 120 倍）、調色、裁切畫面（橫式改直式），或不裁切、四周補模糊的畫面或顏色、打碼（可中途換位置）、加文字或商標、上字幕、調整或統一音量、換配樂、旋轉、翻轉、淡入淡出、倒轉、重複播放；轉 GIF；取出音訊（M4A、Opus、WAV）；擷取封面 | 一次一部；只能處理瀏覽器播得動的檔案；打碼不會自動跟著移動 |
 | 批次處理影片 | 多部影片套用同一組設定，壓縮、轉檔或取出音訊；去除雜音、每部調成一樣大聲；取消後可繼續、只重做失敗的；打包成 ZIP | 50 部；ZIP 約 4 GB；不能逐部裁切或剪片段 |
-| 合併影片 | 多部影片依序接成一部；尺寸、方向、影格率與格式可以不同；剪掉每部的頭尾、排序、輸出尺寸、留黑邊或裁切、畫質、是否保留聲音、每部調成一樣大聲；規格相同時直接接合，畫質不變；MP4 或 WebM | 30 部；輸出約 1.5 GB；剪過頭尾就要重新編碼；要有 WebCodecs |
+| 合併影片 | 多部影片依序接成一部；尺寸、方向、影格率與格式可以不同；剪掉每部的頭尾、排序、輸出尺寸、留黑邊或裁切、畫質、是否保留聲音、每部調成一樣大聲、轉場（淡入、經過黑畫面、推進來）；規格相同時直接接合，畫質不變；MP4 或 WebM | 30 部；輸出約 1.5 GB；剪過頭尾就要重新編碼；要有 WebCodecs |
 | 影片並排與子母畫面 | 兩到四部影片同時播放：左右、上下、格子或角落的小畫面；每部剪頭尾、加文字與調音量；即時預覽 | 輸出最長邊 1920；子母畫面只有一個小畫面 |
 | 影片切成好幾段 | 依長度、段數、檔案大小或章節時間切成好幾個檔案，畫質不變；可改選準確切點（重新壓縮）；標題放進檔名；ZIP | 一次一部；200 段；每段約 1.5 GB；直接切開時切點會提早到完整畫面 |
 | 壓縮 GIF | 無損精簡、指定檔案大小、自訂寬度、顏色與影格數 | |
@@ -51,7 +51,7 @@
 
 | 順序 | 功能 | 補上什麼 | 規模 |
 | --- | --- | --- | --- |
-| 14 | 影片轉場與 TS、MTS 檔 | 合併影片時淡入下一部；攝影機錄的檔案 | 中 |
+| 14 | TS、MTS 檔 | 攝影機與電視錄的檔案 | 中 |
 
 暫時不做：
 
@@ -62,7 +62,7 @@
 
 ### 已完成（2026-12-25 第六次盤點）
 
-PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
+影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 
