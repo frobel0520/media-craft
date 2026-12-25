@@ -273,7 +273,7 @@ summary:focus-visible {
   padding: 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 6px;
   overflow-y: auto;
   transition: width var(--transition), padding var(--transition);
 }
@@ -298,24 +298,42 @@ summary:focus-visible {
   gap: 4px;
 }
 
-.sidebar__label {
-  padding: 0 10px 4px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.sidebar--collapsed .sidebar__label,
-.sidebar--collapsed .sidebar__search {
+.sidebar--collapsed .sidebar__search,
+.sidebar--collapsed .sidebar-tool,
+.sidebar--collapsed .sidebar-category__arrow {
   display: none;
 }
 
+.sidebar-item.sidebar-category {
+  color: var(--text);
+}
+
+.sidebar-category__arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform var(--transition);
+}
+
+.sidebar-category[aria-expanded='true'] .sidebar-category__arrow {
+  transform: rotate(90deg);
+}
+
+.sidebar-item.sidebar-category--current {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.sidebar--collapsed .sidebar-category--current {
+  background: var(--accent-soft);
+}
+
+/* 對齊分類名稱，看得出是哪一類的工具。 */
+.sidebar-item.sidebar-tool {
+  padding-left: 42px;
+}
+
 .sidebar__search {
-  margin: 0;
+  margin: 0 0 8px;
 }
 
 .sidebar__empty {
@@ -346,10 +364,7 @@ summary:focus-visible {
 
 /* 用滑鼠的電腦可以矮一點，全部工具不必捲動就看得到。 */
 @media (min-width: 961px) and (pointer: fine) {
-  .sidebar {
-    gap: 12px;
-  }
-
+  .sidebar,
   .sidebar__section {
     gap: 2px;
   }
@@ -386,48 +401,6 @@ summary:focus-visible {
 }
 
 .sidebar--collapsed .sidebar-item__text {
-  display: none;
-}
-
-.sidebar__foot {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.sidebar-trust {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-}
-
-.sidebar-trust__body {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.3;
-  min-width: 0;
-}
-
-.sidebar-trust__body strong {
-  font-size: 12.5px;
-  color: var(--text);
-}
-
-.sidebar-trust__body span {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.sidebar--collapsed .sidebar-trust {
-  justify-content: center;
-  padding: 10px 0;
-}
-
-.sidebar--collapsed .sidebar-trust__body {
   display: none;
 }
 
@@ -487,7 +460,37 @@ summary:focus-visible {
   font-size: 14.5px;
 }
 
-/* 首頁：全部功能 */
+/* 首頁：依類型找 */
+.category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.category-tab {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.category-tab:hover {
+  border-color: var(--accent);
+}
+
+.category-tab--active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* 首頁：功能 */
 .feature-search {
   margin: 0;
 }
@@ -515,6 +518,11 @@ summary:focus-visible {
 
 .feature-heading .feature-title {
   margin: 0;
+}
+
+.feature-sections {
+  display: grid;
+  gap: 20px;
 }
 
 .feature-more {
@@ -574,6 +582,18 @@ summary:focus-visible {
 
 /* 手機一列放兩個，只留名稱，不必捲太多頁。 */
 @media (max-width: 640px) {
+  /* 七個分類剛好排成一列。 */
+  .category-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .category-tab {
+    flex: 1;
+    padding: 0;
+    font-size: 14px;
+  }
+
   .features {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
@@ -1740,20 +1760,19 @@ input[type='range']::-moz-range-thumb {
     transition: transform var(--transition);
   }
 
-  .sidebar--collapsed .sidebar__label,
+  .sidebar--collapsed .sidebar__search,
   .sidebar--collapsed .sidebar-item__text,
-  .sidebar--collapsed .sidebar-trust__body {
+  .sidebar--collapsed .sidebar-category__arrow {
     display: initial;
   }
 
-  .sidebar--collapsed .sidebar-item {
-    justify-content: flex-start;
-    padding: 0 10px;
+  .sidebar--collapsed .sidebar-tool {
+    display: flex;
   }
 
-  .sidebar--collapsed .sidebar-trust {
+  .sidebar--collapsed .sidebar-category {
     justify-content: flex-start;
-    padding: 10px 12px;
+    padding: 0 10px;
   }
 }
 

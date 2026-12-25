@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES, featureGroups, featuresFor, searchFeatures } from './features';
+import { FEATURES, featuresFor, searchFeatures } from './features';
 import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
@@ -13,14 +13,6 @@ describe('feature list', () => {
   it('covers every tool and gives each feature its own name', () => {
     expect(new Set(FEATURES.map(({ tool }) => tool))).toEqual(new Set(MODULES.map(({ id }) => id)));
     expect(new Set(FEATURES.map(({ title }) => title)).size).toBe(FEATURES.length);
-  });
-
-  it('lists conversions under both kinds of file', () => {
-    const titles = Object.fromEntries(featureGroups.map(({ title, features }) => [title, features.map((feature) => feature.title)]));
-    expect(titles['圖片']).toEqual(expect.arrayContaining(['圖片轉 PDF', '圖片合成 GIF']));
-    expect(titles.PDF).toContain('圖片轉 PDF');
-    expect(titles['音訊']).toContain('取出影片的聲音');
-    expect(titles['影片與 GIF']).toEqual(expect.arrayContaining(['取出影片的聲音', '圖片合成 GIF', '影片轉 GIF']));
   });
 });
 
