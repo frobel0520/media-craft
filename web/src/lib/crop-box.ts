@@ -117,8 +117,9 @@ export function roundBox(box: Box, image: Size): Box {
 }
 
 /** 存成比例，同一個選取才能用在畫成不同大小的 SVG，或其他相同尺寸的圖片。 */
-export function toSelection(box: Box, image: Size, preset: CropPresetId): CropSelection {
+export function toSelection(box: Box, image: Size, preset: CropPresetId, angle = 0): CropSelection {
   return {
+    angle,
     x: box.x / image.width,
     y: box.y / image.height,
     width: box.width / image.width,
@@ -127,7 +128,7 @@ export function toSelection(box: Box, image: Size, preset: CropPresetId): CropSe
   };
 }
 
-export function fromSelection(selection: CropSelection, image: Size): Box {
+export function fromSelection(selection: Omit<CropSelection, 'angle' | 'preset'>, image: Size): Box {
   return {
     x: selection.x * image.width,
     y: selection.y * image.height,

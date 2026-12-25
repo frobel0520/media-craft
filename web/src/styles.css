@@ -1596,6 +1596,31 @@ input[type='range']::-moz-range-thumb {
   max-height: min(46vh, 480px);
 }
 
+.crop-stage__turn {
+  overflow: hidden;
+}
+
+/* 拖曳角度時的細格線，方便對齊水平線。 */
+.crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), rgba(255, 255, 255, 0.55) 0 10%),
+    repeating-linear-gradient(to bottom, transparent 0 calc(10% - 1px), rgba(255, 255, 255, 0.55) 0 10%);
+}
+
+.crop-angle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px auto auto;
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.crop-angle .field__hint {
+  grid-column: 1 / -1;
+}
+
 .crop-shade {
   position: absolute;
   inset: 0;
@@ -1786,6 +1811,14 @@ input[type='range']::-moz-range-thumb {
 
   .crop-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .crop-angle {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .crop-angle label.field {
+    grid-column: 1 / -1;
   }
 
   .compare-meta-grid {

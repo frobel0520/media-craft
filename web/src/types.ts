@@ -21,8 +21,10 @@ export type CropPresetId =
   | 'free' | 'source' | '1:1' | '4:3' | '3:4' | '3:2' | '2:3' | '16:9' | '9:16'
   | 'id-2in' | 'id-1in' | 'id-us';
 
-/** 自己選的裁切範圍，位置與寬高都是占原圖的比例（0..1）。 */
+/** 自己選的裁切範圍，位置與寬高都是占轉正後圖片的比例（0..1）。 */
 export interface CropSelection {
+  /** 轉正的角度，順時針是正的；0 是不轉。 */
+  angle: number;
   x: number;
   y: number;
   width: number;

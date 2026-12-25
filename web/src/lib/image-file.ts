@@ -1,6 +1,7 @@
 import type { CropRatio, CropSelection, ProcessOptions } from '../types';
-import { fromSelection, getCropPreset, reshapeBox, roundBox } from './crop-box';
+import { fromSelection, getCropPreset, reshapeBox, roundBox, type Size } from './crop-box';
 import { formatName } from './image-encoders';
+import { straightenedSize } from './straighten';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
   return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(file.name);
@@ -44,7 +45,10 @@ export function computeCropRect(srcWidth: number, srcHeight: number, ratio: Crop
 }
 
 export interface OutputPlan {
+  /** 有轉正時，是轉正後圖片裡的範圍。 */
   crop: CropRect;
+  /** 轉正的角度，以及轉之前與之後的大小。 */
+  tilt: { angle: number; from: Size; to: Size } | null;
   /** 轉 90 或 270 度時，輸出的寬高與裁切範圍互換。 */
   rotated: boolean;
   width: number;
@@ -70,8 +74,7 @@ function sizeScale(width: number, height: number, { sizeMode, sizeValue }: PlanO
   }
 }
 
-function selectionRect(selection: CropSelection, width: number, height: number): CropRect {
-  const image = { width, height };
+function selectionRect(selection: CropSelection, image: Size): CropRect {
   let box = fromSelection(selection, image);
   const { output } = getCropPreset(selection.preset);
   // 固定輸出尺寸時，範圍的比例要完全相同，人像才不會變形。
@@ -90,8 +93,10 @@ interface PlanExtras {
 export function planOutput(
   srcWidth: number, srcHeight: number, options: PlanOptions, { crop: selection = null, enlarge = false }: PlanExtras = {},
 ): OutputPlan {
+  const from = { width: srcWidth, height: srcHeight };
+  const tilt = selection?.angle ? { angle: selection.angle, from, to: straightenedSize(from, selection.angle) } : null;
   const crop = selection
-    ? selectionRect(selection, srcWidth, srcHeight)
+    ? selectionRect(selection, tilt?.to ?? from)
     : computeCropRect(srcWidth, srcHeight, options.cropRatio);
   const fixed = selection && getCropPreset(selection.preset).output;
   const upright = fixed ?? { width: crop.sw, height: crop.sh };
@@ -102,6 +107,7 @@ export function planOutput(
   if (options.outputFormat === 'image/x-icon') scale = Math.min(scale, ICO_MAX_SIDE / Math.max(width, height));
   return {
     crop,
+    tilt,
     rotated,
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),

@@ -22,6 +22,7 @@ import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { PLAIN_LOOK } from './lib/picture-look';
+import { angleLabel } from './lib/straighten';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
@@ -835,7 +836,7 @@ export function App() {
                 <option value="3:2">3:2（單眼相機）</option>
                 <option value="9:16">9:16（手機直式）</option>
               </select>
-              <span className="field__hint">想自己選範圍，按圖片旁的「裁切」</span>
+              <span className="field__hint">想自己選範圍，按圖片旁的「裁切／轉正」</span>
             </div>
 
             <div className="field">
@@ -987,7 +988,9 @@ export function App() {
                           {!isSvgFile(task.file) && `（${savings.label}）`}
                         </span>
                       )}
-                      {task.crop && options.mode === 'compress' && <span className="badge badge--info">自選裁切範圍</span>}
+                      {task.crop && options.mode === 'compress' && (
+                        <span className="badge badge--info">{task.crop.angle ? `轉正：${angleLabel(task.crop.angle)}` : '自選裁切範圍'}</span>
+                      )}
                       {outdated && <span className="badge badge--warn">設定已改，下載的是先前的結果</span>}
                       {task.output?.target && (
                         <span className={`badge ${task.output.target.reached ? 'badge--info' : 'badge--warn'}`}>
@@ -1012,10 +1015,10 @@ export function App() {
                         type="button"
                         className="btn btn--secondary"
                         disabled={task.status === 'processing'}
-                        aria-label={`裁切 ${task.file.name}`}
+                        aria-label={`裁切與轉正 ${task.file.name}`}
                         onClick={() => setCropId(task.id)}
                       >
-                        裁切
+                        裁切／轉正
                       </button>
                     )}
                     {task.status === 'done' && task.output && (
