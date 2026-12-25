@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 其他平台會動的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，格式、長度與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/moving-platforms-20261225.md)；實際上傳待 Owner 驗證。
   - 其他平台的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，尺寸、格式與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/sticker-platforms-20261225.md)；實際上傳待 Owner 驗證。
   - 壓縮 PNG：減少顏色並保留透明，截圖約小三分之二；無損的 PNG 也比瀏覽器輸出的小 25% 以上；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/png-palette-20261225.md)。
   - 會動的 LINE 貼圖：圖片套上動作，或取 GIF 與影片的一段，自動去背並輸出 APNG；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/animated-stickers-20261225.md)；實際上傳待 Owner 驗證。

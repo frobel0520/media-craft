@@ -117,16 +117,18 @@ it('accepts at most 40 pictures', async () => {
   expect(screen.getByRole('alert').textContent).toBe('一組最多 40 張');
 });
 
+const platform = () => screen.getByRole<HTMLSelectElement>('combobox', { name: /^用在哪裡/ });
+
 it('follows the rules of the chosen platform', async () => {
   await open('a.png', 'b.png');
-  fireEvent.change(screen.getByLabelText(/^用在哪裡/), { target: { value: 'whatsapp' } });
+  fireEvent.change(platform(), { target: { value: 'whatsapp' } });
   await vi.waitFor(() => expect(status()).toBe('WhatsApp 一組至少 3 張，請再加 1 張'));
   expect(screen.getByText('512 × 512 WebP，每張 100 KB 以內，自動符合')).toBeTruthy();
   expect(screen.getByLabelText('貼圖組圖示用第幾張')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText(/^用在哪裡/), { target: { value: 'telegram' } });
+  fireEvent.change(platform(), { target: { value: 'telegram' } });
   expect(status()).toBe('2 張，可以打包');
   // 沒有附加圖片就不必選。
-  expect(screen.queryByLabelText(/用第幾張$/)).toBeNull();
+  expect(screen.queryByRole('combobox', { name: /用第幾張$/ })).toBeNull();
   await act(async () => { fireEvent.click(button()); });
   expect(stickerFiles.mock.calls[0]![3].id).toBe('telegram');
   expect(saved).toEqual(['telegram-stickers.zip']);
@@ -136,5 +138,5 @@ it('follows the rules of the chosen platform', async () => {
 
 it('opens the platform that was picked on the home page', () => {
   render(<ToolPane active entry={{ mode: 'still', part: 'discord' }}><StickerWorkbench wasmReady buildZip={buildZip} /></ToolPane>);
-  expect(screen.getByLabelText<HTMLSelectElement>(/^用在哪裡/).value).toBe('discord');
+  expect(platform().value).toBe('discord');
 });

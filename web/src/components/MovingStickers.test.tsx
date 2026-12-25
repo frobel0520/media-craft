@@ -8,7 +8,7 @@ const { prepareMoving, movingStickerFiles, saved } = vi.hoisted(() => ({ prepare
 vi.mock('../lib/save-file', () => ({ saveFile: (file: File) => saved.push(file) }));
 vi.mock('../lib/sticker-moving', async (original) => {
   const draw = () => document.createElement('canvas');
-  return { ...(await original<typeof import('../lib/sticker-moving')>()), prepareMoving, movingStickerFiles, drawMovingFrame: draw, drawMovingMain: draw };
+  return { ...(await original<typeof import('../lib/sticker-moving')>()), prepareMoving, movingStickerFiles, drawMovingFrame: draw };
 });
 vi.mock('../lib/sticker-render', async (original) => ({ ...(await original<typeof import('../lib/sticker-render')>()), drawImage: () => document.createElement('canvas') }));
 
@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function open(...names: string[]) {
   render(<StickerWorkbench wasmReady buildZip={vi.fn()} />);
-  fireEvent.click(screen.getByRole('radio', { name: /會動的 LINE 貼圖/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /會動的貼圖/ }));
   const input = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')].find((element) => element.accept.includes('gif'))!;
   await act(async () => { fireEvent.change(input, { target: { files: names.map((name) => new File(['x'], name)) } }); });
 }
@@ -41,7 +41,7 @@ const button = () => screen.getByRole<HTMLButtonElement>('button', { name: '下�
 
 it('gives pictures a motion and packs a set with the chosen settings', async () => {
   await open(...Array.from({ length: 7 }, (_, index) => `${index + 1}.png`), 'wave.gif');
-  await vi.waitFor(() => expect(status()).toBe('8 張，可以打包上傳'));
+  await vi.waitFor(() => expect(status()).toBe('8 張，可以打包'));
   fireEvent.change(screen.getByLabelText('第 2 張的動作'), { target: { value: 'spin' } });
   fireEvent.change(screen.getByLabelText('第 8 張的文字'), { target: { value: ' 掰掰 ' } });
   fireEvent.change(screen.getByRole('combobox', { name: /動作速度/ }), { target: { value: 'fast' } });
@@ -74,7 +74,25 @@ it('reads another part of a clip again and stops the work that is no longer need
   await act(async () => { fireEvent.change(screen.getByLabelText('長度（秒）'), { target: { value: '2' } }); });
   await vi.waitFor(() => expect(button().disabled).toBe(false));
   expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
-  expect(prepareMoving.mock.calls.map(([, , clip]) => clip)).toEqual([{ start: 0, length: null }, { start: 3, length: null }, { start: 3, length: 2 }]);
+  expect(prepareMoving.mock.calls.map(([, , clip]) => clip)).toEqual(
+    [{ start: 0, length: null }, { start: 3, length: null }, { start: 3, length: 2 }].map((clip) => ({ ...clip, longest: 4, side: 340 })),
+  );
+});
+
+it('reads only the clips again when the platform changes', async () => {
+  await open('a.png', 'walk.mp4', 'b.png');
+  await vi.waitFor(() => expect(button().disabled).toBe(false));
+  const platform = screen.getByRole('combobox', { name: /^用在哪裡/ });
+  await act(async () => { fireEvent.change(platform, { target: { value: 'telegram' } }); });
+  await vi.waitFor(() => expect(status()).toBe('3 張，可以打包'));
+  expect(prepareMoving.mock.calls.slice(3).map(([file, , clip]) => [file.name, clip])).toEqual([['walk.mp4', { start: 0, length: null, longest: 3, side: 440 }]]);
+  expect(screen.getByLabelText<HTMLInputElement>('長度（秒）').value).toBe('3');
+  // Telegram 一直重複播放，也沒有附加圖片。
+  expect(screen.queryByLabelText('播放次數')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: /用第幾張$/ })).toBeNull();
+  await act(async () => { fireEvent.click(button()); });
+  expect(movingStickerFiles.mock.calls[0]![4].id).toBe('telegram');
+  expect(saved.map(({ name }) => name)).toEqual(['telegram-video-stickers.zip']);
 });
 
 it('does not start over when only the text changes', async () => {

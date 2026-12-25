@@ -1,23 +1,18 @@
 import type { CutoutEngine } from './cutout-engine';
 import { isGif } from './gif-build';
 import { startGifFrames } from './gif-job';
-import { MAIN_IMAGE, stickerName, STICKER_MARGIN, type Method } from './sticker';
-import {
-  MOVING_MAX_BYTES, MOVING_MAX_FRAMES, MOVING_SECONDS, MOVING_STICKER, movementOf, playsWithin, sampleTimes, SPEEDS, STILL,
-  type Motion, type Movement, type Speed,
-} from './sticker-motion';
-import { TAB } from './sticker-platforms';
+import type { MovingImage, MovingPlatform } from './moving-platforms';
+import { STICKER, type Method } from './sticker';
+import { MOVING_MAX_FRAMES, movementOf, playsWithin, sampleTimes, SPEEDS, STILL, type Motion, type Movement, type Speed } from './sticker-motion';
 import { clearBackgrounds, drawImage, drawSticker, png, prepareArt, toSurface, type FrameArt, type StickerStyle } from './sticker-render';
 import { UPRIGHT } from './turn';
 import { currentWasmUrl } from './wasm-url';
 
-/** 貼圖只有 320 × 270，影片縮到這麼大再去背就夠清楚。 */
+/** 貼圖最大 512 × 512，影片縮到這麼大再去背就夠清楚。 */
 const WORK_SIDE = 512;
-/** 去好背後再縮小，24 張、每張 20 格才不會用光記憶體。 */
-const KEEP_SIDE = 340;
 
-/** 影片或 GIF 只取其中一段；`length` 是 null 時從頭取，最多四秒。 */
-export interface Clip { start: number; length: number | null }
+/** 影片或 GIF 只取其中一段；`length` 是 null 時能取多長就取多長。`longest` 與 `side` 依平台而定。 */
+export interface Clip { start: number; length: number | null; longest: number; side: number }
 
 export interface MovingArt extends FrameArt {
   /** 影片與 GIF 播一輪幾秒；一張圖片是 null，動作另外選。 */
@@ -28,9 +23,9 @@ export interface MovingArt extends FrameArt {
 
 export const isMoving = (file: File) => isGif(file) || file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(file.name);
 
-const clipOf = ({ start, length }: Clip, duration: number) => {
+const clipOf = ({ start, length, longest }: Clip, duration: number) => {
   const from = Math.max(0, Math.min(start, duration - 0.1));
-  return { from, length: Math.min(length ?? MOVING_SECONDS, duration - from) };
+  return { from, length: Math.min(length ?? longest, longest, duration - from) };
 };
 
 type Loaded = { sources: CanvasRenderingContext2D[]; seconds: number; duration: number };
@@ -102,7 +97,7 @@ export async function prepareMoving(
     signal.throwIfAborted();
     onFrame(done, sources.length);
   });
-  return { ...art, frames: art.frames.map((frame) => toSurface(frame, KEEP_SIDE).canvas), seconds, duration };
+  return { ...art, frames: art.frames.map((frame) => toSurface(frame, clip.side).canvas), seconds, duration };
 }
 
 /** 畫某一格需要的東西；靜態圖每一格都是同一張，換的是姿勢。 */
@@ -118,43 +113,45 @@ export function playbackOf({ frames, seconds }: MovingArt, motion: Motion, speed
   return { count: movement.poses.length, seconds: SPEEDS[speed].seconds, frame: (index) => ({ canvas: frames[0]!, movement, index }) };
 }
 
-/** 畫出第 `index` 格。預覽用一半大小，畫得比較快。 */
-export function drawMovingFrame(playback: Playback, index: number, style: StickerStyle, text: string, scale = 1): HTMLCanvasElement {
+/** 畫出第 `index` 格；外框的粗細以 LINE 貼圖為準，依比例放大縮小。預覽用一半大小，畫得比較快。 */
+export function drawMovingFrame(playback: Playback, index: number, style: StickerStyle, text: string, { size, margin }: MovingImage, scale = 1): HTMLCanvasElement {
   const { canvas, movement, index: pose } = playback.frame(index);
-  const size = { width: MOVING_STICKER.width * scale, height: MOVING_STICKER.height * scale };
-  return drawSticker(canvas, text, { ...style, outline: style.outline * scale }, size, STICKER_MARGIN * scale, movement, pose);
-}
-
-/** 主要圖片很小，不放文字，外框依比例變細。 */
-export function drawMovingMain(playback: Playback, index: number, style: StickerStyle, _text = '', scale = 1): HTMLCanvasElement {
-  const { canvas, movement, index: pose } = playback.frame(index);
-  const size = { width: MAIN_IMAGE.width * scale, height: MAIN_IMAGE.height * scale };
-  return drawSticker(canvas, '', { ...style, outline: Math.round(style.outline * 0.65) * scale }, size, 8 * scale, movement, pose);
+  const outline = Math.round((style.outline * size.width) / STICKER.width) * scale;
+  return drawSticker(canvas, text, { ...style, outline }, { width: size.width * scale, height: size.height * scale }, margin * scale, movement, pose);
 }
 
 export interface MovingSticker { art: MovingArt; text: string; motion: Motion }
 
-/** 一組會動的貼圖的所有檔案，檔名照上傳的規定。`onProgress` 收到完成幾張、共幾張。 */
+const TYPES = { apng: 'image/png', webp: 'image/webp', webm: 'video/webm' } as const;
+
+async function encode(frames: readonly ImageData[], seconds: number, plays: number, { format, maxBytes }: MovingImage, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  if (format === 'webp') return (await import('./webp-anim')).encodeWebpWithin(frames, { seconds, plays }, maxBytes, signal);
+  if (format === 'webm') return (await import('./clear-webm')).encodeClearWebm(frames, seconds, maxBytes, signal);
+  const { encodeApngWithin } = await import('./apng');
+  return (await encodeApngWithin(frames.map(({ data }) => data), frames[0]!, { delay: [seconds, frames.length], plays }, maxBytes, signal)).bytes;
+}
+
+/** 一組會動的貼圖的所有檔案，檔名照平台的規定。`onProgress` 收到完成幾張、共幾張。 */
 export async function movingStickerFiles(
-  stickers: readonly MovingSticker[], cover: number, style: StickerStyle, { speed, repeat }: { speed: Speed; repeat: boolean },
+  stickers: readonly MovingSticker[], cover: number, style: StickerStyle, { speed, repeat }: { speed: Speed; repeat: boolean }, platform: MovingPlatform,
   onProgress: (done: number, total: number) => void, signal: AbortSignal,
 ): Promise<Array<{ name: string; blob: Blob }>> {
-  const { encodeApngWithin } = await import('./apng');
-  const total = stickers.length + 1;
+  const { image, main, still, loops, fileName } = platform;
+  const total = stickers.length + (main ? 1 : 0);
   const files: Array<{ name: string; blob: Blob }> = [];
-  async function add(name: string, playback: Playback, draw: (index: number) => HTMLCanvasElement) {
+  async function add(name: string, { art, motion, text }: MovingSticker, spec: MovingImage) {
+    const playback = playbackOf(art, motion, speed);
     const images: ImageData[] = [];
     for (let index = 0; index < playback.count; index++) {
-      const canvas = draw(index);
+      const canvas = drawMovingFrame(playback, index, style, text, spec);
       images.push(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height));
       // 讓畫面有機會更新，取消才按得到。
       if (index % 5 === 4) await new Promise((resolve) => setTimeout(resolve));
       signal.throwIfAborted();
     }
-    const timing = { delay: [playback.seconds, playback.count], plays: repeat ? playsWithin(playback.seconds) : 1 } as const;
+    const plays = loops ? 0 : repeat ? playsWithin(playback.seconds) : 1;
     try {
-      const { bytes } = await encodeApngWithin(images.map(({ data }) => data), images[0]!, timing, MOVING_MAX_BYTES, signal);
-      files.push({ name, blob: new Blob([bytes], { type: 'image/png' }) });
+      files.push({ name, blob: new Blob([await encode(images, playback.seconds, plays, spec, signal)], { type: TYPES[spec.format] }) });
     } catch (failure) {
       if (signal.aborted || !(failure instanceof Error)) throw failure;
       throw new Error(`${name}：${failure.message}`, { cause: failure });
@@ -162,12 +159,9 @@ export async function movingStickerFiles(
     onProgress(files.length, total);
   }
   const first = stickers[cover]!;
-  const main = playbackOf(first.art, first.motion, speed);
-  await add('main.png', main, (index) => drawMovingMain(main, index, style));
-  for (const [index, { art, text, motion }] of stickers.entries()) {
-    const playback = playbackOf(art, motion, speed);
-    await add(stickerName(index), playback, (frame) => drawMovingFrame(playback, frame, style, text));
-  }
-  // 聊天室標籤是靜態的。
-  return [...files, { name: 'tab.png', blob: new Blob([await png(drawImage(first.art.frames[0]!, '', style, TAB))], { type: 'image/png' }) }];
+  // 主要圖片很小，不放文字。
+  if (main) await add('main.png', { ...first, text: '' }, main);
+  for (const [index, sticker] of stickers.entries()) await add(fileName(index), sticker, image);
+  if (still) files.push({ name: still.name, blob: new Blob([await png(drawImage(first.art.frames[0]!, '', style, still))], { type: 'image/png' }) });
+  return files;
 }

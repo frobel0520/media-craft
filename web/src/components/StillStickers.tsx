@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Size } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
@@ -10,8 +10,8 @@ import { drawImage, prepareArt, stickerFiles, type StickerArt, type StickerStyle
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { describeImage, PlatformField, usePlatform } from './PlatformField';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
-import { CurrentEntry } from './ToolPane';
 import { METHODS, useStickerQueue, type QueueEntry, type Wanted } from './useStickerQueue';
 
 type Entry = QueueEntry<StickerArt> & { text: string };
@@ -28,15 +28,7 @@ export function StillStickers({ wasmReady, buildZip }: StickersProps) {
   const [style, setStyle] = useState<StickerStyle>({ outline: 4, textColor: '#222222' });
   const [cover, setCover] = useState<number | null>(null);
   const [zipping, setZipping] = useState(false);
-  const [platformId, setPlatformId] = useState('line');
-  const platform = PLATFORMS.find(({ id }) => id === platformId)!;
-  // 從首頁選了某個平台的貼圖時，直接切過去。
-  const entry = useContext(CurrentEntry);
-  const [handled, setHandled] = useState<typeof entry>();
-  if (entry && entry !== handled && !zipping) {
-    setHandled(entry);
-    if (PLATFORMS.some(({ id }) => id === entry.part)) setPlatformId(entry.part!);
-  }
+  const [platform, choosePlatform] = usePlatform(PLATFORMS, zipping, () => setMessage(''));
 
   function addFiles(files: File[]) {
     if (entries.length + files.length > platform.max) {
@@ -73,18 +65,8 @@ export function StillStickers({ wasmReady, buildZip }: StickersProps) {
 
   return (
     <>
-      <section className="panel" aria-label="貼圖規格">
-        <label className="field">
-          <span className="field__label">用在哪裡</span>
-          <select className="field__input" value={platformId} disabled={zipping} onChange={(event) => {
-            setPlatformId(event.currentTarget.value);
-            setMessage('');
-          }}>
-            {PLATFORMS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-          <span className="field__hint">{describe(platform.image)}</span>
-        </label>
-      </section>
+      <PlatformField platforms={PLATFORMS} value={platform.id} disabled={zipping} onChange={choosePlatform}
+        hint={describeImage(platform.image.size, platform.image.type === 'image/webp' ? 'WebP' : 'PNG', platform.image.maxBytes)} />
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
         limits={`最多 ${platform.max} 張，每張 20 MB；照片第一次去背會先下載約 20 MB 的工具`} maxBytes={RETOUCH_MAX_BYTES} disabled={zipping}
         current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
@@ -150,10 +132,6 @@ export function StillStickers({ wasmReady, buildZip }: StickersProps) {
     </>
   );
 }
-
-/** 例如「370 × 320 PNG，每張 1 MB 以內」。 */
-const describe = ({ size, type, maxBytes }: StickerImage) => (
-  `${size.width} × ${size.height} ${type === 'image/webp' ? 'WebP' : 'PNG'}，每張 ${formatBytes(maxBytes).replace(/\.0+ /, ' ')} 以內，自動符合`);
 
 /** 去背或畫質的提醒；沒有問題時不顯示。 */
 export function StickerWarning({ note, opaque, size, width, height }: { note: string; opaque: boolean; size: Size; width: number; height: number }) {
