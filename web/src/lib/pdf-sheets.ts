@@ -82,7 +82,7 @@ export function planSheets(pages: readonly number[], first: Size, { way, perShee
       if (!best || width * height > best.area * 1.001) best = { sheet, cells, area: width * height };
     }
   }
-  if (!best) throw new Error('頁面太小，請減少每張的頁數或把間隔改小');
+  if (!best) throw new Error('頁面太小，請減少每張的頁數或把間距改小');
   const sheets = booklet ? bookletSides(pages)
     : way === 'repeat' ? pages.map((page) => Array<number>(count).fill(page))
       : Array.from({ length: Math.ceil(pages.length / count) }, (_, index) => (

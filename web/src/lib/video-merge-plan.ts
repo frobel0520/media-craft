@@ -10,10 +10,10 @@ export const MERGE_FORMATS = VIDEO_OUTPUT_FORMATS.filter(({ id }) => id === 'mp4
 /** `first` 照第一部影片。 */
 export const MERGE_SIZES = [
   { id: 'first', width: 0, height: 0, label: '同第一部' },
-  { id: '1080p', width: 1920, height: 1080, label: '1920 × 1080（橫式）' },
-  { id: '720p', width: 1280, height: 720, label: '1280 × 720（橫式）' },
-  { id: 'portrait', width: 1080, height: 1920, label: '1080 × 1920（直式）' },
-  { id: 'square', width: 1080, height: 1080, label: '1080 × 1080（正方形）' },
+  { id: '1080p', width: 1920, height: 1080, label: '橫式（1920 × 1080）' },
+  { id: '720p', width: 1280, height: 720, label: '橫式（1280 × 720）' },
+  { id: 'portrait', width: 1080, height: 1920, label: '直式（1080 × 1920）' },
+  { id: 'square', width: 1080, height: 1080, label: '正方形（1080 × 1080）' },
 ] as const;
 export type MergeSize = (typeof MERGE_SIZES)[number]['id'];
 

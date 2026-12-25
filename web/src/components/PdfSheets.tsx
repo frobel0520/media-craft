@@ -20,7 +20,7 @@ const WAYS: Array<{ id: SheetWay; label: string }> = [
 ];
 /** 一般影印紙疊起來，大約這麼多張還折得整齊。 */
 const FOLDABLE = 15;
-/** 預覽的解析度分級，稍微改間隔時不必重畫。 */
+/** 預覽的解析度分級，稍微改間距時不必重畫。 */
 const DPI_STEP = 12;
 
 type Drawn = { url: string; size: Size };
@@ -177,7 +177,7 @@ export function PdfSheets() {
                   </select>
                 </label>
               )}
-              {select('間隔', 'gap', [{ id: 'none', label: '不留' }, { id: 'small', label: '小' }, { id: 'large', label: '大' }])}
+              {select('間距', 'gap', [{ id: 'none', label: '不留' }, { id: 'small', label: '小' }, { id: 'large', label: '大' }])}
             </div>
             <label className="field">
               <span className="field__label">要放哪幾頁</span>

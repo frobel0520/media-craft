@@ -9,6 +9,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, DenoiseField, useAudioFormats, VolumeField, type VolumeChoice } from './AudioFormatFields';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ModuleIcon } from './ModuleIcon';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
@@ -185,10 +186,16 @@ export function AudioMerge() {
                 {AUDIO_MERGE_GAPS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <AudioFormatFields id="audio-merge-format" formatId={formatId} bitrate={options.bitrate} supported={supported} disabled={busy} onChange={change} />
-            <DenoiseField value={options.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
-            <VolumeField value={options.volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(volume) => change({ volume })} />
           </div>
+          <Fold title="格式、雜音與音量" value={[
+            AUDIO_FORMATS.find(({ id }) => id === formatId)!.name, options.denoise && '去除雜音', typeof options.volume === 'number' && '統一音量',
+          ].filter(Boolean).join(' · ')}>
+            <div className="field-grid">
+              <AudioFormatFields id="audio-merge-format" formatId={formatId} bitrate={options.bitrate} supported={supported} disabled={busy} onChange={change} />
+              <DenoiseField value={options.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
+              <VolumeField value={options.volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(volume) => change({ volume })} />
+            </div>
+          </Fold>
           {result && <audio controls preload="metadata" src={result.url} aria-label="合併後的音訊" className="video-result__audio" />}
           <ListTools count={`${summary}，約 ${formatBytes(plan.estimatedBytes)}`} disabled={busy}
             onSort={entries.length > 1 ? () => replaceEntries(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replaceEntries([])} />

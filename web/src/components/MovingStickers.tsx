@@ -14,6 +14,7 @@ import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { NumberField } from './NumberField';
 import { describeImage, PlatformField, usePlatform } from './PlatformField';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
@@ -114,47 +115,51 @@ export function MovingStickers() {
       <section className="panel sticker" aria-label="會動的貼圖設定" aria-busy={working || busy} hidden={!entries.length}>
         {coverEntry && (
           <>
-            <fieldset className="field-grid" disabled={busy}>
-              {hasPictures && (
-                <label className="field">
-                  <span className="field__label">動作速度</span>
-                  <select className="field__input" value={speed} onChange={({ currentTarget: { value } }) => changeAll(() => setSpeed(value as Speed))}>
-                    {(Object.keys(SPEEDS) as Speed[]).map((id) => <option key={id} value={id}>{SPEEDS[id].label}</option>)}
-                  </select>
-                  <span className="field__hint">只影響圖片，影片與 GIF 維持原本的速度</span>
-                </label>
-              )}
-              {!platform.loops && (
-                <label className="field">
-                  <span className="field__label">播放次數</span>
-                  <select className="field__input" value={repeat ? 'full' : 'once'} onChange={({ currentTarget: { value } }) => changeAll(() => setRepeat(value === 'full'))}>
-                    <option value="full">重複到 {MOVING_SECONDS} 秒</option>
-                    <option value="once">只播一次</option>
-                  </select>
-                </label>
-              )}
-              <label className="field">
-                <span className="field__label">白色外框：{style.outline || '不加'}</span>
-                <input type="range" min={0} max={12} value={style.outline}
-                  onChange={({ target }) => changeAll(() => setStyle({ ...style, outline: target.valueAsNumber }))} />
-              </label>
-              <ColorField id="moving-text-color" label="文字顏色" value={style.textColor} disabled={busy}
-                onChange={(textColor) => changeAll(() => setStyle({ ...style, textColor }))} />
-              {platform.still && (
-                <>
+            <Fold title={platform.still ? '外框與主要圖片' : '外框與速度'} value={[
+              hasPictures && SPEEDS[speed].label, style.outline ? `外框 ${style.outline}` : '沒有外框', platform.still && `第 ${entries.indexOf(coverEntry) + 1} 張`,
+            ].filter(Boolean).join(' · ')}>
+              <fieldset className="field-grid" disabled={busy}>
+                {hasPictures && (
                   <label className="field">
-                    <span className="field__label">{platform.main && '主要圖片與'}{platform.still.label}用第幾張</span>
-                    <select className="field__input" value={coverEntry.id} onChange={({ currentTarget: { value } }) => changeAll(() => setCover(Number(value)))}>
-                      {entries.map(({ id, file }, index) => <option key={id} value={id}>第 {index + 1} 張（{file.name}）</option>)}
+                    <span className="field__label">動作速度</span>
+                    <select className="field__input" value={speed} onChange={({ currentTarget: { value } }) => changeAll(() => setSpeed(value as Speed))}>
+                      {(Object.keys(SPEEDS) as Speed[]).map((id) => <option key={id} value={id}>{SPEEDS[id].label}</option>)}
+                    </select>
+                    <span className="field__hint">只影響圖片，影片與 GIF 維持原本的速度</span>
+                  </label>
+                )}
+                {!platform.loops && (
+                  <label className="field">
+                    <span className="field__label">播放次數</span>
+                    <select className="field__input" value={repeat ? 'full' : 'once'} onChange={({ currentTarget: { value } }) => changeAll(() => setRepeat(value === 'full'))}>
+                      <option value="full">重複到 {MOVING_SECONDS} 秒</option>
+                      <option value="once">只播一次</option>
                     </select>
                   </label>
-                  <div className="sticker-cover">
-                    {platform.main && <figure>{preview(coverEntry, platform.main, '', '主要圖片')}<figcaption>主要圖片</figcaption></figure>}
-                    <figure><StillPreview canvas={coverEntry.art?.frames[0]} style={style} image={platform.still} /><figcaption>{platform.still.label}</figcaption></figure>
-                  </div>
-                </>
-              )}
-            </fieldset>
+                )}
+                <label className="field">
+                  <span className="field__label">白色外框：{style.outline || '不加'}</span>
+                  <input type="range" min={0} max={12} value={style.outline}
+                    onChange={({ target }) => changeAll(() => setStyle({ ...style, outline: target.valueAsNumber }))} />
+                </label>
+                <ColorField id="moving-text-color" label="文字顏色" value={style.textColor} disabled={busy}
+                  onChange={(textColor) => changeAll(() => setStyle({ ...style, textColor }))} />
+                {platform.still && (
+                  <>
+                    <label className="field">
+                      <span className="field__label">{platform.main && '主要圖片與'}{platform.still.label}用第幾張</span>
+                      <select className="field__input" value={coverEntry.id} onChange={({ currentTarget: { value } }) => changeAll(() => setCover(Number(value)))}>
+                        {entries.map(({ id, file }, index) => <option key={id} value={id}>第 {index + 1} 張（{file.name}）</option>)}
+                      </select>
+                    </label>
+                    <div className="sticker-cover">
+                      {platform.main && <figure>{preview(coverEntry, platform.main, '', '主要圖片')}<figcaption>主要圖片</figcaption></figure>}
+                      <figure><StillPreview canvas={coverEntry.art?.frames[0]} style={style} image={platform.still} /><figcaption>{platform.still.label}</figcaption></figure>
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            </Fold>
             <ListTools count={`${entries.length} 張貼圖`} disabled={busy}
               onSort={entries.length > 1 ? () => replace(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replace([])}>
               <button type="button" className="btn btn--secondary" onClick={() => setPlaying(!playing)}>{playing ? '暫停預覽' : '播放預覽'}</button>

@@ -182,7 +182,7 @@ export default function PhotoVideo() {
               <figcaption className="muted">{result.outputWidth} × {result.outputHeight} · {formatDuration(totalSec)} · {formatBytes(result.byteLength)}</figcaption>
             </figure>
           ) : <SlidePreview slides={slides} look={look} width={size.width} height={size.height} music={music.music} disabled={busy} />}
-          <fieldset className="field-grid" disabled={busy}>
+          <fieldset className="field-grid field-grid--pair" disabled={busy}>
             <SecondsField className="field" label="每張停留（秒）" min={SLIDE_MIN_SEC} max={SLIDE_MAX_SEC} value={seconds} onChange={(value) => {
               setSeconds(value ?? 3);
               outdate();
@@ -196,32 +196,36 @@ export default function PhotoVideo() {
                 {SLIDE_SIZES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
-            <label className="field">
-              <span className="field__label">比例不同的照片</span>
-              <select className="field__input" value={look.fit} onChange={(event) => change({ fit: event.currentTarget.value as SlideLook['fit'] })}>
-                <option value="blur">完整放入，周圍模糊</option>
-                <option value="color">完整放入，周圍單色</option>
-                <option value="cover">填滿，裁掉超出的部分</option>
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">換下一張時</span>
-              <select className="field__input" value={look.fadeSec ? 'fade' : 'cut'} onChange={(event) => change({ fadeSec: event.currentTarget.value === 'fade' ? FADE_SEC : 0 })}>
-                <option value="fade">淡入淡出</option>
-                <option value="cut">直接換</option>
-              </select>
-            </label>
-            {look.fit === 'color' && <ColorField id="slideshow-color" label="周圍的顏色" value={look.color} onChange={(color) => change({ color })} />}
           </fieldset>
-          <label className="checkbox-row">
-            <input type="checkbox" checked={look.zoom} disabled={busy} onChange={(event) => change({ zoom: event.currentTarget.checked })} />
-            照片慢慢放大或縮小
-          </label>
+          <Fold title="轉場與填滿方式" value={[look.fadeSec ? '淡入淡出' : '直接換', { blur: '周圍模糊', color: '周圍單色', cover: '填滿' }[look.fit], look.zoom && '慢慢放大'].filter(Boolean).join(' · ')}>
+            <fieldset className="field-grid" disabled={busy}>
+              <label className="field">
+                <span className="field__label">換下一張時</span>
+                <select className="field__input" value={look.fadeSec ? 'fade' : 'cut'} onChange={(event) => change({ fadeSec: event.currentTarget.value === 'fade' ? FADE_SEC : 0 })}>
+                  <option value="fade">淡入淡出</option>
+                  <option value="cut">直接換</option>
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">比例不同的照片</span>
+                <select className="field__input" value={look.fit} onChange={(event) => change({ fit: event.currentTarget.value as SlideLook['fit'] })}>
+                  <option value="blur">完整放入，周圍模糊</option>
+                  <option value="color">完整放入，周圍單色</option>
+                  <option value="cover">填滿，裁掉超出的部分</option>
+                </select>
+              </label>
+              {look.fit === 'color' && <ColorField id="slideshow-color" label="周圍的顏色" value={look.color} onChange={(color) => change({ color })} />}
+            </fieldset>
+            <label className="checkbox-row">
+              <input type="checkbox" checked={look.zoom} disabled={busy} onChange={(event) => change({ zoom: event.currentTarget.checked })} />
+              照片慢慢放大或縮小
+            </label>
+          </Fold>
           <Fold title="配樂" value={music.summary}>
             <VideoMusicFields videoMusic={music} disabled={busy} />
             {music.song && <button type="button" className="btn btn--secondary slideshow__match" disabled={busy} onClick={matchMusic}>讓照片剛好放完音樂</button>}
           </Fold>
-          <Fold title="更多設定" value={`${SLIDE_QUALITIES.find(({ id }) => id === quality)!.label} · ${SLIDE_FORMATS.find(({ id }) => id === formatId)?.shortLabel}`}>
+          <Fold title="輸出格式與畫質" value={`${SLIDE_FORMATS.find(({ id }) => id === formatId)?.shortLabel} · ${SLIDE_QUALITIES.find(({ id }) => id === quality)!.label}`}>
             <fieldset className="field-grid" disabled={busy}>
               <label className="field">
                 <span className="field__label">畫質</span>

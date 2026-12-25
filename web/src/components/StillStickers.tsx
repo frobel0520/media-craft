@@ -10,6 +10,7 @@ import { drawImage, prepareArt, stickerFiles, type StickerArt, type StickerStyle
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { describeImage, PlatformField, usePlatform } from './PlatformField';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 import { METHODS, useStickerQueue, type QueueEntry, type Wanted } from './useStickerQueue';
@@ -73,31 +74,35 @@ export function StillStickers({ wasmReady, buildZip }: StickersProps) {
       <section className="panel sticker" aria-label="貼圖設定" aria-busy={working || zipping} hidden={!entries.length}>
         {entries.length > 0 && (
           <>
-            <fieldset className="field-grid" disabled={zipping}>
-              <label className="field">
-                <span className="field__label">白色外框：{style.outline || '不加'}</span>
-                <input type="range" min={0} max={12} value={style.outline}
-                  onChange={(event) => changeStyle({ outline: event.target.valueAsNumber })} />
-                <span className="field__hint">聊天室是深色時，深色的圖案也看得清楚</span>
-              </label>
-              <ColorField id="sticker-text-color" label="文字顏色" value={style.textColor} disabled={zipping}
-                onChange={(textColor) => changeStyle({ textColor })} />
-              {platform.extras.length > 0 && (
-                <>
-                  <label className="field">
-                    <span className="field__label">{platform.extras.map(({ label }) => label).join('與')}用第幾張</span>
-                    <select className="field__input" value={entries[coverIndex]!.id} onChange={(event) => setCover(Number(event.currentTarget.value))}>
-                      {entries.map(({ id, file }, index) => <option key={id} value={id}>第 {index + 1} 張（{file.name}）</option>)}
-                    </select>
-                  </label>
-                  <div className="sticker-cover">
-                    {platform.extras.map((extra) => (
-                      <figure key={extra.name}><Preview art={coverArt} image={extra} style={style} label={extra.label} /><figcaption>{extra.label}</figcaption></figure>
-                    ))}
-                  </div>
-                </>
-              )}
-            </fieldset>
+            <Fold title={platform.extras.length ? '外框與主要圖片' : '外框與文字'} value={[
+              style.outline ? `外框 ${style.outline}` : '沒有外框', platform.extras.length > 0 && `第 ${coverIndex + 1} 張`,
+            ].filter(Boolean).join(' · ')}>
+              <fieldset className="field-grid" disabled={zipping}>
+                <label className="field">
+                  <span className="field__label">白色外框：{style.outline || '不加'}</span>
+                  <input type="range" min={0} max={12} value={style.outline}
+                    onChange={(event) => changeStyle({ outline: event.target.valueAsNumber })} />
+                  <span className="field__hint">聊天室是深色時，深色的圖案也看得清楚</span>
+                </label>
+                <ColorField id="sticker-text-color" label="文字顏色" value={style.textColor} disabled={zipping}
+                  onChange={(textColor) => changeStyle({ textColor })} />
+                {platform.extras.length > 0 && (
+                  <>
+                    <label className="field">
+                      <span className="field__label">{platform.extras.map(({ label }) => label).join('與')}用第幾張</span>
+                      <select className="field__input" value={entries[coverIndex]!.id} onChange={(event) => setCover(Number(event.currentTarget.value))}>
+                        {entries.map(({ id, file }, index) => <option key={id} value={id}>第 {index + 1} 張（{file.name}）</option>)}
+                      </select>
+                    </label>
+                    <div className="sticker-cover">
+                      {platform.extras.map((extra) => (
+                        <figure key={extra.name}><Preview art={coverArt} image={extra} style={style} label={extra.label} /><figcaption>{extra.label}</figcaption></figure>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            </Fold>
             <ListTools count={`${entries.length} 張貼圖`} disabled={zipping}
               onSort={entries.length > 1 ? () => replaceEntries(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replaceEntries([])} />
             <SortableCards items={entries} label="貼圖順序" unit="張" disabled={zipping} nameOf={({ file }) => file.name}
