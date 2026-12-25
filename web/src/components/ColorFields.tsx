@@ -1,9 +1,10 @@
-import { COLOR_PRESETS, isSameColor, type ColorAdjustment } from '../lib/adjust-color';
+import { COLOR_PRESETS, isSameColor, signed, warmthLabel, type ColorAdjustment } from '../lib/adjust-color';
 import { moveRadio } from './ModeSwitch';
 
-const SLIDERS = [{ id: 'brightness', label: '亮度' }, { id: 'contrast', label: '對比' }, { id: 'saturation', label: '飽和度' }] as const;
-
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value).replace('-', '−'));
+const SLIDERS = [
+  { id: 'brightness', label: '亮度', shown: signed }, { id: 'contrast', label: '對比', shown: signed },
+  { id: 'saturation', label: '飽和度', shown: signed }, { id: 'warmth', label: '色溫', shown: warmthLabel },
+] as const;
 
 interface ColorFieldsProps {
   value: ColorAdjustment;
@@ -25,9 +26,9 @@ export function ColorFields({ value, disabled, onChange }: ColorFieldsProps) {
           );
         })}
       </div>
-      {SLIDERS.map(({ id, label }) => (
+      {SLIDERS.map(({ id, label, shown }) => (
         <label key={id} className="field">
-          <span className="field__label">{label}：{signed(value[id])}</span>
+          <span className="field__label">{label}：{shown(value[id])}</span>
           <input type="range" min={-100} max={100} value={value[id]} disabled={disabled}
             onChange={(event) => onChange({ [id]: event.currentTarget.valueAsNumber })} />
         </label>

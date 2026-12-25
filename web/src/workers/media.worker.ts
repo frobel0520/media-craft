@@ -1,4 +1,4 @@
-import { adjustCanvas } from '../lib/adjust-color';
+import { applyLook } from '../lib/picture-look';
 import { errorMessage } from '../lib/error-message';
 import { formatOutputFileName, planOutput, type OutputPlan } from '../lib/image-file';
 import { decodeImage } from '../lib/decode-image';
@@ -50,7 +50,7 @@ function draw(bitmap: ImageBitmap, plan: OutputPlan, width: number, height: numb
 
   drawPlan(ctx, bitmap, plan, options);
   ctx.resetTransform();
-  adjustCanvas(ctx, options);
+  applyLook(ctx, options);
 
   // Fill white background when converting transparent images to JPEG or BMP.
   // It goes in last, behind the picture, so that the colour settings leave it white.

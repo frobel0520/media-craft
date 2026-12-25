@@ -7,7 +7,7 @@ vi.mock('./adjust-color', async (original) => ({
   adjustCanvas: (_: unknown, value: ColorAdjustment) => byProcessor.push(value),
 }));
 
-const vivid = { brightness: 100, contrast: -100, saturation: 25 };
+const vivid = { brightness: 100, contrast: -100, saturation: 25, warmth: 0 };
 const calls: string[] = [];
 let renderer = 'ANGLE (Apple, Apple M1)';
 let broken = '';
@@ -19,7 +19,7 @@ const gl = new Proxy({} as Record<string, unknown>, {
     const known: Record<string, unknown> = {
       getExtension: () => null, getParameter: () => renderer, getProgramParameter: () => true, isContextLost: () => broken === 'lost',
       getError: () => 0, NO_ERROR: 0,
-      uniform3f: (__: unknown, ...values: number[]) => calls.push(`settings ${values}`),
+      uniform3f: (__: unknown, ...values: number[]) => calls.push(values.map((value) => value.toFixed(2)).join()),
       texImage2D: () => { if (broken === 'upload') throw new TypeError('not supported'); calls.push('upload'); },
     };
     return name in known ? known[name] : /^[A-Z_\d]+$/.test(name) ? 1 : () => ({});
@@ -45,12 +45,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('hands the whole picture to the graphics card', async () => {
   await colorize(vivid);
-  expect(calls).toEqual(['upload', 'settings 0.5,0.5,1.25', 'draw']);
+  expect(calls).toEqual(['upload', '0.50,0.50,1.25', '1.00,1.00,1.00', 'draw']);
   expect(byProcessor).toEqual([]);
 });
 
 it('leaves the picture alone when nothing is adjusted', async () => {
-  await colorize({ brightness: 0, contrast: 0, saturation: 0 });
+  await colorize({ brightness: 0, contrast: 0, saturation: 0, warmth: 0 });
   expect([calls, byProcessor]).toEqual([[], []]);
 });
 

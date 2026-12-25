@@ -2,14 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NO_ADJUSTMENT, type ColorAdjustment } from '../lib/adjust-color';
+import { PLAIN_LOOK, type PictureLook } from '../lib/picture-look';
 import type { ImageTask, ProcessOptions } from '../types';
 import { ImageColorFields } from './ImageColorFields';
 
-const adjusted: ColorAdjustment[] = [];
-vi.mock('../lib/adjust-color', async (original) => ({
+const adjusted: PictureLook[] = [];
+vi.mock('../lib/picture-look', async (original) => ({
   ...(await original<object>()),
-  adjustCanvas: (_: unknown, value: ColorAdjustment) => adjusted.push(value),
+  applyLook: (_: unknown, value: PictureLook) => adjusted.push(value),
 }));
 const loaded: string[] = [];
 
@@ -33,7 +33,7 @@ afterEach(() => {
 
 const task = (id: string) => ({ id, file: new File(['x'], `${id}.jpg`), previewUrl: `blob:${id}`, crop: null }) as ImageTask;
 function Fields({ open = true, tasks = [task('a'), task('b')] }) {
-  const [options, setOptions] = useState({ ...NO_ADJUSTMENT, cropRatio: 'original', rotate: 90, flipH: false, flipV: false } as ProcessOptions);
+  const [options, setOptions] = useState({ ...PLAIN_LOOK, cropRatio: 'original', rotate: 90, flipH: false, flipV: false } as ProcessOptions);
   return <ImageColorFields options={options} tasks={tasks} open={open} onChange={(change) => setOptions({ ...options, ...change })} />;
 }
 const summary = () => document.querySelector('.fold__head .muted')!.textContent;
@@ -42,16 +42,24 @@ const last = () => adjusted.at(-1);
 it('previews presets and sliders on the chosen picture', async () => {
   render(<Fields />);
   const picture = await screen.findByRole<HTMLCanvasElement>('img', { name: '調色後的圖片' });
-  await vi.waitFor(() => expect(last()).toEqual(NO_ADJUSTMENT));
+  await vi.waitFor(() => expect(last()).toEqual(PLAIN_LOOK));
   // 轉 90 度後是直的，縮到最長邊 800。
   expect([picture.width, picture.height]).toEqual([500, 800]);
 
   fireEvent.click(screen.getByRole('radio', { name: '黑白' }));
-  expect(last()).toEqual({ brightness: 0, contrast: 10, saturation: -100 });
+  expect(last()).toEqual({ ...PLAIN_LOOK, contrast: 10, saturation: -100 });
   expect(summary()).toBe('對比 +10 · 黑白');
   fireEvent.change(screen.getByRole('slider', { name: '亮度：0' }), { target: { value: '-20' } });
-  expect(last()).toEqual({ brightness: -20, contrast: 10, saturation: -100 });
-  expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(Array(4).fill('false'));
+  expect(last()).toEqual({ ...PLAIN_LOOK, brightness: -20, contrast: 10, saturation: -100 });
+  expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(Array(7).fill('false'));
+
+  fireEvent.change(screen.getByRole('slider', { name: '色溫：0' }), { target: { value: '40' } });
+  fireEvent.change(screen.getByRole('slider', { name: '銳利度：0' }), { target: { value: '30' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /負片/ }));
+  expect(last()).toMatchObject({ warmth: 40, sharpen: 30, negative: true });
+  expect(summary()).toBe('負片 · 亮度 −20 · 對比 +10 · 黑白 · 偏暖 40 · 銳利度 30');
+  fireEvent.click(screen.getByRole('checkbox', { name: /負片/ }));
+  fireEvent.change(screen.getByRole('slider', { name: '銳利度：30' }), { target: { value: '0' } });
 
   fireEvent.change(screen.getByRole('combobox', { name: /預覽哪一張/ }), { target: { value: 'b' } });
   await vi.waitFor(() => expect(loaded).toEqual(['blob:a', 'blob:b']));
