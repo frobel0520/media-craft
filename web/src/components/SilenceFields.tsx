@@ -70,8 +70,7 @@ export function SilenceFields({ source, measure, selected, cuts, disabled, onCut
 
   const busy = progress !== null;
   return (
-    <fieldset className="silence-fields" disabled={disabled || busy}>
-      <legend className="field__label">自動剪掉安靜的地方</legend>
+    <fieldset className="silence-fields" aria-label="自動剪掉安靜的地方" disabled={disabled || busy}>
       <label className="field">
         <span className="field__label">停頓超過</span>
         <select className="field__input" value={minSec} onChange={(event) => setMinSec(Number(event.currentTarget.value))}>

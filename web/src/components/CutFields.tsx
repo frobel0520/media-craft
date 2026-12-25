@@ -11,6 +11,8 @@ interface CutFieldsProps {
   disabled: boolean;
   /** 播放時會不會跳過剪掉的部分。 */
   note?: string;
+  /** 清單顯示在別的地方。 */
+  listElsewhere?: boolean;
   /** 剪掉選取的範圍之後，選取範圍回到整個檔案。 */
   onCut: (cuts: Span[]) => void;
   onRestore: (cuts: Span[]) => void;
@@ -19,8 +21,38 @@ interface CutFieldsProps {
 /** 少於這個差距就當作選了整個檔案。 */
 const WHOLE_TOLERANCE_SEC = 0.05;
 
+type CutListProps = Pick<CutFieldsProps, 'cuts' | 'disabled' | 'note' | 'onRestore'>;
+
+/** 剪掉的部分，可以逐段或全部還原。 */
+export function CutList({ cuts, disabled, note, onRestore }: CutListProps) {
+  if (cuts.length === 0) return null;
+  return (
+    <>
+      {cuts.length > 1 && (
+        <div className="cut-list__tools">
+          <span>剪掉 {cuts.length} 段</span>
+          <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} onClick={() => onRestore([])}>全部還原</button>
+        </div>
+      )}
+      <ul className="cut-list" aria-label="剪掉的部分">
+        {cuts.map((cut) => {
+          const label = `${formatTime(cut.startSec)} – ${formatTime(cut.endSec)}`;
+          return (
+            <li key={cut.startSec}>
+              <span>剪掉 {label}</span>
+              <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} aria-label={`還原 ${label}`}
+                onClick={() => onRestore(cuts.filter((other) => other !== cut))}>還原</button>
+            </li>
+          );
+        })}
+      </ul>
+      {note && <p className="field__hint">{note}</p>}
+    </>
+  );
+}
+
 /** 剪掉中間：把選取的範圍剪掉，可以剪好幾段，也可以還原。 */
-export function CutFields({ selected, whole, cuts, disabled, note, onCut, onRestore }: CutFieldsProps) {
+export function CutFields({ selected, whole, cuts, disabled, note, listElsewhere, onCut, onRestore }: CutFieldsProps) {
   const hint = useId();
   const next = addCut(cuts, selected);
   const isWhole = selected.startSec <= whole.startSec + WHOLE_TOLERANCE_SEC && selected.endSec >= whole.endSec - WHOLE_TOLERANCE_SEC;
@@ -38,29 +70,7 @@ export function CutFields({ selected, whole, cuts, disabled, note, onCut, onRest
           : isWhole ? '要剪掉中間時，先選取不要的部分，再按「剪掉這段」。'
           : '輸出時只留下選取的部分；按「剪掉這段」則是反過來，留下其他部分。'}
       </p>
-      {cuts.length > 0 && (
-        <>
-          {cuts.length > 1 && (
-            <div className="cut-list__tools">
-              <span>剪掉 {cuts.length} 段</span>
-              <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} onClick={() => onRestore([])}>全部還原</button>
-            </div>
-          )}
-          <ul className="cut-list" aria-label="剪掉的部分">
-            {cuts.map((cut) => {
-              const label = `${formatTime(cut.startSec)} – ${formatTime(cut.endSec)}`;
-              return (
-                <li key={cut.startSec}>
-                  <span>剪掉 {label}</span>
-                  <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} aria-label={`還原 ${label}`}
-                    onClick={() => onRestore(cuts.filter((other) => other !== cut))}>還原</button>
-                </li>
-              );
-            })}
-          </ul>
-          {note && <p className="field__hint">{note}</p>}
-        </>
-      )}
+      {!listElsewhere && <CutList cuts={cuts} disabled={disabled} note={note} onRestore={onRestore} />}
     </div>
   );
 }
