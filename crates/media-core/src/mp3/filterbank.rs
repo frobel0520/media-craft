@@ -123,7 +123,7 @@ impl Polyphase {
             // Newest sample first.
             let recent = self.history[slot * BANDS..slot * BANDS + TAPS].rchunks_exact(2 * BANDS);
             let mut sums = [0.0f32; 2 * BANDS];
-            for (part, weights) in recent.zip(tables.window.chunks_exact(2 * BANDS)) {
+            for (part, weights) in recent.zip(tables.window.as_chunks::<{ 2 * BANDS }>().0) {
                 for ((sum, sample), weight) in sums.iter_mut().zip(part.iter().rev()).zip(weights) {
                     *sum += sample * weight;
                 }
@@ -155,7 +155,7 @@ impl Polyphase {
 /// The second step: two neighbouring granules become 576 lines. Short blocks are ordered by line, then window.
 pub fn transform(tables: &Tables, before: &BandSamples, now: &BandSamples, block: Block) -> [f32; GRANULE] {
     let mut lines = [0.0; GRANULE];
-    for (band, output) in lines.chunks_exact_mut(SLOTS).enumerate() {
+    for (band, output) in lines.as_chunks_mut::<SLOTS>().0.iter_mut().enumerate() {
         let samples: [f32; 2 * SLOTS] = core::array::from_fn(|at| if at < SLOTS { before[at][band] } else { now[at - SLOTS][band] });
         if block == Block::Short {
             for window in 0..3 {

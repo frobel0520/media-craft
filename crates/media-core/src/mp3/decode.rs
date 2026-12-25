@@ -177,7 +177,7 @@ pub fn decode(file: &[u8]) -> Decoded {
             lines.push(output);
         }
         if shared {
-            for pair in lines.chunks_exact_mut(2) {
+            for pair in lines.as_chunks_mut::<2>().0 {
                 let (left, right) = pair.split_at_mut(1);
                 for (a, b) in left[0].iter_mut().zip(&mut right[0]) {
                     (*a, *b) = ((*a + *b) * std::f32::consts::FRAC_1_SQRT_2, (*a - *b) * std::f32::consts::FRAC_1_SQRT_2);

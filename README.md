@@ -36,7 +36,7 @@
   - AC-3 聲音解碼（攝影機、電視錄影與 MKV 常用），依公開標準自行撰寫，環繞音效混成立體聲。
   - 多張圖片合成 GIF，每張各有 256 色，並以細點混色減少照片的色塊；也能把好幾個 GIF 接成一個。
 - **`crates/media-wasm`**：
-  - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-25 release 建置 301,616 bytes）供瀏覽器直接載入。
+  - 編譯為輕量 `wasm32-unknown-unknown`（2026-12-25 release 建置 324,044 bytes）供瀏覽器直接載入。
 - **`web/`**（Vite + React + TypeScript）：
   - 多數工具打開時才載入，耗時的計算放在 Web Worker。圖片用 `OffscreenCanvas`，影音用瀏覽器的 WebCodecs 與 [Mediabunny](https://mediabunny.dev/)，PDF 用 pdf-lib 與 PDF.js。
   - 功能的名稱與說明在 `web/src/lib/features.ts`，首頁怎麼排在 `web/src/lib/catalog.ts`。上面的表照後者的分類與名稱。

@@ -139,7 +139,7 @@ impl Coder {
         let mut layout = Layout { pairs: end / 2, quads: (stop - end) / 4, ..Layout::default() };
         layout.bits = values[..stop].iter().map(|value| u32::from(*value != 0)).sum();
         let mut quad_bits = [0u32; 2];
-        for quad in values[end..stop].chunks_exact(4) {
+        for quad in values[end..stop].as_chunks::<4>().0 {
             let index = quad.iter().fold(0, |index, value| index << 1 | usize::from(*value));
             quad_bits[0] += u32::from(QUADS[0][index].1);
             quad_bits[1] += u32::from(QUADS[1][index].1);
@@ -164,7 +164,7 @@ impl Coder {
         for band in 0..bands {
             let mut total = sums[band];
             let mut top = 0;
-            for pair in values[edges[band]..edges[band + 1].min(end)].chunks_exact(2) {
+            for pair in values[edges[band]..edges[band + 1].min(end)].as_chunks::<2>().0 {
                 top = top.max(pair[0]).max(pair[1]);
                 let lanes = &self.lengths[usize::from(pair[0].min(ESCAPE) << 4 | pair[1].min(ESCAPE))];
                 for (sum, lane) in total.iter_mut().zip(lanes) {

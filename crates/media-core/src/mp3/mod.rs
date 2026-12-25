@@ -268,7 +268,7 @@ impl Encoder {
 
         let mut middle = false;
         if self.channels.len() == 2 {
-            let sides: Vec<Item> = items.chunks_exact(2).flat_map(|pair| Item::middle_and_side(&pair[0], &pair[1])).collect();
+            let sides: Vec<Item> = items.as_chunks::<2>().0.iter().flat_map(|pair| Item::middle_and_side(&pair[0], &pair[1])).collect();
             let effort = |items: &[Item]| items.iter().map(Item::effort).sum::<f32>();
             if effort(&sides) < effort(&items) {
                 items = sides;

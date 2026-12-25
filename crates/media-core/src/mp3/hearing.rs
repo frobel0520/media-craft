@@ -323,7 +323,7 @@ impl Onsets {
     /// Looks at one granule's worth of samples and tells whether anything in it starts suddenly.
     pub fn run(&mut self, samples: &[f32]) -> bool {
         let mut found = false;
-        for part in samples.chunks_exact(STEP) {
+        for part in samples.as_chunks::<STEP>().0 {
             let mut energy = 0.0;
             for sample in part {
                 // Low notes rise slowly and hide more, so the difference between samples counts.

@@ -536,7 +536,7 @@ pub unsafe extern "C" fn mp3_add(ptr: *const u8, len: usize, channels: usize) ->
         return set_output(Vec::new());
     }
     let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
-    let samples: Vec<f32> = bytes.chunks_exact(4).map(|part| f32::from_le_bytes([part[0], part[1], part[2], part[3]])).collect();
+    let samples: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|part| f32::from_le_bytes(*part)).collect();
     MP3_ENCODER.with(|cell| {
         let mut encoder = cell.borrow_mut();
         let Some(encoder) = encoder.as_mut() else { return set_output(Vec::new()) };
