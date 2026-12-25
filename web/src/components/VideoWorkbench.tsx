@@ -76,7 +76,7 @@ import { VideoBackdropPreview } from './VideoBackdropPreview';
 import { VideoFadePreview } from './VideoFadePreview';
 import { VideoColorPreview } from './VideoColorPreview';
 import { VideoPreview } from './VideoPreview';
-import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFields';
+import { useSoundPreview, useVideoSound, VideoSongFields, VideoVoiceField, VideoVolumeFields } from './VideoSoundFields';
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-audio' | 'snapshot';
 
@@ -255,6 +255,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     repeat: (on) => setArrangement((previous) => ({ ...previous, times: on ? 2 : 1 })),
     fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
     mute: (on) => videoSound.setKeep(!on),
+    denoise: (on) => videoSound.setNoise(on ? 'normal' : null),
     fill: (on) => {
       if (on && meta?.width) fillAround(turnedSize(meta, turn.rotation));
     },
@@ -423,7 +424,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const plannedBps = { source: sourcePlan, percent: compressionPlan, size: sizePlan, bitrate: null }[compressionMode]?.videoBitsPerSecond ?? bitrate;
   const arrangeProblem = !arranged || !meta || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能倒著播或重複播放。請改選其他輸出格式，或在「倒轉與重複」改回原本的順序'
-    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「聲音與配樂」取消「保留聲音」'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能把聲音倒著播或重複播放。請更新瀏覽器，或在「音量」取消「保留聲音」'
     : outputSec > ARRANGE_MAX_SEC ? '倒著播或重複播放時，片段最長 5 分鐘。請先在「時間裁切」剪短'
     : (plannedBps * outputSec * scale) / 8 > ARRANGE_MAX_BYTES ? '輸出的影片會超過 1.5 GB。請減少重複次數，或剪短片段'
     : null;
@@ -431,7 +432,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const cutProblem = spans.length === 0 && meta && mode !== 'snapshot' ? '選取的範圍全部剪掉了。請在「時間裁切」還原其中一段，或改選其他範圍'
     : !clip.kept || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能剪掉中間。請改選其他輸出格式，或在「時間裁切」還原剪掉的部分'
-    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「聲音與配樂」取消「保留聲音」'
+    : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「音量」取消「保留聲音」'
     : null;
 
   const speedProblem = speed > MAX_SOUND_SPEED && encodesVideo && !fastFormats.has(formatId)
@@ -1053,7 +1054,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </div>
         </div>
         {arranged && <p className="field__hint">
-          上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「聲音與配樂」取消「保留聲音」。'}
+          上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「音量」取消「保留聲音」。'}
         </p>}
       </Fold>
     ),
@@ -1085,8 +1086,23 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </Fold>
     ),
     meta && encodesVideo && !noPicture && (
-      <Fold key="sound" title="聲音與配樂" value={videoSound.summary} changed={!videoSound.keep || videoSound.changes}>
-        <VideoSoundFields videoSound={videoSound} disabled={busy} />
+      <Fold key="volume" title="音量" {...videoSound.folds.volume}>
+        <VideoVolumeFields videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="denoise" title="去除雜音" {...videoSound.folds.denoise}>
+        <VideoVoiceField kind="denoise" videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="sides" title="聲道" {...videoSound.folds.sides}>
+        <VideoVoiceField kind="sides" videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="music" title="配樂" {...videoSound.folds.music}>
+        <VideoSongFields videoSound={videoSound} disabled={busy} />
       </Fold>
     ),
     meta && encodesVideo && !noPicture && (
@@ -1231,7 +1247,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             ) : null}
           </VideoPreview>
 
-          <FoldStack part={part} others={{ trim: '剪輯', crop: '畫面', subtitles: '字幕', ...(mode === 'extract-audio' ? { denoise: '雜音', volume: '音量' } : { sound: '聲音' }) }}>{folds}</FoldStack>
+          <FoldStack part={part} others={{ trim: '剪輯', crop: '畫面', subtitles: '字幕', ...(mode === 'extract-audio' && { denoise: '雜音' }), volume: '音量' }}>{folds}</FoldStack>
 
           {result && (
             <div className="video-result" aria-live="polite">

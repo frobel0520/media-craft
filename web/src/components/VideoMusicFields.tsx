@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { AUDIO_INPUT_ACCEPT } from '../lib/audio-format';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
 import { decodeMusic, FADE_OUT_SEC, MUSIC_MAX_BYTES, type VideoMusic } from '../lib/music-track';
@@ -80,7 +80,12 @@ export function playMusic(context: AudioContext, music: VideoMusic, elapsedSec: 
   return () => node.stop();
 }
 
-export function VideoMusicFields({ videoMusic, disabled }: { videoMusic: ReturnType<typeof useVideoMusic>; disabled: boolean }) {
+export function VideoMusicFields({ videoMusic, disabled, children }: {
+  videoMusic: ReturnType<typeof useVideoMusic>;
+  disabled: boolean;
+  /** 選好音樂之後一起決定的事，例如要不要保留影片原本的聲音。 */
+  children?: ReactNode;
+}) {
   const { song, settings, change, loading, error } = videoMusic;
   const input = useRef<HTMLInputElement>(null);
   if (typeof AudioEncoder === 'undefined') return <p className="field__hint">這個瀏覽器無法加配樂，請更新瀏覽器，或改用電腦上的 Chrome、Edge。</p>;
@@ -114,6 +119,7 @@ export function VideoMusicFields({ videoMusic, disabled }: { videoMusic: ReturnT
               onChange={(startSec) => change({ startSec })} />
           </div>
           <div className="audio-toggles">
+            {children}
             <label className="checkbox-row">
               <input type="checkbox" checked={settings.loop} disabled={disabled} onChange={(event) => change({ loop: event.currentTarget.checked })} />
               <span>音樂比影片短時重複播放</span>

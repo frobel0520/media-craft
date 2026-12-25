@@ -529,15 +529,16 @@ describe('VideoWorkbench', () => {
       fireEvent.change(screen.getByLabelText('配樂檔案'), { target: { files: [Object.assign(new File(['x'], name), { arrayBuffer: async () => new ArrayBuffer(1) })] } });
       await act(async () => undefined);
     };
-    const summary = () => fold('聲音與配樂').querySelector('summary')!.textContent;
+    const volume = () => screen.getByRole<HTMLInputElement>('slider', { name: /^音量/ });
+    const value = (title: string) => fold(title).querySelector('summary span')!.textContent;
 
     it('mixes the song with the original sound at the chosen volumes', async () => {
       const container = openClip();
-      expect(summary()).toBe('聲音與配樂照原本的聲音');
+      expect([value('音量'), value('配樂')]).toEqual(['維持原本', '沒有加']);
       await pickSong();
-      expect(summary()).toBe('聲音與配樂song.mp3，配樂 30%，原本的聲音 100%');
+      expect([value('音量'), value('配樂')]).toEqual(['維持原本', 'song.mp3，音量 30%']);
       expect(screen.getByText('song.mp3 · 1:30')).toBeTruthy();
-      fireEvent.change(screen.getByLabelText(/^原本的聲音/), { target: { value: '40' } });
+      fireEvent.change(volume(), { target: { value: '40' } });
       // 播放預覽時聽到的就是這個音量。
       expect(container.querySelector('video')!.volume).toBe(0.4);
 
@@ -549,9 +550,9 @@ describe('VideoWorkbench', () => {
       expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
 
       fireEvent.click(screen.getByRole('button', { name: '移除' }));
-      expect(summary()).toBe('聲音與配樂原本的聲音 40%');
-      fireEvent.change(screen.getByLabelText(/^原本的聲音/), { target: { value: '100' } });
-      expect(summary()).toBe('聲音與配樂照原本的聲音');
+      expect([value('音量'), value('配樂')]).toEqual(['40%', '沒有加']);
+      fireEvent.change(volume(), { target: { value: '100' } });
+      expect(value('音量')).toBe('維持原本');
       expect(container.querySelector('video')!.volume).toBe(1);
     });
 
@@ -563,11 +564,11 @@ describe('VideoWorkbench', () => {
       vi.stubGlobal('DynamicsCompressorNode', class { connect = vi.fn(); });
       transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
       transcodeWithSound.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
-      const setVolume = (value: string) => fireEvent.change(screen.getByLabelText(/^原本的聲音/), { target: { value } });
+      const setVolume = (value: string) => fireEvent.change(volume(), { target: { value } });
       const start = () => act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
 
       setVolume('200');
-      expect(summary()).toBe('聲音與配樂原本的聲音 200%');
+      expect(value('音量')).toBe('200%');
       await start();
       expect(transcodeWithSound.mock.calls[0][1]).toEqual({ originalVolume: 2, loudness: null, denoise: null, sides: 'keep', music: null });
       // 播放器最多只能放到原本的音量，調大要靠混音器；同一個播放器只能接一次。
@@ -578,59 +579,68 @@ describe('VideoWorkbench', () => {
 
       // 0% 就是沒有聲音，不需要重新處理。
       setVolume('0');
-      expect(summary()).toBe('聲音與配樂靜音');
+      expect(value('音量')).toBe('靜音');
       await start();
       expect(transcodeVideo.mock.calls[0][0].keepAudio).toBe(false);
       expect(transcodeWithSound).toHaveBeenCalledTimes(1);
 
       // 統一音量時不看滑桿，預覽照原本的音量播。
-      fireEvent.change(screen.getByLabelText(/^原本聲音的音量/), { target: { value: '-16' } });
-      expect(summary()).toBe('聲音與配樂統一音量（-16 LUFS）');
-      expect(screen.queryByLabelText(/^原本的聲音/)).toBeNull();
+      fireEvent.change(screen.getByLabelText(/^調整方式/), { target: { value: '-16' } });
+      expect(value('音量')).toBe('統一音量（-16 LUFS）');
+      expect(screen.queryByRole('slider', { name: /^音量/ })).toBeNull();
       await start();
       expect(transcodeWithSound.mock.calls[1][1]).toEqual({ originalVolume: 1, loudness: -16, denoise: null, sides: 'keep', music: null });
       expect(boost.gain.value).toBe(1);
 
       // 去除雜音可以和音量一起用，也可以單獨用。
-      const noise = () => within(fold('聲音與配樂')).getByLabelText(/^去除雜音/);
+      const noise = () => within(fold('去除雜音')).getByLabelText(/^強度/);
       fireEvent.change(noise(), { target: { value: 'normal' } });
-      expect(summary()).toBe('聲音與配樂統一音量（-16 LUFS），去除雜音（一般）');
-      fireEvent.change(screen.getByLabelText(/^原本聲音的音量/), { target: { value: 'original' } });
+      expect(value('去除雜音')).toBe('一般');
+      fireEvent.change(screen.getByLabelText(/^調整方式/), { target: { value: 'original' } });
       setVolume('100');
-      expect(summary()).toBe('聲音與配樂照原本的聲音，去除雜音（一般）');
       await start();
       expect(transcodeWithSound.mock.calls[2][1]).toEqual({ originalVolume: 1, loudness: null, denoise: 'normal', sides: 'keep', music: null });
       fireEvent.change(noise(), { target: { value: '' } });
-      fireEvent.change(within(fold('聲音與配樂')).getByLabelText(/^聲道/), { target: { value: 'left' } });
-      expect(summary()).toBe('聲音與配樂照原本的聲音，兩邊都用左聲道');
+      fireEvent.change(within(fold('聲道')).getByLabelText(/^左右聲道/), { target: { value: 'left' } });
+      expect(value('聲道')).toBe('兩邊都用左聲道');
       await start();
       expect(transcodeWithSound.mock.calls[3][1]).toEqual({ originalVolume: 1, loudness: null, denoise: null, sides: 'left', music: null });
+      // 關掉聲音之後，其他和聲音有關的設定都不能調，並說明原因。
       fireEvent.click(screen.getByLabelText('保留聲音'));
-      expect(summary()).toBe('聲音與配樂靜音');
+      expect([value('音量'), value('聲道')]).toEqual(['靜音', '維持原本']);
+      expect(screen.queryByRole('slider', { name: /^音量/ })).toBeNull();
+      expect(within(fold('去除雜音')).getByText('已經取消「保留聲音」')).toBeTruthy();
     });
 
     it('uses only the song when the original sound is off or missing', async () => {
       openClip();
       inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio: false, width: 640, height: 360, durationSec: 10 });
       await pickSong();
-      const original = () => screen.getByLabelText<HTMLInputElement>(/^原本的聲音/);
-      expect([original().disabled, original().value]).toEqual([true, '0']);
-      expect(screen.getByText('這部影片本來就沒有聲音')).toBeTruthy();
-      fireEvent.click(screen.getByLabelText('保留聲音'));
-      expect(screen.getByText('已經取消「保留聲音」')).toBeTruthy();
-      // 有配樂就不是靜音。
-      expect(summary()).toBe('聲音與配樂song.mp3，配樂 30%，原本的聲音 0%');
+      expect([volume().disabled, volume().value]).toEqual([true, '0']);
+      expect(within(fold('音量')).getByText('這部影片本來就沒有聲音')).toBeTruthy();
+      // 沒有聲音可以保留，選配樂時就不問。
+      expect(screen.queryByLabelText('保留影片原本的聲音')).toBeNull();
     });
 
     it('says so when there is no sound to make louder', async () => {
       openClip();
       inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio: false, width: 640, height: 360, durationSec: 10 });
       vi.stubGlobal('AudioContext', undefined);
-      fireEvent.change(screen.getByLabelText(/^原本的聲音/), { target: { value: '50' } });
+      fireEvent.change(volume(), { target: { value: '50' } });
       for (let round = 0; round < 3; round++) await act(async () => undefined);
-      expect(screen.getByLabelText<HTMLInputElement>(/^原本的聲音/).disabled).toBe(true);
-      expect(summary()).toBe('聲音與配樂這部影片沒有聲音');
+      expect(volume().disabled).toBe(true);
+      expect(value('音量')).toBe('這部影片沒有聲音');
       expect(inspectVideo).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces the original sound with the song in one place', async () => {
+      openClip();
+      await pickSong();
+      fireEvent.click(within(fold('配樂')).getByLabelText('保留影片原本的聲音'));
+      expect([value('音量'), value('配樂')]).toEqual(['靜音', 'song.mp3，音量 30%']);
+      transcodeWithSound.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      expect(transcodeWithSound.mock.calls[0][1]).toMatchObject({ originalVolume: 0, music: { volume: 0.3 } });
     });
 
     it('explains songs it cannot read and browsers that cannot mix', async () => {
@@ -642,7 +652,7 @@ describe('VideoWorkbench', () => {
       openClip();
       vi.stubGlobal('AudioEncoder', undefined);
       openFeature('壓縮影片');
-      expect(screen.getByText(/這個瀏覽器無法調整音量或加配樂/)).toBeTruthy();
+      expect(within(fold('音量')).getByText(/這個瀏覽器無法調整影片的聲音/)).toBeTruthy();
       expect(screen.getByLabelText('保留聲音')).toBeTruthy();
       expect(screen.queryByRole('button', { name: '選取音樂' })).toBeNull();
     });
@@ -824,11 +834,11 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
     const titles = () => [...container.querySelectorAll('details')].map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
-    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '聲音與配樂', '輸出格式與畫質']);
+    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '音量', '去除雜音', '聲道', '配樂', '輸出格式與畫質']);
     openFeature('影片轉 GIF');
     expect(titles().filter((title) => title.startsWith('＊'))).toEqual(['＊時間裁切']);
     // GIF 沒有聲音。
-    expect(screen.queryByText('聲音與配樂', { selector: 'strong' })).toBeNull();
+    expect(screen.queryByText('配樂', { selector: 'strong' })).toBeNull();
   });
 
   describe('choosing the option for the user', () => {
@@ -837,7 +847,8 @@ describe('VideoWorkbench', () => {
       ['影片倒轉', '倒轉與重複', '倒著播，共約 10.0 秒'],
       ['影片重複播放', '倒轉與重複', '播 2 次，共約 20.0 秒'],
       ['影片淡入淡出', '淡入淡出', '淡入 1 秒，淡出 1 秒'],
-      ['影片靜音', '聲音與配樂', '靜音'],
+      ['影片靜音', '音量', '靜音'],
+      ['影片去除雜音', '去除雜音', '一般'],
       ['影片補成直式或方形', '裁切與比例', '9:16，四周補模糊的畫面'],
     ])('%s', (feature, title, expected) => {
       openClip(feature);
@@ -848,16 +859,16 @@ describe('VideoWorkbench', () => {
     it('keeps it while working on the same video, and starts over for the next one', () => {
       const container = openClip('影片靜音');
       openFeature('影片淡入淡出');
-      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      expect([summary('音量'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
       expect(container.querySelector('details strong')!.textContent).toBe('淡入淡出');
-      expect(summary('其他調整')).toBe('已改：聲音與配樂');
+      expect(summary('其他調整')).toBe('已改：音量');
       cleanup();
 
       render(<Video start="影片靜音" />);
       openFeature('影片調色');
       pickVideo(document.body, 'next.mp4');
       loadMetadata(document.body, 10);
-      expect(summary('聲音與配樂')).toBe('照原本的聲音');
+      expect(summary('音量')).toBe('維持原本');
     });
 
     it('starts over when another video is brought in from the home page', () => {
@@ -867,11 +878,11 @@ describe('VideoWorkbench', () => {
       pickVideo(container, 'clip.mp4');
       loadMetadata(container, 10);
       rerender(pane(at('影片淡入淡出')));
-      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      expect([summary('音量'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
       rerender(pane(at('影片調色', [new File(['next'], 'next.mp4', { type: 'video/mp4' })])));
       loadMetadata(container, 10);
       expect(screen.getAllByText('next.mp4').length).toBeGreaterThan(0);
-      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['照原本的聲音', '無']);
+      expect([summary('音量'), summary('淡入淡出')]).toEqual(['維持原本', '無']);
     });
   });
 
