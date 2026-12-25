@@ -21,6 +21,7 @@ import { ColorField } from './ColorField';
 import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
+import { FoldStack } from './FoldStack';
 import { GifImageList } from './GifImageList';
 import { GifCanvas, GifSeek } from './GifPlayerView';
 import { GifTrimFields } from './GifTrimFields';
@@ -57,6 +58,17 @@ const MODES: ReadonlyArray<{ id: Mode; title: string; desc: string }> = [
   { id: 'video', title: '轉成影片', desc: 'MP4 或 WebM，也能同時裁切與變速' },
   { id: 'frames', title: '拆成圖片', desc: '每一格存成 PNG 或 JPEG' },
 ];
+
+/** 還沒改任何東西時，下方說明先做什麼；鍵是功能要展開的那一組。 */
+const FIRST_STEPS: Readonly<Record<string, string>> = {
+  crop: '先選要留下的比例', turn: '先選要轉的方向', trim: '先選要留下哪幾格', mark: '先輸入文字或選圖片', subtitles: '先加一句字幕', redact: '先加入要遮住的方框', speed: '先選播放速度或順序',
+};
+
+/** 收起來時顯示的播放方式。 */
+function describePlay(speed: number, order: PlayOrder): string {
+  const changed = [speed !== 1 && `${speed}x`, order !== 'forward' && PLAY_ORDERS.find(({ id }) => id === order)!.label];
+  return changed.filter(Boolean).join(' · ') || '和原本一樣';
+}
 
 const inspect = (wasmUrl: string, buffer: ArrayBuffer) => startGifJob({ type: 'inspect', wasmUrl, buffer });
 
@@ -346,76 +358,83 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
             )}
           </div>
 
-          <div className="field">
-            <span className="field__label">裁切畫面{area ? `：留下 ${area.width} × ${area.height}` : ''}</span>
-            <CropChoices frame={frame} crop={crop} disabled={busy} onChange={changeCrop} />
-            {crop && <p className="field__hint">拖曳原始 GIF 上的方框，選擇要留下的部分。</p>}
-          </div>
+          {mode !== 'gif' && (
+            <fieldset className="field-grid gif-edit__output" disabled={busy}>
+              {mode === 'frames' ? (
+                <label className="field">
+                  <span className="field__label">圖片格式</span>
+                  <select className="field__input" value={imageType} onChange={(event) => changing(setImageType)(event.currentTarget.value as GifImageType)}>
+                    <option value="image/png">PNG（和 GIF 一模一樣）</option>
+                    <option value="image/jpeg">JPEG（不能透明）</option>
+                  </select>
+                </label>
+              ) : <>
+                <label className="field">
+                  <span className="field__label">重複播放</span>
+                  <select className="field__input" value={times} onChange={(event) => changing(setTimes)(Number(event.currentTarget.value))}>
+                    {PLAY_TIMES.map((count) => <option key={count} value={count}>{timesLabel(count)}</option>)}
+                  </select>
+                  <span className="field__hint">影片不會像 GIF 自己重播</span>
+                </label>
+                <label className="field">
+                  <span className="field__label">影片格式</span>
+                  <select className="field__input" value={formatId} onChange={(event) => changing(setFormatId)(event.currentTarget.value as VideoOutputFormatId)}>
+                    {GIF_VIDEO_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
+                  </select>
+                </label>
+              </>}
+              {source.info.transparent && (mode === 'video' || imageType === 'image/jpeg')
+                && <ColorField id="gif-video-background" label="透明處的顏色" value={background} onChange={changing(setBackground)} />}
+            </fieldset>
+          )}
 
-          <Fold title="旋轉與翻轉" value={describeTurn(turn)} open={part === 'turn'}>
-            <TurnFields value={{ turn, crop }} source={source.info} disabled={busy} onChange={changing((next: TurnedCrop) => {
-              setTurn(next.turn);
-              setCrop(next.crop);
-            })} />
-          </Fold>
-          <Fold title="剪頭尾" value={trim ? `留下第 ${trim.first + 1}–${trim.end} 格` : '全部保留'} open={part === 'trim'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
-            {player ? <GifTrimFields player={player} range={trim} disabled={busy} onChange={changing(setTrim)} /> : waiting}
-          </Fold>
-          <Fold title="打碼" value={videoRedact.summary} open={part === 'redact'} onToggle={(opened) => {
-            setRedactOpen(opened);
-            if (opened) void openPlayer();
-          }}>
-            {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline} /> : waiting}
-          </Fold>
-          <Fold title="文字或商標" value={videoMark.summary} open={part === 'mark'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
-            {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
-          </Fold>
-          <Fold title="字幕" value={videoSubtitles.summary} open={part === 'subtitles'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
-            {player ? <SubtitleFields videoSubtitles={videoSubtitles} baseName={baseName} {...timeline} /> : waiting}
-          </Fold>
-
-          <fieldset className="field-grid" disabled={busy}>
-            {mode !== 'frames' && <>
-              <label className="field">
-                <span className="field__label">播放速度</span>
-                <select className="field__input" value={speed} onChange={(event) => changing(setSpeed)(Number(event.currentTarget.value))}>
-                  {GIF_SPEEDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">播放順序</span>
-                <select className="field__input" value={order} onChange={(event) => changing(setOrder)(event.currentTarget.value as PlayOrder)}>
-                  {PLAY_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </select>
-              </label>
-            </>}
-            {mode === 'frames' && (
-              <label className="field">
-                <span className="field__label">圖片格式</span>
-                <select className="field__input" value={imageType} onChange={(event) => changing(setImageType)(event.currentTarget.value as GifImageType)}>
-                  <option value="image/png">PNG（和 GIF 一模一樣）</option>
-                  <option value="image/jpeg">JPEG（不能透明）</option>
-                </select>
-              </label>
-            )}
-            {mode === 'video' && <>
-              <label className="field">
-                <span className="field__label">重複播放</span>
-                <select className="field__input" value={times} onChange={(event) => changing(setTimes)(Number(event.currentTarget.value))}>
-                  {PLAY_TIMES.map((count) => <option key={count} value={count}>{timesLabel(count)}</option>)}
-                </select>
-                <span className="field__hint">影片不會像 GIF 自己重播</span>
-              </label>
-              <label className="field">
-                <span className="field__label">影片格式</span>
-                <select className="field__input" value={formatId} onChange={(event) => changing(setFormatId)(event.currentTarget.value as VideoOutputFormatId)}>
-                  {GIF_VIDEO_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
-                </select>
-              </label>
-            </>}
-            {source.info.transparent && (mode === 'video' || (mode === 'frames' && imageType === 'image/jpeg'))
-              && <ColorField id="gif-video-background" label="透明處的顏色" value={background} onChange={changing(setBackground)} />}
-          </fieldset>
+          <FoldStack part={part} others={{ crop: '裁切', turn: '旋轉', trim: '剪短', mark: '文字' }}>
+            {[
+              <Fold key="crop" title="裁切畫面" value={area ? `留下 ${area.width} × ${area.height}` : '不裁切'} changed={area !== null}>
+                <CropChoices frame={frame} crop={crop} disabled={busy} onChange={changeCrop} />
+                {crop && <p className="field__hint">拖曳原始 GIF 上的方框，選擇要留下的部分。</p>}
+              </Fold>,
+              <Fold key="turn" title="旋轉與翻轉" changed={isTurned(turn)} value={describeTurn(turn)}>
+                <TurnFields value={{ turn, crop }} source={source.info} disabled={busy} onChange={changing((next: TurnedCrop) => {
+                  setTurn(next.turn);
+                  setCrop(next.crop);
+                })} />
+              </Fold>,
+              <Fold key="trim" title="剪頭尾" changed={trim !== null} value={trim ? `留下第 ${trim.first + 1}–${trim.end} 格` : '全部保留'} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+                {player ? <GifTrimFields player={player} range={trim} disabled={busy} onChange={changing(setTrim)} /> : waiting}
+              </Fold>,
+              <Fold key="redact" title="打碼" changed={redactions.length > 0} value={videoRedact.summary} onToggle={(opened) => {
+                setRedactOpen(opened);
+                if (opened) void openPlayer();
+              }}>
+                {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline} /> : waiting}
+              </Fold>,
+              <Fold key="mark" title="文字或商標" changed={mark !== null} value={videoMark.summary} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+                {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
+              </Fold>,
+              <Fold key="subtitles" title="字幕" changed={subtitles !== null} value={videoSubtitles.summary} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+                {player ? <SubtitleFields videoSubtitles={videoSubtitles} baseName={baseName} {...timeline} /> : waiting}
+              </Fold>,
+              mode !== 'frames' && (
+                <Fold key="speed" title="播放速度與順序" value={describePlay(speed, order)} changed={speed !== 1 || order !== 'forward'}>
+                  <fieldset className="field-grid" disabled={busy}>
+                    <label className="field">
+                      <span className="field__label">播放速度</span>
+                      <select className="field__input" value={speed} onChange={(event) => changing(setSpeed)(Number(event.currentTarget.value))}>
+                        {GIF_SPEEDS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span className="field__label">播放順序</span>
+                      <select className="field__input" value={order} onChange={(event) => changing(setOrder)(event.currentTarget.value as PlayOrder)}>
+                        {PLAY_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                    </label>
+                  </fieldset>
+                </Fold>
+              ),
+            ]}
+          </FoldStack>
         </section>
       )}
 
@@ -425,7 +444,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         <ActionBar error={error} progress={progress} status={
           busy ? (progress === null ? '處理中…' : `處理中 ${progress}%`) : result ? `完成，${formatBytes(source.file.size)} → ${formatBytes(result.file.size)}`
             : zipping ? '正在打包 ZIP…' : images.length > 0 ? `完成 ${images.length} 張。${chosen.length ? `已選 ${chosen.length} 張，合計 ${formatBytes(chosenBytes)}` : '請勾選要下載的圖片'}`
-            : videoMark.missing || (waitsForFrames ? playerError || `正在讀取每一格 ${reading}%` : '') || (unchanged ? '先選要怎麼改，例如裁切、剪頭尾或變速' : describeGif(source.info))
+            : videoMark.missing || (waitsForFrames ? playerError || `正在讀取每一格 ${reading}%` : '') || (unchanged ? FIRST_STEPS[part ?? ''] ?? '先選要怎麼改，例如裁切、剪頭尾或變速' : describeGif(source.info))
         }>
           <button type="button" className={`btn ${result || images.length > 0 ? 'btn--secondary' : 'btn--primary'}`}
             disabled={busy || zipping || unchanged || waitsForFrames || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>

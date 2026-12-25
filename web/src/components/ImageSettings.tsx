@@ -32,10 +32,7 @@ const EXTENSIONS: Partial<Record<ProcessOptions['outputFormat'], string>> = {
   'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/bmp': 'bmp', 'image/x-icon': 'ico',
 };
 
-const OTHERS = [
-  { id: 'compress', label: '壓縮' }, { id: 'size', label: '尺寸' }, { id: 'crop', label: '裁切與旋轉' },
-  { id: 'color', label: '調色' }, { id: 'sharpen', label: '銳利度' }, { id: 'name', label: '檔名' },
-];
+const OTHERS = { compress: '壓縮', size: '尺寸', crop: '裁切與旋轉', color: '調色', sharpen: '銳利度', name: '檔名' };
 
 interface ImageSettingsProps {
   options: ProcessOptions;
@@ -55,7 +52,7 @@ export function ImageSettings({ options, tasks, unsupported, part, onChange }: I
   return (
     <section className="panel controls" aria-label="處理設定">
       <div className="fold-list">
-        <FoldStack part={part} others={OTHERS.filter(({ id }) => id !== part).map(({ label }) => label).join('、')}>
+        <FoldStack part={part} others={OTHERS}>
           {[
             <Fold key="compress" title="壓縮" value={describeCompression(options, kinds)} open>
               <ImageCompressFields options={options} kinds={kinds} onChange={onChange} />
