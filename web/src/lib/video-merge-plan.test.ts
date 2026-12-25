@@ -41,6 +41,12 @@ describe('planMerge', () => {
     expect(trimmed.estimatedBytes).toBe(Math.round((whole.estimatedBytes * 12.5) / 20));
   });
 
+  it('counts the time two videos play together only once', () => {
+    const plan = planMerge([clip(), clip()], 'first', 'medium', true, { kind: 'fade', seconds: 2 });
+    expect(plan).toMatchObject({ durationSec: 18, joins: [2] });
+    expect(plan.estimatedBytes).toBe(((plan.videoBitsPerSecond + 128_000) * 18) / 8);
+  });
+
   it('gives usable numbers before any video is added', () => {
     expect(planMerge([], 'first', 'high', true)).toMatchObject({ durationSec: 0, estimatedBytes: 0 });
   });

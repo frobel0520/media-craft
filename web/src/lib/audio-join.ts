@@ -38,11 +38,13 @@ export class AudioJoiner {
 
   constructor(private readonly sampleRate: number) {}
 
-  begin(lengthSec: number): void {
+  /** 開始下一部，回傳這部總共有幾格聲音。 */
+  begin(lengthSec: number): number {
     this.elapsedSec += lengthSec;
     this.clipStart = this.clipEnd;
     this.clipEnd = Math.round(this.elapsedSec * this.sampleRate);
     this.resampler = null;
+    return this.clipEnd - this.clipStart;
   }
 
   /** 放進一段聲音；`atSec` 從這部影片的開頭算起。 */

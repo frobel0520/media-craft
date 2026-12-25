@@ -8,32 +8,46 @@ import {
 } from '../lib/video-merge-plan';
 import { describeCopyProblem, type CopySpec } from '../lib/video-copy-plan';
 import type { VideoRunResult } from '../lib/video-runner';
+import { NO_TRANSITION, TRANSITION_SECONDS, TRANSITIONS, type Transition, type TransitionKind } from '../lib/video-transition';
 import { ActionBar } from './ActionBar';
 import { VolumeField } from './AudioFormatFields';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
+import { useEntry, usePresets } from './ToolPane';
 import { TrimDialog } from './TrimDialog';
 import { clipKey, useVideoClips, type VideoClip } from './useVideoClips';
 
 type Entry = VideoClip & { copy: CopySpec | null };
-type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean; loudness: number | null };
+type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean; loudness: number | null; transition: Transition };
 
 const MODES = [
-  { id: 'copy', title: '直接接合', desc: '畫質不變，也快很多' },
-  { id: 'encode', title: '重新壓縮', desc: '可以改尺寸、畫質、格式與音量' },
+  { id: 'copy', title: '直接接合', desc: '畫質不變，也快很多，不能加轉場' },
+  { id: 'encode', title: '重新壓縮', desc: '可以加轉場，改尺寸、畫質、格式與音量' },
 ] as const;
 
 const toClips = (entries: readonly Entry[]) => entries.map(({ file, info, trim }) => ({ bytes: file.size, info, trim }));
+/** 說明轉場對長度與聲音的影響。 */
+function describeTransition({ kind, seconds }: Transition, joins: readonly number[], keepAudio: boolean): string {
+  const lost = joins.reduce((sum, each) => sum + each, 0);
+  return [
+    ...(kind === 'black' ? [keepAudio ? '聲音也會先變小再變大' : '總長不變'] : [
+      lost > 0 ? `前後兩部會重疊，總長少 ${Number(lost.toFixed(1))} 秒` : '前後兩部會重疊',
+      ...(keepAudio ? ['聲音也一起換過去'] : []),
+    ]),
+    ...(joins.some((each) => each < seconds) ? ['太短的影片，轉場會縮短'] : []),
+  ].join('；');
+}
 async function complete(clip: VideoClip): Promise<Entry> {
   return { ...clip, copy: await import('../lib/video-copy').then(({ readCopySpec }) => readCopySpec(clip.file)).catch(() => null) };
 }
 
 /** 把多部影片依序接成一部。 */
 export function VideoMerge() {
-  const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true, loudness: null });
+  const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true, loudness: null, transition: { kind: 'none', seconds: 1 } });
   /** 還在偵測時是 null。 */
   const [formats, setFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -66,11 +80,17 @@ export function VideoMerge() {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
   }, [resultUrl]);
 
+  // 加轉場一定要重新壓縮，所以一起切過去。
+  useEntry(busy, usePresets({
+    transition: (on) => change({ prefersCopy: !on, transition: { ...options.transition, kind: on ? 'fade' : 'none' } }),
+  }, entries.length > 0));
+
   const unsupported = formats !== null && !MERGE_FORMATS.some(({ id }) => formats.has(id));
-  const plan = planMerge(toClips(entries), options.size, options.quality, options.keepAudio);
   const copyProblem = describeCopyProblem(entries, options.keepAudio);
   /** 規格相同時預設直接接合。 */
   const copying = options.prefersCopy && !copyProblem;
+  const transition = copying ? NO_TRANSITION : options.transition;
+  const plan = planMerge(toClips(entries), options.size, options.quality, options.keepAudio, transition);
   const outputBytes = copying ? entries.reduce((sum, { file }) => sum + file.size, 0) : plan.estimatedBytes;
   const tooLarge = outputBytes > MERGE_MAX_OUTPUT_BYTES;
   const firstSize = planMerge(toClips(entries.slice(0, 1)), 'first', 'high', false);
@@ -108,6 +128,7 @@ export function VideoMerge() {
           videoBitsPerSecond: plan.videoBitsPerSecond,
           audioBitsPerSecond: plan.audioBitsPerSecond,
           loudness: options.keepAudio ? options.loudness : null,
+          transition,
           ...control,
         }));
       if (run.current === current) setResult(merged);
@@ -131,6 +152,10 @@ export function VideoMerge() {
     setMessage('已取消');
   }
 
+  const more = [
+    options.fit === 'contain' ? '留黑邊' : '填滿', MERGE_QUALITIES.find(({ id }) => id === options.quality)!.label.replace(/（.*/, ''),
+    MERGE_FORMATS.find(({ id }) => id === options.formatId)!.shortLabel, ...(options.keepAudio && options.loudness !== null ? ['調整音量'] : []),
+  ].join('、');
   const trimmingEntry = entries.find(({ id }) => id === trimming);
   const summary = `${entries.length} 部影片，共 ${formatDuration(plan.durationSec)}`;
   const shownError = error
@@ -154,6 +179,22 @@ export function VideoMerge() {
           )}
           {!copying && <fieldset className="field-grid" disabled={busy}>
             <label className="field">
+              <span className="field__label">兩部之間</span>
+              <select className="field__input" value={transition.kind}
+                onChange={(event) => change({ transition: { ...transition, kind: event.currentTarget.value as TransitionKind } })}>
+                {TRANSITIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            {transition.kind !== 'none' && (
+              <label className="field">
+                <span className="field__label">轉場長度</span>
+                <select className="field__input" value={transition.seconds} onChange={(event) => change({ transition: { ...transition, seconds: Number(event.currentTarget.value) } })}>
+                  {TRANSITION_SECONDS.map((seconds) => <option key={seconds} value={seconds}>{seconds} 秒</option>)}
+                </select>
+                <span className="field__hint">{describeTransition(transition, plan.joins, options.keepAudio)}</span>
+              </label>
+            )}
+            <label className="field">
               <span className="field__label">輸出尺寸</span>
               <select className="field__input" value={options.size} onChange={(event) => change({ size: event.currentTarget.value as MergeSize })}>
                 {MERGE_SIZES.map(({ id, label }) => (
@@ -161,29 +202,35 @@ export function VideoMerge() {
                 ))}
               </select>
             </label>
-            <label className="field">
-              <span className="field__label">比例不同的影片</span>
-              <select className="field__input" value={options.fit} onChange={(event) => change({ fit: event.currentTarget.value as Options['fit'] })}>
-                <option value="contain">完整放入，周圍留黑邊</option>
-                <option value="cover">填滿，裁掉超出的部分</option>
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">畫質</span>
-              <select className="field__input" value={options.quality} onChange={(event) => change({ quality: event.currentTarget.value as MergeQuality })}>
-                {MERGE_QUALITIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-              <span className="field__hint">預估約 {formatBytes(plan.estimatedBytes)}</span>
-            </label>
-            <label className="field">
-              <span className="field__label">輸出格式</span>
-              <select className="field__input" value={options.formatId} onChange={(event) => change({ formatId: event.currentTarget.value as VideoOutputFormatId })}>
-                {MERGE_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
-              </select>
-            </label>
-            {options.keepAudio && <VolumeField value={options.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
-              onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />}
           </fieldset>}
+          {!copying && (
+            <Fold title="其他設定" value={more}>
+              <fieldset className="field-grid" disabled={busy}>
+                <label className="field">
+                  <span className="field__label">比例不同的影片</span>
+                  <select className="field__input" value={options.fit} onChange={(event) => change({ fit: event.currentTarget.value as Options['fit'] })}>
+                    <option value="contain">完整放入，周圍留黑邊</option>
+                    <option value="cover">填滿，裁掉超出的部分</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field__label">畫質</span>
+                  <select className="field__input" value={options.quality} onChange={(event) => change({ quality: event.currentTarget.value as MergeQuality })}>
+                    {MERGE_QUALITIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                  <span className="field__hint">預估約 {formatBytes(plan.estimatedBytes)}</span>
+                </label>
+                <label className="field">
+                  <span className="field__label">輸出格式</span>
+                  <select className="field__input" value={options.formatId} onChange={(event) => change({ formatId: event.currentTarget.value as VideoOutputFormatId })}>
+                    {MERGE_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
+                  </select>
+                </label>
+                {options.keepAudio && <VolumeField value={options.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
+                  onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />}
+              </fieldset>
+            </Fold>
+          )}
           <label className="checkbox-row">
             <input type="checkbox" checked={options.keepAudio} disabled={busy} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />
             保留聲音

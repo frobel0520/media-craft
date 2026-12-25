@@ -1,5 +1,6 @@
 import { computeOutputDimensions, MIN_VIDEO_BPS, VIDEO_OUTPUT_FORMATS } from './video-compress';
 import { codecProblem, type VideoInfo } from './video-problem';
+import { NO_TRANSITION, planJoins, type Transition } from './video-transition';
 
 export const MERGE_MAX_FILES = 30;
 /** 輸出先放在記憶體，太大時瀏覽器會中斷。 */
@@ -62,27 +63,30 @@ export function setTrimEdge({ startSec, endSec }: ClipTrim, edge: 'start' | 'end
 export interface MergePlan {
   width: number;
   height: number;
+  /** 前後兩部重疊的時間只算一次。 */
   durationSec: number;
+  /** 每個轉場實際多長。 */
+  joins: number[];
   videoBitsPerSecond: number;
   audioBitsPerSecond: number;
   estimatedBytes: number;
 }
 
 /** 決定輸出的尺寸與位元率，並預估檔案大小。 */
-export function planMerge(clips: readonly MergeClip[], sizeId: MergeSize, qualityId: MergeQuality, keepAudio: boolean): MergePlan {
+export function planMerge(clips: readonly MergeClip[], sizeId: MergeSize, qualityId: MergeQuality, keepAudio: boolean, transition: Transition = NO_TRANSITION): MergePlan {
   const size = MERGE_SIZES.find(({ id }) => id === sizeId)!;
   const quality = MERGE_QUALITIES.find(({ id }) => id === qualityId)!;
   const first = clips[0]?.info;
   const { width, height } = size.width
     ? size
     : computeOutputDimensions(first?.width ?? 0, first?.height ?? 0, 0, 0);
-  const durationSec = clips.reduce((sum, clip) => sum + clipSeconds(clip), 0);
+  const { totalSec: durationSec, joins } = planJoins(clips.map(clipSeconds), transition);
   // 原檔位元率本來就低時，再加也不會變清楚，只會讓檔案變大。
   const sourceBps = Math.max(0, ...clips.map(({ bytes, info }) => (info.durationSec > 0 ? (bytes * 8) / info.durationSec : 0)));
   const videoBitsPerSecond = Math.round(Math.max(MIN_VIDEO_BPS, Math.min(width * height * 30 * quality.bitsPerPixel, sourceBps * 1.5)));
   const audioBitsPerSecond = keepAudio && clips.some(({ info }) => info.audioDecodable) ? quality.audioBps : 0;
   return {
-    width, height, durationSec, videoBitsPerSecond, audioBitsPerSecond,
+    width, height, durationSec, joins, videoBitsPerSecond, audioBitsPerSecond,
     estimatedBytes: Math.round(((videoBitsPerSecond + audioBitsPerSecond) * durationSec) / 8),
   };
 }
