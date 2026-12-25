@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
+import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
+import { brushPoint, dabMask, decodeRetouchImage, paintPixels, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import type { FillRequest, FillResponse } from '../lib/retouch-fill';
 import type { Point } from '../lib/retouch';
 import { saveFile, type Deliver } from '../lib/save-file';
@@ -276,7 +277,7 @@ export default function RetouchWorkbench() {
     <>
       <Hero tool="retouch" mode={tool}>塗掉雜物、用別處的畫面修補，或推移調整形狀。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
-        limits="最大 20 MB，較大的圖片會縮到最長邊 2,048 px" maxBytes={RETOUCH_MAX_BYTES}
+        limits={`${PHOTO_LIMITS}；較大的圖片會縮到最長邊 2,048 px`} maxBytes={PHOTO_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel retouch-panel" aria-label="修圖" hidden={!photo}>
         {photo && <>

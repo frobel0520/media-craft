@@ -3,7 +3,8 @@ import { blurBackdrop, blurGrid, placedBox, placementOf, placeOn, subjectBounds,
 import { editedName } from '../lib/edited-name';
 import { errorMessage } from '../lib/error-message';
 import { matchesAccept, sortFiles } from '../lib/file-accept';
-import { decodeRetouchImage, RETOUCH_MAX_BYTES, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
+import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
+import { decodeRetouchImage, RETOUCH_MAX_SIDE } from '../lib/retouch-canvas';
 import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
@@ -112,7 +113,7 @@ export default function CutoutWorkbench() {
 
   async function chooseScenery(files: File[]) {
     const { accepted: [file], notice } = sortFiles(files, {
-      accepts: (candidate) => matchesAccept(candidate, ACCEPT), formats: FORMATS, multiple: false, maxBytes: RETOUCH_MAX_BYTES,
+      accepts: (candidate) => matchesAccept(candidate, ACCEPT), formats: FORMATS, multiple: false, maxBytes: PHOTO_MAX_BYTES,
     });
     setSceneryError(notice);
     if (!file) return;
@@ -160,7 +161,7 @@ export default function CutoutWorkbench() {
   return <>
     <Hero tool="cutout" mode={backdrop}>選好照片就會自動去掉背景。可以存成透明 PNG，也能換成單一顏色、自己的照片，或把原本的背景變模糊。</Hero>
     <FilePicker what="圖片" accept={ACCEPT} formats={FORMATS}
-      limits="最大 20 MB，輸出最長邊 2,048 px；第一次使用會先下載約 20 MB 的工具" maxBytes={RETOUCH_MAX_BYTES}
+      limits={`${PHOTO_LIMITS}；輸出最長邊 2,048 px。第一次使用會先下載約 20 MB 的工具`} maxBytes={PHOTO_MAX_BYTES}
       disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
     <section className="panel cutout-panel" aria-label="去背結果" hidden={!photo}>
       <div className="field-grid">

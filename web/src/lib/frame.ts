@@ -1,4 +1,5 @@
-import { BATCH_MAX_PIXELS, BATCH_MAX_SIDE, decodeBatchImage, saveBatchImage } from './image-batch';
+import { decodeBatchImage, saveBatchImage } from './image-batch';
+import { PHOTO_MAX_PIXELS, PHOTO_MAX_SIDE } from './photo-limits';
 import { backdropPainter } from './video-backdrop';
 
 /** 長度都是圖片短邊的百分比，不同大小的圖片套用後看起來才會一樣。 */
@@ -51,8 +52,8 @@ export function frameLayout(width: number, height: number, options: FrameOptions
   const { ratio } = options;
   const [fullWidth, fullHeight] = ratio ? [Math.max(ownWidth, ownHeight * ratio), Math.max(ownHeight, ownWidth / ratio)] : [ownWidth, ownHeight];
   const scale = Math.min(
-    1, Math.min(options.maxSide || BATCH_MAX_SIDE, BATCH_MAX_SIDE) / Math.max(fullWidth, fullHeight),
-    Math.sqrt(BATCH_MAX_PIXELS / (fullWidth * fullHeight)),
+    1, Math.min(options.maxSide || PHOTO_MAX_SIDE, PHOTO_MAX_SIDE) / Math.max(fullWidth, fullHeight),
+    Math.sqrt(PHOTO_MAX_PIXELS / (fullWidth * fullHeight)),
   );
   const unit = shorter * scale;
   const border = options.border > 0 ? Math.max(1, Math.round((options.border / 100) * unit)) : 0;

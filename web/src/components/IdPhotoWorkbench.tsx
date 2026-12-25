@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { largestBox, reshapeBox, type Box } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
 import { cmToPx, drawSheet, headOval, ID_SIZES, layoutSheet, MAX_CM, MIN_CM, PRINT_DPI, setJpegDpi, type IdSizeId } from '../lib/id-photo';
-import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
@@ -131,7 +131,7 @@ export default function IdPhotoWorkbench() {
     <>
       <Hero tool="id-photo">裁成 1 吋、2 吋或其他尺寸，需要時換底色，再排滿一張 4 × 6 吋拿去沖印。</Hero>
       <FilePicker what="照片" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" formats="JPEG、PNG、WebP"
-        limits="最大 20 MB；第一次換底色會先下載約 20 MB 的工具" maxBytes={RETOUCH_MAX_BYTES}
+        limits={`${PHOTO_LIMITS}。第一次換底色會先下載約 20 MB 的工具`} maxBytes={PHOTO_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel id-photo" aria-label="證件照設定" hidden={!photo}>
         <div className="field-grid">

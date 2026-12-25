@@ -1,10 +1,10 @@
 import type { MediaWasmEngine } from './wasm-client';
 import type { FaviconBundle } from '../types';
 import { decodeImage } from './decode-image';
+import { checkPhotoSize } from './photo-limits';
 import { buildManifest, iconSpecs, type FaviconOptions } from './favicon-kit';
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024;
-const MAX_IMAGE_PIXELS = 36_000_000;
 
 export async function renderFaviconBundle(
   engine: MediaWasmEngine,
@@ -18,15 +18,11 @@ export async function renderFaviconBundle(
   if (info.format === 'unknown' || info.format === 'svg') {
     throw new Error('無法讀取這張圖片，請改用 PNG、JPEG、WebP 或 SVG');
   }
-  if (info.width && info.height && info.width * info.height > MAX_IMAGE_PIXELS) {
-    throw new Error('圖片太大，最多 3,600 萬像素');
-  }
+  if (info.width && info.height) checkPhotoSize(info.width, info.height);
 
   const bitmap = await decodeImage(new Blob([buffer], { type: info.mimeType }));
   try {
-    if (bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
-      throw new Error('圖片太大，最多 3,600 萬像素');
-    }
+    checkPhotoSize(bitmap.width, bitmap.height);
     const files: FaviconBundle['files'] = [];
     for (const icon of iconSpecs(options)) {
       const canvas = new OffscreenCanvas(icon.size, icon.size);
