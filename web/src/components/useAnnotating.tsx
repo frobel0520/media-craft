@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { annotationAt, boundsOf, handlesOf, moveAnnotation, moveHandle, type Annotation } from '../lib/annotate';
 import type { Size } from '../lib/crop-box';
 import { boxBetween } from '../lib/redact';
@@ -57,7 +57,8 @@ export function useAnnotating<T extends Annotation>({
   const { current, draft, setDraft, commit } = edits;
   const freehand = tool === 'marker' || tool === 'pen';
 
-  useEffect(() => {
+  // 用 layout effect，上一次更新留下的 effect 才不會先把這次的要求用掉。
+  useLayoutEffect(() => {
     const options = focusNext.current;
     if (!options || draft) return;
     focusNext.current = null;

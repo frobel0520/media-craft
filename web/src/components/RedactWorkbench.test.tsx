@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Redaction } from '../lib/redact';
 import RedactWorkbench from './RedactWorkbench';
@@ -104,6 +104,27 @@ it('works from the keyboard', async () => {
   expect(last().items[0]).toMatchObject({ box: { x: 1748, y: 700 } });
   fireEvent.keyDown(boxes()[0], { key: 'Delete' });
   expect(boxes()).toHaveLength(0);
+});
+
+it('moves the focus even when the box is added the moment the picture appears', async () => {
+  const { container } = render(<RedactWorkbench />);
+  // 圖片一出現就按，這時上一次更新的 effect 還沒執行。
+  const added = new Promise<void>((done) => {
+    new MutationObserver((_, observer) => {
+      const add = screen.queryByRole<HTMLButtonElement>('button', { name: '加入方框' });
+      if (!add || add.disabled) return;
+      observer.disconnect();
+      add.click();
+      done();
+    }).observe(container, { childList: true, subtree: true, attributes: true });
+  });
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  environment.IS_REACT_ACT_ENVIRONMENT = false;
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'card.jpg')] } });
+  await added;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  await act(async () => undefined);
+  expect(document.activeElement).toBe(boxes()[0]);
 });
 
 it('paints strokes that boxes do not get in the way of', async () => {
