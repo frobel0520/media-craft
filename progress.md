@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 圖片轉正：在裁切視窗轉任意角度，也能自動找水平線。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/image-straighten-20261225.md)；Safari 與真實照片待驗。
   - 圖片銳利度、色溫、暗角與負片：色溫也適用於影片；新增暖色、冷色與復古三種風格。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/picture-look-20261225.md)；Safari 與真實顯示卡待驗。
   - 第六次盤點：用 286 個常見說法檢查搜尋，補上做得到卻找不到的說法，並說明做不到的事（例如 AVI、下載網路影片、相機 RAW）；14 項候選見[路線圖](docs/05-roadmap.md#2-後續功能候選)。
   - GIF 逐句上字幕：邊看邊加，或使用 SRT、VTT 字幕檔；同時修正換另一個 GIF 後，畫面寫著還有文字、輸出卻沒有字。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/gif-subtitles-20261225.md)；Safari 待驗。

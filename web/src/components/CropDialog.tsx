@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CROP_PRESETS, fromSelection, getCropPreset, initialPreset, isWholeImage, largestBox, minHeight, minWidth, moveBox,
   presetRatio, reshapeBox, roundBox, toSelection, type Box, type Size,
 } from '../lib/crop-box';
 import { useDrawableUrl } from '../lib/drawable-url';
+import { angleLabel, coverZoom, findTilt, MAX_ANGLE, straightenedSize, TILT_SIDE } from '../lib/straighten';
 import type { CropPresetId, CropSelection, ImageTask, ProcessOptions } from '../types';
 import { AdjustableBox, boxStyle, CORNERS, EDGES } from './AdjustableBox';
 import { Modal } from './Modal';
@@ -21,7 +22,13 @@ interface CropDialogProps {
 export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: CropDialogProps) {
   const { url, error } = useDrawableUrl(task.file, task.previewUrl);
   const [failed, setFailed] = useState(false);
-  const [image, setImage] = useState<Size | null>(null);
+  const picture = useRef<HTMLImageElement>(null);
+  /** 原圖的大小；裁切範圍量的是轉正之後的大小。 */
+  const [source, setSource] = useState<Size | null>(null);
+  const [angle, setAngle] = useState(task.crop?.angle ?? 0);
+  const [turning, setTurning] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const image = source && straightenedSize(source, angle);
   const [preset, setPreset] = useState<CropPresetId>(() => initialPreset(task.crop, options.cropRatio));
   const [box, setBox] = useState<Box>({ x: 0, y: 0, width: 1, height: 1 });
   const [toSameSize, setToSameSize] = useState(false);
@@ -33,31 +40,61 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
       return;
     }
     const ratio = presetRatio(preset, size);
-    setImage(size);
-    setBox(task.crop ? fromSelection(task.crop, size) : ratio ? largestBox(ratio, size) : { x: 0, y: 0, ...size });
+    setSource(size);
+    setBox(task.crop ? fromSelection(task.crop, straightenedSize(size, angle))
+      : ratio ? largestBox(ratio, size) : { x: 0, y: 0, ...size });
+  }
+
+  function turn(next: number, from: Size) {
+    const size = straightenedSize(from, next);
+    const ratio = presetRatio(preset, size);
+    // 範圍跟著畫面走，看起來留在同一個地方。
+    const kept = fromSelection(toSelection(box, straightenedSize(from, angle), preset), size);
+    setAngle(next);
+    setBox(ratio ? reshapeBox(kept, ratio, size) : kept);
+    setNote(null);
+  }
+
+  function level(from: Size) {
+    const scale = Math.min(1, TILT_SIDE / Math.max(from.width, from.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(3, Math.round(from.width * scale));
+    canvas.height = Math.max(3, Math.round(from.height * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx || !picture.current) return;
+    ctx.drawImage(picture.current, 0, 0, canvas.width, canvas.height);
+    const found = findTilt(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    if (found !== null) turn(found, from);
+    setNote(found === null ? '找不到明顯的水平或垂直線條，請拖曳滑桿調整。'
+      : found === 0 ? '看起來沒有歪。' : `已轉成${angleLabel(found)}，可以再微調。`);
   }
 
   return (
-    <Modal title="裁切圖片" subtitle={task.file.name} closeLabel="關閉裁切視窗" onClose={onClose} keepOpen>
+    <Modal title="裁切與轉正" subtitle={task.file.name} closeLabel="關閉裁切視窗" onClose={onClose} keepOpen>
       {problem && <p className="alert alert--error" role="alert">{problem}</p>}
       {url && !problem && (
         <div className="crop-stage">
           <div className="crop-stage__image">
-            <img src={url} alt={task.file.name} draggable={false} onError={() => setFailed(true)}
-              onLoad={({ currentTarget: img }) => start({ width: img.naturalWidth, height: img.naturalHeight })} />
+            <div className="crop-stage__turn">
+              <img ref={picture} src={url} alt={task.file.name} draggable={false} onError={() => setFailed(true)}
+                style={source && angle ? { transform: `rotate(${angle}deg) scale(${coverZoom(source, angle)})` } : undefined}
+                onLoad={({ currentTarget: img }) => start({ width: img.naturalWidth, height: img.naturalHeight })} />
+            </div>
+            {turning && <div className="crop-grid" aria-hidden="true" />}
             {image && renderBox(image)}
           </div>
         </div>
       )}
       {!url && !problem && <p role="status">正在讀取圖片…</p>}
+      {source && renderAngle(source)}
       {image && renderFields(image)}
       <footer className="modal__foot">
-        {task.crop && <button type="button" className="btn btn--ghost" onClick={() => onApply(null, toSameSize)}>清除裁切</button>}
+        {task.crop && <button type="button" className="btn btn--ghost" onClick={() => onApply(null, toSameSize)}>恢復原圖</button>}
         <button type="button" className="btn btn--secondary" onClick={onClose}>取消</button>
         {image && <button type="button" className="btn btn--primary" onClick={() => {
           const rounded = roundBox(box, image);
-          onApply(isWholeImage(rounded, image, preset) ? null : toSelection(rounded, image, preset), toSameSize);
-        }}>套用裁切</button>}
+          onApply(!angle && isWholeImage(rounded, image, preset) ? null : toSelection(rounded, image, preset, angle), toSameSize);
+        }}>套用</button>}
       </footer>
     </Modal>
   );
@@ -67,9 +104,28 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
     return (
       <>
         <div className="crop-shade" aria-hidden="true"><div style={boxStyle(box, size)} /></div>
-        <AdjustableBox className="crop-box crop-box--thirds" label="裁切範圍，可用方向鍵移動" box={box} image={size} ratio={ratio}
+        <AdjustableBox className={`crop-box ${turning ? '' : 'crop-box--thirds'}`} label="裁切範圍，可用方向鍵移動" box={box} image={size} ratio={ratio}
           handles={ratio ? CORNERS : [...EDGES, ...CORNERS]} onChange={setBox} />
       </>
+    );
+  }
+
+  function renderAngle(from: Size) {
+    return (
+      <div className="crop-angle">
+        <label className="field">
+          <span className="field__label">轉正：{angleLabel(angle)}</span>
+          <input type="range" min={-MAX_ANGLE} max={MAX_ANGLE} step={0.1} value={angle}
+            onPointerDown={() => setTurning(true)} onPointerUp={() => setTurning(false)} onPointerCancel={() => setTurning(false)}
+            onKeyDown={() => setTurning(true)} onBlur={() => setTurning(false)}
+            onChange={(event) => turn(event.currentTarget.valueAsNumber, from)} />
+        </label>
+        <NumberField id="crop-angle" label="角度（度）" value={angle} min={-MAX_ANGLE} max={MAX_ANGLE} decimals={1}
+          onChange={(next) => turn(next, from)} />
+        <button type="button" className="btn btn--secondary" onClick={() => level(from)}>自動找角度</button>
+        {angle !== 0 && <button type="button" className="btn btn--ghost" onClick={() => turn(0, from)}>不轉</button>}
+        {note && <p className="field__hint" role="status">{note}</p>}
+      </div>
     );
   }
 
@@ -113,7 +169,8 @@ export function CropDialog({ task, options, sameSizeCount, onApply, onClose }: C
           {output && width < output.width && (
             <p className="crop-notes__warn">選取的範圍比輸出小，放大後會模糊。請選大一點，或換解析度較高的照片。</p>
           )}
-          {changed && <p>這裡顯示原圖；旋轉與翻轉會在裁切後套用。</p>}
+          {angle !== 0 && <p>轉正後四個角會空出來，所以自動切掉邊緣，剩下 {size.width} × {size.height} px。</p>}
+          {changed && <p>這裡顯示原圖；整批設定的旋轉與翻轉會在裁切後套用。</p>}
         </div>
         {sameSizeCount > 0 && (
           <label className="checkbox-row">

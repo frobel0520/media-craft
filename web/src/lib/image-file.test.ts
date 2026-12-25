@@ -53,19 +53,26 @@ describe('planOutput', () => {
   });
 
   it('uses the selected area instead of the shared ratio', () => {
-    const crop = { x: 0.25, y: 0.1, width: 0.5, height: 0.2, preset: 'free' } as const;
+    const crop = { angle: 0, x: 0.25, y: 0.1, width: 0.5, height: 0.2, preset: 'free' } as const;
     expect(planOutput(4000, 3000, { ...base, cropRatio: '1:1', sizeMode: 'width', sizeValue: 1000 }, { crop }))
-      .toEqual({ crop: { sx: 1000, sy: 300, sw: 2000, sh: 600 }, rotated: false, width: 1000, height: 300 });
+      .toEqual({ crop: { sx: 1000, sy: 300, sw: 2000, sh: 600 }, tilt: null, rotated: false, width: 1000, height: 300 });
   });
 
   it('gives ID photos their exact size without stretching', () => {
     // 同一個選取套到直橫不同的圖片時，比例會跑掉，要在範圍裡重新取。
-    const crop = { x: 0, y: 0, width: 1, height: 1, preset: 'id-2in' } as const;
+    const crop = { angle: 0, x: 0, y: 0, width: 1, height: 1, preset: 'id-2in' } as const;
     const plan = planOutput(4000, 3000, { ...base, sizeMode: 'width', sizeValue: 50 }, { crop });
     expect([plan.width, plan.height]).toEqual([413, 531]);
     expect(plan.crop.sw / plan.crop.sh).toBeCloseTo(413 / 531, 3);
     const turned = planOutput(100, 80, { ...base, rotate: 90 }, { crop });
     expect([turned.width, turned.height]).toEqual([531, 413]);
+  });
+
+  it('measures the crop inside the straightened picture', () => {
+    const crop = { angle: 10, x: 0, y: 0, width: 1, height: 0.5, preset: 'free' } as const;
+    const plan = planOutput(4000, 3000, base, { crop });
+    expect(plan.tilt).toEqual({ angle: 10, from: { width: 4000, height: 3000 }, to: { width: 3286, height: 2464 } });
+    expect([plan.width, plan.height]).toEqual([3286, 1232]);
   });
 
   it('enlarges only when asked and keeps icons within 256 px', () => {

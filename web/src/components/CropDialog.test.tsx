@@ -34,8 +34,8 @@ it('applies typed numbers and arrow keys, also to pictures of the same size', ()
   type('高（px）', '150');
   fireEvent.keyDown(screen.getByRole('group', { name: /裁切範圍/ }), { key: 'ArrowDown', shiftKey: true });
   fireEvent.click(screen.getByRole('checkbox', { name: /另外 2 張/ }));
-  fireEvent.click(screen.getByRole('button', { name: '套用裁切' }));
-  expect(onApply).toHaveBeenCalledWith({ x: 0.25, y: 40 / 300, width: 0.5, height: 0.5, preset: 'free' }, true);
+  fireEvent.click(screen.getByRole('button', { name: '套用' }));
+  expect(onApply).toHaveBeenCalledWith({ angle: 0, x: 0.25, y: 40 / 300, width: 0.5, height: 0.5, preset: 'free' }, true);
 });
 
 it('locks the shape of ID photos and warns when the area is too small', () => {
@@ -48,12 +48,31 @@ it('locks the shape of ID photos and warns when the area is too small', () => {
 });
 
 it('treats the whole picture as no crop and can remove an earlier one', () => {
-  const onApply = open({ x: 0.5, y: 0.5, width: 0.5, height: 0.5, preset: '1:1' });
+  const onApply = open({ angle: 0, x: 0.5, y: 0.5, width: 0.5, height: 0.5, preset: '1:1' });
   expect(field('左邊距離（px）').value).toBe('200');
-  fireEvent.click(screen.getByRole('button', { name: '清除裁切' }));
+  fireEvent.click(screen.getByRole('button', { name: '恢復原圖' }));
   expect(onApply).toHaveBeenLastCalledWith(null, false);
   cleanup();
   const again = open();
-  fireEvent.click(screen.getByRole('button', { name: '套用裁切' }));
+  fireEvent.click(screen.getByRole('button', { name: '套用' }));
   expect(again).toHaveBeenLastCalledWith(null, false);
+});
+
+it('keeps the same area while straightening and remembers the angle', () => {
+  const onApply = open();
+  fireEvent.change(screen.getByRole('slider', { name: /轉正/ }), { target: { value: '5' } });
+  expect(screen.getByText('轉正：向右 5°')).toBeTruthy();
+  expect(screen.getByAltText('photo.jpg').style.transform).toMatch(/^rotate\(5deg\) scale\(1\.11/);
+  // 自動切掉邊緣後，整個範圍還是全選。
+  expect(field('寬（px）').value).toBe('357');
+  fireEvent.click(screen.getByRole('button', { name: '套用' }));
+  expect(onApply).toHaveBeenLastCalledWith({ angle: 5, x: 0, y: 0, width: 1, height: 1, preset: 'free' }, false);
+  cleanup();
+  const again = open({ angle: 5, x: 0.25, y: 0.25, width: 0.5, height: 0.5, preset: 'free' });
+  type('角度（度）', '-2.5');
+  expect(screen.getByText('轉正：向左 2.5°')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '不轉' }));
+  expect(field('左邊距離（px）').value).toBe('100');
+  fireEvent.click(screen.getByRole('button', { name: '套用' }));
+  expect(again.mock.lastCall![0]).toMatchObject({ angle: 0, preset: 'free' });
 });
