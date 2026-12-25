@@ -462,9 +462,12 @@ export async function runExtractAudio(req: ExtractAudioRequest): Promise<VideoRu
     req.onProgress(10);
     const arrayBuf = await req.file.arrayBuffer();
     req.onProgress(20);
-    const audioBuf = await audioCtx.decodeAudioData(arrayBuf).catch(() => {
-      throw new Error('這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
-    });
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf)
+      // 瀏覽器不會解的格式（例如 AC-3），先自己解開再讀。
+      .catch(async () => audioCtx.decodeAudioData(await (await import('./video-audio')).readAsWav(req.file)))
+      .catch(() => {
+        throw new Error('這部影片沒有聲音，或瀏覽器不支援它的聲音格式');
+      });
     if (cancelled) return null;
 
     const totalSec = req.durationSec > 0 ? req.durationSec : audioBuf.duration;

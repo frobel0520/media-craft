@@ -1,12 +1,9 @@
 import {
   BlobSource,
   BufferTarget,
-  canEncodeAudio,
   Conversion,
   ConversionCanceledError,
   CustomVideoEncoder,
-  type AudioSample,
-  type ConversionAudioOptions,
   Input,
   MATROSKA,
   MkvOutputFormat,
@@ -21,11 +18,11 @@ import {
   WEBM,
   WebMOutputFormat,
 } from 'mediabunny';
-import { MAX_CHANNELS, splitIntoPackets } from './audio-packets';
 import { wholeFrame, type Box, type Size } from './crop-box';
 import { Timeline, type Span } from './cuts';
 import { computeOutputDimensions, getVideoFormatSpec, MAX_SOUND_SPEED, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
+import { audioOptions, soundForCopy } from './video-audio';
 import { chain, cutFrames, cutSound, fadeSound } from './video-cut';
 import { fadePainter, type FadePainter } from './video-fade';
 import type { VideoInfo } from './video-problem';
@@ -82,40 +79,6 @@ registerEncoder(FrameRateHint);
 export function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   if (extension === 'mp4') return new Mp4OutputFormat({ fastStart: 'in-memory' });
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
-}
-
-/**
- * 瀏覽器解不開的聲音，例如攝影機的 AC-3。只能照原樣放進輸出檔，不能因為它就放棄整部影片。
- * 輸出格式放不下時，`droppedReason` 會發現。
- */
-async function isUnreadable(input: Input): Promise<boolean> {
-  const audio = await input.getPrimaryAudioTrack();
-  return audio !== null && !(await audio.canDecode());
-}
-
-async function audioOptions(
-  input: Input,
-  extension: 'mp4' | 'webm' | 'mkv',
-  bitrate: number,
-  change?: (sample: AudioSample) => AudioSample[],
-): Promise<ConversionAudioOptions> {
-  const preferred = extension === 'mp4' ? 'aac' : 'opus';
-  if (!change && (await isUnreadable(input))) return {};
-  const canEncode = await canEncodeAudio(preferred, { bitrate });
-  // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。剪接與變速一定要重新編碼，不能複製。
-  if (!canEncode && !change) return {};
-  const codec = canEncode ? preferred : 'opus';
-  const channels = (await (await input.getPrimaryAudioTrack())?.getNumberOfChannels()) ?? 0;
-  return {
-    codec,
-    quality: new Quality({ bitrate }),
-    process: (sample) => (change ? change(sample) : [sample]).flatMap((piece) => {
-      const packets = splitIntoPackets(piece, codec);
-      if (piece !== sample) piece.close();
-      return packets;
-    }),
-    ...(channels > MAX_CHANNELS && { numberOfChannels: MAX_CHANNELS }),
-  };
 }
 
 /** 變速：畫面改時間、聲音改長度。`timeline` 的時間從輸出的開頭算起。 */
@@ -217,14 +180,12 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
-    if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles && !req.fade && !(req.keepAudio && req.soundFade)) {
-      conversion = await Conversion.init({
-        ...shared,
-        output,
-        copy: { mode: 'forced' },
-        video: { codec: CODECS[req.formatId] },
-        audio: !req.keepAudio ? { discard: true } : (await isUnreadable(input)) ? {} : { codec: spec.extension === 'mp4' ? 'aac' : 'opus' },
-      });
+    // 編碼不同的畫面本來就要重新壓縮。
+    if (req.keepQuality && (await track.getCodec()) === CODECS[req.formatId] && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles && !req.fade && !(req.keepAudio && req.soundFade)) {
+      const sound = req.keepAudio
+        ? await soundForCopy(input, spec.extension, output.format.getSupportedAudioCodecs(), req.audioBitsPerSecond)
+        : { audio: { discard: true }, copy: { mode: 'forced' as const } };
+      conversion = await Conversion.init({ ...shared, ...sound, output, video: { codec: CODECS[req.formatId] } });
       if (droppedReason(conversion)) {
         conversion = null;
         // 不能複製的只有其中一條時，另一條已經加進輸出檔了，要換一個全新的，不然會重複。

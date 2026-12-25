@@ -105,16 +105,25 @@ describe('files the browser cannot open as they are', () => {
 
   it('turns them into MP4 first, holds other files back meanwhile, and says what it did', async () => {
     let finish!: (value: unknown) => void;
-    unwrapStreams.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    unwrapStreams.mockImplementationOnce((_files, onConvert) => new Promise((resolve) => { onConvert(0); onConvert(35); finish = resolve; }));
     const onFiles = setup(video);
     fireEvent.drop(document.body, transfer(stream('trip.mts')));
-    expect((await screen.findByRole('status')).textContent).toBe('正在把 TS 檔換成 MP4，畫質不變…');
+    expect((await screen.findByRole('status')).textContent).toBe('正在換成 MP4，畫質不變… 35%');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: '選取影片' }).disabled).toBe(true);
     await vi.waitFor(() => expect(unwrapStreams).toHaveBeenCalled());
     const ready = new File(['y'], 'trip.mp4', { type: 'video/mp4' });
     finish({ files: [ready], changed: ['trip.mts'], mute: ['trip.mts'], problems: [] });
     await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([ready]));
     expect((await screen.findByRole('status')).textContent).toBe('已把「trip.mts」換成 MP4，畫質不變。「trip.mts」的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。');
+  });
+
+  it('looks into MKV files without a word when nothing has to change', async () => {
+    const movie = stream('movie.mkv');
+    unwrapStreams.mockResolvedValueOnce({ files: [movie], changed: [], mute: [], problems: [] });
+    const onFiles = setup({ ...video, accept: 'video/mp4,.mkv' });
+    fireEvent.drop(document.body, transfer(movie));
+    await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([movie]));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('names the ones that did not work, next to the ones it could not take at all', async () => {

@@ -2,6 +2,7 @@ import {
   ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, type MetadataTags, MP3, MP4, Mp4OutputFormat, OGG,
   OggOutputFormat, Output, QTFF, Quality, WAVE, WavOutputFormat, WEBM,
 } from 'mediabunny';
+import './ac3-sound';
 import type { AudioFormatId } from './audio-format';
 import { AudioJoiner, FixedBlocks, type Stereo } from './audio-join';
 import type { AudioInfo } from './audio-merge-plan';

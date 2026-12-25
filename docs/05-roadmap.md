@@ -49,9 +49,7 @@
 
 挑選原則是「常用程度高、不必加新套件」。以下是 2026-12-25 第六次盤點：拿 286 個常見的說法去搜尋，挑出找不到功能、或回答「還不能做」的事。
 
-| 順序 | 功能 | 補上什麼 | 規模 |
-| --- | --- | --- | --- |
-| 15 | 讀取 AC-3（Dolby Digital）聲音 | 攝影機、電視錄影與部分 MKV 的聲音，多數瀏覽器讀不到 | 大 |
+這一次挑出的項目都做完了，下一批要重新盤點。
 
 暫時不做：
 
@@ -62,7 +60,7 @@
 
 ### 已完成（2026-12-25 第六次盤點）
 
-TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
+讀取 AC-3 聲音（[驗收](evidence/ac3-sound-20261225.md)）、TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 
