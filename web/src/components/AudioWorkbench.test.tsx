@@ -34,7 +34,7 @@ async function openFile() {
   const { container } = render(<AudioWorkbench wasmReady encodeWav={encodeWav} />);
   const file = Object.assign(new File(['x'], 'talk.mp3', { type: 'audio/mpeg' }), { arrayBuffer: async () => new ArrayBuffer(1) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  await screen.findByText('這個瀏覽器無法輸出 M4A');
+  await screen.findByText('這個瀏覽器無法輸出 M4A、iPhone 鈴聲');
   return encodeWav;
 }
 
@@ -205,4 +205,34 @@ it('cannot rearrange sound that has only one channel', async () => {
   await openFile();
   expect(screen.getByLabelText<HTMLSelectElement>(/^聲道/).disabled).toBe(true);
   expect(screen.getByText('這段是單聲道，兩邊本來就一樣')).toBeTruthy();
+});
+
+it('keeps a ringtone under 30 seconds and names it .m4r', async () => {
+  duration = 200;
+  vi.stubGlobal('AudioContext', class {
+    decodeAudioData = async () => ({ length: 200, sampleRate: 1, duration, numberOfChannels: 1, getChannelData: () => new Float32Array(200) });
+    close = async () => undefined;
+  });
+  vi.stubGlobal('AudioEncoder', { isConfigSupported: async () => ({ supported: true }) });
+  const { container } = render(<AudioWorkbench wasmReady encodeWav={vi.fn()} />);
+  const file = Object.assign(new File(['x'], 'song.mp3', { type: 'audio/mpeg' }), { arrayBuffer: async () => new ArrayBuffer(1) });
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+  await vi.waitFor(() => expect(screen.getByRole<HTMLOptionElement>('option', { name: /iPhone 鈴聲/ }).disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText('輸出格式'), { target: { value: 'm4r' } });
+  fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '60' } });
+  expect(screen.getByRole('alert').textContent).toBe('iPhone 鈴聲要短於 30 秒，目前是 140.0 秒');
+  const start = screen.getByRole<HTMLButtonElement>('button', { name: '產生 iPhone 鈴聲' });
+  expect(start.disabled).toBe(true);
+
+  // 變速 2 倍時，要留原本的 58 秒才會是 29 秒。
+  fireEvent.change(screen.getByLabelText(/^播放速度/), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: '只留前 29 秒' }));
+  expect(screen.getByLabelText<HTMLInputElement>('結束秒數').value).toBe('118');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: '只留前 29 秒' })).toBeNull();
+  speed.change.mockResolvedValue({ length: 29, sampleRate: 1, duration: 29, numberOfChannels: 1, getChannelData: () => new Float32Array(29) });
+  encodeCompressedAudio.mockResolvedValue(new ArrayBuffer(8));
+  fireEvent.click(start);
+  expect((await screen.findByRole<HTMLAnchorElement>('link', { name: '下載 iPhone 鈴聲' })).download).toBe('song-clip.m4r');
+  expect(encodeCompressedAudio.mock.calls[0].slice(1, 3)).toEqual(['m4r', 128000]);
 });

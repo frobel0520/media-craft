@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
-import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, estimateAudioBytes, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, type ClipFormatId } from '../lib/audio-format';
 import { arrangeSides, onlySide, type SoundSides } from '../lib/audio-sides';
 import { AUDIO_SPEEDS, changeSound, MAX_SEMITONES, playPieces, reduceNoise, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
@@ -74,7 +74,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [sides, setSides] = useState<SoundSides>('keep');
   const [denoise, setDenoise] = useState<DenoiseLevel | null>(null);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
-  const [formatId, setFormatId] = useState<AudioFormatId>('wav');
+  const [formatId, setFormatId] = useState<ClipFormatId>('wav');
   const [bitrate, setBitrate] = useState<number>(128_000);
   const supported = useAudioFormats();
   const [progress, setProgress] = useState<number | null>(null);
@@ -248,7 +248,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     }
   }
 
-  const format = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
+  const format = CLIP_FORMATS.find(({ id }) => id === formatId)!;
   const whole = { startSec: 0, endSec: source?.duration ?? 0 };
   const selected = {
     startSec: Math.max(0, readSeconds(start, 0)),
@@ -256,10 +256,13 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   };
   /** 留下的各段；全部剪掉或選取範圍不對時是空的。 */
   const spans = selected.endSec > selected.startSec ? keptSpans(selected, cuts) : [];
-  const keptSeconds = new Timeline(spans).length;
+  const timeline = new Timeline(spans);
+  const keptSeconds = timeline.length;
   const outputSeconds = keptSeconds / speed;
-  const cutProblem = cuts.length > 0 && selected.endSec > selected.startSec && spans.length === 0
-    ? '選取的範圍全部剪掉了，請還原其中一段，或改選其他範圍' : null;
+  const tooLong = formatId === 'm4r' && outputSeconds > RINGTONE_MAX_SEC;
+  const problem = cuts.length > 0 && selected.endSec > selected.startSec && spans.length === 0
+    ? '選取的範圍全部剪掉了，請還原其中一段，或改選其他範圍'
+    : tooLong ? `iPhone 鈴聲要短於 30 秒，目前是 ${outputSeconds.toFixed(1)} 秒` : null;
 
   return (
     <>
@@ -345,18 +348,32 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
             </label>
           </div>
           <div className="controls-grid">
-            <AudioFormatFields id="audio-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy}
+            <AudioFormatFields<ClipFormatId> id="audio-format" formats={CLIP_FORMATS} formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy}
               onChange={(next) => {
                 if (next.formatId) setFormatId(next.formatId);
                 if (next.bitrate) setBitrate(next.bitrate);
                 clearResult();
               }} />
           </div>
+          {formatId === 'm4r' && (
+            <>
+              <p className="muted">
+                iPhone 接上電腦後，用 Finder（Windows 用「Apple 裝置」）把做好的檔案拖進 iPhone，就能在鈴聲設定裡選。
+                iOS 26 以後可以改存 M4A，傳到手機後在「檔案」App 長按檔案、按「分享」就能設成鈴聲，不必接電腦，一樣要短於 30 秒。
+              </p>
+              {tooLong && (
+                <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => {
+                  setEnd(secondsText(timeline.toSource(RINGTONE_KEEP_SEC * speed)));
+                  clearResult();
+                }}>只留前 {RINGTONE_KEEP_SEC} 秒</button>
+              )}
+            </>
+          )}
           {preview && <audio controls preload="metadata" src={preview.url} aria-label="試聽成品" className="video-result__audio" />}
         </section>
       )}
       {source || busy ? (
-        <ActionBar error={error ?? cutProblem} progress={busy ? progress : null} status={busy ? (source ? '正在處理…' : '正在讀取…') : source && (
+        <ActionBar error={error ?? problem} progress={busy ? progress : null} status={busy ? (source ? '正在處理…' : '正在讀取…') : source && (
           <>
             <strong>{keptSeconds < selected.endSec - selected.startSec - 0.01 ? '留下' : '選取'} {keptSeconds.toFixed(1)} 秒{speed !== 1 && `，變速後 ${outputSeconds.toFixed(1)} 秒`}</strong>
             <span className="muted">
@@ -367,7 +384,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
           </>
         )}>
           {source && (
-            <button className={`btn ${preview ? 'btn--secondary' : 'btn--primary'}`} type="button" disabled={busy || cutProblem !== null || (formatId === 'wav' && !wasmReady)}
+            <button className={`btn ${preview ? 'btn--secondary' : 'btn--primary'}`} type="button" disabled={busy || problem !== null || (formatId === 'wav' && !wasmReady)}
               onClick={() => void preparePreview()}>產生 {format.name}</button>
           )}
           {source && busy && <button className="btn btn--secondary" type="button" onClick={cancel}>取消</button>}

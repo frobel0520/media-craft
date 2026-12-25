@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormat, type AudioFormatId, type ClipFormatId } from '../lib/audio-format';
 import { SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { LOUDNESS_TARGETS } from '../lib/loudness';
 
 /** 這個瀏覽器能輸出的格式；還沒問到之前只有 WAV。 */
-export function useAudioFormats(): ReadonlySet<AudioFormatId> {
-  const [supported, setSupported] = useState<ReadonlySet<AudioFormatId>>(() => new Set(['wav']));
+export function useAudioFormats(): ReadonlySet<ClipFormatId> {
+  const [supported, setSupported] = useState<ReadonlySet<ClipFormatId>>(() => new Set(['wav']));
   useEffect(() => {
     let stopped = false;
     void findSupportedFormats().then((formats) => { if (!stopped) setSupported(formats); });
@@ -16,22 +16,25 @@ export function useAudioFormats(): ReadonlySet<AudioFormatId> {
 }
 
 /** 輸出格式與音質；瀏覽器做不到的格式不能選，並說明原因。 */
-export function AudioFormatFields({ id, formatId, bitrate, supported, disabled, onChange }: {
+export function AudioFormatFields<Id extends ClipFormatId = AudioFormatId>({
+  id, formats = AUDIO_FORMATS as ReadonlyArray<AudioFormat<Id>>, formatId, bitrate, supported, disabled, onChange,
+}: {
   id: string;
-  formatId: AudioFormatId;
+  formats?: ReadonlyArray<AudioFormat<Id>>;
+  formatId: Id;
   bitrate: number;
-  supported: ReadonlySet<AudioFormatId>;
+  supported: ReadonlySet<ClipFormatId>;
   disabled: boolean;
-  onChange: (change: { formatId?: AudioFormatId; bitrate?: number }) => void;
+  onChange: (change: { formatId?: Id; bitrate?: number }) => void;
 }) {
-  const missing = AUDIO_FORMATS.filter((format) => !supported.has(format.id)).map(({ name }) => name).join('、');
+  const missing = formats.filter((format) => !supported.has(format.id)).map(({ name }) => name).join('、');
   return (
     <>
       <div className="field">
         <label htmlFor={id} className="field__label">輸出格式</label>
         <select id={id} className="field__input" value={formatId} disabled={disabled} aria-describedby={missing ? `${id}-hint` : undefined}
-          onChange={(event) => onChange({ formatId: event.currentTarget.value as AudioFormatId })}>
-          {AUDIO_FORMATS.map((format) => <option key={format.id} value={format.id} disabled={!supported.has(format.id)}>{format.label}</option>)}
+          onChange={(event) => onChange({ formatId: event.currentTarget.value as Id })}>
+          {formats.map((format) => <option key={format.id} value={format.id} disabled={!supported.has(format.id)}>{format.label}</option>)}
         </select>
         {missing && <span id={`${id}-hint`} className="field__hint">這個瀏覽器無法輸出 {missing}</span>}
       </div>
