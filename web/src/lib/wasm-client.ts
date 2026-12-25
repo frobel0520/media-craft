@@ -51,6 +51,9 @@ interface MediaWasmExports {
   clean_svg_wasm(ptr: number, len: number, flags: number): number;
   svg_last_error(): number;
   svg_last_report(): number;
+  ac3_open(): number;
+  ac3_decode(decoder: number, ptr: number, len: number): number;
+  ac3_close(decoder: number): void;
 }
 
 const SVG_ERROR_MESSAGES: Record<number, string> = {
@@ -63,6 +66,12 @@ const SVG_ERROR_MESSAGES: Record<number, string> = {
 
 const textDecoder = new TextDecoder('utf-8');
 const textEncoder = new TextEncoder();
+
+export interface Ac3Stream {
+  /** 解開一個封包。`planes` 先放完左聲道再放右聲道；壞掉的部分是靜音，不是 AC-3 時回傳 null。 */
+  decode(bytes: Uint8Array): { planes: Float32Array<ArrayBuffer>; channels: number; sampleRate: number } | null;
+  close(): void;
+}
 
 export class MediaWasmEngine {
   private exports: MediaWasmExports;
@@ -290,6 +299,25 @@ export class MediaWasmEngine {
       this.exports.gif_frames_end();
       this.exports.dealloc(ptr, len);
     }
+  }
+
+  /** 開始解一條 AC-3 聲音，可以同時解好幾條；不用時要關掉。 */
+  openAc3(): Ac3Stream {
+    const decoder = this.exports.ac3_open();
+    return {
+      decode: (bytes) => {
+        if (bytes.byteLength === 0) return null;
+        const { ptr, len } = this.writeBytes(bytes);
+        try {
+          const format = this.exports.ac3_decode(decoder, ptr, len);
+          if (format === 0) return null;
+          return { planes: new Float32Array(this.readLastOutput().buffer as ArrayBuffer), channels: format >>> 24, sampleRate: format & 0xffffff };
+        } finally {
+          this.exports.dealloc(ptr, len);
+        }
+      },
+      close: () => this.exports.ac3_close(decoder),
+    };
   }
 
   cleanSvg(bytes: Uint8Array, settings: SvgSettings): { svg: Uint8Array; report: SvgCleanReport } {

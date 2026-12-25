@@ -14,6 +14,8 @@ export function matchesAccept(file: FileInfo, accept: string): boolean {
 /** 攝影機、電視錄影與串流用的格式。瀏覽器打不開，選檔時先換成 MP4，見 `transport-stream.ts`。 */
 export const STREAM_ACCEPT = 'video/mp2t,.ts,.mts,.m2ts,.m2t';
 export const isStream = (file: FileInfo) => matchesAccept(file, STREAM_ACCEPT);
+/** 要打開看過才知道：MKV 的聲音常是 AC-3，瀏覽器播不出來。 */
+export const mayNeedMp4 = (file: FileInfo) => isStream(file) || matchesAccept(file, 'video/x-matroska,.mkv');
 
 export interface PickRules {
   accepts: (file: File) => boolean;

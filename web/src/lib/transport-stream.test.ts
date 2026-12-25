@@ -1,5 +1,5 @@
 import { BlobSource, BufferTarget, EncodedPacketSink, EncodedPacket, EncodedVideoPacketSource, Input, MP4, MpegTsOutputFormat, Output } from 'mediabunny';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { unwrapStreams } from './transport-stream';
 
 /** 只有開頭設定、沒有真的畫面資料的 H.264，足夠檢查搬移的過程。 */
@@ -48,4 +48,11 @@ it('says what is wrong with a file it cannot use, and still returns the others',
   expect(problems).toEqual(['「index.ts」不是影片，或檔案已經損壞。']);
   const huge = Object.defineProperty(new File(['x'], 'huge.m2ts'), 'size', { value: 2 * 1024 ** 3 });
   expect((await unwrapStreams([huge])).problems[0]).toMatch(/^「huge\.m2ts」超過 1\.5 GB/);
+});
+
+it('returns an MKV file as it is unless its sound has to change', async () => {
+  const movie = new File(['not really a movie'], 'movie.mkv', { type: 'video/x-matroska' });
+  const onConvert = vi.fn();
+  expect(await unwrapStreams([movie], onConvert)).toEqual({ files: [movie], changed: [], mute: [], problems: [] });
+  expect(onConvert).not.toHaveBeenCalled();
 });

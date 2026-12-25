@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { isStream, listNames, matchesAccept, sortFiles } from '../lib/file-accept';
+import { listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -40,10 +40,10 @@ export function FilePicker({
   const [notice, setNotice] = useState('');
   const waiting = useRef<File[]>([]);
   const [held, setHeld] = useState('');
-  /** 正在把 TS 檔換成 MP4。 */
-  const [unwrapping, setUnwrapping] = useState(false);
+  /** 看看要不要先換成 MP4；真的要換時才說明進度，不然只會閃一下。 */
+  const [unwrapping, setUnwrapping] = useState<false | 'checking' | number>(false);
   const [unwrapped, setUnwrapped] = useState('');
-  const disabled = busy || loading || unwrapping;
+  const disabled = busy || loading || unwrapping !== false;
 
   function receive(files: File[]) {
     if (files.length === 0) return;
@@ -61,19 +61,20 @@ export function FilePicker({
     setNotice(sorted.notice);
     setUnwrapped('');
     if (sorted.accepted.length === 0) return;
-    if (asIs || !sorted.accepted.some(isStream)) onFiles(sorted.accepted);
+    if (asIs || !sorted.accepted.some(mayNeedMp4)) onFiles(sorted.accepted);
     else void unwrap(sorted.accepted, sorted.notice);
   }
 
   async function unwrap(files: File[], note: string) {
-    setUnwrapping(true);
+    setUnwrapping('checking');
     try {
       const { unwrapStreams } = await import('../lib/transport-stream');
-      const { files: ready, changed, mute, problems } = await unwrapStreams(files);
+      const { files: ready, changed, mute, problems } = await unwrapStreams(files, setUnwrapping);
       const named = (names: string[]) => listNames(names.map((name) => ({ name })));
-      if (changed.length) {
-        setUnwrapped(`已把${named(changed)}換成 MP4，畫質不變。${mute.length ? `${named(mute)}的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。` : ''}`);
-      }
+      setUnwrapped([
+        changed.length ? `已把${named(changed)}換成 MP4，畫質不變。` : '',
+        mute.length ? `${named(mute)}的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。` : '',
+      ].join(''));
       if (problems.length) setNotice([note, ...problems].join(''));
       if (ready.length) onFilesLatest.current(ready);
     } finally {
@@ -186,7 +187,7 @@ export function FilePicker({
           {action}{noun}
         </button>
       </section>
-      {unwrapping ? <p className="alert alert--note dropzone-notice" role="status">正在把 TS 檔換成 MP4，畫質不變…</p>
+      {typeof unwrapping === 'number' ? <p className="alert alert--note dropzone-notice" role="status">正在換成 MP4，畫質不變…{unwrapping > 0 && <span aria-hidden="true"> {unwrapping}%</span>}</p>
         : unwrapped && <p className="alert alert--note dropzone-notice" role="status">{unwrapped}</p>}
       {held && <p className="alert alert--note dropzone-notice" role="status">{held}</p>}
       {notice && <p className="alert alert--error dropzone-notice" role="alert">{notice}</p>}

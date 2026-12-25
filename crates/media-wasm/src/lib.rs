@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use media_core::ac3::{Ac3Decoder, FRAME_SAMPLES, parse_header};
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
 use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, GifTurn, edit_gif};
 use media_core::strip::strip_metadata;
@@ -13,6 +14,8 @@ use media_core::zip::{ZipEntry, build_zip};
 const MAX_INPUT_BYTES: usize = 100 * 1024 * 1024; // 100 MiB safety guard
 
 thread_local! {
+    /// Several files can play at once; the position is the number given out by `ac3_open`.
+    static AC3_DECODERS: RefCell<Vec<Option<Box<Ac3Decoder>>>> = const { RefCell::new(Vec::new()) };
     static OUTPUT_BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static SVG_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
     static SVG_ERROR: RefCell<u32> = const { RefCell::new(0) };
@@ -452,6 +455,62 @@ pub extern "C" fn gif_frames_next() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn gif_frames_end() {
     GIF_FRAMES.with(|cell| *cell.borrow_mut() = None);
+}
+
+/// Starts decoding one AC-3 track and returns its number.
+#[unsafe(no_mangle)]
+pub extern "C" fn ac3_open() -> usize {
+    AC3_DECODERS.with(|cell| {
+        let mut decoders = cell.borrow_mut();
+        let free = decoders.iter().position(Option::is_none).unwrap_or(decoders.len());
+        if free == decoders.len() {
+            decoders.push(None);
+        }
+        decoders[free] = Some(Box::default());
+        free
+    })
+}
+
+/// Decodes one packet, usually a single frame, into 32-bit floats: all of the left channel, then all of the right
+/// (or only one channel). Damaged frames become silence. Returns the sample rate with the number of channels in the
+/// top 8 bits, or 0 when this is not AC-3.
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ac3_decode(decoder: usize, ptr: *const u8, len: usize) -> u32 {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 0;
+    }
+    let mut packet = unsafe { core::slice::from_raw_parts(ptr, len) };
+    AC3_DECODERS.with(|cell| {
+        let mut decoders = cell.borrow_mut();
+        let (Some(Some(decoder)), Ok(first)) = (decoders.get_mut(decoder), parse_header(packet)) else { return 0 };
+        let mut sides = vec![Vec::new(); first.channels];
+        let mut frame = Vec::new();
+        while let Ok(header) = parse_header(packet) {
+            if header.channels != first.channels || header.sample_rate != first.sample_rate {
+                break;
+            }
+            let _ = decoder.decode(packet, &mut frame);
+            for (side, samples) in sides.iter_mut().zip(frame.chunks(FRAME_SAMPLES)) {
+                side.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+            }
+            packet = &packet[header.size.min(packet.len())..];
+        }
+        set_output(sides.concat());
+        first.sample_rate | (first.channels as u32) << 24
+    })
+}
+
+/// Stops decoding a track and frees its memory.
+#[unsafe(no_mangle)]
+pub extern "C" fn ac3_close(decoder: usize) {
+    AC3_DECODERS.with(|cell| {
+        if let Some(place) = cell.borrow_mut().get_mut(decoder) {
+            *place = None;
+        }
+    });
 }
 
 /// Error code of the last `clean_svg_wasm` call (0 = success).

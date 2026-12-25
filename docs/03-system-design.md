@@ -50,6 +50,11 @@
     - 不減色：全部影格合計不到 256 色就共用一份調色盤，否則每格各用一份。只有單一影格就變動超過 255 色時才會選最接近的顏色，一般的 GIF 和原檔完全相同。
     - `GifLayer` 是蓋在畫面上的一層：一張 RGBA 圖或一塊馬賽克，指定出現在原本的第幾格到第幾格。取出每一格時就蓋好，所以存成 GIF、轉影片與拆成圖片都一樣，倒著播時也跟著原本的內容。
     - GIF 的像素只有「有顏色」或「透明」。文字蓋在透明的地方時，至少一半不透明才留下；馬賽克的格子至少一半有顏色才上色。
+  - `ac3.rs`（`ac3_bits.rs`、`imdct.rs`）：AC-3 聲音解碼，依公開標準 ATSC A/52（ETSI TS 102 366 同內容）自行撰寫。
+    - 支援全部聲道配置與 48、44.1、32 kHz。環繞音效依檔案指定的比例混成立體聲，再縮到不會爆音的音量；低音聲道照慣例不混入。
+    - 能用公式算的表都用公式算（重疊用的窗函數、音量相加），只有標準指定的門檻與量化表照列。
+    - 每格先核對檢查碼，壞掉的換成等長的靜音，開頭接著上一格淡出，不會有「啪」一聲。版本編號大於 8 的（E-AC-3）不支援。
+    - 固定樣本在 `crates/media-core/fixtures/`：一段合成音，和一段用到格式所有功能的亂數。
   - `svg.rs`：SVG 安全清理與最佳化（嚴格 XML tokenizer → 白名單清理 → 序列化，輸出前再以同一 tokenizer 重新解析確認合法）。
     - 移除整個子樹：`script`、`foreignObject`、`iframe`／`embed`／`object`、`metadata`、帶命名空間前綴（Inkscape／Sodipodi 等）與白名單外的元素；`use`／`image`／`feImage` 的 href 被移除後一併刪除。
     - 移除屬性：`on*` 事件、含 `javascript:`／`vbscript:` 的值、`xml:base`、非 `xlink`／`xml` 的命名空間屬性；`attributeName` 指向 `href`／`on*`／`style` 的動畫元素整個移除。
@@ -61,7 +66,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 179 KiB（gzip 約 83 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`ac3_open`／`ac3_decode`／`ac3_close`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 231 KiB（gzip 約 105 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -724,10 +729,13 @@
 ## TS、MTS 檔
 
 - 攝影機、電視錄影與串流用的 MPEG-TS，瀏覽器的播放器打不開。`FilePicker` 選檔時用 `transport-stream.ts` 換成記憶體裡的 MP4，再交給工具，所以每個影片工具都不必另外處理。
-- 只搬移壓縮好的影像與聲音，不重新編碼，時間改成從 0 開始；描述資料不帶過去。用到時才載入，不影響其他檔案的選檔速度。
+- 只搬移壓縮好的影像與聲音，不重新編碼（AC-3 聲音除外，見下），時間改成從 0 開始；描述資料不帶過去。用到時才載入，不影響其他檔案的選檔速度。
 - 只看副檔名與檔案類型決定要不要換，實際內容由 Mediabunny 判斷。同樣叫 `.ts` 的程式碼檔、MPEG-2 影像、超過 1.5 GB 的檔案各有說明，其他檔案照常加入。
-- 聲音能不能解碼在這裡先查，讀不到時（多半是 AC-3）馬上說，不等處理完才發現沒有聲音。
-- 轉檔與剪輯遇到解不開的聲音，照原樣放進 MP4 或 MKV（`isUnreadable`），畫面照常快速處理；以前會因為聲音而整部改用即時錄製。
+- 聲音是 AC-3 時，畫面照搬、只把聲音換成 AAC（沒有 AAC 編碼器時用 Opus），預覽和成品才都有聲音。瀏覽器兩種都不能編碼時照原樣保留。
+- MKV 的聲音常是 AC-3，所以也打開看一眼：是的話同樣換成 MP4，不是就原樣交給工具，不顯示任何說明。MP4、MOV 很少用 AC-3，選檔時不查；預覽沒有聲音，但成品有。
+- `ac3-sound.ts` 把 Rust 的解碼器登記給 Mediabunny，載入 `video-audio.ts` 的模組都能讀 AC-3。取出聲音先用瀏覽器解，失敗才改用它（`readAsWav`）。
+- 其他解不開的聲音（例如 E-AC-3、DTS）在這裡先說，不等處理完才發現沒有聲音。轉檔與剪輯時照原樣放進 MP4 或 MKV，畫面照常快速處理。
+- 畫面可以直接複製、只有聲音的格式不合時（`soundForCopy`），只重新壓縮聲音。以前會整部重做，畫質變差也比較慢。
 - 「直接複製」試過不行、改成重新編碼時，要換一個全新的輸出檔。第一次可能已經把聲音加進去，重複加入會失敗，以前因此默默退回即時錄製。
 - 「看影片規格」、「批次改檔名」與首頁的「先選檔案」設 `asIs`，拿到的是原本的檔案。
 - [驗收](evidence/transport-stream-20261225.md)

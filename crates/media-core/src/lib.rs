@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod ac3;
+mod ac3_bits;
 pub mod crc32;
 pub mod encode;
 pub mod exif;
@@ -10,6 +12,7 @@ mod gif_codec;
 pub mod gif_compress;
 pub mod gif_edit;
 mod heif;
+mod imdct;
 pub mod json;
 pub mod strip;
 pub mod svg;
