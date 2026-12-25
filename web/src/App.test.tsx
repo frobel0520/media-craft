@@ -245,6 +245,7 @@ class IdleWorker extends EventTarget {
 it('links to the third-party license page from the footer', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
+  expect(screen.getByRole('link', { name: '檔案與隱私' }).getAttribute('href')).toMatch(/privacy\/index\.html$/);
   expect(screen.getByRole('link', { name: '第三方授權聲明' }).getAttribute('href')).toMatch(/licenses\/index\.html$/);
 });
 

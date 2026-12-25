@@ -40,7 +40,7 @@ export function featurePage(index: string, feature: Feature): string {
 
 export const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${['', ...FEATURES.map(({ slug }) => slug)].map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}
+${['', 'privacy/', ...FEATURES.map(({ slug }) => slug)].map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
 

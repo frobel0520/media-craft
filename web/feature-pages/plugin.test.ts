@@ -30,6 +30,6 @@ it('stops the build when the home page no longer has the text to replace', () =>
 
 it('lists every feature for search engines and assistants', () => {
   const urls = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
-  expect(urls).toEqual(['https://media-craft.pages.dev/', ...FEATURES.map(({ slug }) => `https://media-craft.pages.dev/${slug}`)]);
+  expect(urls).toEqual(['https://media-craft.pages.dev/', 'https://media-craft.pages.dev/privacy/', ...FEATURES.map(({ slug }) => `https://media-craft.pages.dev/${slug}`)]);
   for (const { title, slug } of FEATURES) expect(featureList()).toContain(`- [${title}](https://media-craft.pages.dev/${slug})：`);
 });

@@ -23,6 +23,7 @@ describe('buildOfflineManifest', () => {
     put('assets/UniCNS-a.bcmap', 'characters');
     put('wasm/media_wasm.wasm', 'core');
     put('licenses/index.html', 'license');
+    put('privacy/index.html', 'privacy');
     put('crop-image.html', '<html>');
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
