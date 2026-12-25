@@ -27,7 +27,8 @@ import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
 import { searchFeatures } from './lib/features';
-import { MODULES, MODULE_GROUPS, hashOf, placeFromHash, type ModuleId, type Place } from './lib/modules';
+import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
+import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
 import { explainLargerImage, formatOutputFileName, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { describeTags } from './lib/metadata-labels';
@@ -139,6 +140,9 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(getInitialSidebarCollapsed);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toolQuery, setToolQuery] = useState('');
+  /** 側欄一次只展開一類，清單才不會太長。 */
+  const [openCategory, setOpenCategory] = useState<CategoryTitle | null>(initialPlace && categoryOf(initialPlace.tool));
+  const [recent, setRecent] = useState(readRecent);
   const offlineReady = useOfflineReady();
   const [wasmReady, setWasmReady] = useState(false);
   const [wasmError, setWasmError] = useState<string | null>(null);
@@ -221,11 +225,12 @@ export function App() {
   }, [sidebarCollapsed]);
 
   /** 換到指定的工具與模式，並交給它已經選好的檔案；沒有指定就回首頁。 */
-  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint' | 'part'>) | null, files?: File[]) => {
+  const show = useCallback((place: (Place & Pick<ToolEntry, 'hint' | 'part'> & { title?: string }) | null, files?: File[]) => {
     setActiveModule(place?.tool ?? null);
     setMobileNavOpen(false);
     setToolQuery('');
     if (!place) return;
+    setOpenCategory(categoryOf(place.tool));
     setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, part: place.part, files } }));
     if (place.mode === 'compress' || place.mode === 'lossless-strip') {
       setOptions((previous) => ({
@@ -249,6 +254,7 @@ export function App() {
 
   const open = useCallback((place: Parameters<typeof show>[0], files?: File[]) => {
     show(place, files);
+    if (place?.title) setRecent((titles) => addRecent(titles, place.title!));
     const hash = place ? hashOf(place) : '';
     if (window.location.hash !== hash) window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
   }, [show]);
@@ -1147,7 +1153,7 @@ export function App() {
               </svg>
             </button>
 
-            <a className="brand" href={import.meta.env.BASE_URL} aria-label={activeLabel ? `media-craft，回到全部功能（目前是${activeLabel}）` : 'media-craft'}
+            <a className="brand" href={import.meta.env.BASE_URL} aria-label={activeLabel ? `media-craft，回到首頁（目前是${activeLabel}）` : 'media-craft'}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                 event.preventDefault();
@@ -1169,7 +1175,7 @@ export function App() {
           <div className="topbar__right">
             <span className="privacy-pill" title="檔案只在瀏覽器裡處理，網站設定也禁止對外傳送">
               <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
-              {wasmReady ? '檔案不會上傳' : '正在載入工具…'}
+              {!wasmReady ? '正在載入工具…' : offlineReady ? '檔案不會上傳，沒有網路也能用' : '檔案不會上傳'}
             </span>
             <select className="field__input theme-select" aria-label="外觀主題" value={theme}
               onChange={(event) => setTheme(event.target.value as ThemePreference)}>
@@ -1194,23 +1200,26 @@ export function App() {
           className={`sidebar ${sidebarCollapsed ? 'sidebar--collapsed' : ''} ${mobileNavOpen ? 'sidebar--mobile-open' : ''}`}
           aria-label="工具列表"
         >
-          <form
-            className="sidebar__search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (searching && found[0] && !searchNote) open(found[0]);
-            }}
-          >
-            <input
-              type="search"
-              className="field__input"
-              placeholder="搜尋功能"
-              aria-label="搜尋功能"
-              value={toolQuery}
-              onChange={(event) => setToolQuery(event.target.value)}
-            />
-          </form>
+          {/* 首頁中間已經有搜尋框，不重複放。 */}
+          {activeModule && (
+            <form
+              className="sidebar__search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (searching && found[0] && !searchNote) open(found[0]);
+              }}
+            >
+              <input
+                type="search"
+                className="field__input"
+                placeholder="搜尋功能"
+                aria-label="搜尋功能"
+                value={toolQuery}
+                onChange={(event) => setToolQuery(event.target.value)}
+              />
+            </form>
+          )}
 
           {searching ? (
             <div className="sidebar__section" role="group" aria-label="搜尋結果">
@@ -1224,47 +1233,48 @@ export function App() {
             </div>
           ) : (
             <>
-              <button type="button" className={`sidebar-item ${activeModule ? '' : 'sidebar-item--active'}`} title="全部功能"
+              <button type="button" className={`sidebar-item ${activeModule ? '' : 'sidebar-item--active'}`} title="首頁"
                 aria-current={activeModule ? undefined : 'page'} onClick={() => open(null)}>
                 <span className="sidebar-item__icon">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m3 11 9-8 9 8M5.5 9v11h13V9" />
                   </svg>
                 </span>
-                <span className="sidebar-item__text">全部功能</span>
+                <span className="sidebar-item__text">首頁</span>
               </button>
-              {MODULE_GROUPS.map((group) => (
-                <div key={group.title} className="sidebar__section" role="group" aria-label={group.title}>
-                  <div className="sidebar__label">{group.title}</div>
-                  {group.modules.map((mod) => (
-                    <button
-                      key={mod.id}
-                      type="button"
-                      className={`sidebar-item ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
-                      aria-current={activeModule === mod.id ? 'page' : undefined}
-                      title={mod.label}
-                      onClick={() => open({ tool: mod.id })}
-                    >
-                      <span className="sidebar-item__icon">
-                        <ModuleIcon id={mod.id} />
-                      </span>
-                      <span className="sidebar-item__text">{mod.label}</span>
+              {MODULE_GROUPS.map(({ title, modules }) => {
+                const isOpen = openCategory === title;
+                return (
+                  <div key={title} className="sidebar__section" role="group" aria-label={title}>
+                    <button type="button" title={title} aria-expanded={isOpen}
+                      className={`sidebar-item sidebar-category ${activeModule && categoryOf(activeModule) === title ? 'sidebar-category--current' : ''}`}
+                      onClick={() => {
+                        // 窄的側欄放不下工具名稱，先展開再列。
+                        const wasHidden = sidebarCollapsed && !mobileNavOpen;
+                        if (wasHidden) {
+                          setSidebarCollapsed(false);
+                          setToolQuery('');
+                        }
+                        setOpenCategory(isOpen && !wasHidden ? null : title);
+                      }}>
+                      <span className="sidebar-item__icon"><ModuleIcon id={modules[0]!.id} /></span>
+                      <span className="sidebar-item__text">{title}</span>
+                      <svg className="sidebar-category__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m9 6 6 6-6 6" />
+                      </svg>
                     </button>
-                  ))}
-                </div>
-              ))}
+                    {isOpen && modules.map((mod) => (
+                      <button key={mod.id} type="button" title={mod.label}
+                        className={`sidebar-item sidebar-tool ${activeModule === mod.id ? 'sidebar-item--active' : ''}`}
+                        aria-current={activeModule === mod.id ? 'page' : undefined} onClick={() => open({ tool: mod.id })}>
+                        <span className="sidebar-item__text">{mod.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
             </>
           )}
-
-          <div className="sidebar__foot">
-            <div className="sidebar-trust" title="檔案只在瀏覽器裡處理，不會上傳">
-              <span className={`dot ${wasmReady ? 'dot--ok' : ''}`} aria-hidden="true" />
-              <div className="sidebar-trust__body">
-                <strong>檔案不離開裝置</strong>
-                <span>{offlineReady ? '沒有網路也能使用' : '全程在瀏覽器裡處理'}</span>
-              </div>
-            </div>
-          </div>
         </aside>
 
         <div className="workspace">
@@ -1276,7 +1286,7 @@ export function App() {
               </div>
             )}
             <ToolPane active={activeModule === null}>
-              <FeatureHome given={handed} onOpen={open} />
+              <FeatureHome given={handed} recent={recent} onOpen={open} onForget={() => setRecent(clearRecent())} />
             </ToolPane>
             {MODULES.filter(({ id }) => openedModules.includes(id)).map(({ id }) => (
               <ToolPane key={id} active={id === activeModule} entry={entries[id]}>

@@ -14,8 +14,16 @@ const report: InspectReport = {
 
 const openImageTool = () => window.history.replaceState(null, '', '/#image');
 
+/** 側欄的工具收在分類裡，先展開再點。 */
+function openTool(category: string, tool: string) {
+  const button = screen.getByRole('button', { name: category });
+  if (button.getAttribute('aria-expanded') === 'false') fireEvent.click(button);
+  fireEvent.click(screen.getByRole('button', { name: tool }));
+}
+
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
@@ -145,7 +153,7 @@ it.each([
   vi.stubGlobal('Worker', GifWorker);
   render(<App />);
   await screen.findByText(/檔案不會上傳/);
-  fireEvent.click(screen.getByRole('button', { name: 'GIF 壓縮' }));
+  openTool('GIF', 'GIF 壓縮');
   const panel = screen.getByRole('region', { name: 'GIF 壓縮' });
   const picker = panel.parentElement!.querySelector('input[type=file]')!;
   const file = Object.assign(new File(['test'], 'fixture.gif', { type: 'image/gif' }), {
@@ -207,13 +215,18 @@ it('links to the third-party license page from the footer', () => {
 it('finds a tool by keyword, opens it with Enter and restores the full list', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
+  // 首頁只有中間那個搜尋框。
+  expect(screen.queryByRole('searchbox', { name: '搜尋功能' })).toBeNull();
+  openTool('PDF', 'PDF 工具');
   const search = screen.getByRole('searchbox', { name: '搜尋功能' });
   fireEvent.change(search, { target: { value: 'mp3' } });
   expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
   fireEvent.submit(search.closest('form')!);
   expect(screen.getByRole('heading', { name: '音訊剪輯' })).toBeTruthy();
   expect(window.location.hash).toBe('#audio');
-  expect(screen.getByRole('button', { name: 'PDF 工具' })).toBeTruthy();
+  // 側欄跟著展開目前工具的那一類，其他收起來。
+  expect(screen.getByRole('button', { name: '音訊剪輯' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByRole('button', { name: 'PDF 工具' })).toBeNull();
 
   fireEvent.change(search, { target: { value: '沒有這個' } });
   expect(screen.getByText('找不到符合的功能，換個說法試試')).toBeTruthy();
@@ -237,31 +250,33 @@ it('opens the tool named in the address and follows back navigation', () => {
   expect(screen.queryByRole('heading', { name: 'SVG 清理與壓縮' })).toBeNull();
 });
 
-it('shows every tool after the sidebar is collapsed with a search still typed', () => {
+it('shows the categories after the sidebar is collapsed with a search still typed, and widens to list one', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
+  openTool('PDF', 'PDF 工具');
   fireEvent.change(screen.getByRole('searchbox', { name: '搜尋功能' }), { target: { value: 'pdf' } });
   fireEvent.click(screen.getByRole('button', { name: '收合側邊欄' }));
+  fireEvent.click(screen.getByRole('button', { name: '圖片' }));
   expect(screen.getByRole('button', { name: '圖片去背' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '展開側邊欄' }));
+  expect(screen.getByRole('button', { name: '收合側邊欄' })).toBeTruthy();
 });
 
 it('keeps the chosen files and settings when switching to another tool and back', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
+  openTool('PDF', 'PDF 工具');
   const file = new File(['%PDF'], 'report.pdf', { type: 'application/pdf' });
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
   fireEvent.change(screen.getByLabelText('第 1 份要保留的頁碼'), { target: { value: '1-3' } });
   expect(document.title).toBe('PDF 工具 · media-craft');
 
-  fireEvent.click(screen.getByRole('button', { name: '圖片浮水印' }));
+  openTool('圖片', '圖片浮水印');
   expect(screen.queryByText('report.pdf')?.closest('[hidden]')).toBeTruthy();
   // 切走的 PDF 工具不應該再接收檔案。
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
   expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP。');
 
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 工具' }));
+  openTool('PDF', 'PDF 工具');
   expect(screen.getByLabelText<HTMLInputElement>('第 1 份要保留的頁碼').value).toBe('1-3');
   expect(screen.getByText('已加入 1 份 PDF')).toBeTruthy();
 });
@@ -270,7 +285,7 @@ it('returns the focus to the menu button when the mobile tool list closes', () =
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: '開啟工具列表' }));
-  const item = screen.getByRole('button', { name: '圖片去背' });
+  const item = screen.getByRole('button', { name: '圖片' });
   item.focus();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '開啟工具列表' }));
@@ -282,12 +297,19 @@ it('starts from the list of features and returns to it from the logo', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
   expect(document.title).toBe('media-craft · 本地多媒體工作台');
-  fireEvent.click(within(home()).getAllByRole('link', { name: /^PDF 轉圖片/ })[0]);
+  fireEvent.click(within(home()).getByRole('radio', { name: 'PDF' }));
+  fireEvent.click(within(home()).getByRole('link', { name: /^PDF 轉圖片/ }));
   expect(window.location.hash).toBe('#pdf/export');
   expect(screen.getByRole('radio', { name: /^PDF 轉圖片/ }).getAttribute('aria-checked')).toBe('true');
-  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   expect(window.location.hash).toBe('');
   expect(home().hidden).toBe(false);
+  // 回來還在剛才的分類；常用那一頁多了剛用過的功能，可以清掉。
+  expect(within(home()).getByRole('radio', { name: 'PDF' }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(within(home()).getByRole('radio', { name: '常用' }));
+  expect(within(within(home()).getByRole('region', { name: '最近用過' })).getByRole('link', { name: /^PDF 轉圖片/ })).toBeTruthy();
+  fireEvent.click(within(home()).getByRole('button', { name: '清除紀錄' }));
+  expect(within(home()).queryByRole('region', { name: '最近用過' })).toBeNull();
 });
 
 it('offers what a chosen file can do and hands the file to the right mode once', async () => {
@@ -306,7 +328,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
   fireEvent.click(screen.getByRole('radio', { name: /^圖片轉 PDF/ }));
   expect(screen.getByText('已加入 1 張圖片')).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   expect(within(home()).queryByText('可以對這個檔案做的事')).toBeNull();
 });
 
@@ -317,12 +339,13 @@ it('explains when the chosen files cannot be handled together', () => {
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files } });
   expect(within(home()).getByText(/沒有功能可以同時處理/)).toBeTruthy();
   fireEvent.click(within(home()).getByRole('button', { name: '看全部功能' }));
-  expect(within(home()).getByRole('heading', { name: '網站素材' })).toBeTruthy();
+  expect(within(home()).getByRole('heading', { name: '常用功能' })).toBeTruthy();
 });
 
 it('says where to do it when several features share one screen', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
+  fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^調整圖片尺寸/ }));
   expect(screen.getByText(/^調整圖片尺寸：在「輸出尺寸」/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '圖片壓縮與轉檔' }));
@@ -332,6 +355,7 @@ it('says where to do it when several features share one screen', () => {
 it('is ready to shrink a PNG when that is what the user picked', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
+  fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮 PNG/ }));
   expect(['輸出格式', '壓縮方式', '最多幾種顏色'].map((label) => screen.getByLabelText<HTMLSelectElement>(label).value)).toEqual(['image/png', 'colors', '256']);
 });
@@ -353,7 +377,7 @@ it('keeps the original quality for trimming and shrinks for compressing', () => 
   fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
   expect(window.location.hash).toBe('#video/edit');
   expect(more()).toBe('更多設定原畫質 · 原解析度 · 原影格率');
-  fireEvent.click(screen.getByRole('link', { name: /回到全部功能/ }));
+  fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
   expect(more()).toBe('更多設定720p · 30 fps · 原速');
 });

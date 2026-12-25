@@ -6,38 +6,42 @@ export interface ToolModule {
   label: string;
 }
 
-/** 首頁的功能與側欄的工具用同一套分類、同一個順序。 */
-export type GroupTitle = '圖片' | '影片與 GIF' | '音訊' | 'PDF' | '網站素材';
+/** 首頁與側欄用同一套分類、同一個順序。 */
+export const CATEGORY_TITLES = ['圖片', '影片', 'GIF', '音訊', 'PDF', '其他'] as const;
+export type CategoryTitle = (typeof CATEGORY_TITLES)[number];
 
-export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly ToolModule[] }> = [
+export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: readonly ToolModule[] }> = [
   {
     title: '圖片',
     modules: [
       { id: 'image', label: '圖片壓縮與轉檔' },
       { id: 'cutout', label: '圖片去背' },
       { id: 'id-photo', label: '證件照' },
-      { id: 'sticker', label: '貼圖製作' },
       { id: 'retouch', label: '圖片修整' },
-      { id: 'redact', label: '圖片打碼' },
       { id: 'annotate', label: '圖片加文字與標註' },
       { id: 'watermark', label: '圖片浮水印' },
-      { id: 'frame', label: '圖片邊框與圓角' },
+      { id: 'redact', label: '圖片打碼' },
       { id: 'collage', label: '圖片拼貼與長圖' },
       { id: 'split', label: '圖片分割' },
+      { id: 'frame', label: '圖片邊框與圓角' },
+      { id: 'sticker', label: '貼圖製作' },
       { id: 'colors', label: '查圖片色碼' },
-      { id: 'info', label: '查看檔案資訊' },
-      { id: 'rename', label: '批次改檔名' },
     ],
   },
   {
-    title: '影片與 GIF',
+    title: '影片',
     modules: [
       { id: 'video', label: '影片壓縮與轉檔' },
-      { id: 'video-batch', label: '批次處理影片' },
       { id: 'video-merge', label: '合併影片' },
-      { id: 'video-layout', label: '影片並排與子母畫面' },
       { id: 'video-split', label: '影片分段' },
+      { id: 'video-layout', label: '影片並排與子母畫面' },
       { id: 'photo-video', label: '照片做成影片' },
+      { id: 'video-batch', label: '批次處理影片' },
+    ],
+  },
+  {
+    title: 'GIF',
+    modules: [
       { id: 'gif', label: 'GIF 壓縮' },
       { id: 'gif-edit', label: 'GIF 編輯與轉檔' },
       { id: 'gif-maker', label: '合成與合併 GIF' },
@@ -47,9 +51,9 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     title: '音訊',
     modules: [
       { id: 'audio', label: '音訊剪輯' },
-      { id: 'audio-batch', label: '批次轉換音訊' },
       { id: 'audio-merge', label: '合併音訊' },
       { id: 'audio-split', label: '音訊分段' },
+      { id: 'audio-batch', label: '批次轉換音訊' },
       { id: 'audio-tags', label: '歌曲資訊與封面' },
     ],
   },
@@ -61,17 +65,21 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
     ],
   },
   {
-    title: '網站素材',
+    title: '其他',
     modules: [
-      { id: 'svg', label: 'SVG 清理與壓縮' },
-      { id: 'favicon', label: '網站圖示 Favicon' },
       { id: 'qr-code', label: 'QR Code 產生' },
       { id: 'barcode', label: '條碼產生' },
+      { id: 'svg', label: 'SVG 清理與壓縮' },
+      { id: 'favicon', label: '網站圖示 Favicon' },
+      { id: 'info', label: '查看檔案資訊' },
+      { id: 'rename', label: '批次改檔名' },
     ],
   },
 ];
 
 export const MODULES: readonly ToolModule[] = MODULE_GROUPS.flatMap(({ modules }) => modules);
+
+export const categoryOf = (tool: ModuleId): CategoryTitle => MODULE_GROUPS.find(({ modules }) => modules.some(({ id }) => id === tool))!.title;
 
 /** 工具，以及要直接切到的模式。 */
 export interface Place {

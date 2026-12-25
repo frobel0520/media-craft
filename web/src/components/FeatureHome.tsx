@@ -1,15 +1,24 @@
 import { useState } from 'react';
-import { FEATURE_ACCEPT, featureGroups, featuresFor, searchFeatures, type Feature } from '../lib/features';
-import { hashOf } from '../lib/modules';
+import { arrange, CATEGORIES, COMMON_FEATURES, featuresNamed, type Section } from '../lib/catalog';
+import { FEATURE_ACCEPT, featuresFor, searchFeatures, type Feature } from '../lib/features';
+import { hashOf, type CategoryTitle } from '../lib/modules';
 import { FilePicker } from './FilePicker';
+import { moveRadio } from './ModeSwitch';
 import { ModuleIcon } from './ModuleIcon';
 
-/** 首頁：列出所有功能。可以直接點、搜尋，或先放檔案，再從能做的事裡選。 */
-export function FeatureHome({ given, onOpen }: {
+const COMMON_TAB = '常用';
+const TABS = [COMMON_TAB, ...CATEGORIES.map(({ title }) => title)] as const;
+
+/** 首頁：搜尋、先放檔案，或依類型找。 */
+export function FeatureHome({ given, recent, onOpen, onForget }: {
   /** 從其他工具帶過來的結果。每次都是新的陣列，會取代原本選的檔案。 */
   given?: File[];
+  /** 最近用過的功能名稱，最新的在前面。 */
+  recent: readonly string[];
   onOpen: (feature: Feature, files?: File[]) => void;
+  onForget: () => void;
 }) {
+  const [tab, setTab] = useState<typeof COMMON_TAB | CategoryTitle>(COMMON_TAB);
   const [files, setFiles] = useState<File[]>([]);
   const [query, setQuery] = useState('');
   const [taken, setTaken] = useState<File[]>();
@@ -20,6 +29,7 @@ export function FeatureHome({ given, onOpen }: {
   }
   const possible = featuresFor(files);
   const { features: found, note } = searchFeatures(query, possible);
+  const used = featuresNamed(recent);
   const narrowed = files.length > 0 || query.trim() !== '';
 
   function choose(feature: Feature) {
@@ -28,6 +38,12 @@ export function FeatureHome({ given, onOpen }: {
     setQuery('');
   }
 
+  const listSections = (sections: readonly Section[]) => sections.map(({ title, features }) => (
+    <section key={title} aria-label={title}>
+      <h2 className="feature-title">{title}</h2>
+      {list(features)}
+    </section>
+  ));
   const list = (features: readonly Feature[]) => (
     <ul className="features">
       {features.map((feature) => (
@@ -53,7 +69,7 @@ export function FeatureHome({ given, onOpen }: {
     <>
       <section className="hero">
         <h1 className="hero__title">想做什麼？</h1>
-        <p className="hero__desc">選功能、搜尋，或先放檔案都可以。檔案不會離開你的裝置。</p>
+        <p className="hero__desc">圖片、影片、音訊和 PDF 都能處理。免費、不用註冊，檔案不會離開你的裝置。</p>
       </section>
       <form className="feature-search" role="search" onSubmit={(event) => {
         event.preventDefault();
@@ -78,15 +94,33 @@ export function FeatureHome({ given, onOpen }: {
               setQuery('');
             }}>看全部功能</button>
           </div>
-          {list(found)}
+          {files.length > 0 && !query.trim() ? <div className="feature-sections">{listSections(arrange(found))}</div> : list(found)}
           {files.length > 1 && <p className="field__hint feature-more">其他功能一次處理一個檔案，請分開選。</p>}
         </section>
-      ) : featureGroups.map(({ title, features }) => (
-        <section key={title} aria-label={title}>
-          <h2 className="feature-title">{title}</h2>
-          {list(features)}
-        </section>
-      ))}
+      ) : (
+        <>
+          <div className="category-tabs" role="radiogroup" aria-label="依類型找" onKeyDown={moveRadio}>
+            {TABS.map((title) => (
+              <button key={title} type="button" role="radio" aria-checked={tab === title} tabIndex={tab === title ? 0 : -1}
+                className={`category-tab ${tab === title ? 'category-tab--active' : ''}`} onClick={() => setTab(title)}>{title}</button>
+            ))}
+          </div>
+          {tab !== COMMON_TAB ? listSections(CATEGORIES.find(({ title }) => title === tab)!.sections) : (
+            <>
+              {used.length > 0 && (
+                <section aria-label="最近用過">
+                  <div className="feature-heading">
+                    <h2 className="feature-title">最近用過</h2>
+                    <button type="button" className="btn btn--ghost" onClick={onForget}>清除紀錄</button>
+                  </div>
+                  {list(used)}
+                </section>
+              )}
+              {listSections([{ title: '常用功能', features: COMMON_FEATURES.filter((feature) => !used.includes(feature)) }])}
+            </>
+          )}
+        </>
+      )}
     </>
   );
 }
