@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, AUTO_BITRATE, fitBitrate, suggestBitrate, usualFormat, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
 import type { DenoiseLevel } from '../lib/denoise';
 import { formatBytes } from '../lib/format';
@@ -15,12 +15,14 @@ import { BATCH_MAX_FILES, useMediaBatch } from './useMediaBatch';
 export default function AudioBatch() {
   /** `formatId` 是 null 時由瀏覽器支援的格式決定。 */
   const [settings, setSettings] = useState<{ formatId: AudioFormatId | null; bitrate: number; keepTags: boolean; volume: VolumeChoice; denoise: DenoiseLevel | null }>({
-    formatId: null, bitrate: 128_000, keepTags: true, volume: 'original', denoise: null,
+    formatId: null, bitrate: AUTO_BITRATE, keepTags: true, volume: 'original', denoise: null,
   });
   const supported = useAudioFormats();
   const unsupported = typeof AudioDecoder === 'undefined';
-  const { bitrate, keepTags, volume, denoise } = settings;
-  const formatId = settings.formatId ?? (supported.has('m4a') ? 'm4a' : 'wav');
+  const { keepTags, volume, denoise } = settings;
+  const formatId = settings.formatId ?? usualFormat(supported);
+  const bitrate = fitBitrate(formatId, settings.bitrate);
+  const bitrateOf = (file: File, info: AudioInfo) => (bitrate === AUTO_BITRATE ? suggestBitrate(formatId, file.name, file.size, info.durationSec) : bitrate);
   const { extension, mimeType } = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
   const compressed = formatId !== 'wav';
 
@@ -28,14 +30,14 @@ export default function AudioBatch() {
     settingsKey: JSON.stringify([formatId, compressed && bitrate, compressed && keepTags, volume, denoise]), unit: '段', what: '音訊', zipName: 'media-craft-audio.zip',
     inspect: (file) => import('../lib/audio-merge').then(({ inspectAudio }) => inspectAudio(file)),
     unreadable: '無法讀取，檔案可能損壞，或這個瀏覽器不支援它的格式',
-    problemOf: (_file, info) => {
-      const { estimatedBytes } = planAudioMerge([info], 0, formatId, bitrate);
-      return estimatedBytes > AUDIO_MERGE_MAX_OUTPUT_BYTES ? `轉好約 ${formatBytes(estimatedBytes)}，瀏覽器放不下，請改用 M4A 或 Opus` : '';
+    problemOf: (file, info) => {
+      const { estimatedBytes } = planAudioMerge([info], 0, formatId, bitrateOf(file, info));
+      return estimatedBytes > AUDIO_MERGE_MAX_OUTPUT_BYTES ? `轉好約 ${formatBytes(estimatedBytes)}，瀏覽器放不下，請改用 MP3 或 M4A` : '';
     },
     process: async (file, info, job) => {
-      const { sampleRate, channels } = planAudioMerge([info], 0, formatId, bitrate);
+      const { sampleRate, channels } = planAudioMerge([info], 0, formatId, bitrateOf(file, info));
       const { mergeAudio } = await import('../lib/audio-merge');
-      const converted = await mergeAudio({ clips: [{ file, info }], gapSec: 0, format: formatId, bitrate, sampleRate, channels, keepTags, denoise, loudness: typeof volume === 'number' ? volume : null, ...job });
+      const converted = await mergeAudio({ clips: [{ file, info }], gapSec: 0, format: formatId, bitrate: bitrateOf(file, info), sampleRate, channels, keepTags, denoise, loudness: typeof volume === 'number' ? volume : null, ...job });
       if (!converted) return null;
       return { blob: new Blob([converted], { type: mimeType }), fileName: `${file.name.replace(/\.[^.]+$/, '') || 'audio'}.${extension}`, byteLength: converted.byteLength, mimeType };
     },
@@ -43,7 +45,10 @@ export default function AudioBatch() {
   const { busy, entries } = batch;
   const volumeFirst = useContext(CurrentEntry)?.part === 'volume';
 
-  useEntry(busy, usePresets({ loudness: (on) => change({ volume: on ? -16 : 'original' }) }, entries.length > 0));
+  useEntry(busy, usePresets({
+    loudness: (on) => change({ volume: on ? -16 : 'original' }),
+    mp3: (on) => change({ formatId: on ? 'mp3' : null, bitrate: AUTO_BITRATE }),
+  }, entries.length > 0));
 
   function change(patch: Partial<typeof settings>) {
     setSettings((current) => ({ ...current, ...patch }));
@@ -62,7 +67,7 @@ export default function AudioBatch() {
       {entries.length > 0 && <section className="panel controls" aria-label="套用到每一段的設定">
         <div className="controls-grid">
           {volumeFirst && volumeField}
-          <AudioFormatFields id="audio-batch-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy} onChange={change} />
+          <AudioFormatFields id="audio-batch-format" formatId={formatId} bitrate={bitrate} automatic supported={supported} disabled={busy} onChange={change} />
           <DenoiseField value={denoise} disabled={busy} onChange={(next) => change({ denoise: next })} />
           {!volumeFirst && volumeField}
         </div>

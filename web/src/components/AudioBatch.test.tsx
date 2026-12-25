@@ -13,7 +13,7 @@ const saved: string[] = [];
 
 beforeEach(() => {
   saved.length = 0;
-  findSupportedFormats.mockReset().mockResolvedValue(new Set(['wav', 'm4a', 'opus']));
+  findSupportedFormats.mockReset().mockResolvedValue(new Set(['mp3', 'wav', 'm4a', 'opus']));
   inspectAudio.mockReset().mockImplementation(async ({ name }: File) => {
     if (name === 'bad.mp3') throw new Error('檔案裡沒有聲音');
     return { durationSec: name === 'day.mp3' ? 36_000 : 60, sampleRate: 44_100, channels: 1 };
@@ -33,7 +33,7 @@ afterEach(() => {
 let entry: ToolEntry | undefined;
 async function open(...names: string[]) {
   render(<CurrentEntry value={entry}><AudioBatch /></CurrentEntry>);
-  await act(async () => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: names.map((name) => new File(['x'], name, { type: 'audio/mpeg' })) } }));
+  await act(async () => fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: names.map((name) => Object.defineProperty(new File(['x'], name, { type: 'audio/mpeg' }), 'size', { value: 960_000 })) } }));
   await vi.waitFor(() => expect(screen.queryByText(/正在讀取/)).toBeNull());
 }
 const start = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: /^(開始|繼續)處理/ })); });
@@ -45,6 +45,7 @@ it('converts each recording on its own and packs the results', async () => {
   await start();
   expect(requests().map(({ clips }) => clips.map(({ file }) => file.name))).toEqual([['a.mp3'], ['b.flac']]);
   expect(requests()[0]).toMatchObject({ format: 'm4a', bitrate: 128_000, sampleRate: 44_100, channels: 1, gapSec: 0, keepTags: true });
+  expect(requests()[1]!.bitrate).toBe(192_000);
   fireEvent.click(screen.getByRole('button', { name: '下載 b.m4a' }));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下載 2 段（ZIP）' })); });
   await vi.waitFor(() => expect(saved).toEqual(['b.m4a', 'media-craft-audio.zip']));
@@ -66,7 +67,7 @@ it('redoes the files only when a setting that matters has changed', async () => 
 it('leaves out a recording that would be too large as WAV', async () => {
   await open('day.mp3', 'a.mp3');
   fireEvent.change(screen.getByLabelText(/輸出格式/), { target: { value: 'wav' } });
-  expect(screen.getByText(/瀏覽器放不下，請改用 M4A 或 Opus/)).toBeTruthy();
+  expect(screen.getByText(/瀏覽器放不下，請改用 MP3 或 M4A/)).toBeTruthy();
   expect(screen.getByRole('button', { name: '開始處理（1 段）' })).toBeTruthy();
 });
 
@@ -90,4 +91,13 @@ it('is ready to go when the feature is evening out the volume', async () => {
   expect(screen.getAllByRole('combobox')[0]!.closest('label')!.textContent).toContain('音量');
   await start();
   expect(requests()[0]!.loudness).toBe(-16);
+});
+
+it('starts with MP3 for the matching feature, as good as each recording', async () => {
+  entry = entryFor(FEATURES.find(({ title }) => title === '音訊轉 MP3')!);
+  await open('memo.m4a', 'song.mp3');
+  expect(screen.getByLabelText<HTMLSelectElement>(/輸出格式/).value).toBe('mp3');
+  expect(screen.getByLabelText<HTMLSelectElement>('音質').selectedOptions[0]!.textContent).toBe('自動（依每段原本的音質）');
+  await start();
+  expect(requests().map(({ format, bitrate }) => [format, bitrate])).toEqual([['mp3', 192_000], ['mp3', 128_000]]);
 });

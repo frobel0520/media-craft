@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use media_core::ac3::{Ac3Decoder, FRAME_SAMPLES, parse_header};
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
 use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, GifTurn, edit_gif};
+use media_core::mp3;
 use media_core::strip::strip_metadata;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -16,6 +17,7 @@ const MAX_INPUT_BYTES: usize = 100 * 1024 * 1024; // 100 MiB safety guard
 thread_local! {
     /// Several files can play at once; the position is the number given out by `ac3_open`.
     static AC3_DECODERS: RefCell<Vec<Option<Box<Ac3Decoder>>>> = const { RefCell::new(Vec::new()) };
+    static MP3_ENCODER: RefCell<Option<Box<mp3::Encoder>>> = const { RefCell::new(None) };
     static OUTPUT_BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static SVG_REPORT: RefCell<String> = const { RefCell::new(String::new()) };
     static SVG_ERROR: RefCell<u32> = const { RefCell::new(0) };
@@ -511,6 +513,47 @@ pub extern "C" fn ac3_close(decoder: usize) {
             *place = None;
         }
     });
+}
+
+/// Starts an MP3 file with a constant bitrate in kbit/s, dropping any unfinished one. Returns how many samples of
+/// silence a decoder puts before the sound, or 0 if MP3 has no such rate, bitrate or number of channels.
+#[unsafe(no_mangle)]
+pub extern "C" fn mp3_begin(sample_rate: u32, kbps: u32, channels: usize) -> usize {
+    let encoder = mp3::Encoder::new(sample_rate, kbps, channels);
+    let delay = if encoder.is_some() { mp3::DELAY + mp3::DECODER_DELAY } else { 0 };
+    MP3_ENCODER.with(|cell| *cell.borrow_mut() = encoder.map(Box::new));
+    delay
+}
+
+/// Adds sound as 32-bit floats: all of the left channel, then all of the right (or only one channel).
+/// Returns the length of the frames that are now complete; there may be none.
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn mp3_add(ptr: *const u8, len: usize, channels: usize) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES || channels == 0 {
+        return set_output(Vec::new());
+    }
+    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let samples: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|part| f32::from_le_bytes(*part)).collect();
+    MP3_ENCODER.with(|cell| {
+        let mut encoder = cell.borrow_mut();
+        let Some(encoder) = encoder.as_mut() else { return set_output(Vec::new()) };
+        let sides: Vec<&[f32]> = samples.chunks_exact((samples.len() / channels).max(1)).take(channels).collect();
+        encoder.push(&sides);
+        set_output(encoder.take())
+    })
+}
+
+/// Writes the last frames and frees the encoder. `total` is how many samples every channel got.
+#[unsafe(no_mangle)]
+pub extern "C" fn mp3_finish(total: usize) -> usize {
+    MP3_ENCODER.with(|cell| {
+        let Some(mut encoder) = cell.borrow_mut().take() else { return set_output(Vec::new()) };
+        encoder.finish(total);
+        set_output(encoder.take())
+    })
 }
 
 /// Error code of the last `clean_svg_wasm` call (0 = success).

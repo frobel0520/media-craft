@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AUDIO_BITRATES, AUDIO_FORMATS, findSupportedFormats, type AudioFormat, type AudioFormatId, type ClipFormatId } from '../lib/audio-format';
+import { audioBitrates, AUDIO_FORMATS, AUTO_BITRATE, findSupportedFormats, fitBitrate, OWN_FORMATS, type AudioFormat, type AudioFormatId, type ClipFormatId } from '../lib/audio-format';
 import { SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { LOUDNESS_TARGETS } from '../lib/loudness';
 
-/** 這個瀏覽器能輸出的格式；還沒問到之前只有 WAV。 */
+/** 這個瀏覽器能輸出的格式；還沒問到之前只有自己做得到的。 */
 export function useAudioFormats(): ReadonlySet<ClipFormatId> {
-  const [supported, setSupported] = useState<ReadonlySet<ClipFormatId>>(() => new Set(['wav']));
+  const [supported, setSupported] = useState(OWN_FORMATS);
   useEffect(() => {
     let stopped = false;
     void findSupportedFormats().then((formats) => { if (!stopped) setSupported(formats); });
@@ -17,12 +17,14 @@ export function useAudioFormats(): ReadonlySet<ClipFormatId> {
 
 /** 輸出格式與音質；瀏覽器做不到的格式不能選，並說明原因。 */
 export function AudioFormatFields<Id extends ClipFormatId = AudioFormatId>({
-  id, formats = AUDIO_FORMATS as ReadonlyArray<AudioFormat<Id>>, formatId, bitrate, supported, disabled, onChange,
+  id, formats = AUDIO_FORMATS as ReadonlyArray<AudioFormat<Id>>, formatId, bitrate, automatic = false, supported, disabled, onChange,
 }: {
   id: string;
   formats?: ReadonlyArray<AudioFormat<Id>>;
   formatId: Id;
   bitrate: number;
+  /** 多一個「自動」，選了之後 `bitrate` 是 `AUTO_BITRATE`。 */
+  automatic?: boolean;
   supported: ReadonlySet<ClipFormatId>;
   disabled: boolean;
   onChange: (change: { formatId?: Id; bitrate?: number }) => void;
@@ -41,9 +43,10 @@ export function AudioFormatFields<Id extends ClipFormatId = AudioFormatId>({
       {formatId !== 'wav' && (
         <label className="field">
           <span className="field__label">音質</span>
-          <select className="field__input" value={bitrate} disabled={disabled}
+          <select className="field__input" value={fitBitrate(formatId, bitrate)} disabled={disabled}
             onChange={(event) => onChange({ bitrate: Number(event.currentTarget.value) })}>
-            {AUDIO_BITRATES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            {automatic && <option value={AUTO_BITRATE}>自動（依每段原本的音質）</option>}
+            {audioBitrates(formatId).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
       )}

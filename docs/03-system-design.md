@@ -55,6 +55,11 @@
     - 能用公式算的表都用公式算（重疊用的窗函數、音量相加），只有標準指定的門檻與量化表照列。
     - 每格先核對檢查碼，壞掉的換成等長的靜音，開頭接著上一格淡出，不會有「啪」一聲。版本編號大於 8 的（E-AC-3）不支援。
     - 固定樣本在 `crates/media-core/fixtures/`：一段合成音，和一段用到格式所有功能的亂數。
+  - `mp3/`：MP3 編碼，依公開標準 ISO/IEC 11172-3 的格式自行撰寫。32、44.1、48 kHz，單聲道或立體聲，32 到 320 kbps 固定位元率。
+    - `filterbank.rs` 把聲音分成 576 條頻率，突然變大聲的地方改用短的區段，才不會在聲音前面先聽到雜音。
+    - `hearing.rs` 估計每段頻率可以藏多少雜音，`quantize.rs` 在位元率內把雜音壓到那條線以下。安靜的地方省下的位元留給後面用（bit reservoir）。
+    - 左右聲道很像時，改存「相加」與「相減」。
+    - 標準的數值表取自 minimp3（CC0）；沒有看過 LAME 等 GPL、LGPL 編碼器的原始碼。`decode.rs` 是只在測試用的解碼器，依標準的公式寫，不和編碼器共用計算。
   - `svg.rs`：SVG 安全清理與最佳化（嚴格 XML tokenizer → 白名單清理 → 序列化，輸出前再以同一 tokenizer 重新解析確認合法）。
     - 移除整個子樹：`script`、`foreignObject`、`iframe`／`embed`／`object`、`metadata`、帶命名空間前綴（Inkscape／Sodipodi 等）與白名單外的元素；`use`／`image`／`feImage` 的 href 被移除後一併刪除。
     - 移除屬性：`on*` 事件、含 `javascript:`／`vbscript:` 的值、`xml:base`、非 `xlink`／`xml` 的命名空間屬性；`attributeName` 指向 `href`／`on*`／`style` 的動畫元素整個移除。
@@ -66,7 +71,7 @@
       - 只處理座標與長度屬性；透明度、漸層位置、`transform`、以外框比例為單位的內容，以及會變成 0 的半徑或線寬都保留原值。檔案裡任何一層的 `viewBox` 小於 10，或 `transform` 把內容放大 2 倍以上時，整份檔案自動多留小數。
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
-  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`ac3_open`／`ac3_decode`／`ac3_close`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 231 KiB（gzip 約 105 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+  - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 316 KiB（gzip 約 140 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
 
 ### 圖片輸入與輸出大小
 
@@ -111,13 +116,16 @@
   - 批次轉換與合併要先聽過一遍才知道要放大多少，所以會多解碼一次，記憶體用量不變。
   - 影片剪輯、批次處理影片與合併影片用同一套計算，畫面不會因此多壓縮一次。有配樂時只調整原本的聲音。合併影片選「直接接合」時聲音原封不動，所以沒有這個設定。
 - 變速 0.5 到 3 倍，音高不變（`audio-speed.ts`，沿用影片變速的 `TimeStretcher`）。每次算大約半秒就讓出畫面，可以取消；試聽時邊算邊播，不必等整段算完。
-- 沒有特別選格式時由 `suggestAudio` 決定：WAV、FLAC、AIFF 或平均超過 400 kbps 的檔案存 WAV，其他存 M4A，音質不低於原檔、最高 192 kbps。壓縮過的聲音存成 WAV 不會變好聽，只會大好幾倍。瀏覽器不能輸出 M4A 時存 WAV。
+- 沒有特別選格式時由 `suggestFormat` 決定：WAV、FLAC、AIFF 或平均超過 400 kbps 的檔案存 WAV，MP3 存 MP3，其他存 M4A。壓縮過的聲音存成 WAV 不會變好聽，只會大好幾倍。瀏覽器不能輸出 M4A 時存 MP3。
+- 音質由 `suggestBitrate` 選不低於原檔的那一級；從 AAC、Opus 轉成 MP3 時多抓一半，因為同樣好聽要比較大。批次轉換預設「自動」，每段各自決定。320 kbps 只有 MP3 能選，因為有些瀏覽器的 AAC 編碼器最高 192 kbps。
 - 輸出格式：WAV 由 Rust 核心產生；M4A（AAC）與 Opus（Ogg）由 `audio-encode.ts` 以 WebCodecs 編碼、Mediabunny 封裝，按下產生才載入。
   - 以 `AudioEncoder.isConfigSupported` 實際詢問瀏覽器，不支援的格式不能選並說明原因。2026-12-22 查 MDN 資料：Chrome 與 Edge 94、Firefox 130（電腦版）、Safari 26 起有這個介面，Firefox 手機版沒有；AAC 還要看作業系統，例如 Linux 沒有。
   - 剪輯結果分段讀取、分段編碼，長錄音不必一次放進記憶體；只有 WAV 限制在 96 MB。
   - 超過雙聲道時混成立體聲；編碼器不收原本的取樣率時轉成 48 kHz。
   - 送進編碼器前先切成一次壓縮的長度（`audio-packets.ts`：AAC 1024 個取樣、Opus 20 毫秒）。WebKit 會把每段結果的時間記成送進去那一塊的開頭，送太長就不能拖曳進度。影片快速轉檔共用這個做法。
-  - 不提供 MP3：常用編碼器 LAME 是 LGPL 授權。
+  - MP3：瀏覽器都不能輸出，所以用自己的編碼器。`mp3-sound.ts` 把它登記給 Mediabunny，載入它的模組就能輸出 MP3；計算在 `mp3.worker.ts`，畫面不會卡住，還沒處理完的聲音超過 4 秒就先等。
+    - 編碼會讓聲音晚 1,057 個取樣開始。第一格的時間記成負的，Mediabunny 會寫進檔頭，播放器就會跳過，合併或配樂時不會慢半拍。結尾最多多出約 50 毫秒的安靜。
+    - 常見編碼器 LAME 是 LGPL 授權，所以沒有使用。Fraunhofer IIS 的 MP3 授權計畫已在 2017 年 4 月結束。[驗收](evidence/mp3-output-20261225.md)
 
 ### 歌曲資訊與封面
 
@@ -133,9 +141,9 @@
 
 - `audio-merge.ts` 依序解碼每段聲音，用合併影片的 `AudioJoiner` 換成同樣的規格再接起來，每段之間可以留空白。讀取與編碼都分段進行，只有輸出檔會整個放在記憶體。
 - 用 Mediabunny 讀檔、WebCodecs 解碼，不使用 `decodeAudioData`，所以長錄音也能處理；瀏覽器沒有 `AudioDecoder` 時不能使用，並說明原因。
-- 全部是單聲道時輸出單聲道。取樣率都相同時照原本的（M4A 限 44.1 kHz），不同時用 48 kHz；Opus 固定 48 kHz（`audio-merge-plan.ts`）。
+- 全部是單聲道時輸出單聲道。取樣率都相同時照原本的（M4A 限 44.1 kHz，MP3 限 32、44.1、48 kHz），不同時用 48 kHz；Opus 固定 48 kHz（`audio-merge-plan.ts`）。
 - WAV 由 Mediabunny 直接寫出，不經過 Rust 核心，因為核心要一次放進整段 PCM。
-- 瀏覽器支援時預設 M4A，否則 WAV。最多 50 段，預估超過 1.5 GB 就不開始。[驗收](evidence/audio-merge-20261224.md)
+- 瀏覽器支援時預設 M4A，否則 MP3。最多 50 段，預估超過 1.5 GB 就不開始。[驗收](evidence/audio-merge-20261224.md)
 
 ### 離線使用
 
@@ -414,7 +422,7 @@
 
 ## 首頁與功能分類
 
-- 使用者想的是「要做什麼」，不是「哪個工具」。35 個工具能做 133 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
+- 使用者想的是「要做什麼」，不是「哪個工具」。35 個工具能做 135 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
 - 首頁一次只看一類。預設是「常用」：最近用過的 6 個，加上 12 個各類型的代表功能；其他分類依「想做的事」再分小標題，每段 2 到 8 個。先放檔案時，結果也用同樣的小標題分段。側欄只展開目前工具的那一類。
 - 先選檔案時，`arrange`（`catalog.ts`）把檔案自己那一類排最前面，再把最近用過、這個檔案也能用的功能放到最上面；只有一個功能的小標題併成「其他」。
 - 首頁最下方是常見問題（`HomeHelp.tsx`），回答會不會上傳、要不要錢、離線與格式；搜尋或選了檔案時不顯示。只寫做得到、查證過的內容，行為改變時一起改。
@@ -699,7 +707,8 @@
 - 播放器最多只能放到原本的音量，試聽超過 100% 時改接 Web Audio 的 `GainNode`；接上後不能拆開，所以每個播放器只接一次。
 - 播放預覽時用 Web Audio 同步放配樂，拖曳進度會重新對上。預覽的影片維持原速，所以變速後配樂對到的畫面和預覽不同。
 - 需要瀏覽器支援 `AudioEncoder`；不支援時說明原因，只能選擇要不要保留聲音。
-- 取出音訊沿用音訊剪輯的 `createAudioClip` 與 `encodeCompressedAudio`；WAV 保留全部聲道，M4A 與 Opus 混成立體聲。
+- 取出音訊沿用音訊剪輯的 `createAudioClip` 與 `encodeCompressedAudio`；WAV 保留全部聲道，MP3、M4A 與 Opus 混成立體聲。
+- 影片資訊還沒讀完就能開始處理。讀完後才知道的長度不算改設定，不會誤報「設定已改」。
 
 見[配樂驗收](evidence/video-music-20261224.md)與[音量驗收](evidence/video-volume-20261224.md)。
 

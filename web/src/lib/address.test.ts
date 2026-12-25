@@ -12,7 +12,7 @@ const opened = (path: string) => {
 it('gives every feature its own address', () => {
   expect(new Set(FEATURES.map(({ slug }) => slug)).size).toBe(FEATURES.length);
   for (const feature of FEATURES) {
-    expect(feature.slug).toMatch(/^[a-z]+(-[a-z]+)*$/);
+    expect(feature.slug).toMatch(/^[a-z]+(-[a-z0-9]+)*$/);
     expect(at(addressOf(feature))).toBe(feature);
   }
 });

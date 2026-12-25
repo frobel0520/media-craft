@@ -1,6 +1,6 @@
 import {
-  ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, type MetadataTags, MP3, MP4, Mp4OutputFormat, OGG,
-  OggOutputFormat, Output, QTFF, Quality, WAVE, WavOutputFormat, WEBM,
+  ADTS, type AudioCodec, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, FLAC, Input, MATROSKA, type MetadataTags, MP3, Mp3OutputFormat, MP4, Mp4OutputFormat, OGG,
+  OggOutputFormat, Output, type OutputFormat, QTFF, Quality, WAVE, WavOutputFormat, WEBM,
 } from 'mediabunny';
 import './ac3-sound';
 import type { AudioFormatId } from './audio-format';
@@ -10,6 +10,7 @@ import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import type { DenoiseLevel } from './denoise';
 import { LoudnessMeter, scalePlanes, StepLimiter } from './loudness';
+import './mp3-sound';
 import { measureNoise, removeNoise, type Noise, type SoundPiece } from './sound-noise';
 
 export interface AudioMergeRequest {
@@ -30,13 +31,14 @@ export interface AudioMergeRequest {
   registerAbort: (stop: () => void) => void;
 }
 
-const CODECS: Record<AudioFormatId, AudioCodec> = { wav: 'pcm-s16', m4a: 'aac', opus: 'opus' };
+const CODECS: Record<AudioFormatId, AudioCodec> = { wav: 'pcm-s16', mp3: 'mp3', m4a: 'aac', opus: 'opus' };
 
 const openAudio = (file: File) =>
   new Input({ source: new BlobSource(file), formats: [MP3, WAVE, MP4, QTFF, OGG, FLAC, ADTS, WEBM, MATROSKA] });
 
-const createFormat = (format: AudioFormatId) =>
-  (format === 'wav' ? new WavOutputFormat() : format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat());
+const FORMATS: Record<AudioFormatId, () => OutputFormat> = {
+  wav: () => new WavOutputFormat(), mp3: () => new Mp3OutputFormat(), m4a: () => new Mp4OutputFormat({ fastStart: 'in-memory' }), opus: () => new OggOutputFormat(),
+};
 
 async function openTrack(input: Input) {
   const track = await input.getPrimaryAudioTrack();
@@ -123,7 +125,7 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   const { sampleRate, channels, gapSec, loudness = null, denoise = null } = req;
   const codec = CODECS[req.format];
   const target = new BufferTarget();
-  const output = new Output({ format: createFormat(req.format), target });
+  const output = new Output({ format: FORMATS[req.format](), target });
   const source = new AudioSampleSource({ codec, ...(req.format !== 'wav' && { quality: new Quality({ bitrate: req.bitrate }) }) });
   output.addAudioTrack(source);
   let cancelled = false;
@@ -134,8 +136,8 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
 
   const totalFrames = (req.clips.reduce((sum, { info }) => sum + info.durationSec, 0) + gapSec * (req.clips.length - 1)) * sampleRate;
   const joiner = new AudioJoiner(sampleRate);
-  // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間；WAV 不壓縮，一次送一秒比較快。
-  const blocks = new FixedBlocks(req.format === 'wav' ? sampleRate : packetFrames(codec, sampleRate));
+  // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
+  const blocks = new FixedBlocks(packetFrames(codec, sampleRate));
   const limiter = loudness === null ? null : new StepLimiter(sampleRate);
   const soundSec = req.clips.reduce((sum, { info }) => sum + info.durationSec, 0);
   const encodeFrom = MEASURE_SHARE * (Number(loudness !== null) + Number(denoise !== null));

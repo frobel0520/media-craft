@@ -1,12 +1,13 @@
 import {
-  type AudioCodec, AudioSample, AudioSampleSource, BufferTarget, canEncodeAudio, Mp4OutputFormat, OggOutputFormat, Output, Quality,
+  type AudioCodec, AudioSample, AudioSampleSource, BufferTarget, canEncodeAudio, Mp3OutputFormat, Mp4OutputFormat, OggOutputFormat, Output, Quality,
 } from 'mediabunny';
 import type { AudioClip } from './audio-clip';
 import type { CompressedFormatId } from './audio-format';
 import { MAX_CHANNELS, packetFrames, splitIntoPackets } from './audio-packets';
+import './mp3-sound';
 
-const CODECS: Record<CompressedFormatId, AudioCodec> = { m4a: 'aac', m4r: 'aac', opus: 'opus' };
-/** AAC 與 Opus 編碼器都支援的取樣率。 */
+const CODECS: Record<CompressedFormatId, AudioCodec> = { m4a: 'aac', m4r: 'aac', opus: 'opus', mp3: 'mp3' };
+/** 每種編碼器都支援的取樣率。 */
 const COMMON_SAMPLE_RATE = 48_000;
 
 /** 把剪輯好的音訊分段壓縮，不需要一次放進記憶體。 */
@@ -26,11 +27,11 @@ export async function encodeCompressedAudio(
   const source = new AudioSampleSource({
     codec,
     quality,
-    transform: { ...(converts && { numberOfChannels, sampleRate }), process: (sample) => splitIntoPackets(sample, codec) },
+    transform: { ...(converts && { numberOfChannels, sampleRate }), ...(codec !== 'mp3' && { process: (sample: AudioSample) => splitIntoPackets(sample, codec) }) },
   });
   const target = new BufferTarget();
   const output = new Output({
-    format: format === 'opus' ? new OggOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }),
+    format: format === 'mp3' ? new Mp3OutputFormat() : format === 'opus' ? new OggOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }),
     target,
   });
   output.addAudioTrack(source);

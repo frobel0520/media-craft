@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_FORMATS, AUDIO_INPUT_ACCEPT, fitBitrate, usualFormat, type AudioFormatId } from '../lib/audio-format';
 import { AUDIO_MERGE_GAPS, AUDIO_MERGE_MAX_FILES, AUDIO_MERGE_MAX_OUTPUT_BYTES, planAudioMerge, type AudioInfo } from '../lib/audio-merge-plan';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
@@ -63,9 +63,10 @@ export function AudioMerge() {
   }, [resultUrl]);
 
   const unsupported = typeof AudioDecoder === 'undefined';
-  const formatId = options.formatId ?? (supported.has('m4a') ? 'm4a' : 'wav');
+  const formatId = options.formatId ?? usualFormat(supported);
+  const bitrate = fitBitrate(formatId, options.bitrate);
   const format = AUDIO_FORMATS.find(({ id }) => id === formatId)!;
-  const plan = planAudioMerge(entries.map(({ info }) => info), options.gapSec, formatId, options.bitrate);
+  const plan = planAudioMerge(entries.map(({ info }) => info), options.gapSec, formatId, bitrate);
   const tooLarge = plan.estimatedBytes > AUDIO_MERGE_MAX_OUTPUT_BYTES;
 
   function outdate(note = '') {
@@ -137,7 +138,7 @@ export function AudioMerge() {
         clips: entries,
         gapSec: options.gapSec,
         format: formatId,
-        bitrate: options.bitrate,
+        bitrate,
         denoise: options.denoise,
         loudness: typeof options.volume === 'number' ? options.volume : null,
         sampleRate: plan.sampleRate,
@@ -169,7 +170,7 @@ export function AudioMerge() {
 
   const summary = `${entries.length} 段音訊，共 ${formatDuration(plan.durationSec)}`;
   const shownError = error
-    || (tooLarge ? `預估 ${formatBytes(plan.estimatedBytes)}，超過 ${formatBytes(AUDIO_MERGE_MAX_OUTPUT_BYTES)} 的上限。請${formatId === 'wav' ? '改用 M4A 或 Opus，或' : ''}移除幾段音訊。` : '');
+    || (tooLarge ? `預估 ${formatBytes(plan.estimatedBytes)}，超過 ${formatBytes(AUDIO_MERGE_MAX_OUTPUT_BYTES)} 的上限。請${formatId === 'wav' ? '改用 MP3 或 M4A，或' : ''}移除幾段音訊。` : '');
   return (
     <>
       <Hero tool="audio-merge">把多段錄音或音樂依序接成一段，格式不同也能合併。可以試聽、調整順序，並在每段之間留空白。</Hero>
@@ -191,7 +192,7 @@ export function AudioMerge() {
             AUDIO_FORMATS.find(({ id }) => id === formatId)!.name, options.denoise && '去除雜音', typeof options.volume === 'number' && '統一音量',
           ].filter(Boolean).join(' · ')}>
             <div className="field-grid">
-              <AudioFormatFields id="audio-merge-format" formatId={formatId} bitrate={options.bitrate} supported={supported} disabled={busy} onChange={change} />
+              <AudioFormatFields id="audio-merge-format" formatId={formatId} bitrate={bitrate} supported={supported} disabled={busy} onChange={change} />
               <DenoiseField value={options.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
               <VolumeField value={options.volume} disabled={busy} hint="每一段會一樣大聲，太大聲的瞬間會自動壓低。" onChange={(volume) => change({ volume })} />
             </div>

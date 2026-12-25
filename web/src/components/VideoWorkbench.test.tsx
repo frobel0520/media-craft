@@ -6,13 +6,13 @@ import { FEATURES } from '../lib/features';
 import { CurrentEntry, entryFor, OpenFeature, ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
-const { arrangeVideo, inspectVideo, runVideoToGif, transcodeVideo, transcodeWithSound } = vi.hoisted(() => ({
-  arrangeVideo: vi.fn(), inspectVideo: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithSound: vi.fn(),
+const { arrangeVideo, inspectVideo, runExtractAudio, runVideoToGif, transcodeVideo, transcodeWithSound } = vi.hoisted(() => ({
+  arrangeVideo: vi.fn(), inspectVideo: vi.fn(), runExtractAudio: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithSound: vi.fn(),
 }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
 vi.mock('../lib/video-arrange', () => ({ arrangeVideo }));
 vi.mock('../lib/video-sound', () => ({ transcodeWithSound }));
-vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif, transcodeVideo }));
+vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runExtractAudio, runVideoToGif, transcodeVideo }));
 
 /** 和網站上一樣：從首頁的功能進來，再用選單換成別的功能。 */
 function Video({ start = '壓縮影片', ...props }: { start?: string; unsupported?: Parameters<typeof VideoWorkbench>[0]['unsupported'] }) {
@@ -200,6 +200,19 @@ describe('VideoWorkbench', () => {
     Object.defineProperties(video, { duration: { value: duration, configurable: true }, ...size });
     fireEvent.loadedMetadata(video);
   };
+
+  it('does not call it a change when the length becomes known after the work has started', async () => {
+    const { container } = render(<Video start="影片轉 MP3" />);
+    pickVideo(container, 'clip.mp4');
+    runExtractAudio.mockResolvedValue({ url: 'blob:out', fileName: 'clip-audio.mp3', byteLength: 1, mimeType: 'audio/mpeg', durationMs: 1 });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '取出音訊（MP3）' })));
+    expect(runExtractAudio.mock.calls.at(-1)![0]).toMatchObject({ formatId: 'mp3', bitrate: 192_000 });
+    loadMetadata(container, 12.0424);
+    expect(screen.queryByText('設定已改，下載的是先前的結果')).toBeNull();
+    expect(screen.getByRole('link', { name: '下載 MP3' })).toBeTruthy();
+    fireEvent.change(container.querySelector('#video-trim-start')!, { target: { value: '2' } });
+    expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+  });
 
   it('works out the length of recordings that do not state it', async () => {
     const { container } = render(<Video />);

@@ -136,7 +136,13 @@ describe('searchFeatures', () => {
     ['mp4轉gif', '影片轉 GIF'],
     ['把影片變成gif', '影片轉 GIF'],
     ['影片剪輯', '剪影片與變速'],
-    ['影片轉mp3', '取出影片的聲音'],
+    ['影片轉mp3', '影片轉 MP3'],
+    ['mp4轉mp3', '影片轉 MP3'],
+    ['mp4 to mp3', '影片轉 MP3'],
+    ['wav轉mp3', '音訊轉 MP3'],
+    ['m4a轉mp3', '音訊轉 MP3'],
+    ['轉成mp3', '音訊轉 MP3'],
+    ['語音備忘錄轉mp3', '音訊轉 MP3'],
     ['影片轉m4a', '取出影片的聲音'],
     ['影片音量', '調整影片音量'],
     ['影片太小聲', '調整影片音量'],
@@ -465,8 +471,6 @@ describe('searchFeatures', () => {
     ['去回音', '不能去除回音', ['去除雜音']],
     ['heic轉jpg', 'HEIC 照片只能看拍攝資訊', ['看照片的拍攝資訊']],
     ['圖片轉svg', '不能把圖片變成 SVG', []],
-    ['wav轉mp3', '不能輸出 MP3', ['音訊轉檔']],
-    ['影片轉mp3', '不能輸出 MP3', ['取出影片的聲音']],
     ['有聲貼圖', '有聲貼圖', ['製作會動的 LINE 貼圖', '製作 LINE 貼圖']],
     ['影片換背景', '目前沒有這個功能', []],
     ['avi轉mp4', '打不開 AVI', ['影片轉檔']],
@@ -553,7 +557,7 @@ describe('featuresFor', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', 'PDF 解除密碼', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', '批次改檔名']);
     expect(suggest('a.mts', 'b.ts')).toEqual(suggest('a.mp4', 'b.mov'));
     expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片加轉場', '影片並排', '子母畫面', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
-    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '音訊轉 MP3', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '圖片加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { describeAdjustment, hasAdjustment, NO_ADJUSTMENT } from '../lib/adjust-color';
-import { AUDIO_FORMATS, type AudioFormatId } from '../lib/audio-format';
+import { AUDIO_FORMATS, fitBitrate, usualFormat, type AudioFormatId } from '../lib/audio-format';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
@@ -139,6 +139,9 @@ const NO_REDACTIONS: readonly VideoRedaction[] = [];
 /** 最短可以選取的片段。 */
 const MIN_TRIM_SEC = 0.2;
 
+/** 沒有剪輯時，結束時間欄位的數字。 */
+const wholeEnd = (duration: number) => Number(duration.toFixed(2));
+
 export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: VideoWorkbenchProps) {
   const formatSupport = useMemo(() => {
     const map = new Map<VideoOutputFormatId, boolean>();
@@ -181,11 +184,12 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [speed, setSpeed] = useState<number>(1);
   /** 取出聲音的格式；null 時由瀏覽器支援的格式決定。 */
   const [audioFormatId, setAudioFormatId] = useState<AudioFormatId | null>(null);
-  const [audioBitrate, setAudioBitrate] = useState(128_000);
+  const [chosenAudioBitrate, setAudioBitrate] = useState(128_000);
   const [audioVolume, setAudioVolume] = useState<VolumeChoice>('original');
   const [audioDenoise, setAudioDenoise] = useState<DenoiseLevel | null>(null);
   const audioFormats = useAudioFormats();
-  const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? (audioFormats.has('m4a') ? 'm4a' : 'wav')))!;
+  const audioFormat = AUDIO_FORMATS.find(({ id }) => id === (audioFormatId ?? usualFormat(audioFormats)))!;
+  const audioBitrate = fitBitrate(audioFormat.id, chosenAudioBitrate);
   const [arrangement, setArrangement] = useState<Arrangement>({ order: 'forward', times: 1 });
   const [fadeChoice, setFade] = useState<VideoFade>({ inSec: 0, outSec: 0, color: '#000000' });
 
@@ -256,6 +260,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
     mute: (on) => videoSound.setKeep(!on),
     denoise: (on) => videoSound.setNoise(on ? 'normal' : null),
+    mp3: (on) => {
+      setAudioFormatId(on ? 'mp3' : null);
+      setAudioBitrate(on ? 192_000 : 128_000);
+    },
     fill: (on) => {
       if (on && meta?.width) fillAround(turnedSize(meta, turn.rotation));
     },
@@ -307,7 +315,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setMeta({ width, height, duration });
     if (entry?.feature?.preset === 'fill' && width > 0) fillAround({ width, height });
     setTrimStart(0);
-    setTrimEnd(Number(duration.toFixed(2)));
+    setTrimEnd(wholeEnd(duration));
   };
 
   const inspect = (selected: File) =>
@@ -457,8 +465,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     video.currentTime = next.start !== trimRange.startSec ? next.start : next.end;
   };
 
+  // 影片資訊還沒讀完就能開始處理；讀完後才知道的長度不算改設定。
+  const whole = !meta || (cuts.length === 0 && trimStart === 0 && trimEnd === wholeEnd(meta.duration));
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
