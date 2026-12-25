@@ -20,6 +20,7 @@ describe('image workbench file selection', () => {
 it('does not suggest reducing the colours when that is already done', () => {
   expect(explainLargerImage('image/png', false)).toContain('減少顏色');
   expect(explainLargerImage('image/png', true)).toBe('比原檔大：照片不適合存成 PNG，想縮小請改選 WebP 或 JPEG。');
+  expect(explainLargerImage('image/webp', false, true)).toContain('無損的 WebP');
 });
 
 describe('computeCropRect', () => {

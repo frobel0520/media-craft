@@ -2,7 +2,7 @@ import type { CropRatio, ImageTask, OutputFormat, ProcessOptions, RotationDeg } 
 import { formatName } from '../lib/image-encoders';
 import { formatOutputFileName } from '../lib/image-file';
 import {
-  DEFAULT_IMAGE_SETTINGS, describeColor, describeCompression, describeFormat, describeSize, describeTurn, outputKinds,
+  DEFAULT_IMAGE_SETTINGS, describeColor, describeCompression, describeFormat, describeSize, describeTurn, isExactWebp, missingFormats, outputKinds,
 } from '../lib/image-settings';
 import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
@@ -46,7 +46,10 @@ interface ImageSettingsProps {
 /** 圖片的所有設定，套用到整批。 */
 export function ImageSettings({ options, tasks, unsupported, part, onChange }: ImageSettingsProps) {
   const kinds = outputKinds(tasks.map(({ beforeReport }) => beforeReport?.format), unsupported);
+  const missing = missingFormats(unsupported);
   const { rotate, flipH, flipV, sharpen, cropRatio, outputFormat, fileNameTemplate } = options;
+  /** 「無損」在另一組設定裡，不說會找不到。 */
+  const canBeExact = outputFormat === 'image/webp' && !isExactWebp(options, unsupported);
   const turn = (degrees: number) => onChange({ rotate: ((rotate + degrees) % 360) as RotationDeg });
   const turned = rotate !== 0 || flipH || flipV;
   return (
@@ -54,8 +57,8 @@ export function ImageSettings({ options, tasks, unsupported, part, onChange }: I
       <div className="fold-list">
         <FoldStack part={part} others={OTHERS}>
           {[
-            <Fold key="compress" title="壓縮" value={describeCompression(options, kinds)} open>
-              <ImageCompressFields options={options} kinds={kinds} onChange={onChange} />
+            <Fold key="compress" title="壓縮" value={describeCompression(options, kinds, unsupported)} open>
+              <ImageCompressFields options={options} kinds={kinds} unsupported={unsupported} onChange={onChange} />
             </Fold>,
             <Fold key="size" title="輸出尺寸" value={describeSize(options)} changed={options.sizeMode !== 'original'}>
               <ImageSizeFields options={options} onChange={onChange} />
@@ -101,12 +104,14 @@ export function ImageSettings({ options, tasks, unsupported, part, onChange }: I
             <Fold key="output" title="輸出格式" value={describeFormat(options)}>
               <div className="field">
                 <label htmlFor="output-format" className="field__label">輸出格式</label>
-                <select id="output-format" className="field__input" value={outputFormat} aria-describedby={unsupported.length > 0 ? 'output-format-hint' : undefined}
+                <select id="output-format" className="field__input" value={outputFormat} aria-describedby={canBeExact || missing.length > 0 ? 'output-format-hint' : undefined}
                   onChange={(event) => onChange({ outputFormat: event.target.value as ProcessOptions['outputFormat'] })}>
-                  {FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={id !== 'same' && unsupported.includes(id)}>{label}</option>)}
+                  {FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={id !== 'same' && missing.includes(id)}>{label}</option>)}
                 </select>
-                {unsupported.length > 0 && (
-                  <span id="output-format-hint" className="field__hint">這個瀏覽器無法輸出 {unsupported.map(formatName).join('、')}</span>
+                {(canBeExact || missing.length > 0) && (
+                  <span id="output-format-hint" className="field__hint">
+                    {[canBeExact && '要畫質完全不變，到「壓縮」選「無損」', missing.length > 0 && `這個瀏覽器無法輸出 ${missing.map(formatName).join('、')}`].filter(Boolean).join('。')}
+                  </span>
                 )}
               </div>
             </Fold>,

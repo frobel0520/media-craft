@@ -49,14 +49,27 @@ impl Distances {
     }
 }
 
-/// One step: a single pixel when `length` is 1 and `distance` 0, otherwise a copy of earlier pixels.
+/// One step: a single pixel when the length is 1 and the distance 0, otherwise a copy of earlier pixels.
+/// Every pixel has several of these, so both numbers share 32 bits: 20 for the distance and 12 for the length less one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Step {
-    pub length: u16,
-    pub distance: u32,
-}
+pub struct Step(u32);
 
-const PIXEL: Step = Step { length: 1, distance: 0 };
+const PIXEL: Step = Step(0);
+
+impl Step {
+    fn copy(length: usize, distance: usize) -> Self {
+        debug_assert!((1..=MAX_LENGTH).contains(&length) && distance <= WINDOW);
+        Step((length as u32 - 1) << 20 | distance as u32)
+    }
+
+    pub fn length(self) -> usize {
+        (self.0 >> 20) as usize + 1
+    }
+
+    pub fn distance(self) -> usize {
+        (self.0 & 0xf_ffff) as usize
+    }
+}
 
 /// For every pixel, the longest copy that can start there and the longest one from a neighbour.
 pub struct Matches {
@@ -82,24 +95,24 @@ impl Matches {
             let limit = (count - at).min(MAX_LENGTH);
             // A copy that started one pixel earlier still works here, one pixel shorter.
             let carried = |found: &[Step]| match at.checked_sub(1).map(|last| found[last]) {
-                Some(Step { length, distance }) if length > 2 => Step { length: length - 1, distance },
+                Some(step) if step.length() > 2 => Step::copy(step.length() - 1, step.distance()),
                 _ => PIXEL,
             };
             let mut best = carried(&near);
-            if usize::from(best.length) < NICE_LENGTH {
+            if best.length() < NICE_LENGTH {
                 for distance in neighbours {
-                    if distance == 0 || distance > at || distance == best.distance as usize {
+                    if distance == 0 || distance > at || distance == best.distance() {
                         continue;
                     }
                     let length = same_length(pixels, at - distance, at, limit);
-                    if length > usize::from(best.length) || (length > 1 && best.distance == 0) {
-                        best = Step { length: length as u16, distance: distance as u32 };
+                    if length > best.length() || (length > 1 && best.distance() == 0) {
+                        best = Step::copy(length, distance);
                     }
                 }
             }
             near[at] = best;
             let carry = carried(&longest);
-            if carry.length > best.length {
+            if carry.length() > best.length() {
                 best = carry;
             }
             if limit >= 2 {
@@ -108,16 +121,16 @@ impl Matches {
                 older[at] = from;
                 newest[key as usize] = at as u32;
                 let mut left = effort;
-                while left > 0 && from != u32::MAX && usize::from(best.length) < NICE_LENGTH.min(limit) {
+                while left > 0 && from != u32::MAX && best.length() < NICE_LENGTH.min(limit) {
                     let start = from as usize;
                     if at - start > WINDOW {
                         break;
                     }
-                    let reach = usize::from(best.length);
+                    let reach = best.length();
                     if pixels[start + reach] == pixels[at + reach] && pixels[start] == pixels[at] {
                         let length = same_length(pixels, start, at, limit);
                         if length > reach {
-                            best = Step { length: length as u16, distance: (at - start) as u32 };
+                            best = Step::copy(length, at - start);
                         }
                     }
                     from = older[start];
@@ -129,23 +142,25 @@ impl Matches {
         Matches { longest, near }
     }
 
-    /// Takes the longest copy everywhere, unless waiting one pixel gives a longer one.
-    pub fn greedy(&self) -> Vec<Step> {
+    /// Takes the longest copy everywhere, unless waiting one pixel gives a longer one. Copies from far away take many bits;
+    /// `near` leaves them out.
+    pub fn greedy(&self, near: bool) -> Vec<Step> {
         let mut steps = Vec::new();
         let mut at = 0;
-        while at < self.longest.len() {
-            let found = self.longest[at];
-            let useful = found.length >= 3 || (found.length == 2 && self.near[at].length == 2);
-            let waits = self.longest.get(at + 1).is_some_and(|next| next.length > found.length + 1);
+        let copies = if near { &self.near } else { &self.longest };
+        while at < copies.len() {
+            let found = copies[at];
+            let useful = found.length() >= 3 || (found.length() == 2 && self.near[at].length() == 2);
+            let waits = copies.get(at + 1).is_some_and(|next| next.length() > found.length() + 1);
             let step = if useful && !waits { found } else { PIXEL };
-            at += usize::from(step.length);
+            at += step.length();
             steps.push(step);
         }
         steps
     }
 
     /// Finds the steps that together take the fewest bits, given what each pixel by itself, each length and each distance take.
-    pub fn cheapest(&self, pixel_costs: &[f32], length_costs: &[f32], distance_cost: impl Fn(u32) -> f32) -> Vec<Step> {
+    pub fn cheapest(&self, pixel_costs: &[f32], length_costs: &[f32], distance_cost: impl Fn(usize) -> f32) -> Vec<Step> {
         let count = self.longest.len();
         let mut total = vec![f32::INFINITY; count + 1];
         let mut arrived = vec![PIXEL; count + 1];
@@ -159,18 +174,18 @@ impl Matches {
                 arrived[at + 1] = PIXEL;
             }
             for (index, step) in [self.longest[at], self.near[at]].into_iter().enumerate() {
-                if step.length < 2 || (index == 1 && step == self.longest[at]) {
+                if step.length() < 2 || (index == 1 && step == self.longest[at]) {
                     continue;
                 }
-                let base = here + distance_cost(step.distance);
-                let full = usize::from(step.length);
+                let base = here + distance_cost(step.distance());
+                let full = step.length();
                 // Of very long copies only the whole one is worth trying.
                 let shortest = if full >= NICE_LENGTH { full } else { 2 };
                 for length in shortest..=full {
                     let cost = base + length_costs[length];
                     if cost < total[at + length] {
                         total[at + length] = cost;
-                        arrived[at + length] = Step { length: length as u16, distance: step.distance };
+                        arrived[at + length] = Step::copy(length, step.distance());
                     }
                 }
             }
@@ -179,7 +194,7 @@ impl Matches {
         let mut steps = Vec::new();
         while at > 0 {
             steps.push(arrived[at]);
-            at -= usize::from(arrived[at].length);
+            at -= arrived[at].length();
         }
         steps.reverse();
         steps
@@ -210,16 +225,16 @@ mod tests {
     fn copies_repeat_earlier_pixels() {
         let pixels: Vec<u32> = (0..600).map(|at: u32| if at % 97 < 40 { at % 5 } else { at / 60 }).collect();
         let found = Matches::find(&pixels, 30, 32);
-        for steps in [found.greedy(), found.cheapest(&[8.0; 600], &[4.0; 600], |_| 6.0)] {
+        for (steps, most) in [(found.greedy(false), 150), (found.greedy(true), 250), (found.cheapest(&[8.0; 600], &[4.0; 600], |_| 6.0), 150)] {
             let mut built: Vec<u32> = Vec::new();
             for step in &steps {
-                for _ in 0..step.length {
+                for _ in 0..step.length() {
                     let at = built.len();
-                    built.push(if step.distance == 0 { pixels[at] } else { built[at - step.distance as usize] });
+                    built.push(if step.distance() == 0 { pixels[at] } else { built[at - step.distance()] });
                 }
             }
             assert_eq!(built, pixels);
-            assert!(steps.len() < 150, "{}", steps.len());
+            assert!(steps.len() < most, "{}", steps.len());
         }
     }
 }

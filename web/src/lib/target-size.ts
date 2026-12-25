@@ -82,20 +82,24 @@ export async function encodeToTarget<T extends Encoded>({
 /** 依序嘗試的顏色數；再少就會看出明顯的雜點，寧可縮小尺寸。 */
 const COLOR_STEPS = [256, 128, 64];
 
-/** PNG 沒有品質設定：先減少顏色，還是太大才縮小尺寸。`encode` 的 `colors` 是 null 時不減少。 */
-export async function encodePngToTarget<T extends Encoded>({ targetBytes, longestSide, encode }: {
+/** 超過上限這麼多倍時，多留幾種顏色也不可能符合，不必每一種都試。 */
+const FAR_OVER = 8;
+
+/** 沒有品質設定的格式：先減少顏色，還是太大才縮小尺寸。`encode` 的 `colors` 是 null 時不減少；`start` 是一開始的比例。 */
+export async function encodeColorsToTarget<T extends Encoded>({ targetBytes, longestSide, start = 1, encode }: {
   targetBytes: number;
   longestSide: number;
+  start?: number;
   encode: (scale: number, colors: number | null) => Promise<T>;
 }): Promise<{ output: T; scale: number; reached: boolean }> {
   const attempt = async (scale: number, colors: number | null) => {
     const output = await encode(scale, colors);
     return { output, scale, reached: output.size <= targetBytes };
   };
-  let current = await attempt(1, null);
-  for (const colors of COLOR_STEPS) {
+  let current = await attempt(start, null);
+  for (const colors of current.output.size > targetBytes * FAR_OVER ? COLOR_STEPS.slice(-1) : COLOR_STEPS) {
     if (current.reached) return current;
-    current = await attempt(1, colors);
+    current = await attempt(start, colors);
   }
   for (let step = 0; step < SHRINK_STEPS && !current.reached; step++) {
     const scale = smallerScale(current.scale, current.output.size, targetBytes, longestSide);

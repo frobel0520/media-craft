@@ -89,8 +89,8 @@ export interface Mp3Stream {
 export class MediaWasmEngine {
   private exports: MediaWasmExports;
 
-  private constructor(exports: MediaWasmExports) {
-    this.exports = exports;
+  private constructor(private readonly module: WebAssembly.Module, instance: WebAssembly.Instance) {
+    this.exports = instance.exports as unknown as MediaWasmExports;
   }
 
   static async load(wasmUrl: string): Promise<MediaWasmEngine> {
@@ -99,8 +99,13 @@ export class MediaWasmEngine {
       throw new Error('工具載入失敗，請檢查網路後重新整理頁面');
     }
     const bytes = await response.arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(bytes, {});
-    return new MediaWasmEngine(instance.exports as unknown as MediaWasmExports);
+    const { module, instance } = await WebAssembly.instantiate(bytes, {});
+    return new MediaWasmEngine(module, instance);
+  }
+
+  /** 記憶體另外算的一份。用過的記憶體不會縮小，所以很占記憶體的工作用完就丟。 */
+  async fresh(): Promise<MediaWasmEngine> {
+    return new MediaWasmEngine(this.module, await WebAssembly.instantiate(this.module, {}));
   }
 
   private writeBytes(data: Uint8Array | Uint8ClampedArray): { ptr: number; len: number } {
@@ -277,7 +282,7 @@ export class MediaWasmEngine {
     return this.readLastOutput();
   }
 
-  /** 不失真的 WebP 畫面資料，不含檔頭。完全透明的像素不保留顏色。 */
+  /** 無損的 WebP 畫面資料，不含檔頭。完全透明的像素不保留顏色。 */
   encodeWebp(rgba: Uint8Array | Uint8ClampedArray, width: number): Uint8Array {
     const { ptr, len } = this.writeBytes(rgba);
     try {

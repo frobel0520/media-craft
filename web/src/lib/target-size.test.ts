@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeTarget, encodePngToTarget, encodeToTarget } from './target-size';
+import { describeTarget, encodeColorsToTarget, encodeToTarget } from './target-size';
 
 /** 模擬編碼器：大小隨面積與品質增加，另有固定的檔頭。 */
 function fakeEncoder(fullBytes: number) {
@@ -47,12 +47,12 @@ describe('encodeToTarget', () => {
   });
 });
 
-describe('encodePngToTarget', () => {
+describe('encodeColorsToTarget', () => {
   /** 顏色越少檔案越小；大小隨面積增加。 */
-  const run = async (fullBytes: number, targetBytes: number) => {
+  const run = async (fullBytes: number, targetBytes: number, start?: number) => {
     const calls: Array<[number, number | null]> = [];
-    const { output, scale, reached } = await encodePngToTarget({
-      targetBytes, longestSide: 4000,
+    const { output, scale, reached } = await encodeColorsToTarget({
+      targetBytes, longestSide: 4000, start,
       encode: async (at, colors) => {
         calls.push([at, colors]);
         return { size: Math.round(100 + fullBytes * at * at * (colors === null ? 1 : 0.2 + colors / 1280)) };
@@ -67,6 +67,11 @@ describe('encodePngToTarget', () => {
 
   it('reduces the colours only as far as needed before touching the size', async () => {
     expect(await run(1_000_000, 350_000)).toMatchObject({ scale: 1, reached: true, calls: [[1, null], [1, 256], [1, 128]] });
+  });
+
+  it('skips the steps that cannot help when the picture is far too large, and starts from a smaller size on request', async () => {
+    expect((await run(9_000_000, 1_000_000)).calls.slice(0, 2)).toEqual([[1, null], [1, 64]]);
+    expect((await run(1_000_000, 100_000, 0.5)).calls.slice(0, 2)).toEqual([[0.5, null], [0.5, 256]]);
   });
 
   it('shrinks the picture when 64 colours are still too large', async () => {

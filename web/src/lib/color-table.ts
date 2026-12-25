@@ -84,6 +84,12 @@ export class ColorList {
   }
 }
 
+/** 把第幾色換回像素。 */
+export function paint({ colors }: ColorTable, indexes: Uint8Array): Uint8ClampedArray<ArrayBuffer> {
+  const words = new Uint32Array(colors.slice().buffer);
+  return new Uint8ClampedArray(Uint32Array.from(indexes, (index) => words[index]!).buffer);
+}
+
 /** 顏色本來就不多時完全不改；超過 `limit` 種時回傳 null。 */
 export function exactColorTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable | null {
   const list = new ColorList(limit);

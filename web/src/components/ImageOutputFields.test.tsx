@@ -3,21 +3,21 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { PLAIN_LOOK } from '../lib/picture-look';
-import type { ProcessOptions } from '../types';
+import type { OutputFormat, ProcessOptions } from '../types';
 import { ImageCompressFields, ImageSizeFields } from './ImageOutputFields';
 
 afterEach(cleanup);
 
-function setup(initial: Partial<ProcessOptions> = {}, kinds = { png: false, lossy: true }) {
+function setup(initial: Partial<ProcessOptions> = {}, kinds = { png: false, lossy: true }, unsupported: OutputFormat[] = []) {
   let latest!: ProcessOptions;
   function Form() {
     const [options, setOptions] = useState<ProcessOptions>({
-      mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, pngColors: null, sizeMode: 'original', sizeValue: 1920,
+      mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, pngColors: null, webpLossless: false, sizeMode: 'original', sizeValue: 1920,
       rotate: 0, flipH: false, flipV: false, cropRatio: 'original', ...PLAIN_LOOK, fileNameTemplate: '{name}', ...initial,
     });
     latest = options;
     const onChange = (change: Partial<ProcessOptions>) => setOptions({ ...options, ...change });
-    return <><ImageCompressFields options={options} kinds={kinds} onChange={onChange} /><ImageSizeFields options={options} onChange={onChange} /></>;
+    return <><ImageCompressFields options={options} kinds={kinds} unsupported={unsupported} onChange={onChange} /><ImageSizeFields options={options} onChange={onChange} /></>;
   }
   render(<Form />);
   return () => latest;
@@ -47,6 +47,31 @@ it('reduces the colours of a PNG, and only of a PNG', () => {
   setup({ pngColors: 64 });
   expect(screen.queryByLabelText('最多幾種顏色')).toBeNull();
   expect(screen.queryByRole('option', { name: /減少顏色/ })).toBeNull();
+});
+
+it('keeps a WebP exactly the same on request, and always where the browser cannot write WebP', () => {
+  const options = setup();
+  change('壓縮方式', 'lossless');
+  expect(options()).toMatchObject({ webpLossless: true, targetBytes: null });
+  expect(screen.queryByLabelText(/壓縮品質/)).toBeNull();
+  expect(screen.getByText(/照片會變大，改用「指定品質」更小/)).toBeTruthy();
+  change('壓縮方式', 'target');
+  expect(options()).toMatchObject({ webpLossless: false, targetBytes: 500 * 1024 });
+  cleanup();
+
+  const limited = setup({}, undefined, ['image/webp']);
+  expect(screen.getByLabelText<HTMLSelectElement>('壓縮方式').value).toBe('lossless');
+  expect(screen.queryByRole('option', { name: '指定品質' })).toBeNull();
+  expect(screen.queryByLabelText(/壓縮品質/)).toBeNull();
+  change('壓縮方式', 'target');
+  expect(limited().targetBytes).toBe(500 * 1024);
+  expect(screen.getByText(/先減少顏色/)).toBeTruthy();
+  cleanup();
+
+  // 其他格式沒有這個選項。
+  setup({ outputFormat: 'image/jpeg', webpLossless: true });
+  expect(screen.getByLabelText<HTMLSelectElement>('壓縮方式').value).toBe('quality');
+  expect(screen.queryByRole('option', { name: /無損/ })).toBeNull();
 });
 
 it('keeps the last usable number while typing and corrects it on leaving the field', () => {

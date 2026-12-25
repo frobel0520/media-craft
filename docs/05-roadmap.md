@@ -6,10 +6,10 @@
 
 | 工具 | 可以做什麼 | 目前的限制 |
 | --- | --- | --- |
-| 圖片壓縮與轉檔 | 8 種輸入（含 SVG）轉 6 種輸出；品質或每張上限 KB；PNG 可減少到 16–256 色，保留透明；指定最長邊、寬、高或百分比；單張自由裁切（常用比例、證件照尺寸）與轉正（任意角度、自動找水平線）、整批置中裁切、旋轉、翻轉；調色（亮度、對比、飽和度、色溫、復古、黑白、負片）、銳利度與暗角；檔名規則；前後比較；ZIP | WebP 與 AVIF 依瀏覽器支援 |
+| 圖片壓縮與轉檔 | 8 種輸入（含 SVG）轉 6 種輸出；品質或每張上限 KB；PNG 可減少到 16–256 色，保留透明；WebP 可選無損；指定最長邊、寬、高或百分比；單張自由裁切（常用比例、證件照尺寸）與轉正（任意角度、自動找水平線）、整批置中裁切、旋轉、翻轉；調色（亮度、對比、飽和度、色溫、復古、黑白、負片）、銳利度與暗角；檔名規則；前後比較；ZIP | AVIF 依瀏覽器支援；Safari 的 WebP 只能存成無損 |
 | 圖片壓縮與轉檔：只清除隱私資訊 | 不重新壓縮，移除相機、時間、GPS 與附加影片，保留方向與色彩 | 只支援 JPEG、PNG、WebP |
 | 圖片去背 | 本機模型自動去背，筆刷擦除與還原；輸出透明 PNG，或換成單一顏色、自己的照片（主體可移動與縮放）、把原本的背景變模糊 | 最長邊 2048 px；第一次要下載約 20 MB 模型 |
-| 製作貼圖 | 自動去背（照片或單色底的手繪圖）、白色外框、每張加文字；LINE 貼圖與表情貼、Telegram、WhatsApp、Discord 的尺寸、格式與檔案上限自動符合，連同附加圖片照規定命名打包。會動的貼圖：圖片套 7 種動作，或取 GIF 與影片的一段，自動壓在 1 MB 以內 | 會動的貼圖一組最多 24 張，LINE 表情貼 40 張；不能做有聲貼圖；Safari 不能輸出 WhatsApp 要的 WebP |
+| 製作貼圖 | 自動去背（照片或單色底的手繪圖）、白色外框、每張加文字；LINE 貼圖與表情貼、Telegram、WhatsApp、Discord 的尺寸、格式與檔案上限自動符合，連同附加圖片照規定命名打包。會動的貼圖：圖片套 7 種動作，或取 GIF 與影片的一段，自動壓在 1 MB 以內 | 會動的貼圖一組最多 24 張，LINE 表情貼 40 張；不能做有聲貼圖 |
 | 製作證件照 | 2 吋、1 吋、美國簽證或自訂尺寸；頭部位置參考線；可換底色；排滿一張 4 × 6 吋，300 dpi | 一次一張；護照、身分證與簽證不收換過底色的照片 |
 | 移除雜物與修圖 | 液化推移、仿製、移除物件、復原與重做、縮放 | 只輸出 PNG |
 | 圖片打碼 | 框選或塗抹，換成色塊或馬賽克；每一處都能調整與復原；維持原尺寸與原格式，並清除隱私資訊 | 一次一張；50 MB、5,000 萬像素；不會自動找出人臉 |
@@ -35,7 +35,7 @@
 | 照片做成影片 | 多張 JPEG、PNG、WebP 依序做成 MP4 或 WebM；排序、每張停留時間、橫式直式與正方形、周圍模糊或單色、淡入淡出、慢慢放大、配樂 | 100 張、合計 500 MB、最長 30 分鐘 |
 | GIF 編輯與轉檔 | 裁切、旋轉與翻轉、剪頭尾、變速、倒著播或來回播，顏色和透明不變；加文字或商標、打碼，可只在一段時間；逐句上字幕，或用 SRT、VTT 字幕檔；轉成 MP4 或 WebM，可重複播 1–10 次、替透明處選顏色；拆成 PNG 或 JPEG，可挑選要下載的幾格 | 32 MB；轉影片要有 WebCodecs；拆出的圖片合計 1 GB |
 | 合成與合併 GIF | 多張 JPEG、PNG、WebP 依序合成，或把好幾個 GIF 接成一個，可以混著接；排序、每張停留時間、尺寸、留邊或裁切、透明背景、重播一次或不停 | 100 個、合計 200 MB；最長邊 1600 px；每張固定 256 色 |
-| GIF、WebP 互轉 | GIF、會動的 WebP 與 APNG 互相轉換，保留每格時間、重播次數與透明，也能改成一直重播或只播一次；WebP 可選不失真或檔案較小；轉 GIF 時透明處可填底色；一次很多張，ZIP | 50 張，每張 32 MB；GIF 每格最多 256 色、沒有半透明；檔案較小的 WebP 依瀏覽器支援 |
+| GIF、WebP 互轉 | GIF、會動的 WebP 與 APNG 互相轉換，保留每格時間、重播次數與透明，也能改成一直重播或只播一次；WebP 可選無損或檔案較小；轉 GIF 時透明處可填底色；一次很多張，ZIP | 50 張，每張 32 MB；GIF 每格最多 256 色、沒有半透明；檔案較小的 WebP 依瀏覽器支援 |
 | 批次轉換音訊 | 多段音訊用同一組設定轉檔或壓縮，保留歌名、演出者、專輯與封面；去除雜音、每段調成一樣大聲；取消後可繼續、只重做失敗的；輸出 MP3、M4A、Opus、WAV，打包成 ZIP | 50 段；每段輸出約 1.5 GB；ZIP 約 4 GB；不能逐段剪輯 |
 | 合併音訊 | 多段聲音依序接成一段；格式、取樣率與聲道可以不同；排序、試聽、每段之間留空白、去除雜音、每段調成一樣大聲；輸出 MP3、M4A、Opus、WAV | 50 段；輸出約 1.5 GB；M4A 與 Opus 依瀏覽器支援 |
 | 音訊切成好幾段 | 依長度、段數、檔案大小或章節時間切成好幾個檔案，音質不變；標題放進檔名；ZIP | 一次一段；MP3、M4A（AAC）、WAV、FLAC、OGG、AAC；200 段 |
@@ -60,7 +60,7 @@
 
 ### 已完成（2026-12-25 第六次盤點）
 
-GIF、動態 WebP 與 APNG 互轉（[驗收](evidence/animated-image-convert-20261225.md)）、輸出 MP3（[驗收](evidence/mp3-output-20261225.md)）、PDF 解除密碼（[驗收](evidence/pdf-unlock-20261225.md)）、讀取 AC-3 聲音（[驗收](evidence/ac3-sound-20261225.md)）、TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
+無損的 WebP，Safari 也能存（[驗收](evidence/lossless-webp-20261225.md)）、GIF、動態 WebP 與 APNG 互轉（[驗收](evidence/animated-image-convert-20261225.md)）、輸出 MP3（[驗收](evidence/mp3-output-20261225.md)）、PDF 解除密碼（[驗收](evidence/pdf-unlock-20261225.md)）、讀取 AC-3 聲音（[驗收](evidence/ac3-sound-20261225.md)）、TS、MTS 檔（[驗收](evidence/transport-stream-20261225.md)）、影片轉場（[驗收](evidence/video-transitions-20261225.md)）、PDF 轉長圖（[驗收](evidence/pdf-long-image-20261225.md)）、PDF 轉灰階（[驗收](evidence/pdf-gray-20261225.md)）、圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、讀取 QR Code 與條碼（[驗收](evidence/code-reader-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）、其他平台的貼圖與 LINE 表情貼（[驗收](evidence/sticker-platforms-20261225.md)）、其他平台會動的貼圖與表情貼（[驗收](evidence/moving-platforms-20261225.md)）、影片並排與子母畫面（[驗收](evidence/video-layout-20261225.md)）、產生商品條碼與發票載具條碼（[驗收](evidence/barcode-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 

@@ -15,6 +15,9 @@ export async function findUnsupportedFormats(encode = encodeSample): Promise<Out
   return OPTIONAL_FORMATS.filter((type, index) => results[index] !== type);
 }
 
+/** 瀏覽器能不能自己存 WebP；Safari 不行，只能用內建的無損壓縮。 */
+export const canWriteWebp = async (): Promise<boolean> => !(await findUnsupportedFormats()).includes('image/webp');
+
 const FORMAT_NAMES: Record<string, string> = { 'image/webp': 'WebP', 'image/x-icon': 'ICO' };
 
 export const formatName = (type: string): string => FORMAT_NAMES[type] ?? type.replace('image/', '').toUpperCase();

@@ -143,17 +143,22 @@ fn pack(pixels: &[Argb], width: usize, colors: &[Argb], bits: u32) -> Vec<Argb> 
 struct Counts {
     /// Green, lengths and recent colours; red; blue; alpha; distances.
     kinds: [Vec<u32>; 5],
+    /// Bits that follow the symbols of copies.
+    extra: u32,
 }
 
 impl Counts {
     fn new(recent_bits: u32) -> Self {
         let recent = if recent_bits > 0 { 1 << recent_bits } else { 0 };
-        Counts { kinds: [RECENT + recent, 256, 256, 256, DISTANCES].map(|size| vec![0; size]) }
+        Counts { kinds: [RECENT + recent, 256, 256, 256, DISTANCES].map(|size| vec![0; size]), extra: 0 }
     }
 
     fn add(&mut self, symbol: Symbol) {
         for (kind, symbol) in symbol.parts() {
             self.kinds[kind][symbol] += 1;
+        }
+        if let Symbol::Copy { length, distance } = symbol {
+            self.extra += split_value(length).2 + split_value(distance).2;
         }
     }
 
@@ -167,7 +172,7 @@ impl Counts {
 
     /// Roughly how many bits the symbols and their codes take.
     fn bits(&self) -> f32 {
-        self.kinds.iter().map(|counts| bits_of(counts)).sum()
+        self.kinds.iter().map(|counts| bits_of(counts)).sum::<f32>() + self.extra as f32
     }
 
     /// Bits for each symbol, as if a code could take a part of a bit.
@@ -255,9 +260,9 @@ fn each_symbol(pixels: &[Argb], steps: &[Step], recent_bits: u32, distances: &Di
     let mut recent = Recent::new(recent_bits);
     let mut at = 0;
     for step in steps {
-        let length = usize::from(step.length);
-        if step.distance > 0 {
-            handle(at, Symbol::Copy { length: length as u32, distance: distances.code(step.distance as usize) });
+        let length = step.length();
+        if step.distance() > 0 {
+            handle(at, Symbol::Copy { length: length as u32, distance: distances.code(step.distance()) });
             if recent_bits > 0 {
                 for &color in &pixels[at..at + length] {
                     recent.find(color);
@@ -287,26 +292,34 @@ impl Image {
     fn new(pixels: Vec<Argb>, width: usize, main: bool) -> Self {
         let distances = Distances::new(width);
         let found = Matches::find(&pixels, width, if pixels.len() > 1 << 20 { 24 } else { 48 });
-        let steps = found.greedy();
-        let mut image = Image { pixels, width, main, found, distances, steps, recent_bits: 0, counts: Counts::new(0) };
+        let mut image = Image { pixels, width, main, found, distances, steps: Vec::new(), recent_bits: 0, counts: Counts::new(0) };
+        // Which copies are worth it depends on how well single pixels can be stored.
+        let all = image.found.greedy(false);
+        image.steps = image.found.greedy(true);
+        let near = image.count_with(0).bits();
+        let near_steps = std::mem::replace(&mut image.steps, all);
+        if near < image.count_with(0).bits() {
+            image.steps = near_steps;
+        }
         image.count();
         image
     }
 
+    fn count_with(&self, recent_bits: u32) -> Counts {
+        let mut counts = Counts::new(recent_bits);
+        each_symbol(&self.pixels, &self.steps, recent_bits, &self.distances, |_, symbol| counts.add(symbol));
+        counts
+    }
+
     /// Chooses the number of recent colours that makes the picture smallest.
     fn count(&mut self) {
-        let count = |recent_bits| {
-            let mut counts = Counts::new(recent_bits);
-            each_symbol(&self.pixels, &self.steps, recent_bits, &self.distances, |_, symbol| counts.add(symbol));
-            counts
-        };
-        let mut best = (0, count(0));
+        let mut best = (0, self.count_with(0));
         // When only green differs, a recent colour is no shorter than the colour itself.
         let varied = best.1.kinds[1..4].iter().any(|counts| counts.iter().filter(|&&count| count > 0).count() > 1);
         if self.main && varied {
             let mut least = best.1.bits();
             for bits in [2, 4, 6, 8, 9, 10] {
-                let counts = count(bits);
+                let counts = self.count_with(bits);
                 let size = counts.bits();
                 if size < least {
                     least = size;
@@ -331,7 +344,7 @@ impl Image {
             costs[symbol] + extra_bits as f32
         };
         let lengths: Vec<f32> = (0..=matches::MAX_LENGTH as u32).map(|length| price(length.max(1), &costs[0][LENGTHS..])).collect();
-        self.steps = self.found.cheapest(&pixel_costs, &lengths, |distance| price(self.distances.code(distance as usize), &costs[4]));
+        self.steps = self.found.cheapest(&pixel_costs, &lengths, |distance| price(self.distances.code(distance), &costs[4]));
         self.count();
     }
 
@@ -339,7 +352,8 @@ impl Image {
         for _ in 0..if self.main { 2 } else { 1 } {
             self.improve();
         }
-        let Image { pixels, width, main, distances, steps, recent_bits, counts, .. } = self;
+        let Image { pixels, width, main, found, distances, steps, recent_bits, counts } = self;
+        drop(found);
         writer.put(u32::from(recent_bits > 0), 1);
         if recent_bits > 0 {
             writer.put(recent_bits, 4);
@@ -438,7 +452,8 @@ impl Parts {
         }
         // Each block also has to say which codes it uses.
         let choice = (codes.len() as f32).log2() * blocks as f32 * 0.8 + 60.0;
-        if codes.iter().map(Counts::bits).sum::<f32>() + choice >= whole.codes[0].bits() {
+        let one = whole.codes[0].bits() - whole.codes[0].extra as f32;
+        if codes.iter().map(Counts::bits).sum::<f32>() + choice >= one {
             return whole;
         }
         Parts { codes, bits, columns, of_block }
