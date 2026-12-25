@@ -53,7 +53,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['版面與列印', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子'],
   ],
   其他: [
-    ['QR Code 與條碼', '產生 QR Code', '產生商品條碼', '製作發票載具條碼'],
+    ['QR Code 與條碼', '產生 QR Code', '產生商品條碼', '製作發票載具條碼', '讀取 QR Code 與條碼'],
     ['網站素材', '清理與壓縮 SVG', '產生網站圖示', '查圖片色碼'],
     ['檔案', '批次改檔名', '看照片的拍攝資訊', '看影片、GIF 與音訊規格'],
   ],

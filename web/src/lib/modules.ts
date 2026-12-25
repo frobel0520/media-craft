@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'colors' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
 
 export interface ToolModule {
   id: ModuleId;
@@ -72,6 +72,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
     modules: [
       { id: 'qr-code', label: '產生 QR Code' },
       { id: 'barcode', label: '產生條碼' },
+      { id: 'code-reader', label: '讀取 QR Code 與條碼' },
       { id: 'svg', label: '清理與壓縮 SVG' },
       { id: 'favicon', label: '產生網站圖示' },
       { id: 'info', label: '查看檔案資訊' },

@@ -23,23 +23,23 @@ export interface QrCode {
 /** 內容超過最大的 QR Code。 */
 export class QrTooLong extends Error {}
 
-const MAX_VERSION = 40;
+export const MAX_VERSION = 40;
 /** 每個區塊有幾個修正用的位元組，依版本 1–40（標準表 9）。 */
-const CHECK_WORDS: Record<QrLevel, readonly number[]> = {
+export const CHECK_WORDS: Record<QrLevel, readonly number[]> = {
   L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
   M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
   Q: [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
   H: [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
 };
 /** 分成幾個區塊（標準表 9）。 */
-const BLOCKS: Record<QrLevel, readonly number[]> = {
+export const BLOCKS: Record<QrLevel, readonly number[]> = {
   L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
   M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
   Q: [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
   H: [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81],
 };
 const LEVEL_BITS: Record<QrLevel, number> = { L: 1, M: 0, Q: 3, H: 2 };
-const ALPHANUMERIC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+export const ALPHANUMERIC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
 
 /** 內容用哪一種方式存：純數字與大寫英數字比較省空間。 */
 interface Content {
@@ -77,7 +77,7 @@ function readContent(text: string): Content {
 }
 
 /** 固定圖案：定位、對齊、時序，以及保留給格式與版本的位置。 */
-class Grid {
+export class Grid {
   readonly size: number;
   readonly dark: Uint8Array;
   readonly fixed: Uint8Array;
@@ -121,20 +121,9 @@ class Grid {
 
   /** 修正等級與遮罩，寫在兩個地方。 */
   writeFormat(level: QrLevel, mask: number) {
-    const { size } = this;
-    const data = (LEVEL_BITS[level] << 3) | mask;
-    const code = ((data << 10) | remainder(data << 10, 0x537)) ^ 0x5412;
-    const bit = (index: number) => ((code >>> index) & 1) === 1;
-    for (let index = 0; index < 15; index++) {
-      if (index < 8) {
-        this.fix(8, index < 6 ? index : index + 1, bit(index));
-        this.fix(size - 1 - index, 8, bit(index));
-      } else {
-        this.fix(index === 8 ? 7 : 14 - index, 8, bit(index));
-        this.fix(8, size - 15 + index, bit(index));
-      }
-    }
-    this.fix(8, size - 8, true);
+    const code = formatCode(level, mask);
+    for (const cells of formatCells(this.size)) cells.forEach(([x, y], index) => this.fix(x, y, ((code >>> index) & 1) === 1));
+    this.fix(8, this.size - 8, true);
   }
 
   private writeVersion() {
@@ -166,8 +155,23 @@ class Grid {
   }
 }
 
+/** 修正等級與遮罩變成 15 個位元，錯三個以內都認得出來。 */
+export function formatCode(level: QrLevel, mask: number): number {
+  const data = (LEVEL_BITS[level] << 3) | mask;
+  return ((data << 10) | remainder(data << 10, 0x537)) ^ 0x5412;
+}
+
+/** 格式的 15 個位元寫在哪裡，一共寫兩份。 */
+export function formatCells(size: number): [first: Array<[x: number, y: number]>, second: Array<[x: number, y: number]>] {
+  const bits = Array.from({ length: 15 }, (_, index) => index);
+  return [
+    bits.map((index) => (index < 8 ? [8, index < 6 ? index : index + 1] : [index === 8 ? 7 : 14 - index, 8])),
+    bits.map((index) => (index < 8 ? [size - 1 - index, 8] : [8, size - 15 + index])),
+  ];
+}
+
 /** 對齊圖案的中心：第一個在 6，最後一個離邊 7 格，中間等距離（取偶數）。 */
-function alignmentCenters(version: number, size: number): number[] {
+export function alignmentCenters(version: number, size: number): number[] {
   if (version === 1) return [];
   const count = Math.floor(version / 7) + 2;
   // 第 32 版照公式會是 28，標準表格寫的是 26。
@@ -183,14 +187,14 @@ function remainder(value: number, divisor: number): number {
 }
 
 /** GF(256) 的指數與對數，生成多項式 x^8 + x^4 + x^3 + x^2 + 1。 */
-const EXP = new Uint8Array(510);
-const LOG = new Uint8Array(256);
+export const EXP = new Uint8Array(510);
+export const LOG = new Uint8Array(256);
 for (let power = 0, value = 1; power < 255; power++) {
   EXP[power] = EXP[power + 255] = value;
   LOG[value] = power;
   value = (value << 1) ^ (value & 0x80 ? 0x11d : 0);
 }
-const multiply = (a: number, b: number) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
+export const multiply = (a: number, b: number) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
 
 /** Reed–Solomon 修正用的位元組。 */
 function checkWords(data: readonly number[], count: number): number[] {
@@ -206,7 +210,7 @@ function checkWords(data: readonly number[], count: number): number[] {
   return rest.slice(data.length);
 }
 
-const MASKS: ReadonlyArray<(x: number, y: number) => boolean> = [
+export const MASKS: ReadonlyArray<(x: number, y: number) => boolean> = [
   (x, y) => (x + y) % 2 === 0,
   (_, y) => y % 2 === 0,
   (x) => x % 3 === 0,
