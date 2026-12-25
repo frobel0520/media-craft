@@ -4231,6 +4231,22 @@ fieldset.trim-fields {
   border-radius: var(--radius-md);
 }
 
+/* 播放器只提供畫面，由畫布顯示；完全隱藏時有些瀏覽器不會解碼。 */
+.layout-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.layout-volume {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .slideshow__match {
   margin-top: 12px;
 }

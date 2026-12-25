@@ -55,6 +55,7 @@ const IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 const AnnotateWorkbench = lazy(() => import('./components/AnnotateWorkbench'));
 const GifEditWorkbench = lazy(() => import('./components/GifEditWorkbench'));
 const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
+const VideoLayout = lazy(() => import('./components/VideoLayout'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
@@ -766,6 +767,7 @@ export function App() {
     'audio-split': <Suspense fallback={<p role="status">正在載入音訊分段…</p>}><MediaSplit kind="audio" /></Suspense>,
     'video-batch': <Suspense fallback={<p role="status">正在載入批次處理影片…</p>}><VideoBatch wasmReady={wasmReady} encodeWav={encodeWavViaWorker} /></Suspense>,
     'video-merge': <VideoMerge />,
+    'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
     'audio-merge': <AudioMerge />,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
     'photo-video': <Suspense fallback={<p role="status">正在載入照片做成影片…</p>}><PhotoVideo /></Suspense>,
