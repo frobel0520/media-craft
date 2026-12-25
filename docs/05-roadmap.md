@@ -18,6 +18,7 @@
 | 圖片分割 | 切成九宮格或任意格數，可選每張的形狀；長截圖切成多張，自動避開文字；維持原格式與原尺寸，ZIP 下載 | 一次一張，50 MB、6,400 萬像素；最多 100 張 |
 | 圖片浮水印 | 文字、圖片或商標（PNG、SVG、JPEG、WebP），9 個位置或斜向平鋪；自動加上每張照片自己的拍攝日期（5 種格式，可加時間）；一次 50 張，ZIP | 一次一種浮水印 |
 | 圖片邊框與圓角 | 圓角、圓形、邊框、單色或漸層背景、陰影、補成正方形等 8 種比例（模糊畫面、顏色、漸層或透明）、縮到指定的最長邊；一次 50 張，ZIP | 所有圖片用同一組設定 |
+| 查看檔案資訊 | 照片（含 HEIC、AVIF）的拍攝時間、地點、相機、曝光與 300 dpi 印刷尺寸；影片、GIF 與聲音的長度、每秒格數、編碼與位元率；一次 100 個，複製或存成 CSV | 不讀 AVI、WMV 與 PDF；不能修改這些資訊 |
 | 查圖片色碼 | 點圖片查 HEX、RGB、HSL，有放大鏡；自動列出最多 8 種主要顏色；一次複製 | JPEG、PNG、WebP，20 MB、2,400 萬像素；不能取圖片以外的畫面 |
 | SVG 清理與壓縮 | 安全清理、選用最佳化、gzip 後大小、前後比較、ZIP | |
 | 網站圖示 Favicon | 一張圖片（含 SVG）產生整組圖示、`site.webmanifest` 與 HTML，附平台預覽 | |
@@ -45,7 +46,6 @@
 
 | 順序 | 功能 | 補上什麼 | 做法與規模 |
 | --- | --- | --- | --- |
-| 11 | 看圖片與影片的詳細資訊 | 尺寸、每秒格數、編碼、拍攝時間 | 小 |
 | 12 | GIF 逐句上字幕 | 目前只能加一段文字 | 小 |
 
 暫時不做：
@@ -57,7 +57,7 @@
 
 ### 已完成（2026-12-24 第五次盤點）
 
-GIF 剪頭尾（[驗收](evidence/gif-trim-20261224.md)）、GIF 旋轉與翻轉（[驗收](evidence/gif-turn-20261224.md)）、影片補滿比例與模糊背景（[驗收](evidence/video-fit-20261224.md)）、合併 GIF（[驗收](evidence/gif-merge-20261224.md)）、影片淡入淡出（[驗收](evidence/video-fade-20261224.md)）、統一音量（[音訊驗收](evidence/loudness-20261224.md)、[影片驗收](evidence/video-loudness-20261225.md)）、PDF 裁白邊（[驗收](evidence/pdf-crop-20261225.md)）、取出 PDF 裡的圖片（[驗收](evidence/pdf-pictures-20261225.md)）、PDF 統一紙張大小與插入空白頁（[驗收](evidence/pdf-paper-20261225.md)）、圖片補成正方形或指定比例（[驗收](evidence/image-pad-20261225.md)）、照片加上拍攝日期（[驗收](evidence/photo-date-20261225.md)）。
+GIF 剪頭尾（[驗收](evidence/gif-trim-20261224.md)）、GIF 旋轉與翻轉（[驗收](evidence/gif-turn-20261224.md)）、影片補滿比例與模糊背景（[驗收](evidence/video-fit-20261224.md)）、合併 GIF（[驗收](evidence/gif-merge-20261224.md)）、影片淡入淡出（[驗收](evidence/video-fade-20261224.md)）、統一音量（[音訊驗收](evidence/loudness-20261224.md)、[影片驗收](evidence/video-loudness-20261225.md)）、PDF 裁白邊（[驗收](evidence/pdf-crop-20261225.md)）、取出 PDF 裡的圖片（[驗收](evidence/pdf-pictures-20261225.md)）、PDF 統一紙張大小與插入空白頁（[驗收](evidence/pdf-paper-20261225.md)）、圖片補成正方形或指定比例（[驗收](evidence/image-pad-20261225.md)）、照片加上拍攝日期（[驗收](evidence/photo-date-20261225.md)）、看圖片與影片的詳細資訊（[驗收](evidence/file-info-20261225.md)）。
 
 ### 已完成（2026-12-24 第四次盤點）
 

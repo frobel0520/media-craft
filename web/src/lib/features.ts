@@ -86,6 +86,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 分割 切割 切圖 裁切 拆分 宮格 格子 拼圖 輪播 滑動 ig instagram split slice tile grid carousel' },
   { title: '長圖切成多張', desc: '避開文字，切在空白處', tool: 'split', mode: 'long', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 長截圖分割 長圖切割 切割 切開 分段 拆成 拆開 條漫 列印 split slice screenshot' },
+  { title: '看照片的拍攝資訊', desc: '拍攝時間、地點、相機、尺寸與 dpi', tool: 'info', groups: ['圖片'], accept: `${STILL},.heic,.heif,image/heic,image/heif`,
+    keywords: '圖片 查看 exif gps 哪裡拍 何時拍 什麼時候拍 位置 座標 光圈 快門 iso 焦距 鏡頭 手機型號 照片資訊 圖片資訊 照片詳細資料 像素 解析度 幾萬像素 heic info metadata' },
   { title: '查圖片色碼', desc: '點一下就知道顏色，也會列出主要顏色', tool: 'colors', groups: ['圖片', '網站素材'], accept: PHOTO,
     keywords: '照片 取色 吸色 滴管 色號 顏色代碼 是什麼顏色 配色 調色盤 色票 hex rgb hsl css color picker palette eyedropper' },
 
@@ -259,6 +261,8 @@ export const FEATURES: readonly Feature[] = [
   { title: '合併 GIF', desc: '好幾個 GIF 接成一個，也能插入圖片', tool: 'gif-maker', groups: ['影片與 GIF'], accept: `${GIF},${PHOTO}`,
     keywords: '動圖 接起來 接在一起 串接 串起來 拼接 結合 組合 合成一個 片尾 merge join combine concat gifs' },
 
+  { title: '看影片、GIF 與音訊規格', desc: '長度、每秒格數、編碼與位元率', tool: 'info', groups: ['影片與 GIF', '音訊'], accept: `${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},${GIF}`,
+    keywords: '查看 影片資訊 音訊資訊 聲音資訊 影片詳細資料 影片解析度 影片尺寸 影片幾fps 每秒幾格 幀數 fps 碼率 取樣率 聲道 hdr h264 h265 hevc codec bitrate mediainfo info gif資訊 播不出來' },
   { title: '清理與壓縮 SVG', desc: '移除多餘內容與不安全的程式碼', tool: 'svg', groups: ['網站素材'], accept: SVG,
     keywords: '向量圖 圖示 最佳化 變小 vector icon optimize' },
   { title: '產生網站圖示', desc: '一張圖做出整組 Favicon', tool: 'favicon', groups: ['網站素材'], accept: `${STILL},${SVG},${GIF}`,
@@ -274,7 +278,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|svg)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|svg|info)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

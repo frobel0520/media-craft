@@ -3313,6 +3313,52 @@ input[type='range']::-moz-range-thumb {
   user-select: all;
 }
 
+.info-list {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.info-list > li + li {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.info-list__name {
+  margin: 0 0 12px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.info-list__rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 10px 20px;
+  margin: 0 0 12px;
+}
+
+.info-list a {
+  color: inherit;
+}
+
+@media (max-width: 640px) {
+  .info-list__rows {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.info-list__rows dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.info-list__rows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .qr-text,
 .qr-text + .field__hint {
   margin-top: 16px;

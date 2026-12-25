@@ -63,6 +63,7 @@ const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
 const ColorsWorkbench = lazy(() => import('./components/ColorsWorkbench'));
 const QrWorkbench = lazy(() => import('./components/QrWorkbench'));
+const InfoWorkbench = lazy(() => import('./components/InfoWorkbench'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
 const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
@@ -739,6 +740,7 @@ export function App() {
   const tools: Record<Exclude<ModuleId, 'image'>, ReactNode> = {
     svg: <SvgWorkbench wasmReady={wasmReady} cleanSvg={cleanSvgViaWorker} buildZip={zipViaWorker} />,
     watermark: <WatermarkWorkbench />,
+    info: <Suspense fallback={<p role="status">正在載入檔案資訊…</p>}><InfoWorkbench /></Suspense>,
     collage: <CollageWorkbench />,
     sticker: <Suspense fallback={<p role="status">正在載入貼圖製作…</p>}><StickerWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     frame: <Suspense fallback={<p role="status">正在載入邊框與圓角…</p>}><FrameWorkbench /></Suspense>,

@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 查看檔案資訊：照片（含 HEIC、AVIF）、GIF、影片與聲音的規格和拍攝資訊，可以存成 CSV；同時修正 AVIF 照片有拍攝地點卻顯示「沒有隱私資訊」。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/file-info-20261225.md)；Safari 與真實手機檔案待驗。
   - 照片加上拍攝日期：讀每張照片的拍攝紀錄，寫上自己的日期，可加時間；沒有紀錄的由使用者填。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/photo-date-20261225.md)；Safari 與真實手機照片待驗。
   - 圖片補成正方形或指定比例：不裁切，四周補模糊的畫面、顏色或透明，一次 50 張。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/image-pad-20261225.md)；Safari 與實體手機待驗。
   - PDF 統一紙張大小與插入空白頁：大小不一的頁面都放到 A4 或其他紙上，文字、連結與書籤都保留；合併時可以補空白頁，方便雙面列印。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-paper-20261225.md)；Safari 與實體手機待驗。
