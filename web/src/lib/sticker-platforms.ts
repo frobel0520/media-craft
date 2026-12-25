@@ -31,6 +31,9 @@ const square = (side: number): Size => ({ width: side, height: side });
 /** LINE 聊天室下方選貼圖時看到的小圖。 */
 export const TAB = { name: 'tab.png', label: '聊天室標籤', size: TAB_IMAGE, margin: 2, type: 'image/png', maxBytes: 1024 * KB } as const;
 
+/** WhatsApp 選貼圖組時看到的小圖。 */
+export const TRAY = { name: 'tray.png', label: '貼圖組圖示', size: square(96), margin: 2, type: 'image/png', maxBytes: 50 * KB } as const;
+
 /** 各平台公布的規格；來源見 docs/03-system-design.md 的「貼圖製作」。 */
 export const PLATFORMS: readonly StickerPlatform[] = [
   {
@@ -55,7 +58,7 @@ export const PLATFORMS: readonly StickerPlatform[] = [
   {
     id: 'whatsapp', label: 'WhatsApp 貼圖', count: { name: 'WhatsApp', min: 3, max: 30 }, max: 30,
     image: { size: square(512), margin: 16, type: 'image/webp', maxBytes: 100 * KB },
-    extras: [{ name: 'tray.png', label: '貼圖組圖示', size: square(96), margin: 2, type: 'image/png', maxBytes: 50 * KB }],
+    extras: [TRAY],
     fileName: (index) => stickerName(index, 2, 'webp'), zipName: 'whatsapp-stickers.zip',
     upload: 'WhatsApp 沒有上傳整組貼圖的網頁，要用能匯入 WebP 的貼圖 App 加進去。',
   },

@@ -319,6 +319,11 @@ export const FEATURES: readonly Feature[] = [
     keywords: '動圖 接起來 接在一起 串接 串起來 拼接 結合 組合 合成一個 片尾 merge join combine concat gifs' },
   { title: '製作會動的 LINE 貼圖', desc: '圖片加上跳動、搖擺等動作，或用影片與 GIF', tool: 'sticker', mode: 'moving', groups: ['圖片', '影片與 GIF'], accept: `${PHOTO},${GIF},${VIDEO_INPUT_ACCEPT}`,
     keywords: '照片 line貼圖 動態貼圖 動畫貼圖 動圖 貼圖製作 原創貼圖 gif轉貼圖 影片轉貼圖 影片做成貼圖 圖片動起來 creators market animated sticker' },
+  { title: '製作會動的 Telegram 或 WhatsApp 貼圖', desc: '影片、GIF 或圖片都能做，也支援 Discord', tool: 'sticker', mode: 'moving', part: 'telegram', groups: ['圖片', '影片與 GIF'], accept: `${GIF},${VIDEO_INPUT_ACCEPT}`,
+    hint: '會動的貼圖：在「用在哪裡」選 Telegram、WhatsApp 或 Discord，尺寸、格式與檔案大小會自動符合。',
+    keywords: '動態貼圖 動畫貼圖 影片貼圖 動圖 tg動態貼圖 dc動態貼圖 gif轉貼圖 影片轉貼圖 video sticker animated sticker webm' },
+  { title: '製作會動的 LINE 表情貼', desc: '180 × 180 的動畫，自動去背並打包', tool: 'sticker', mode: 'moving', part: 'line-emoji', groups: ['圖片', '影片與 GIF'], accept: '',
+    keywords: '圖片 影片 gif 動態表情貼 動畫表情貼 動態表情符號 小表情 creators market animated emoji' },
 
   { title: '看影片、GIF 與音訊規格', desc: '長度、每秒格數、編碼與位元率', tool: 'info', groups: ['影片與 GIF', '音訊'], accept: `${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},${GIF}`,
     keywords: '查看 影片資訊 音訊資訊 聲音資訊 影片詳細資料 影片解析度 影片尺寸 影片幾fps 每秒幾格 幀數 fps 碼率 取樣率 聲道 hdr h264 h265 hevc codec bitrate mediainfo info gif資訊 播不出來 檔案資訊 檔案詳細資料' },

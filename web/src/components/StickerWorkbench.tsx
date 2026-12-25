@@ -6,7 +6,7 @@ import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = [
   { id: 'still', title: '靜態貼圖', desc: '照片或手繪圖，也能做表情貼' },
-  { id: 'moving', title: '會動的 LINE 貼圖', desc: '圖片加上動作，或用影片與 GIF' },
+  { id: 'moving', title: '會動的貼圖', desc: '圖片加上動作，或用影片與 GIF' },
 ] as const;
 type Mode = (typeof MODES)[number]['id'];
 
