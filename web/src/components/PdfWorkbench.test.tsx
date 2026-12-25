@@ -5,8 +5,9 @@ import type { PdfRequest } from '../lib/pdf-limits';
 import { PdfWorkbench } from './PdfWorkbench';
 import { CurrentEntry } from './ToolPane';
 
-const openPdfPreview = vi.hoisted(() => vi.fn());
-vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
+const { openPdfPreview, readFirstPage, saveFile } = vi.hoisted(() => ({ openPdfPreview: vi.fn(), readFirstPage: vi.fn(), saveFile: vi.fn() }));
+vi.mock('../lib/pdf-preview', () => ({ openPdfPreview, readFirstPage }));
+vi.mock('../lib/save-file', () => ({ saveFile }));
 
 const requests: PdfRequest[] = [];
 const closed: string[] = [];
@@ -20,6 +21,10 @@ beforeEach(() => {
       thumbnail: async (page: number) => `blob:${file.name}-${page}`,
       close: () => closed.push(file.name),
     };
+  });
+  readFirstPage.mockImplementation(async (file: File) => {
+    if (file.name === 'locked.pdf') throw new Error('locked.pdf：不支援加密 PDF');
+    return { pageCount: Number(/\d+/.exec(file.name)![0]), url: `blob:${file.name}` };
   });
   vi.stubGlobal('Worker', class {
     onmessage?: (event: { data: unknown }) => void;
@@ -35,12 +40,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  openPdfPreview.mockReset();
+  for (const mock of [openPdfPreview, readFirstPage, saveFile]) mock.mockReset();
 });
 
+/** 畫面上看得到的選檔區；其他功能的藏起來了。 */
+const picker = (container: HTMLElement) => [...container.querySelectorAll('input[type=file]')].find((each) => !each.parentElement!.closest('[hidden]'))!;
 function add(container: HTMLElement, ...names: string[]) {
   const files = names.map((name) => new File(['x'], name, { type: 'application/pdf' }));
-  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files } });
+  fireEvent.change(picker(container), { target: { files } });
 }
 
 async function openPages(...names: string[]) {
@@ -51,6 +58,10 @@ async function openPages(...names: string[]) {
 }
 
 const order = () => screen.getAllByRole('img').map((image) => image.getAttribute('src')!.replace('blob:', ''));
+async function download() {
+  click('下載 PDF');
+  await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^完成/));
+}
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 it('turns, moves, and deletes pages from several files, then exports exactly that', async () => {
@@ -71,16 +82,13 @@ it('turns, moves, and deletes pages from several files, then exports exactly tha
   click('第 1 頁向右轉 90 度');
   click('刪除第 2 頁');
   expect(order()).toEqual(['two2.pdf-1', 'one1.pdf-0']);
-  click('產生 PDF');
-  await screen.findByRole('link', { name: '下載 PDF' });
+  await download();
   const request = requests[0];
   expect(request.type === 'arrange' && [request.files.map(({ name }) => name), request.pages]).toEqual([
     ['two2.pdf', 'one1.pdf'],
     [{ file: 0, page: 1, turn: 90 }, { file: 1, page: 0, turn: 0 }],
   ]);
-  // 再改就要重新產生。
-  click('全部旋轉');
-  expect(screen.queryByRole('link', { name: '下載 PDF' })).toBeNull();
+  expect(saveFile.mock.calls[0]![0].name).toBe('two2-arranged.pdf');
 });
 
 it('adds a blank page after any page', async () => {
@@ -88,22 +96,51 @@ it('adds a blank page after any page', async () => {
   click('在第 1 頁後面加一張空白頁');
   expect(screen.getByRole('status').textContent).toBe('已在第 1 頁後面加一張空白頁');
   expect(screen.getByRole('button', { name: '刪除第 3 頁' })).toBeTruthy();
-  click('產生 PDF');
-  await screen.findByRole('link', { name: '下載 PDF' });
+  await download();
   const [request] = requests;
   expect(request.type === 'arrange' && request.pages).toEqual([{ file: 0, page: 0, turn: 0 }, { file: 0, page: 0, turn: 0, blank: true }, { file: 0, page: 1, turn: 0 }]);
 });
 
-it('can start every merged file on the front side', async () => {
+it('merges PDFs and pictures in the order shown, with the chosen pages', async () => {
   const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
-  add(container, 'one1.pdf');
-  await screen.findByText('one1.pdf');
+  add(container, 'three3.pdf');
+  await screen.findByRole('list', { name: 'PDF 順序' });
   expect(screen.queryByRole('checkbox')).toBeNull();
-  add(container, 'two2.pdf');
-  fireEvent.click(await screen.findByRole('checkbox', { name: /雙面列印/ }));
-  click('產生 PDF');
-  await screen.findByRole('link', { name: '下載 PDF' });
-  expect(requests[0]).toMatchObject({ type: 'pages', even: true });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  const photo = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+  fireEvent.change(picker(container), { target: { files: [photo] } });
+  await screen.findByRole('list', { name: '檔案順序' });
+  expect(screen.getByRole('status').textContent).toBe('2 個檔案，共 4 頁');
+
+  const pages = screen.getByRole('textbox', { name: '第 1 個要留下的頁碼，留白就是全部' });
+  fireEvent.change(pages, { target: { value: '9' } });
+  expect(screen.getByRole('alert').textContent).toBe('第 1 個：頁碼必須在 1–3 之間，而且要由小到大');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '下載 PDF' }).disabled).toBe(true);
+  fireEvent.change(pages, { target: { value: '1-2' } });
+  fireEvent.change(screen.getByRole('combobox', { name: '圖片的頁面' }), { target: { value: 'original' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /雙面列印/ }));
+  click('把第 2 個往前移');
+  await download();
+  expect(requests[0]).toMatchObject({ type: 'merge', even: true, size: 'original', inputs: [{ file: photo, picture: true }, { range: '1-2' }] });
+  expect(saveFile.mock.calls[0]![0].name).toBe('photo-merged.pdf');
+});
+
+it('adds the files it can read and says what is wrong with the others', async () => {
+  const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
+  add(container, 'locked.pdf', 'one1.pdf');
+  expect((await screen.findByRole('alert')).textContent).toBe('locked.pdf：不支援加密 PDF');
+  await waitFor(() => expect(order()).toEqual(['one1.pdf']));
+  await download();
+  expect(saveFile.mock.calls[0]![0].name).toBe('one1-pages.pdf');
+});
+
+it('turns pictures into a PDF named after the first one', async () => {
+  const { container } = render(<CurrentEntry value={{ mode: 'images' }}><PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} /></CurrentEntry>);
+  fireEvent.change(picker(container), { target: { files: [new File(['x'], 'photo.webp', { type: 'image/webp' })] } });
+  await screen.findByText('已加入 1 張圖片');
+  await download();
+  expect(requests[0]).toMatchObject({ type: 'merge', size: 'a4', inputs: [{ picture: true }] });
+  expect(saveFile.mock.calls[0]![0].name).toBe('photo.pdf');
 });
 
 it('undoes each step, even after the last page is gone', async () => {
@@ -111,7 +148,7 @@ it('undoes each step, even after the last page is gone', async () => {
   click('第 1 頁向右轉 90 度');
   click('刪除第 1 頁');
   expect(screen.queryByRole('list', { name: '輸出頁面' })).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: '產生 PDF' }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '下載 PDF' }).disabled).toBe(true);
   click('復原');
   expect(screen.getByText('轉 90°')).toBeTruthy();
   click('復原');

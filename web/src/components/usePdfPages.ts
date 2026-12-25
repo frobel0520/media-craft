@@ -40,7 +40,7 @@ export function usePdfPages() {
     async add(files: File[]) {
       const total = [...new Set([...pages.map(({ file }) => file), ...files])];
       if (total.length > PDF_MAX_FILES || total.reduce((sum, file) => sum + file.size, 0) > PDF_MAX_BYTES) {
-        throw new Error('最多 20 個檔案，合計不得超過 32 MB');
+        throw new Error('最多 20 個檔案，合計不得超過 100 MB');
       }
       // 顯示頁面的元件較大，用到時才載入。
       const { openPdfPreview } = await import('../lib/pdf-preview');
@@ -50,7 +50,7 @@ export function usePdfPages() {
         const added = opened.flatMap(([file, { pageCount }]) =>
           Array.from({ length: pageCount }, (_, page): PdfPageItem => ({ id: ++nextId.current, file, page, turn: 0 })));
         if (pages.length + added.length > PDF_MAX_OUTPUT_PAGES) {
-          throw new Error(`最多 ${PDF_MAX_OUTPUT_PAGES} 頁，請先用「合併／擷取頁面」取出需要的頁`);
+          throw new Error(`最多 ${PDF_MAX_OUTPUT_PAGES} 頁，請先用「擷取 PDF 頁面」取出需要的頁`);
         }
         for (const [file, preview] of opened) previews.current.set(file, preview);
         setPages([...pages, ...added]);

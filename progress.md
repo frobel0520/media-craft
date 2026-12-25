@@ -19,6 +19,7 @@
   - UX 整理第十二步：名稱不同的功能，打開的畫面也要不同。截圖標註先選好箭頭、手寫先選好畫筆、移除註解不再動到表單、統一音量加入檔案就能處理；還沒選檔不顯示設定。見[驗收](docs/evidence/ux-ready-20261225.md)。
   - UX 整理第十三步：要排順序的工具（貼圖、影片並排、照片做成影片、掃描檔、合併音訊）先看到預覽與檔案清單，少用的設定收合。見[驗收](docs/evidence/ux-lists-20261225.md)。
   - UX 整理第十四步：首頁先選檔案時，最適合這種檔案的功能與最近用過的排前面。見[驗收](docs/evidence/ux-file-first-20261225.md)。
+  - UX 整理第十五步：合併 PDF 可以混著放圖片，圖片轉 PDF 不重新壓縮；上限從 32 MB 提高到 200 MB，用縮圖排順序，按一次就下載。見[驗收](docs/evidence/pdf-merge-pictures-20261225.md)。
   - 產生條碼：EAN-13、EAN-8、UPC-A、Code 128、Code 39 與發票載具的手機條碼，一次最多 100 個，存成 PNG 或 SVG；用獨立的程式讀回 1,400 個都正確，三個瀏覽器核心驗收通過，見[驗收](docs/evidence/barcode-20261225.md)；實際印刷與掃描槍待 Owner 驗證。
   - 影片並排與子母畫面：兩到四部影片同時播放，左右、上下、格子或角落的小畫面，可預覽、對齊時間與混合聲音；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/video-layout-20261225.md)；手機待 Owner 驗證。
   - 其他平台會動的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，格式、長度與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/moving-platforms-20261225.md)；實際上傳待 Owner 驗證。

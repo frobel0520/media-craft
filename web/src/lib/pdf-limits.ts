@@ -9,9 +9,13 @@ import type { PdfRedactedPage } from './pdf-redact';
 import type { SheetPlan } from './pdf-sheets';
 import type { PdfStamp } from './pdf-stamp';
 
+/** 逐頁調整：每一頁都要畫縮圖，所以頁數比合併少。 */
 export const PDF_MAX_FILES = 20;
-export const PDF_MAX_BYTES = 32 * 1024 * 1024;
+export const PDF_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_MAX_OUTPUT_PAGES = 400;
+export const PDF_MERGE_MAX_FILES = 100;
+export const PDF_MERGE_MAX_BYTES = 200 * 1024 * 1024;
+export const PDF_MERGE_MAX_PAGES = 2000;
 /** 轉圖片只讀不改，可以開比較大的檔案。 */
 export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
@@ -22,20 +26,19 @@ export const PDF_SPLIT_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 /** 一次輸出的圖片總量，避免打包 ZIP 時記憶體不足。 */
 export const PDF_TO_IMAGE_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 export const PDF_IMAGE_MAX_PIXELS = 16_000_000;
-export const PDF_IMAGES_TOTAL_PIXELS = 40_000_000;
 export const PDF_IMAGE_MAX_SIDE = 8192;
 
-export type PdfInput = { file: File; range: string };
+export type PdfInput = { file: File; /** 要保留的頁碼；圖片只有一頁，不用填。 */ range: string; picture?: boolean };
 /** 順時針轉的角度。 */
 export type PdfTurn = 0 | 90 | 180 | 270;
 /** 輸出的一頁：第幾份檔案的第幾頁（從 0 起算），再多轉幾度。 */
 export type PdfPageEdit = { file: number; page: number; turn: PdfTurn; /** 不放內容，只要一張和這一頁一樣大的白紙。 */ blank?: boolean };
-export type PdfImageSize = 'a4' | 'original';
+/** 圖片的頁面：A4 跟著圖片直橫、A4 一律直式，或和圖片一樣大。 */
+export type PdfImageSize = 'a4' | 'a4-portrait' | 'original';
 export type PdfRequest =
   /** `even`：雙面列印時，每份檔案都從正面開始。 */
-  | { type: 'pages'; inputs: PdfInput[]; even: boolean }
-  | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
-  | { type: 'images'; files: File[]; size: PdfImageSize; wasmUrl: string };
+  | { type: 'merge'; inputs: PdfInput[]; even: boolean; size: PdfImageSize; wasmUrl: string }
+  | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] };
 /** 畫質優先、建議、檔案最小。 */
 export type PdfCompressLevel = 'clear' | 'balanced' | 'small';
 /** 依畫質壓縮，或壓到不超過指定的大小。 */

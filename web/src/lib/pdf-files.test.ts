@@ -77,7 +77,7 @@ describe('PDF page arrangement', () => {
 
   it('starts every file on the front side when printing on both sides', async () => {
     const [a, b, c] = await Promise.all([fixture('a.pdf', [100]), fixture('b.pdf', [110, 120]), fixture('c.pdf', [130])]);
-    const { buffer } = await composePdf([a, b, c].map((file) => ({ file, range: '' })), true);
+    const { buffer } = await composePdf([a, b, c].map((file) => ({ file, range: '' })), { even: true });
     expect((await PDFDocument.load(buffer)).getPages().map((page) => Boolean(page.node.Contents()))).toHaveLength(5);
     expect((await composePdf([a, b, c].map((file) => ({ file, range: '' })))).pageCount).toBe(4);
   });

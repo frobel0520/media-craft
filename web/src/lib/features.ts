@@ -29,6 +29,8 @@ const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
 const PDF = '.pdf,application/pdf';
+/** 可以放進 PDF 的圖片。 */
+const PICTURE = `${PHOTO},.avif,.bmp,image/avif,image/bmp`;
 /** 首頁能選的檔案都能改檔名。 */
 const ANY_FILE = [STILL, '.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT].join(',');
 /** 相機拍的照片與影片，才有拍攝日期。 */
@@ -268,9 +270,9 @@ export const FEATURES: readonly Feature[] = [
     hint: '選好格式就能開始；只要其中一段的話，在「其他調整」剪輯。',
     keywords: '影片轉音訊 影片轉mp3 mp4轉mp3 影片轉m4a 影片轉wav mp4轉m4a mp4轉wav 抽出 擷取 提取 音樂 音檔 extract audio' },
 
-  { title: '合併 PDF', slug: 'merge-pdf', desc: '把多份檔案接成一份', tool: 'pdf', mode: 'pages', about: ['PDF'], accept: PDF,
-    hint: '加入多份檔案，排好順序再按「產生 PDF」。',
-    keywords: '文件 結合 拼接 merge combine' },
+  { title: '合併 PDF', slug: 'merge-pdf', desc: '好幾份 PDF 接成一份，也能插入圖片', tool: 'pdf', mode: 'pages', about: ['PDF'], accept: `${PDF},${PICTURE}`,
+    hint: '加入 PDF 或圖片，排好順序再下載。',
+    keywords: '文件 結合 拼接 照片 圖片和pdf合併 插入圖片 混合 merge combine' },
   { title: '壓縮 PDF', slug: 'compress-pdf', desc: '縮小掃描檔，或壓到指定大小', tool: 'pdf', mode: 'compress', about: ['PDF'], accept: PDF,
     keywords: '文件 縮小 減少 太大 變小 檔案大小 掃描 寄信 附件 上傳限制 檔案上限 指定大小 圖片多 compress reduce size smaller pdf壓到 kb mb' },
   { title: '在 PDF 上填寫文字', slug: 'fill-pdf', desc: '填表單、打勾、寫日期，不必列印', tool: 'pdf', mode: 'fill', about: ['PDF'], accept: PDF,
@@ -313,16 +315,16 @@ export const FEATURES: readonly Feature[] = [
     hint: '已經排成小冊子，加入 PDF 後直接下載；直書請把裝訂改成右邊。',
     keywords: '小書 手冊 對折 裝訂 騎馬釘 拼版 雙面列印 booklet imposition' },
   { title: '擷取 PDF 頁面', slug: 'extract-pdf-pages', desc: '只留下需要的頁', tool: 'pdf', mode: 'pages', about: ['PDF'], accept: PDF,
-    hint: '加入檔案後，在「頁碼」輸入要留下的頁，例如 1,3-5。',
+    hint: '加入檔案後，在「留下的頁」輸入頁碼，例如 1,3-5。',
     keywords: '文件 抽頁 取出 抽出 留下 保留 單頁 頁碼 extract' },
   { title: '旋轉與排序 PDF 頁面', slug: 'organize-pdf', desc: '看縮圖轉正、刪除、換順序', tool: 'pdf', mode: 'arrange', about: ['PDF'], accept: PDF,
     keywords: '橫直 轉向 橫向 直向 方向 文件 刪除頁面 刪頁 調整 重新排列 掃描 rotate reorder delete' },
   { title: 'PDF 插入空白頁', slug: 'insert-pdf-pages', desc: '在任一頁後面加一張白紙', tool: 'pdf', mode: 'arrange', about: ['PDF'], accept: PDF,
-    hint: '加入 PDF 後，按任一頁的「加空白」。要讓每份檔案都從正面開始印，可以在「合併／擷取頁面」勾選補空白頁。',
+    hint: '加入 PDF 後，按任一頁的「加空白」。要讓每份檔案都從正面開始印，可以在「合併 PDF」勾選補空白頁。',
     keywords: '文件 白紙 加頁 新增頁面 增加 雙面列印 偶數頁 補頁 insert add blank page duplex' },
   { title: 'PDF 轉圖片', slug: 'pdf-to-images', desc: '每頁存成 JPEG 或 PNG', tool: 'pdf', mode: 'export', about: ['PDF'], accept: PDF,
     keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png pdf to image' },
-  { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: '.jpg,.jpeg,.png,image/jpeg,image/png',
+  { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁，畫質不變', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: PICTURE,
     keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf image to pdf' },
   { title: '取出 PDF 裡的圖片', slug: 'extract-pdf-images', desc: '拿到原本的照片與插圖，不是整頁截圖', tool: 'pdf', mode: 'pictures', about: ['PDF', '圖片'], accept: PDF,
     hint: '加入 PDF 後會列出所有圖片，勾選要的再下載。',

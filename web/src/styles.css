@@ -2023,6 +2023,10 @@ input[type='range']::-moz-range-thumb {
   cursor: pointer;
 }
 
+.field + .checkbox-row:has(+ .list-tools) {
+  margin-top: 12px;
+}
+
 .checkbox-row:has(+ .checkbox-row) {
   margin-right: 20px;
 }
@@ -4798,4 +4802,10 @@ fieldset.trim-fields {
 .rename-list .download-list__file {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.merge-range {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
 }
