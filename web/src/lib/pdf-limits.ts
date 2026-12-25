@@ -1,3 +1,4 @@
+import type { Box } from './crop-box';
 import type { PdfMark } from './pdf-marks';
 import type { PdfPart } from './pdf-range';
 import type { PdfRedactedPage } from './pdf-redact';
@@ -42,13 +43,14 @@ export type PdfSplitResponse =
   | { ok: true; buffers: ArrayBuffer[] }
   | { ok: false; error: string }
   | { ok: null; done: number; total: number };
-/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。 */
+/** 簽名：把 PNG 蓋到頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'mark'; file: File; mark: PdfMark }
   | { type: 'redact'; file: File; pages: PdfRedactedPage[] }
   | { type: 'protect'; file: File; password: string }
-  | { type: 'sheets'; file: File; plan: SheetPlan };
+  | { type: 'sheets'; file: File; plan: SheetPlan }
+  | { type: 'crop'; file: File; boxes: Array<Box | null> };
 export type PdfResponse =
   | { ok: true; buffer: ArrayBuffer; pageCount: number }
   | { ok: false; error: string };

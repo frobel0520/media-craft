@@ -3736,6 +3736,22 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+.pdf-trim {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pdf-marks__settings .field-grid.pdf-trim__sides {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pdf-trim__sides legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
 .pdf-protect {
   display: grid;
   gap: 12px;
