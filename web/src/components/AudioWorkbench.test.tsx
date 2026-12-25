@@ -9,7 +9,7 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 let duration: number;
 
 const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn() }));
-vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeAudioSpeed: speed.change, reduceNoise: speed.reduceNoise }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise }));
 
 beforeEach(() => {
   duration = 2;
@@ -94,7 +94,7 @@ it('changes the speed first, then applies the effects to the shorter sound', asy
   expect(screen.getByText('檔案約 15.6 KB')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '產生 Opus' }));
   await screen.findByRole('link', { name: '下載 Opus' });
-  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 2, 2]);
+  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 2, { speed: 2, semitones: 0 }]);
   const clip = encodeCompressedAudio.mock.calls[0][0];
   expect(clip.frames).toBe(100);
   expect(clip.read(99, 1)[0]).toBe(0);
@@ -149,7 +149,7 @@ it('cuts out the middle, then changes the speed of what is left', async () => {
   fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
   await screen.findByRole('link', { name: '下載 WAV' });
   expect(speed.change.mock.calls[0][0].length).toBe(150);
-  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 1.5, 2]);
+  expect(speed.change.mock.calls[0].slice(1, 4)).toEqual([0, 1.5, { speed: 2, semitones: 0 }]);
 
   fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: '0.5' } });
   fireEvent.change(screen.getByLabelText('結束秒數'), { target: { value: '1' } });
@@ -172,6 +172,37 @@ it('removes noise measured on the whole file, before changing the speed', async 
   await screen.findByRole('link', { name: /^下載/ });
   const [whole, source, start, end, level] = speed.reduceNoise.mock.calls[0];
   expect([whole.length, source.length, start, end, level]).toEqual([200, 200, 0, 1.5, 'normal']);
-  expect(speed.change.mock.calls[0].slice(0, 4)).toEqual([quiet, 0, 1.5, 2]);
+  expect(speed.change.mock.calls[0].slice(0, 4)).toEqual([quiet, 0, 1.5, { speed: 2, semitones: 0 }]);
   expect(encodeWav).toHaveBeenCalledOnce();
+});
+
+it('changes the pitch and uses the side that has sound', async () => {
+  const planes = [new Float32Array(200).fill(0.5), new Float32Array(200)];
+  const stereo = { length: 200, sampleRate: 100, duration: 2, numberOfChannels: 2, getChannelData: (channel: number) => planes[channel]! };
+  vi.stubGlobal('AudioContext', class { decodeAudioData = async () => stereo; close = async () => undefined; });
+  vi.stubGlobal('AudioBuffer', class {
+    duration = 2;
+    sampleRate = 100;
+    plane = new Float32Array(200);
+    length = 200;
+    numberOfChannels: number;
+    constructor({ numberOfChannels }: AudioBufferOptions) { this.numberOfChannels = numberOfChannels!; }
+    getChannelData = () => this.plane;
+  });
+  await openFile();
+  expect(screen.getByText('只有左邊有聲音，選「兩邊都用左聲道」就都聽得到')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^聲道/), { target: { value: 'left' } });
+  fireEvent.change(screen.getByLabelText(/^音高/), { target: { value: '-3' } });
+  expect(screen.getByText('1 個半音就是 1 個 key，長度不變')).toBeTruthy();
+  speed.change.mockReset().mockImplementation(async (source) => source);
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
+  await screen.findByRole('link', { name: '下載 WAV' });
+  const [source, start, end, change] = speed.change.mock.calls[0];
+  expect([source.numberOfChannels, source.getChannelData(0)[9], start, end, change]).toEqual([1, 0.5, 0, 2, { speed: 1, semitones: -3 }]);
+});
+
+it('cannot rearrange sound that has only one channel', async () => {
+  await openFile();
+  expect(screen.getByLabelText<HTMLSelectElement>(/^聲道/).disabled).toBe(true);
+  expect(screen.getByText('這段是單聲道，兩邊本來就一樣')).toBeTruthy();
 });

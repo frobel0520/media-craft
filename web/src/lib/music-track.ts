@@ -1,3 +1,4 @@
+import type { SoundSides } from './audio-sides';
 import type { DenoiseLevel } from './denoise';
 
 /** 加在影片上的配樂。 */
@@ -21,6 +22,8 @@ export interface VideoSound {
   loudness?: number | null;
   /** 去除原本聲音裡一直都在的雜音；沒有就不去除。 */
   denoise?: DenoiseLevel | null;
+  /** 原本聲音的左右聲道怎麼安排；沒有就維持原本。 */
+  sides?: SoundSides;
   music: VideoMusic | null;
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeAudioSpeed, playPieces, stretchPieces } from './audio-speed';
+import { changeSound, pitchFraction, playPieces, stretchPieces } from './audio-speed';
 
 const RATE = 8000;
 class FakeBuffer {
@@ -29,26 +29,44 @@ const crossings = (samples: Float32Array) => samples.reduce((count, value, at) =
 beforeEach(() => vi.stubGlobal('AudioBuffer', FakeBuffer));
 afterEach(() => vi.unstubAllGlobals());
 
-describe('changeAudioSpeed', () => {
+describe('changeSound', () => {
   it.each([0.5, 1.5, 3])('changes the length at %sx but keeps the pitch of each channel', async (speed) => {
     const percents: number[] = [];
-    const out = await changeAudioSpeed(tone(4), 1, 3, speed, (percent) => percents.push(percent));
+    const out = await changeSound(tone(4), 1, 3, { speed, semitones: 0 }, (percent) => percents.push(percent));
     expect(out.length).toBe(Math.round((2 * RATE) / speed));
     expect(crossings(out.getChannelData(0)) / out.duration).toBeCloseTo(200, -1);
     expect(crossings(out.getChannelData(1)) / out.duration).toBeCloseTo(400, -1);
     expect(percents.at(-1)).toBe(100);
   });
 
+  it.each([[12, 1], [-12, 1], [3, 1], [-5, 1.5], [7, 0.75]])('moves the pitch by %i semitones at %sx', async (semitones, speed) => {
+    const out = await changeSound(tone(4), 1, 3, { speed, semitones }, () => undefined);
+    expect(out.length).toBe(Math.round((2 * RATE) / speed));
+    [200, 400].forEach((hz, channel) => {
+      const heard = crossings(out.getChannelData(channel)) / out.duration;
+      expect(Math.abs(heard / (hz * 2 ** (semitones / 12)) - 1)).toBeLessThan(0.025);
+    });
+  });
+
   it('stops as soon as the caller objects', async () => {
     const report = vi.fn(() => { throw new Error('已取消'); });
-    await expect(changeAudioSpeed(tone(4), 0, 4, 2, report)).rejects.toThrow('已取消');
+    await expect(changeSound(tone(4), 0, 4, { speed: 2, semitones: 0 }, report)).rejects.toThrow('已取消');
     expect(report).toHaveBeenCalledOnce();
   });
 
   it('explains when the result does not fit in memory', async () => {
     const long = { ...tone(1), length: 9e7, sampleRate: RATE, numberOfChannels: 2 } as AudioBuffer;
-    await expect(changeAudioSpeed(long, 0, 9e7 / RATE, 0.5, () => undefined)).rejects.toThrow('這段太長');
+    await expect(changeSound(long, 0, 9e7 / RATE, { speed: 0.5, semitones: 0 }, () => undefined)).rejects.toThrow('這段太長');
   });
+});
+
+it('finds a fraction close enough to be inaudible for every semitone', () => {
+  expect([pitchFraction(0), pitchFraction(12), pitchFraction(-12)]).toEqual([{ from: 1, to: 1 }, { from: 2, to: 1 }, { from: 1, to: 2 }]);
+  for (let semitones = -12; semitones <= 12; semitones++) {
+    const { from, to } = pitchFraction(semitones);
+    // 5 音分以下大多數人聽不出來。
+    expect(Math.abs(1200 * Math.log2(from / to) - semitones * 100)).toBeLessThan(0.5);
+  }
 });
 
 it('plays the pieces back to back, a few ahead, and reports the end once', () => {
@@ -62,7 +80,7 @@ it('plays the pieces back to back, a few ahead, and reports the end once', () =>
     },
   } as unknown as AudioContext;
   const onEnd = vi.fn();
-  playPieces(context, stretchPieces(tone(4), 0, 4 * RATE, 2), RATE, onEnd);
+  playPieces(context, stretchPieces(tone(4), 0, 4 * RATE, { speed: 2, semitones: 0 }), RATE, onEnd);
   expect(nodes).toHaveLength(3);
   for (let index = 0; index < nodes.length; index++) {
     expect(onEnd).not.toHaveBeenCalled();
