@@ -2363,6 +2363,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .controls-grid + .fold,
+.field-grid + .fold,
 .field__hint + .fold {
   margin-top: 14px;
 }
@@ -3678,6 +3679,15 @@ input[type='range']::-moz-range-thumb {
   .batch-image-preview canvas {
     max-height: 32vh;
   }
+}
+
+/* 選項很短的欄位，手機上也並排。 */
+.field-grid--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-grid--pair > .field--wide {
+  grid-column: 1 / -1;
 }
 
 .field-grid + .field__hint {

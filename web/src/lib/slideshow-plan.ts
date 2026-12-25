@@ -12,10 +12,10 @@ export const SLIDE_FPS = 30;
 export const SLIDE_FORMATS = VIDEO_OUTPUT_FORMATS.filter(({ id }) => id === 'mp4-h264' || id === 'webm-vp9');
 
 export const SLIDE_SIZES = [
-  { id: 'landscape', width: 1920, height: 1080, label: '1920 × 1080（橫式）' },
-  { id: 'portrait', width: 1080, height: 1920, label: '1080 × 1920（直式）' },
-  { id: 'square', width: 1080, height: 1080, label: '1080 × 1080（正方形）' },
-  { id: 'small', width: 1280, height: 720, label: '1280 × 720（橫式，檔案較小）' },
+  { id: 'landscape', width: 1920, height: 1080, label: '橫式（1920 × 1080）' },
+  { id: 'portrait', width: 1080, height: 1920, label: '直式（1080 × 1920）' },
+  { id: 'square', width: 1080, height: 1080, label: '正方形（1080 × 1080）' },
+  { id: 'small', width: 1280, height: 720, label: '橫式，檔案較小（1280 × 720）' },
 ] as const;
 export type SlideSize = (typeof SLIDE_SIZES)[number]['id'];
 

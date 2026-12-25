@@ -141,6 +141,7 @@ export default function VideoLayout() {
   }
 
   const trimmingClip = clips.find(({ id }) => id === trimming);
+  const heard = sound === 'all' ? '全部一起播' : sound === 'none' ? '不要聲音' : `只用第 ${clips.findIndex(({ id }) => id === sound) + 1} 部`;
   const summary = `${clips.length} 部影片，輸出 ${formatDuration(seconds)}`;
   const edit = (id: number, patch: Partial<Entry>) => replace(clips.map((clip) => (clip.id === id ? { ...clip, ...patch } : clip)));
   return (
@@ -159,40 +160,18 @@ export default function VideoLayout() {
               <figcaption className="muted">{result.outputWidth} × {result.outputHeight} · {formatDuration(seconds)} · {formatBytes(result.byteLength)}</figcaption>
             </figure>
           ) : <LayoutPreview clips={shown} plan={plan} background={options.background} seconds={seconds} hidesEnded={isInset} disabled={busy} />}
-          <fieldset className="field-grid" disabled={busy}>
-            {isInset && <>
+          {isInset && (
+            <fieldset className="field-grid field-grid--pair" disabled={busy}>
               <Choice label="小畫面的位置" value={options.corner} items={CORNERS} onChange={(corner) => change({ corner: corner as Corner })} />
               <Choice label="小畫面的形狀" value={options.shape} items={INSET_SHAPES} onChange={(shape) => change({ shape: shape as InsetShape })} />
-              <label className="field">
+              <label className="field field--wide">
                 <span className="field__label">小畫面的大小：{options.insetPercent}%</span>
                 <input type="range" min={INSET_MIN} max={INSET_MAX} value={options.insetPercent} onChange={({ target }) => change({ insetPercent: target.valueAsNumber })} />
               </label>
-            </>}
-            <label className="field">
-              <span className="field__label">聲音</span>
-              <select className="field__input" value={String(sound)} onChange={({ currentTarget: { value } }) => {
-                setSound(value === 'all' || value === 'none' ? value : Number(value));
-                outdate();
-              }}>
-                <option value="all">全部一起播</option>
-                {clips.map(({ id, info }, index) => <option key={id} value={id} disabled={!info.audioDecodable}>只用第 {index + 1} 部{info.audioDecodable ? '' : '（沒有聲音）'}</option>)}
-                <option value="none">不要聲音</option>
-              </select>
-            </label>
-            <Choice label="播到" value={ending} items={LAYOUT_ENDINGS} onChange={(next) => {
-              setEnding(next as LayoutEnding);
-              outdate();
-            }} hint={ending === 'shortest' ? undefined : isInset ? '小畫面播完會收起來' : '先播完的停在最後一格'} />
-            <label className="field">
-              <span className="field__label">影片尺寸</span>
-              <select className="field__input" value={options.size} onChange={(event) => change({ size: event.currentTarget.value as LayoutSize })}>
-                {LAYOUT_SIZES.map(({ id, label }) => {
-                  const auto = id === 'auto' && planLayout(clips.map(({ info }) => info), { ...options, size: 'auto' });
-                  return <option key={id} value={id}>{auto ? `${label}（${auto.width} × ${auto.height}）` : label}</option>;
-                })}
-              </select>
-            </label>
-            {mayDiffer && (
+            </fieldset>
+          )}
+          {mayDiffer && (
+            <fieldset className="field-grid" disabled={busy}>
               <label className="field">
                 <span className="field__label">比例不同的影片</span>
                 <select className="field__input" value={options.fit} onChange={(event) => change({ fit: event.currentTarget.value as Options['fit'] })}>
@@ -200,12 +179,46 @@ export default function VideoLayout() {
                   <option value="cover">填滿，裁掉超出的部分</option>
                 </select>
               </label>
-            )}
-            {!isInset && <NumberField id="layout-gap" label="影片之間的間隔（px）" value={options.gap} min={0} max={GAP_MAX} disabled={busy} onChange={(gap) => change({ gap })} />}
-            {hasBackground && <ColorField id="layout-color" label="間隔與留邊的顏色" value={options.background} disabled={busy} onChange={(background) => change({ background })} />}
-          </fieldset>
-          <Fold title="更多設定" value={`${MERGE_QUALITIES.find(({ id }) => id === options.quality)!.label} · ${MERGE_FORMATS.find(({ id }) => id === options.formatId)?.shortLabel}`}>
+            </fieldset>
+          )}
+          <Fold title="聲音與長度" value={`${heard} · ${LAYOUT_ENDINGS.find(({ id }) => id === ending)!.label}`}>
             <fieldset className="field-grid" disabled={busy}>
+              <label className="field">
+                <span className="field__label">聲音</span>
+                <select className="field__input" value={String(sound)} onChange={({ currentTarget: { value } }) => {
+                  setSound(value === 'all' || value === 'none' ? value : Number(value));
+                  outdate();
+                }}>
+                  <option value="all">全部一起播</option>
+                  {clips.map(({ id, info }, index) => <option key={id} value={id} disabled={!info.audioDecodable}>只用第 {index + 1} 部{info.audioDecodable ? '' : '（沒有聲音）'}</option>)}
+                  <option value="none">不要聲音</option>
+                </select>
+              </label>
+              <Choice label="播到" value={ending} items={LAYOUT_ENDINGS} onChange={(next) => {
+                setEnding(next as LayoutEnding);
+                outdate();
+              }} hint={ending === 'shortest' ? undefined : isInset ? '小畫面播完會收起來' : '先播完的停在最後一格'} />
+            </fieldset>
+          </Fold>
+          {(!isInset || hasBackground) && (
+            <Fold title={isInset ? '底色' : '間距與底色'} value={[!isInset && `${options.gap} px`, hasBackground && options.background].filter(Boolean).join(' · ')}>
+              <fieldset className="field-grid" disabled={busy}>
+                {!isInset && <NumberField id="layout-gap" label="間距（px）" value={options.gap} min={0} max={GAP_MAX} disabled={busy} onChange={(gap) => change({ gap })} />}
+                {hasBackground && <ColorField id="layout-color" label="底色" value={options.background} disabled={busy} onChange={(background) => change({ background })} />}
+              </fieldset>
+            </Fold>
+          )}
+          <Fold title="輸出格式與畫質" value={`${MERGE_FORMATS.find(({ id }) => id === options.formatId)?.shortLabel} · ${MERGE_QUALITIES.find(({ id }) => id === options.quality)!.label.replace(/（.*/, '')} · ${plan.width} × ${plan.height}`}>
+            <fieldset className="field-grid" disabled={busy}>
+              <label className="field">
+                <span className="field__label">影片尺寸</span>
+                <select className="field__input" value={options.size} onChange={(event) => change({ size: event.currentTarget.value as LayoutSize })}>
+                  {LAYOUT_SIZES.map(({ id, label }) => {
+                    const auto = id === 'auto' && planLayout(clips.map(({ info }) => info), { ...options, size: 'auto' });
+                    return <option key={id} value={id}>{auto ? `${label}（${auto.width} × ${auto.height}）` : label}</option>;
+                  })}
+                </select>
+              </label>
               <Choice label="畫質" value={options.quality} items={MERGE_QUALITIES} hint={`預估約 ${formatBytes(estimated)}`} onChange={(quality) => change({ quality: quality as MergeQuality })} />
               <label className="field">
                 <span className="field__label">輸出格式</span>

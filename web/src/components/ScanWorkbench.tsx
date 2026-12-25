@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { CornerStage } from './CornerStage';
 import { FilePicker } from './FilePicker';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 
@@ -172,27 +173,6 @@ export default function ScanWorkbench({ wasmReady, buildZip }: ScanWorkbenchProp
         maxBytes={SCAN_MAX_BYTES} disabled={locked} current={entries.length ? `已加入 ${entries.length} 張照片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel scan" aria-label="掃描設定" aria-busy={locked} hidden={!entries.length}>
         {current && <>
-          <fieldset className="field-grid" disabled={busy}>
-            <label className="field">
-              <span className="field__label">效果</span>
-              <select className="field__input" value={look.effect} onChange={(event) => { setLook({ ...look, effect: event.currentTarget.value as ScanEffect }); touch(); }}>
-                {EFFECTS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">紙張</span>
-              <select className="field__input" value={look.paper} onChange={(event) => { setLook({ ...look, paper: event.currentTarget.value as PaperId }); touch(); }}>
-                {PAPERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">存成</span>
-              <select className="field__input" value={output} onChange={(event) => { setOutput(event.currentTarget.value as 'pdf' | 'jpeg'); touch(); }}>
-                <option value="pdf">一份 PDF，每張一頁</option>
-                <option value="jpeg">JPEG 圖片</option>
-              </select>
-            </label>
-          </fieldset>
           <div ref={editor} className="scan__editor">
             {entries.length > 1 && (
               <div className="page-turner">
@@ -225,6 +205,31 @@ export default function ScanWorkbench({ wasmReady, buildZip }: ScanWorkbenchProp
               </div>
             </div>
           </div>
+          <fieldset className="field-grid" disabled={busy}>
+            <label className="field">
+              <span className="field__label">效果</span>
+              <select className="field__input" value={look.effect} onChange={(event) => { setLook({ ...look, effect: event.currentTarget.value as ScanEffect }); touch(); }}>
+                {EFFECTS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+          </fieldset>
+          <Fold title="紙張與存檔格式" value={`${PAPERS.find(({ id }) => id === look.paper)!.label} · ${output === 'pdf' ? 'PDF' : 'JPEG'}`}>
+            <fieldset className="field-grid" disabled={busy}>
+              <label className="field">
+                <span className="field__label">紙張</span>
+                <select className="field__input" value={look.paper} onChange={(event) => { setLook({ ...look, paper: event.currentTarget.value as PaperId }); touch(); }}>
+                  {PAPERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">存成</span>
+                <select className="field__input" value={output} onChange={(event) => { setOutput(event.currentTarget.value as 'pdf' | 'jpeg'); touch(); }}>
+                  <option value="pdf">一份 PDF，每張一頁</option>
+                  <option value="jpeg">JPEG 圖片</option>
+                </select>
+              </label>
+            </fieldset>
+          </Fold>
           <ListTools count={`${entries.length} 張照片`} disabled={locked}
             onSort={entries.length > 1 ? () => replaceEntries(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replaceEntries([])} />
           {entries.length > 1 && (

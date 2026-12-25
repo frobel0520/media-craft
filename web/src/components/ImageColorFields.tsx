@@ -77,7 +77,6 @@ function LookFold({ options, tasks, open = false, children, ...fold }: LookFoldP
     <Fold {...fold} open={open} onToggle={setShown}>
       <div className="image-color">
         <div className="image-color__fields">
-          {children}
           {tasks.length > 1 && (
             <label className="field">
               <span className="field__label">預覽哪一張（設定會套用到全部）</span>
@@ -86,6 +85,7 @@ function LookFold({ options, tasks, open = false, children, ...fold }: LookFoldP
               </select>
             </label>
           )}
+          {children}
         </div>
         {task && shown && <div className="image-color__preview"><ColorPreview key={task.id} task={task} options={options} /></div>}
       </div>
