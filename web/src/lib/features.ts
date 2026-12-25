@@ -215,8 +215,10 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入後在「打碼」加入方框，拖到要遮的地方。遮的東西會動時，可以中途換位置。',
     keywords: '動圖打碼 動圖馬賽克 gif馬賽克 遮住 遮蓋 遮臉 人臉 隱藏 個資 色塊 模糊 塗黑 遮浮水印 mosaic blur censor redact pixelate hide' },
   { title: 'GIF 變速與倒轉', slug: 'gif-speed', desc: '加快、放慢、倒著播或來回播', tool: 'gif-edit', mode: 'gif', part: 'speed', accept: GIF,
-    keywords: '調速 動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 循環 boomerang reverse speed loop' },
+    keywords: '調速 動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 boomerang reverse speed' },
 
+  { title: 'GIF 重播次數', slug: 'gif-repeat', desc: '改成一直重播、只播一次或播幾次，畫面不變', tool: 'gif-convert', preset: 'repeat', accept: GIF,
+    keywords: '動圖 動畫 循環 無限循環 一直播 重複播放 播一次 播完停止 停在最後 不要重播 不重播 不會動了 迴圈 loop once forever infinite' },
   { title: 'GIF 拆成圖片', slug: 'gif-to-images', desc: '取出每一格，存成 PNG 或 JPEG', tool: 'gif-edit', mode: 'frames', part: 'format', about: ['圖片'], accept: GIF,
     keywords: '拆解 分解 分割 拆開 逐格 每一格 單格 某一格 抽出 擷取畫面 影格 gif轉圖片 gif轉png gif轉jpg gif轉照片 動圖轉圖片 動圖變照片 split extract frames' },
   { title: 'GIF 轉 WebP', slug: 'gif-to-webp', desc: '畫面不變，檔案通常小很多', tool: 'gif-convert', preset: 'webp', accept: GIF,

@@ -56,7 +56,7 @@ it('turns GIFs into WebP and leaves out files that already are', async () => {
   open('gif-to-webp');
   await add('a.gif', 'b.webp');
   expect(card('a.gif').getByText(/^GIF · 480 × 270 · 48 張影格 · 6\.2 秒/)).toBeTruthy();
-  expect(card('b.webp').getByText('已經是 WebP，不必轉換')).toBeTruthy();
+  expect(card('b.webp').getByText('已經是 WebP，不必轉換。只要改重播次數，請選「格式不變」')).toBeTruthy();
   start();
   await waitFor(() => expect(work()).toHaveLength(1));
   expect(work()[0]!.request.settings).toEqual({ target: 'webp', quality: 'exact', plays: null, background: null });
@@ -72,7 +72,7 @@ it('asks about see-through areas only for a GIF made from a picture that has the
   await add('plain.webp', 'soft.webp').catch(() => undefined);
   await waitFor(() => expect(screen.getByRole('combobox', { name: /透明的地方/ })).toBeTruthy());
   fireEvent.change(screen.getByRole('combobox', { name: /透明的地方/ }), { target: { value: 'fill' } });
-  fireEvent.change(screen.getByRole('combobox', { name: '重播' }), { target: { value: '1' } });
+  fireEvent.change(screen.getByRole('combobox', { name: '重播' }), { target: { value: 'once' } });
   start();
   await waitFor(() => expect(work()).toHaveLength(1));
   expect(work()[0]!.request.settings).toEqual({ target: 'gif', quality: 'exact', plays: 1, background: '#ffffff' });
@@ -97,4 +97,20 @@ it('explains that only exact WebP is possible when the browser cannot write WebP
   await add('a.gif');
   expect(screen.getByRole<HTMLOptionElement>('option', { name: /檔案較小/ }).disabled).toBe(true);
   expect(screen.getByText('這個瀏覽器只能存成無損的 WebP')).toBeTruthy();
+});
+
+it('changes only how often a picture plays and leaves its format alone', async () => {
+  open('gif-repeat');
+  await add('a.gif', 'b.webp');
+  expect(screen.getByRole('radio', { name: /^格式不變/ }).getAttribute('aria-checked')).toBe('true');
+  // 兩張都一直重播，所以先選只播一次。
+  const repeat = screen.getByRole<HTMLSelectElement>('combobox', { name: '重播' });
+  expect(repeat.value).toBe('once');
+  expect([...repeat.options].map(({ text }) => text)).toEqual(['一直重播', '只播一次', '自己填次數']);
+  fireEvent.change(repeat, { target: { value: 'forever' } });
+  expect(screen.getAllByText('原本就一直重播，不必修改')).toHaveLength(2);
+  fireEvent.change(repeat, { target: { value: 'times' } });
+  fireEvent.change(screen.getByLabelText('總共播幾次'), { target: { value: '5' } });
+  expect(screen.queryByText(/不必修改/)).toBeNull();
+  expect(screen.getByRole('button', { name: '開始處理（2 張）' })).toBeTruthy();
 });

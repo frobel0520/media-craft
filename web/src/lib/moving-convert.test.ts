@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodePng } from '../test/decode-png';
 import { animatedPng, packArea } from './apng';
 import { convertMoving, encodeWebpFrames, gifDelays, type MovingSettings } from './moving-convert';
-import { gifPlays, inspectMoving, movingFrames, movingKind, type MovingKind, type ReadPicture } from './moving-image';
+import { gifPlays, gifTableBytes, inspectMoving, movingFrames, movingKind, type MovingKind, type ReadPicture } from './moving-image';
+import { withPlays } from './moving-repeat';
 import { joinBytes } from './png';
 import { MediaWasmEngine } from './wasm-client';
 import { animatedWebp, webpChunk, webpFile, webpHeader } from './webp-anim';
@@ -181,6 +182,48 @@ describe('movingFrames', () => {
 describe('gifPlays', () => {
   it.each([0, 1, 2, 7])('reads %i', (plays) => {
     expect(gifPlays(gif([[picture(1), 5], [picture(9), 5]], plays))).toBe(plays);
+  });
+});
+
+describe('withPlays', () => {
+  const change = (bytes: Uint8Array<ArrayBuffer>, plays: number) => joinBytes(withPlays(bytes, plays));
+  let source: Uint8Array<ArrayBuffer>;
+  beforeAll(() => { source = gif([[picture(1), 5], [picture(9), 5]], 3); });
+
+  it.each([0, 1, 2, 100])('makes a GIF play %i times and keeps every other byte', (plays) => {
+    const changed = change(source, plays);
+    expect(gifPlays(changed)).toBe(plays);
+    expect(changed).toEqual(gif([[picture(1), 5], [picture(9), 5]], plays));
+  });
+
+  it('marks an old GIF as the version that can repeat', () => {
+    const old = gif([[picture(1), 5], [picture(9), 5]], 1);
+    old[4] = '7'.charCodeAt(0);
+    expect(String.fromCharCode(...change(old, 0).subarray(0, 6))).toBe('GIF89a');
+    expect(String.fromCharCode(...change(old, 1).subarray(0, 6))).toBe('GIF87a');
+  });
+
+  it('is not misled by a comment that looks like the setting', () => {
+    const plain = gif([[picture(1), 5]], 1);
+    const start = 13 + gifTableBytes(plain[10]!);
+    const text = [...'NETSCAPE2.0'].map((letter) => letter.charCodeAt(0));
+    const noted = joinBytes([plain.subarray(0, start), [0x21, 0xfe, 16, ...text, 3, 1, 9, 0, 0, 0], plain.subarray(start)]);
+    expect(gifPlays(noted)).toBe(1);
+    expect(change(change(noted, 5), 1)).toEqual(noted);
+  });
+
+  it.each(['webp', 'png'] as const)('changes only the number in %s', async (target) => {
+    const { bytes } = await convert(source, target);
+    for (const plays of [0, 1, 40]) {
+      const changed = change(bytes, plays);
+      expect(inspectMoving(engine, changed)).toEqual({ ...inspectMoving(engine, bytes), plays });
+      expect(changed).toEqual((await convert(source, target, { plays })).bytes);
+    }
+    expect(change(change(bytes, 7), 3)).toEqual(bytes);
+  });
+
+  it('says so when a picture has no such setting', () => {
+    expect(() => withPlays(webpFile([webpChunk('VP8L', [1, 2, 3, 4, 5, 6])]), 2)).toThrow('找不到重播次數');
   });
 });
 

@@ -46,7 +46,7 @@ export function movingKind(bytes: Uint8Array): MovingKind | null {
 }
 
 /** RIFF 的每個區塊；檔案不完整時，最後一塊到檔尾為止。 */
-function* riffChunks(bytes: Uint8Array, from: number): Generator<{ type: string; data: Uint8Array }> {
+export function* riffChunks(bytes: Uint8Array, from: number): Generator<{ type: string; data: Uint8Array }> {
   const view = viewOf(bytes);
   for (let at = from; at + 8 <= bytes.length;) {
     const length = view.getUint32(at + 4, true);
@@ -93,7 +93,7 @@ function parseWebp(bytes: Uint8Array<ArrayBuffer>): Parsed {
   };
 }
 
-function* pngChunks(bytes: Uint8Array): Generator<{ type: string; data: Uint8Array }> {
+export function* pngChunks(bytes: Uint8Array): Generator<{ type: string; data: Uint8Array }> {
   const view = viewOf(bytes);
   for (let at = 8; at + 8 <= bytes.length;) {
     const length = view.getUint32(at);
@@ -150,15 +150,29 @@ function parse(bytes: Uint8Array<ArrayBuffer>, kind: 'webp' | 'png'): Parsed {
   return parsed;
 }
 
-/** GIF 記的是播完之後再播幾次；沒有記就是只播一次。 */
-export function gifPlays(bytes: Uint8Array): number {
-  const mark = [...'NETSCAPE2.0'].map((letter) => letter.charCodeAt(0)).concat(3, 1);
-  for (let at = bytes.indexOf(mark[0]!); at >= 0; at = bytes.indexOf(mark[0]!, at + 1)) {
-    if (!mark.every((value, offset) => bytes[at + offset] === value)) continue;
-    const again = bytes[at + mark.length]! | (bytes[at + mark.length + 1]! << 8);
-    return again && again + 1;
+/** GIF 顏色表的大小，寫在旗標的最後三個位元。 */
+export const gifTableBytes = (flags: number): number => (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
+
+/** GIF 裡記錄重播次數的區塊，`again` 是播完之後再播幾次。 */
+export function* gifRepeats(bytes: Uint8Array): Generator<{ start: number; end: number; again: number }> {
+  for (let at = 13 + gifTableBytes(bytes[10]!); at < bytes.length;) {
+    const start = at;
+    if (bytes[at] === 0x2c) at += 11 + gifTableBytes(bytes[at + 9]!);
+    else if (bytes[at] === 0x21) at += 2;
+    else return;
+    const data = at;
+    while (bytes[at]) at += bytes[at]! + 1;
+    at++;
+    const isApp = bytes[start] === 0x21 && bytes[start + 1] === 0xff && bytes[data] === 11;
+    if (!isApp || !['NETSCAPE2.0', 'ANIMEXTS1.0'].includes(String.fromCharCode(...bytes.subarray(data + 1, data + 12))) || bytes[data + 12] !== 3 || bytes[data + 13] !== 1) continue;
+    yield { start, end: at, again: bytes[data + 14]! | (bytes[data + 15]! << 8) };
   }
-  return 1;
+}
+
+/** 沒有記重播次數就是只播一次。 */
+export function gifPlays(bytes: Uint8Array): number {
+  const again = gifRepeats(bytes).next().value?.again;
+  return again === undefined ? 1 : again && again + 1;
 }
 
 const kindOf = (bytes: Uint8Array): MovingKind => {
