@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { frameLayout, hasClearParts, type FrameOptions } from './frame';
+import { PHOTO_MAX_PIXELS, PHOTO_MAX_SIDE } from './photo-limits';
 
 const plain: FrameOptions = {
   circle: false, focus: 50, radius: 0, border: 0, borderColor: '#ffffff', padding: 0, ratio: 0, background: [], blur: false, shadow: 'none', maxSide: 0,
@@ -37,8 +38,8 @@ describe('frameLayout', () => {
     expect(small.border).toBe(70);
     expect(layout(300, 200, { maxSide: 1080 })).toMatchObject({ width: 300, height: 200 });
     const large = layout(6000, 4000, { padding: 40 });
-    expect(large.width * large.height).toBeLessThanOrEqual(24_100_000);
-    expect(large.width).toBeLessThanOrEqual(8192);
+    expect(large.width * large.height).toBeLessThanOrEqual(PHOTO_MAX_PIXELS * 1.005);
+    expect(large.width).toBeLessThanOrEqual(PHOTO_MAX_SIDE);
   });
 
   it('adds to the shorter side until the shape is right, without cutting the picture', () => {
@@ -48,7 +49,7 @@ describe('frameLayout', () => {
     expect(layout(1600, 1000, { ratio: 1, padding: 10 })).toMatchObject({ width: 1800, height: 1800, picture: { x: 100, y: 400 } });
     expect(layout(4000, 3000, { ratio: 4 / 5, maxSide: 1080 })).toMatchObject({ width: 864, height: 1080, picture: { x: 0, y: 216, width: 864, height: 648 } });
     const large = layout(6000, 4000, { ratio: 9 / 16 });
-    expect(large.width * large.height).toBeLessThanOrEqual(24_100_000);
+    expect(large.width * large.height).toBeLessThanOrEqual(PHOTO_MAX_PIXELS * 1.005);
     expect(large.width / large.height).toBeCloseTo(9 / 16, 3);
   });
 

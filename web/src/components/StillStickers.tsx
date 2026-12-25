@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Size } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
-import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import { saveFile } from '../lib/save-file';
 import { countProblem, STICKER_TEXT_MAX } from '../lib/sticker';
 import { PLATFORMS, type StickerImage } from '../lib/sticker-platforms';
@@ -69,7 +69,7 @@ export function StillStickers({ wasmReady, buildZip }: StickersProps) {
       <PlatformField platforms={PLATFORMS} value={platform.id} disabled={zipping} onChange={choosePlatform}
         hint={describeImage(platform.image.size, platform.image.type === 'image/webp' ? 'WebP' : 'PNG', platform.image.maxBytes)} />
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
-        limits={`最多 ${platform.max} 張，每張 20 MB；照片第一次去背會先下載約 20 MB 的工具`} maxBytes={RETOUCH_MAX_BYTES} disabled={zipping}
+        limits={`最多 ${platform.max} 張，每張最大 50 MB；照片第一次去背會先下載約 20 MB 的工具`} maxBytes={PHOTO_MAX_BYTES} disabled={zipping}
         current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       <section className="panel sticker" aria-label="貼圖設定" aria-busy={working || zipping} hidden={!entries.length}>
         {entries.length > 0 && (

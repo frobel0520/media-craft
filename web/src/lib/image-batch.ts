@@ -1,12 +1,11 @@
 import { decodeImage } from './decode-image';
 import { editedName } from './edited-name';
+import { checkPhotoSize } from './photo-limits';
 
 /** 一次替多張圖片套用同一組設定的工具，共用同樣的限制。 */
 export const BATCH_IMAGE_ACCEPT = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 export const BATCH_MAX_FILES = 50;
 export const BATCH_MAX_BYTES = 200 * 1024 * 1024;
-export const BATCH_MAX_PIXELS = 24_000_000;
-export const BATCH_MAX_SIDE = 8192;
 const ACCEPTED = /\.(jpe?g|png|webp)$/i;
 
 export function validateBatchImages(files: readonly File[]): string | null {
@@ -18,11 +17,13 @@ export function validateBatchImages(files: readonly File[]): string | null {
 
 export async function decodeBatchImage(file: Blob): Promise<ImageBitmap> {
   const bitmap = await decodeImage(file);
-  if (bitmap.width > BATCH_MAX_SIDE || bitmap.height > BATCH_MAX_SIDE || bitmap.width * bitmap.height > BATCH_MAX_PIXELS) {
+  try {
+    checkPhotoSize(bitmap.width, bitmap.height);
+    return bitmap;
+  } catch (error) {
     bitmap.close();
-    throw new Error('單張不得超過 2,400 萬像素，任一邊不得超過 8,192 px');
+    throw error;
   }
-  return bitmap;
 }
 
 /**

@@ -147,7 +147,7 @@ export function ImageBatch<Options extends object>({
     <>
       {hero}
       <FilePicker what="圖片" accept={BATCH_IMAGE_ACCEPT} formats="JPEG、PNG、WebP" multiple
-        limits={`最多 ${BATCH_MAX_FILES} 張、合計 200 MB；單張最多 2,400 萬像素，任一邊最多 8,192 px`}
+        limits={`最多 ${BATCH_MAX_FILES} 張、合計 200 MB；單張最多 5,000 萬像素`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       {entries.length > 0 && (
         <section className="panel" aria-label={`${what}設定`} aria-busy={busy}>

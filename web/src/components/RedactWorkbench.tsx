@@ -3,7 +3,7 @@ import { minHeight, minWidth, moveBox, roundBox, type Box } from '../lib/crop-bo
 import { formatName } from '../lib/image-encoders';
 import { boxBetween, drawRedactions, type Redaction } from '../lib/redact';
 import type { Point } from '../lib/retouch';
-import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, CORNERS } from './AdjustableBox';
@@ -147,7 +147,7 @@ export default function RedactWorkbench() {
     <>
       <Hero tool="redact">遮住臉、車牌、地址與號碼。被遮的內容不會留在下載的圖片裡，拍攝地點等隱私資訊也會一併清除。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
-        limits="最大 20 MB、2,400 萬像素，照原尺寸輸出" maxBytes={RETOUCH_MAX_BYTES}
+        limits={`${PHOTO_LIMITS}，照原尺寸輸出`} maxBytes={PHOTO_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel retouch-panel" aria-label="圖片打碼" hidden={!photo}>
         {photo && (

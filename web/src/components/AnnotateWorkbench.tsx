@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { boundsOf, drawAnnotations, MAX_TEXT, type Annotation, type TextStyle } from '../lib/annotate';
 import { formatName } from '../lib/image-encoders';
 import type { Point } from '../lib/retouch';
-import { RETOUCH_MAX_BYTES } from '../lib/retouch-canvas';
+import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { ColorField } from './ColorField';
@@ -149,7 +149,7 @@ export default function AnnotateWorkbench() {
     <>
       <Hero tool="annotate">在截圖或照片上加文字、箭頭、方框、圓圈與螢光筆，也能做迷因圖。加上去的都能再移動與修改，輸出時清除拍攝地點等隱私資訊。</Hero>
       <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
-        limits="最大 20 MB、2,400 萬像素，照原尺寸輸出" maxBytes={RETOUCH_MAX_BYTES}
+        limits={`${PHOTO_LIMITS}，照原尺寸輸出`} maxBytes={PHOTO_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel retouch-panel" aria-label="圖片加文字與標註" hidden={!photo}>
         {photo && (
