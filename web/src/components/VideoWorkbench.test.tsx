@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ToolPane } from './ToolPane';
+import { FEATURES } from '../lib/features';
+import { CurrentEntry, entryFor, OpenFeature, ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
 const { arrangeVideo, inspectVideo, runVideoToGif, transcodeVideo, transcodeWithSound } = vi.hoisted(() => ({
@@ -11,6 +13,21 @@ vi.mock('../lib/video-fast', () => ({ inspectVideo }));
 vi.mock('../lib/video-arrange', () => ({ arrangeVideo }));
 vi.mock('../lib/video-sound', () => ({ transcodeWithSound }));
 vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runVideoToGif, transcodeVideo }));
+
+/** 和網站上一樣：從首頁的功能進來，再用選單換成別的功能。 */
+function Video({ start = '壓縮影片', ...props }: { start?: string; unsupported?: Parameters<typeof VideoWorkbench>[0]['unsupported'] }) {
+  const [entry, setEntry] = useState(() => entryFor(FEATURES.find(({ title }) => title === start)!));
+  return (
+    <OpenFeature value={(feature) => setEntry(entryFor(feature))}>
+      <CurrentEntry value={entry}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} {...props} /></CurrentEntry>
+    </OpenFeature>
+  );
+}
+
+const openFeature = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: '換成其他影片功能' }));
+  fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }));
+};
 
 const pickVideo = (container: HTMLElement, name: string, size = 1) => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => `blob:${name}`, revokeObjectURL: () => undefined }));
@@ -37,7 +54,7 @@ describe('VideoWorkbench', () => {
         mime.startsWith('video/x-matroska'),
     });
 
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    render(<Video />);
 
     expect(screen.getByLabelText(/目標檔案大小/)).toBeTruthy();
     expect(screen.getByRole('button', { name: '40%（檔案較小）' })).toBeTruthy();
@@ -58,23 +75,22 @@ describe('VideoWorkbench', () => {
   });
 
   it('switches between compression, video-to-GIF, WAV extract, and snapshot modes', () => {
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    render(<Video />);
 
-    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    openFeature('影片轉 GIF');
     expect(screen.getByLabelText('GIF 最大寬度')).toBeTruthy();
     expect(screen.getByLabelText('GIF 影格率')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+    openFeature('擷取影片畫面');
     expect(screen.getByLabelText('輸出格式')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
+    openFeature('壓縮影片');
     fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
     expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
   });
 
   it('takes snapshots as JPEG when the browser cannot write WebP', () => {
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} unsupported={['image/webp', 'image/avif']} />);
-    fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+    render(<Video start="擷取影片畫面" unsupported={['image/webp', 'image/avif']} />);
 
     const select = screen.getByLabelText<HTMLSelectElement>('輸出格式');
     expect(select.value).toBe('image/jpeg');
@@ -85,7 +101,7 @@ describe('VideoWorkbench', () => {
   const fold = (title: string) => screen.getByText(title, { selector: 'strong' }).closest('details')!;
 
   it('folds the less-used settings and shows their values next to the title', () => {
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    render(<Video />);
     const more = fold('更多設定');
     expect(more.open).toBe(false);
     expect(more.querySelector('summary')!.textContent).toBe('更多設定720p · 30 fps · 原速');
@@ -96,21 +112,21 @@ describe('VideoWorkbench', () => {
   });
 
   it('remembers compression and editing settings separately', () => {
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
-    const summary = () => fold('更多設定').querySelector('summary')!.textContent;
-    const pick = (name: string | RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
+    const { container } = render(<Video start="剪影片與變速" />);
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 10);
+    const summary = (title: string) => fold(title).querySelector('summary')!.textContent!.replace(title, '');
 
-    pick(/剪輯與變速/);
-    expect(summary()).toBe('更多設定原畫質 · 原解析度 · 原影格率');
+    expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 原解析度 · 原影格率$/);
     fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
-    pick(/壓縮與轉檔/);
-    expect(summary()).toBe('更多設定720p · 30 fps · 原速');
-    pick(/剪輯與變速/);
-    expect(summary()).toBe('更多設定原畫質 · 1080p · 原影格率');
+    openFeature('壓縮影片');
+    expect(summary('更多設定')).toBe('720p · 30 fps · 原速');
+    openFeature('剪影片與變速');
+    expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 1080p · 原影格率$/);
   });
 
   it('keeps the resolution when original quality is chosen for converting, and restores it afterwards', () => {
-    render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    render(<Video />);
     const summary = () => fold('更多設定').querySelector('summary')!.textContent;
 
     fireEvent.click(screen.getByRole('radio', { name: '原畫質' }));
@@ -126,7 +142,7 @@ describe('VideoWorkbench', () => {
 
   it('opens trimming only where it is usually needed, and shows the chosen range', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:test', revokeObjectURL: () => undefined }));
-    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const { container } = render(<Video />);
     fireEvent.change(container.querySelector('#video-file-picker')!, { target: { files: [new File(['x'], 'clip.mp4', { type: 'video/mp4' })] } });
     const video = container.querySelector('video')!;
     Object.defineProperties(video, { duration: { value: 10 }, videoWidth: { value: 640 }, videoHeight: { value: 360 } });
@@ -141,31 +157,31 @@ describe('VideoWorkbench', () => {
     fireEvent.click(screen.getByRole('button', { name: '重設區間' }));
     expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 10.0 秒');
 
-    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    openFeature('影片轉 GIF');
     expect(fold('時間裁切').open).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+    openFeature('取出影片的聲音');
     expect(fold('時間裁切').open).toBe(true);
   });
 
   it('explains a video without a decodable picture and only leaves audio available', async () => {
-    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const { container } = render(<Video />);
     inspectVideo.mockResolvedValue({ codec: 'hevc', decodable: false, hasAudio: true, width: 1920, height: 1080, durationSec: 5 });
     pickVideo(container, 'iphone.mov');
     fireEvent.loadedMetadata(container.querySelector('video')!);
 
     expect((await screen.findByRole('alert')).textContent).toContain('HEVC');
     const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(壓縮到|輸出 |轉成 |擷取目前|取出音訊（)/ });
-    for (const name of [/壓縮與轉檔/, /剪輯與變速/, /影片轉 GIF/, /擷取畫面/]) {
-      fireEvent.click(screen.getByRole('radio', { name }));
+    for (const name of ['壓縮影片', '剪影片與變速', '影片轉 GIF', '擷取影片畫面']) {
+      openFeature(name);
       expect(start().disabled).toBe(true);
     }
-    fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+    openFeature('取出影片的聲音');
     expect(start().disabled).toBe(false);
     expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 5.0 秒');
   });
 
   it('ignores the explanation of a file that has already been replaced', async () => {
-    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const { container } = render(<Video />);
     let finish!: (info: unknown) => void;
     inspectVideo.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     pickVideo(container, 'broken.avi');
@@ -186,7 +202,7 @@ describe('VideoWorkbench', () => {
   };
 
   it('works out the length of recordings that do not state it', async () => {
-    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const { container } = render(<Video />);
     inspectVideo.mockResolvedValue({ codec: 'vp9', decodable: true, hasAudio: true, width: 640, height: 360, durationSec: 6 });
     pickVideo(container, 'recording.webm');
     loadMetadata(container, Infinity);
@@ -205,10 +221,10 @@ describe('VideoWorkbench', () => {
       jobs.push({ ...job, finish, fail });
       job.registerAbort(() => undefined);
     }));
-    const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+    const { container } = render(<Video />);
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 5);
-    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
+    openFeature('影片轉 GIF');
     const start = () => fireEvent.click(screen.getByRole('button', { name: '轉成 GIF' }));
     const stop = () => fireEvent.click(screen.getByRole('button', { name: '取消' }));
     start();
@@ -230,10 +246,10 @@ describe('VideoWorkbench', () => {
   describe('cropping the picture', () => {
     const openClip = () => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
       return container;
     };
     const summary = () => fold('裁切與比例').querySelector('summary')!.textContent;
@@ -292,10 +308,10 @@ describe('VideoWorkbench', () => {
       expect(summary()).toBe('裁切與比例9:16，留下 202 × 360');
       fireEvent.click(screen.getByRole('button', { name: /右轉/ }));
       expect(summary()).toBe('裁切與比例整個畫面');
-      fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+      openFeature('取出影片的聲音');
       expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
       expect(screen.queryByText('裁切與比例')).toBeNull();
-      fireEvent.click(screen.getByRole('radio', { name: /擷取畫面/ }));
+      openFeature('擷取影片畫面');
       fireEvent.click(screen.getByRole('radio', { name: '不裁切' }));
       expect(screen.queryByRole('group', { name: /裁切範圍/ })).toBeNull();
     });
@@ -306,10 +322,10 @@ describe('VideoWorkbench', () => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
       vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
       const redact = fold('打碼');
       redact.open = true;
       fireEvent(redact, new Event('toggle'));
@@ -414,10 +430,10 @@ describe('VideoWorkbench', () => {
     const openClip = () => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
       return container;
     };
     const summary = () => fold('文字或商標').querySelector('summary')!.textContent;
@@ -484,9 +500,9 @@ describe('VideoWorkbench', () => {
     it('adds nothing when it is switched off or only sound is needed', async () => {
       openClip();
       fireEvent.click(screen.getByRole('radio', { name: '文字' }));
-      fireEvent.click(screen.getByRole('radio', { name: /取出音訊/ }));
+      openFeature('取出影片的聲音');
       expect(screen.queryByText('請輸入要加的文字，或選「不加」')).toBeNull();
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
       type('文字', '片頭');
       fireEvent.click(screen.getByRole('radio', { name: '不加' }));
       expect(summary()).toBe('文字或商標沒有加');
@@ -503,10 +519,10 @@ describe('VideoWorkbench', () => {
       vi.stubGlobal('AudioEncoder', class {});
       vi.stubGlobal('OfflineAudioContext', class { decodeAudioData = decodeAudioData; });
       decodeAudioData.mockResolvedValue({ duration: 90 });
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
       return container;
     };
     const pickSong = async (name = 'song.mp3') => {
@@ -625,7 +641,7 @@ describe('VideoWorkbench', () => {
       cleanup();
       openClip();
       vi.stubGlobal('AudioEncoder', undefined);
-      fireEvent.click(screen.getByRole('radio', { name: /壓縮與轉檔/ }));
+      openFeature('壓縮影片');
       expect(screen.getByText(/這個瀏覽器無法調整音量或加配樂/)).toBeTruthy();
       expect(screen.getByLabelText('保留聲音')).toBeTruthy();
       expect(screen.queryByRole('button', { name: '選取音樂' })).toBeNull();
@@ -639,11 +655,11 @@ describe('VideoWorkbench', () => {
       vi.stubGlobal('AudioEncoder', class {});
       vi.stubGlobal('VideoDecoder', class {});
       vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported }) });
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       await act(async () => undefined);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
     };
     const select = (from: string, to: string) => {
       fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: from } });
@@ -712,11 +728,11 @@ describe('VideoWorkbench', () => {
       vi.stubGlobal('AudioEncoder', class {});
       vi.stubGlobal('VideoDecoder', class {});
       vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported }) });
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       await act(async () => undefined);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, duration);
-      fireEvent.click(screen.getByRole('radio', { name: /剪輯與變速/ }));
+      openFeature('剪影片與變速');
     };
     const summary = () => fold('倒轉與重複').querySelector('summary')!.textContent;
     const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -801,38 +817,78 @@ describe('VideoWorkbench', () => {
     expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ speed: 15, keepAudio: false });
   });
 
-  it('opens only the settings that were asked for on the home page', () => {
-    const { container } = render(
-      <ToolPane active entry={{ mode: 'edit', part: 'mark' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,
-    );
+  it('puts the setting that was asked for first and keeps the others closed', () => {
+    const { container } = render(<Video start="影片加文字或商標" />);
+    // 還沒有影片時只要選檔，不先列一堆設定。
+    expect(container.querySelector('details')).toBeNull();
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
-    const open = () => ['時間裁切', '裁切與比例', '旋轉與翻轉', '文字或商標'].filter((title) => fold(title).open);
-    expect(open()).toEqual(['文字或商標']);
-    expect(fold('聲音與配樂').open).toBe(false);
-    fireEvent.click(screen.getByRole('radio', { name: /影片轉 GIF/ }));
-    expect(open()).toEqual(['時間裁切']);
+    const titles = () => [...container.querySelectorAll('details')].map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
+    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '聲音與配樂', '輸出格式與畫質']);
+    openFeature('影片轉 GIF');
+    expect(titles().filter((title) => title.startsWith('＊'))).toEqual(['＊時間裁切']);
     // GIF 沒有聲音。
     expect(screen.queryByText('聲音與配樂', { selector: 'strong' })).toBeNull();
   });
 
-  it('opens the sound setting for muting a video', () => {
-    const { container } = render(
-      <ToolPane active entry={{ mode: 'edit', part: 'sound' }}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>,
-    );
-    pickVideo(container, 'clip.mp4');
-    loadMetadata(container, 10);
-    expect(fold('聲音與配樂').open).toBe(true);
-    expect(fold('裁切與比例').open).toBe(false);
-    fireEvent.click(screen.getByLabelText('保留聲音'));
-    expect(fold('聲音與配樂').querySelector('summary')!.textContent).toBe('聲音與配樂靜音');
+  describe('choosing the option for the user', () => {
+    const value = (title: string) => fold(title).querySelector('summary')!.textContent!.replace(title, '');
+    const openClip = (start: string) => {
+      vi.stubGlobal('OffscreenCanvas', class { getContext = () => new Proxy({}, { get: () => () => undefined, set: () => true }); });
+      const { container } = render(<Video start={start} />);
+      pickVideo(container, 'clip.mp4');
+      loadMetadata(container, 10);
+      return container;
+    };
+
+    it.each([
+      ['縮時影片', '播放速度', '8x'],
+      ['影片倒轉', '倒轉與重複', '倒著播，共約 10.0 秒'],
+      ['影片重複播放', '倒轉與重複', '播 2 次，共約 20.0 秒'],
+      ['影片淡入淡出', '淡入淡出', '淡入 1 秒，淡出 1 秒'],
+      ['影片靜音', '聲音與配樂', '靜音'],
+      ['影片補成直式或方形', '裁切與比例', '9:16，四周補模糊的畫面'],
+    ])('%s', (feature, title, expected) => {
+      openClip(feature);
+      expect(fold(title).open).toBe(true);
+      expect(value(title)).toBe(expected);
+    });
+
+    it('keeps it while working on the same video, and starts over for the next one', () => {
+      const container = openClip('影片靜音');
+      openFeature('影片淡入淡出');
+      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      expect(container.querySelector('details strong')!.textContent).toBe('淡入淡出');
+      expect(value('其他調整')).toBe('已改：聲音與配樂');
+      cleanup();
+
+      render(<Video start="影片靜音" />);
+      openFeature('影片調色');
+      pickVideo(document.body, 'next.mp4');
+      loadMetadata(document.body, 10);
+      expect(value('聲音與配樂')).toBe('照原本的聲音');
+    });
+
+    it('starts over when another video is brought in from the home page', () => {
+      const at = (title: string, files?: File[]) => ({ ...entryFor(FEATURES.find((each) => each.title === title)!), files });
+      const pane = (entry: ReturnType<typeof at>) => <ToolPane active entry={entry}><VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} /></ToolPane>;
+      const { container, rerender } = render(pane(at('影片靜音')));
+      pickVideo(container, 'clip.mp4');
+      loadMetadata(container, 10);
+      rerender(pane(at('影片淡入淡出')));
+      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      rerender(pane(at('影片調色', [new File(['next'], 'next.mp4', { type: 'video/mp4' })])));
+      loadMetadata(container, 10);
+      expect(screen.getAllByText('next.mp4').length).toBeGreaterThan(0);
+      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['照原本的聲音', '無']);
+    });
   });
 
   describe('limiting the file size', () => {
     const openClip = async (size: number, hasAudio = true) => {
       vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
       inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio, width: 640, height: 360, durationSec: 60 });
-      const { container } = render(<VideoWorkbench wasmReady={true} encodeWav={async () => new ArrayBuffer(0)} />);
+      const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', size);
       loadMetadata(container, 60);
       fireEvent.click(screen.getByRole('radio', { name: '指定大小' }));

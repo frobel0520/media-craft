@@ -2304,6 +2304,14 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface-subtle);
 }
 
+.fold .fold {
+  background: var(--surface);
+}
+
+.fold .fold + .fold {
+  margin-top: 8px;
+}
+
 .controls-grid + .fold,
 .field__hint + .fold {
   margin-top: 14px;

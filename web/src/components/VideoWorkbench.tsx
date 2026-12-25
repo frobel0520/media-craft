@@ -44,7 +44,7 @@ import { describeTurn, UPRIGHT } from '../lib/turn';
 import { ARRANGE_MAX_BYTES, ARRANGE_MAX_SEC, isArranged, lengthScale, type Arrangement } from '../lib/video-arrange-plan';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { paddedArea, type VideoBackdrop } from '../lib/video-backdrop';
-import { exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
+import { chooseCrop, exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { FADE_SECONDS, type VideoFade } from '../lib/video-fade';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
@@ -62,7 +62,7 @@ import { FilePicker } from './FilePicker';
 import { Filmstrip } from './Filmstrip';
 import { Fold } from './Fold';
 import { Hero } from './Hero';
-import { ModeSwitch, moveRadio } from './ModeSwitch';
+import { moveRadio } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { RangeSelector } from './RangeSelector';
 import { SilenceFields } from './SilenceFields';
@@ -79,13 +79,7 @@ import { useSoundPreview, useVideoSound, VideoSoundFields } from './VideoSoundFi
 
 type VideoMode = 'transcode' | 'edit' | 'to-gif' | 'extract-audio' | 'snapshot';
 
-const MODES: ReadonlyArray<{ id: VideoMode; title: string; desc: string }> = [
-  { id: 'transcode', title: '壓縮與轉檔', desc: '縮小檔案、轉換格式' },
-  { id: 'edit', title: '剪輯與變速', desc: '剪片段、變速、裁切與旋轉，維持原畫質' },
-  { id: 'to-gif', title: '影片轉 GIF', desc: '把一段影片做成動圖' },
-  { id: 'extract-audio', title: '取出音訊', desc: '存成 M4A、Opus 或無損 WAV' },
-  { id: 'snapshot', title: '擷取畫面', desc: '把目前畫面存成 WebP、PNG 或 JPEG' },
-];
+const MODES: ReadonlyArray<{ id: VideoMode }> = [{ id: 'transcode' }, { id: 'edit' }, { id: 'to-gif' }, { id: 'extract-audio' }, { id: 'snapshot' }];
 
 interface EncodeSettings {
   compressionMode: CompressionMode;
@@ -232,16 +226,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 產生結果時的設定；之後改過設定，就要提醒下載的是先前的結果。 */
   const [resultSettings, setResultSettings] = useState('');
 
-  function openMode(next: VideoMode) {
-    setMode(next);
-    setError(null);
-  }
-
-  useEntryMode(MODES, busy, openMode);
-  /** 從首頁的某個功能進來時，只展開那一組設定。 */
+  /** 從首頁的某個功能進來時，把那一組設定排在最前面並展開。 */
   const entry = useContext(CurrentEntry);
   const part = entry?.mode === mode ? entry.part : undefined;
-  const isOpen = (name: string, usually: boolean) => (part ? part === name : usually);
+  const isOpen = (name: string, usually = false) => (part ? part === name : usually);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoMark = useVideoMark(videoRef);
@@ -250,6 +238,34 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [redactOpen, setRedactOpen] = useState(false);
   const videoSubtitles = useSubtitles();
   const videoSound = useVideoSound(silent, speed > MAX_SOUND_SPEED);
+
+  /** 這部影片已經替使用者設好的選項（`Feature.preset`），最後一個是目前的功能。 */
+  const [applied, setApplied] = useState<string[]>([]);
+  /** 畫面不裁切、四周補滿：橫的補成直式，直的補成方形。要等知道影片的方向才能選。 */
+  const fillAround = (frame: { width: number; height: number }) => {
+    setCrop(chooseCrop(frame.width >= frame.height ? '9:16' : '1:1', frame, null));
+    setFilling('blur');
+  };
+  const presets: Record<string, (on: boolean) => void> = {
+    timelapse: (on) => setSpeed(on ? 8 : 1),
+    reverse: (on) => setArrangement((previous) => ({ ...previous, order: on ? 'backward' : 'forward' })),
+    repeat: (on) => setArrangement((previous) => ({ ...previous, times: on ? 2 : 1 })),
+    fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
+    mute: (on) => videoSound.setKeep(!on),
+    fill: (on) => {
+      if (on && meta?.width) fillAround(turnedSize(meta, turn.rotation));
+    },
+  };
+  useEntryMode(MODES, busy, (next, { feature, files }) => {
+    setMode(next);
+    setError(null);
+    // 還在處理同一部影片時，之前設好的都留著，才能一次做好幾件事；還沒選影片或帶著新影片進來時從頭開始。
+    const kept = file && !files ? applied : [];
+    if (kept !== applied) for (const name of applied) presets[name]?.(false);
+    const preset = feature?.preset;
+    setApplied(preset ? [...kept.filter((name) => name !== preset), preset] : kept);
+    if (preset) presets[preset]?.(true);
+  });
   const abortRef = useRef<(() => void) | null>(null);
   const runRef = useRef(0);
 
@@ -290,6 +306,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const applyMeta = (width: number, height: number, duration: number) => {
     setMeta({ width, height, duration });
+    if (entry?.feature?.preset === 'fill' && width > 0) fillAround({ width, height });
     setTrimStart(0);
     setTrimEnd(Number(duration.toFixed(2)));
   };
@@ -866,44 +883,242 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     </>
   );
 
+  const folds = [
+    file && meta && mode !== 'snapshot' && !noPicture && (
+      <Fold key="trim" title="時間裁切" value={trimSummary} open={isOpen('trim', mode !== 'transcode')} onToggle={setTrimOpen}>
+        <RangeSelector duration={meta.duration} start={trimRange.startSec} end={trimRange.endSec} cuts={cuts}
+          minSeconds={Math.min(MIN_TRIM_SEC, meta.duration)} disabled={busy} onChange={selectRange}>
+          {trimOpen && file && meta.width > 0 && <Filmstrip file={file} durationSec={meta.duration} />}
+        </RangeSelector>
+        <div className="video-trim-row">
+          <div className="video-trim-field">
+            <label htmlFor="video-trim-start" className="field__label">
+              開始秒數
+            </label>
+            <div className="video-trim-input-group">
+              <input
+                id="video-trim-start"
+                type="number"
+                className="field__input"
+                min={0}
+                max={Math.max(0, meta.duration - 0.2)}
+                step={0.1}
+                value={trimStart}
+                onChange={(e) => setTrimStart(Math.max(0, Number(e.target.value) || 0))}
+              />
+              <button
+                type="button"
+                className="btn btn--secondary btn--compact"
+                onClick={() => {
+                  const cur = videoRef.current?.currentTime ?? 0;
+                  setTrimStart(Number(cur.toFixed(2)));
+                }}
+              >
+                設為目前位置
+              </button>
+            </div>
+          </div>
+
+          <div className="video-trim-field">
+            <label htmlFor="video-trim-end" className="field__label">
+              結束秒數
+            </label>
+            <div className="video-trim-input-group">
+              <input
+                id="video-trim-end"
+                type="number"
+                className="field__input"
+                min={0.2}
+                max={meta.duration}
+                step={0.1}
+                value={trimEnd}
+                onChange={(e) => setTrimEnd(Math.min(meta.duration, Number(e.target.value) || meta.duration))}
+              />
+              <button
+                type="button"
+                className="btn btn--secondary btn--compact"
+                onClick={() => {
+                  const cur = videoRef.current?.currentTime ?? meta.duration;
+                  setTrimEnd(Number(Math.max(0.2, cur).toFixed(2)));
+                }}
+              >
+                設為目前位置
+              </button>
+            </div>
+          </div>
+
+          {trimmed && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              onClick={() => {
+                setTrimStart(0);
+                setTrimEnd(Number(meta.duration.toFixed(2)));
+              }}
+            >
+              重設區間
+            </button>
+          )}
+        </div>
+        <CutFields selected={trimRange} whole={{ startSec: 0, endSec: meta.duration }} cuts={cuts} disabled={busy}
+          note={problem ? undefined : '上面的預覽播放時會跳過剪掉的部分。'} onRestore={setCuts}
+          onCut={(next) => {
+            setCuts(next);
+            setTrimStart(0);
+            setTrimEnd(Number(meta.duration.toFixed(2)));
+          }} />
+        <SilenceFields source={file} selected={trimRange} cuts={cuts} disabled={busy} onCut={setCuts}
+          measure={(onProgress, signal) => import('../lib/video-levels').then(({ measureVideo }) => measureVideo(file, meta.duration, onProgress, signal))} />
+      </Fold>
+    ),
+    meta && mode === 'edit' && !noPicture && (
+      <Fold key="speed" title="播放速度" value={speedLabel} open={isOpen('speed')}>
+        <div className="controls-grid">{speedField}</div>
+      </Fold>
+    ),
+    meta && meta.width > 0 && showsPicture && (
+      <Fold key="crop" title="裁切與比例" value={cropSummary} open={isOpen('crop')}>
+        <CropChoices frame={frame} crop={cropChoice} onChange={setCrop} />
+        {cropChoice && cropChoice.id !== 'free' && (
+          <div className="field-grid">
+            <label className="field">
+              <span className="field__label">放不下的部分</span>
+              <select className="field__input" value={filling} onChange={(event) => setFilling(event.currentTarget.value as typeof filling)}>
+                <option value="cut">裁掉</option>
+                <option value="blur">不裁切，四周補模糊的畫面</option>
+                <option value="color">不裁切，四周補單一顏色</option>
+              </select>
+            </label>
+            {filling === 'color' && <ColorField id="video-fill-color" label="四周的顏色" value={fillColor} onChange={setFillColor} />}
+          </div>
+        )}
+        {cropBox && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
+      </Fold>
+    ),
+    meta && mode !== 'extract-audio' && !noPicture && (
+      <Fold key="turn" title="旋轉與翻轉" value={describeTurn(turn)} open={isOpen('turn')}>
+        <TurnFields value={{ turn, crop: cropChoice }} source={meta} onChange={(next) => {
+          setTurn(next.turn);
+          setCrop(next.crop);
+        }} />
+      </Fold>
+    ),
+    meta && meta.width > 0 && showsPicture && (
+      <Fold key="color" title="調色" value={describeAdjustment(colorChoice)} open={isOpen('color')} onToggle={setColorOpen}>
+        <div className="video-color">
+          <ColorFields value={colorChoice} disabled={busy} onChange={(change) => setColorChoice({ ...colorChoice, ...change })} />
+        </div>
+      </Fold>
+    ),
+    meta && meta.width > 0 && showsPicture && (
+      <Fold key="redact" title="打碼" value={videoRedact.summary} open={isOpen('redact')} onToggle={setRedactOpen}>
+        <VideoRedactFields videoRedact={videoRedact} player={videoRef} source={meta} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
+      </Fold>
+    ),
+    meta && meta.width > 0 && showsPicture && (
+      <Fold key="mark" title="文字或商標" value={videoMark.summary} open={isOpen('mark')}>
+        <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
+      </Fold>
+    ),
+    meta && meta.width > 0 && showsPicture && (
+      <Fold key="subtitles" title="字幕" value={videoSubtitles.summary} open={isOpen('subtitles')}>
+        <SubtitleFields videoSubtitles={videoSubtitles} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans}
+          baseName={baseName} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="order" title="倒轉與重複" value={arrangeSummary} open={isOpen('order')}>
+        <div className="controls-grid">
+          <div className="field">
+            <label htmlFor="video-order" className="field__label">播放順序</label>
+            <select id="video-order" className="field__input" value={arrangement.order}
+              onChange={(event) => setArrangement({ ...arrangement, order: event.currentTarget.value as PlayOrder })}>
+              {PLAY_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="video-times" className="field__label">重複播放</label>
+            <select id="video-times" className="field__input" value={arrangement.times}
+              onChange={(event) => setArrangement({ ...arrangement, times: Number(event.currentTarget.value) })}>
+              {PLAY_TIMES.map((times) => <option key={times} value={times}>{timesLabel(times)}</option>)}
+            </select>
+          </div>
+        </div>
+        {arranged && <p className="field__hint">
+          上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「聲音與配樂」取消「保留聲音」。'}
+        </p>}
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="fade" title="淡入淡出" value={fadeSummary} open={isOpen('fade')}>
+        <div className="controls-grid">
+          {([['inSec', '開頭淡入', '不淡入'], ['outSec', '結尾淡出', '不淡出']] as const).map(([side, label, none]) => (
+            <label key={side} className="field">
+              <span className="field__label">{label}</span>
+              <select className="field__input" value={fadeChoice[side]}
+                onChange={(event) => setFade({ ...fadeChoice, [side]: Number(event.currentTarget.value) })}>
+                {FADE_SECONDS.map((seconds) => <option key={seconds} value={seconds}>{seconds ? `${seconds} 秒` : none}</option>)}
+              </select>
+            </label>
+          ))}
+          {fade && (
+            <label className="field">
+              <span className="field__label">顏色</span>
+              <select className="field__input" value={fadeChoice.color} onChange={(event) => setFade({ ...fadeChoice, color: event.currentTarget.value })}>
+                <option value="#000000">黑色</option>
+                <option value="#ffffff">白色</option>
+              </select>
+            </label>
+          )}
+        </div>
+        {fade && <p className="field__hint">
+          {showsFade ? '按「播放」可以看到效果' : '完成後才看得到效果'}{wantsAudio ? '，聲音會一起淡入淡出。' : '。'}{arrangement.times > 1 && '重複播放時，每一次都會淡入淡出。'}{fade.inSec + fade.outSec > outputSec * scale / arrangement.times && '影片比淡入加淡出還短，時間會自動縮短。'}
+        </p>}
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="sound" title="聲音與配樂" value={videoSound.summary} open={isOpen('sound')}>
+        <VideoSoundFields videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && mode === 'edit' && !noPicture && (
+      <Fold key="output" title="輸出格式與畫質" value={`${currentSpec.shortLabel} · ${moreSummary}`}>
+        <div className="controls-grid">{formatField}</div>
+        {compressionFields}
+        <div className="controls-grid">{sizeFields}</div>
+      </Fold>
+    ),
+  ].filter((fold) => !!fold);
+  /** 選好的那一組直接展開；其他收在一起，標題旁寫出改過哪些。 */
+  const chosen = folds.filter(({ key }) => key === part);
+  const others = chosen.length > 0 ? folds.filter(({ key }) => key !== part && key !== 'output') : [];
+  const changed: Record<string, boolean> = {
+    trim: !!trimmed || cuts.length > 0, speed: speed !== 1, crop: cropChoice !== null, turn: describeTurn(turn) !== describeTurn(UPRIGHT),
+    color: hasAdjustment(colorChoice), redact: redactions.length > 0, mark: videoMark.on, subtitles: subtitles !== null, order: arranged, fade: fade !== null,
+    sound: !videoSound.keep || videoSound.changes,
+  };
+  const changedNames = others.filter(({ key }) => changed[key!]).map(({ props }) => props.title);
+
   return (
     <>
-      <Hero tool="video" mode={mode}>縮小影片、轉換格式、剪片段、變速、倒轉、裁切、打碼、調整音量、加文字、字幕與配樂，也能轉成 GIF、取出音訊或截圖。</Hero>
+      <Hero tool="video" mode={mode} menu="換成其他影片功能" busy={busy}>先選要做的事，再加入影片。</Hero>
 
       <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、OGV、3GP、M4V、AVI"
         limits="實際能開啟的格式依瀏覽器而定" inputId="video-file-picker" disabled={busy} current={file?.name}
         onFiles={([selected]) => handleSelectFile(selected)} />
 
-      <section className="panel controls" aria-label="影片處理設定">
-        <ModeSwitch label="影片處理模式" modes={MODES} value={mode} onChange={openMode} />
-
+      {mode !== 'edit' && (file || entry?.feature) && <section className="panel controls" aria-label="影片處理設定">
         {mode === 'transcode' && (
           <>
             {compressionFields}
             <div className="controls-grid">{formatField}</div>
-            <Fold title="更多設定" value={moreSummary} open={isOpen('more', false)}>
+            <Fold title="更多設定" value={moreSummary} open={isOpen('more')}>
               <div className="controls-grid">
                 {sizeFields}
                 {speedField}
               </div>
             </Fold>
             <p className="field__hint video-tip">有很多部影片要用同樣的設定？用 <a href="#video-batch">批次處理影片</a> 一次做完。</p>
-          </>
-        )}
-
-        {mode === 'edit' && (
-          <>
-            <div className="controls-grid">
-              {speedField}
-              {formatField}
-            </div>
-            {!meta && <p className="field__hint">加入影片後，下面會出現時間裁切與旋轉。</p>}
-            <Fold title="更多設定" value={moreSummary} open={isOpen('more', false)}>
-              {compressionFields}
-              <div className="controls-grid">
-                {sizeFields}
-              </div>
-            </Fold>
           </>
         )}
 
@@ -1007,7 +1222,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             </div>
           </div>
         )}
-      </section>
+      </section>}
 
       {problem && (
         <div className="alert alert--error" role="alert">
@@ -1039,207 +1254,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             ) : null}
           </VideoPreview>
 
-          {meta && mode !== 'snapshot' && !noPicture && (
-            <Fold title="時間裁切" value={trimSummary} open={isOpen('trim', mode !== 'transcode')} onToggle={setTrimOpen}>
-              <RangeSelector duration={meta.duration} start={trimRange.startSec} end={trimRange.endSec} cuts={cuts}
-                minSeconds={Math.min(MIN_TRIM_SEC, meta.duration)} disabled={busy} onChange={selectRange}>
-                {trimOpen && file && meta.width > 0 && <Filmstrip file={file} durationSec={meta.duration} />}
-              </RangeSelector>
-              <div className="video-trim-row">
-                <div className="video-trim-field">
-                  <label htmlFor="video-trim-start" className="field__label">
-                    開始秒數
-                  </label>
-                  <div className="video-trim-input-group">
-                    <input
-                      id="video-trim-start"
-                      type="number"
-                      className="field__input"
-                      min={0}
-                      max={Math.max(0, meta.duration - 0.2)}
-                      step={0.1}
-                      value={trimStart}
-                      onChange={(e) => setTrimStart(Math.max(0, Number(e.target.value) || 0))}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--compact"
-                      onClick={() => {
-                        const cur = videoRef.current?.currentTime ?? 0;
-                        setTrimStart(Number(cur.toFixed(2)));
-                      }}
-                    >
-                      設為目前位置
-                    </button>
-                  </div>
-                </div>
-
-                <div className="video-trim-field">
-                  <label htmlFor="video-trim-end" className="field__label">
-                    結束秒數
-                  </label>
-                  <div className="video-trim-input-group">
-                    <input
-                      id="video-trim-end"
-                      type="number"
-                      className="field__input"
-                      min={0.2}
-                      max={meta.duration}
-                      step={0.1}
-                      value={trimEnd}
-                      onChange={(e) => setTrimEnd(Math.min(meta.duration, Number(e.target.value) || meta.duration))}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--compact"
-                      onClick={() => {
-                        const cur = videoRef.current?.currentTime ?? meta.duration;
-                        setTrimEnd(Number(Math.max(0.2, cur).toFixed(2)));
-                      }}
-                    >
-                      設為目前位置
-                    </button>
-                  </div>
-                </div>
-
-                {trimmed && (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--compact"
-                    onClick={() => {
-                      setTrimStart(0);
-                      setTrimEnd(Number(meta.duration.toFixed(2)));
-                    }}
-                  >
-                    重設區間
-                  </button>
-                )}
-              </div>
-              <CutFields selected={trimRange} whole={{ startSec: 0, endSec: meta.duration }} cuts={cuts} disabled={busy}
-                note={problem ? undefined : '上面的預覽播放時會跳過剪掉的部分。'} onRestore={setCuts}
-                onCut={(next) => {
-                  setCuts(next);
-                  setTrimStart(0);
-                  setTrimEnd(Number(meta.duration.toFixed(2)));
-                }} />
-              <SilenceFields source={file} selected={trimRange} cuts={cuts} disabled={busy} onCut={setCuts}
-                measure={(onProgress, signal) => import('../lib/video-levels').then(({ measureVideo }) => measureVideo(file, meta.duration, onProgress, signal))} />
-            </Fold>
+          {chosen}
+          {others.length > 0 && (
+            <Fold title="其他調整" value={changedNames.length > 0 ? `已改：${changedNames.join('、')}` : '剪輯、畫面、字幕、聲音'}>{others}</Fold>
           )}
-
-          {meta && meta.width > 0 && showsPicture && (
-            <Fold title="裁切與比例" value={cropSummary} open={isOpen('crop', mode === 'edit')}>
-              <CropChoices frame={frame} crop={cropChoice} onChange={setCrop} />
-              {cropChoice && cropChoice.id !== 'free' && (
-                <div className="field-grid">
-                  <label className="field">
-                    <span className="field__label">放不下的部分</span>
-                    <select className="field__input" value={filling} onChange={(event) => setFilling(event.currentTarget.value as typeof filling)}>
-                      <option value="cut">裁掉</option>
-                      <option value="blur">不裁切，四周補模糊的畫面</option>
-                      <option value="color">不裁切，四周補單一顏色</option>
-                    </select>
-                  </label>
-                  {filling === 'color' && <ColorField id="video-fill-color" label="四周的顏色" value={fillColor} onChange={setFillColor} />}
-                </div>
-              )}
-              {cropBox && <p className="field__hint">拖曳預覽上的方框選擇要留下的部分；可以邊播放邊確認主角有沒有出框。</p>}
-            </Fold>
-          )}
-
-          {meta && mode !== 'extract-audio' && !noPicture && (
-            <Fold title="旋轉與翻轉" value={describeTurn(turn)} open={isOpen('turn', mode === 'edit')}>
-              <TurnFields value={{ turn, crop: cropChoice }} source={meta} onChange={(next) => {
-                setTurn(next.turn);
-                setCrop(next.crop);
-              }} />
-            </Fold>
-          )}
-
-          {meta && meta.width > 0 && showsPicture && (
-            <Fold title="調色" value={describeAdjustment(colorChoice)} open={isOpen('color', false)} onToggle={setColorOpen}>
-              <div className="video-color">
-                <ColorFields value={colorChoice} disabled={busy} onChange={(change) => setColorChoice({ ...colorChoice, ...change })} />
-              </div>
-            </Fold>
-          )}
-
-          {meta && meta.width > 0 && showsPicture && (
-            <Fold title="打碼" value={videoRedact.summary} open={isOpen('redact', false)} onToggle={setRedactOpen}>
-              <VideoRedactFields videoRedact={videoRedact} player={videoRef} source={meta} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
-            </Fold>
-          )}
-
-          {meta && meta.width > 0 && showsPicture && (
-            <Fold title="文字或商標" value={videoMark.summary} open={isOpen('mark', false)}>
-              <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
-            </Fold>
-          )}
-
-          {meta && meta.width > 0 && showsPicture && (
-            <Fold title="字幕" value={videoSubtitles.summary} open={isOpen('subtitles', false)}>
-              <SubtitleFields videoSubtitles={videoSubtitles} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans}
-                baseName={baseName} disabled={busy} />
-            </Fold>
-          )}
-
-          {meta && encodesVideo && !noPicture && (
-            <Fold title="倒轉與重複" value={arrangeSummary} open={isOpen('order', false)}>
-              <div className="controls-grid">
-                <div className="field">
-                  <label htmlFor="video-order" className="field__label">播放順序</label>
-                  <select id="video-order" className="field__input" value={arrangement.order}
-                    onChange={(event) => setArrangement({ ...arrangement, order: event.currentTarget.value as PlayOrder })}>
-                    {PLAY_ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="video-times" className="field__label">重複播放</label>
-                  <select id="video-times" className="field__input" value={arrangement.times}
-                    onChange={(event) => setArrangement({ ...arrangement, times: Number(event.currentTarget.value) })}>
-                    {PLAY_TIMES.map((times) => <option key={times} value={times}>{timesLabel(times)}</option>)}
-                  </select>
-                </div>
-              </div>
-              {arranged && <p className="field__hint">
-                上面的預覽不會改變，完成後才看得到效果。{arrangement.order !== 'forward' && wantsAudio && '聲音也會倒著播，不要的話可以在「聲音與配樂」取消「保留聲音」。'}
-              </p>}
-            </Fold>
-          )}
-
-          {meta && encodesVideo && !noPicture && (
-            <Fold title="淡入淡出" value={fadeSummary} open={isOpen('fade', false)}>
-              <div className="controls-grid">
-                {([['inSec', '開頭淡入', '不淡入'], ['outSec', '結尾淡出', '不淡出']] as const).map(([side, label, none]) => (
-                  <label key={side} className="field">
-                    <span className="field__label">{label}</span>
-                    <select className="field__input" value={fadeChoice[side]}
-                      onChange={(event) => setFade({ ...fadeChoice, [side]: Number(event.currentTarget.value) })}>
-                      {FADE_SECONDS.map((seconds) => <option key={seconds} value={seconds}>{seconds ? `${seconds} 秒` : none}</option>)}
-                    </select>
-                  </label>
-                ))}
-                {fade && (
-                  <label className="field">
-                    <span className="field__label">顏色</span>
-                    <select className="field__input" value={fadeChoice.color} onChange={(event) => setFade({ ...fadeChoice, color: event.currentTarget.value })}>
-                      <option value="#000000">黑色</option>
-                      <option value="#ffffff">白色</option>
-                    </select>
-                  </label>
-                )}
-              </div>
-              {fade && <p className="field__hint">
-                {showsFade ? '按「播放」可以看到效果' : '完成後才看得到效果'}{wantsAudio ? '，聲音會一起淡入淡出。' : '。'}{arrangement.times > 1 && '重複播放時，每一次都會淡入淡出。'}{fade.inSec + fade.outSec > outputSec * scale / arrangement.times && '影片比淡入加淡出還短，時間會自動縮短。'}
-              </p>}
-            </Fold>
-          )}
-
-          {meta && encodesVideo && !noPicture && (
-            <Fold title="聲音與配樂" value={videoSound.summary} open={isOpen('sound', false)}>
-              <VideoSoundFields videoSound={videoSound} disabled={busy} />
-            </Fold>
-          )}
+          {folds.filter((fold) => !chosen.includes(fold) && !others.includes(fold))}
 
           {result && (
             <div className="video-result" aria-live="polite">
