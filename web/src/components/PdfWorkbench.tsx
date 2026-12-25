@@ -20,11 +20,12 @@ import { PdfSheets } from './PdfSheets';
 import { PdfSign } from './PdfSign';
 import { PdfSplit } from './PdfSplit';
 import { PdfToImages, type PdfToImagesProps } from './PdfToImages';
+import { PdfUnlock } from './PdfUnlock';
 import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = ([
   'pages', 'pick', 'remove', 'arrange', 'split', 'crop', 'paper', 'sheets', 'gray', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
-  'watermark', 'flatten', 'info', 'protect', 'images', 'export', 'long', 'pictures',
+  'watermark', 'flatten', 'info', 'protect', 'unlock', 'images', 'export', 'long', 'pictures',
 ] as const).map((id) => ({ id }));
 type Mode = (typeof MODES)[number]['id'];
 
@@ -61,6 +62,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'flatten'} entry={entry}><PdfFlatten /></ToolPane>
       <ToolPane active={toolActive && mode === 'info'} entry={entry}><PdfInfo /></ToolPane>
       <ToolPane active={toolActive && mode === 'protect'} entry={entry}><PdfProtect /></ToolPane>
+      <ToolPane active={toolActive && mode === 'unlock'} entry={entry}><PdfUnlock /></ToolPane>
     </>
   );
 }

@@ -100,8 +100,8 @@ describe('protectPdf', () => {
     await expect(protect(new File(['not a pdf'], 'fake.pdf'))).rejects.toThrow('fake.pdf：無法讀取 PDF，請檢查檔案是否完整');
 
     const locked = new File([(await protect(await sample())).buffer], 'locked.pdf');
-    await expect(protect(locked)).rejects.toThrow('locked.pdf：不支援加密 PDF');
-    await expect(composePdf([{ file: locked, range: '' }])).rejects.toThrow('locked.pdf：不支援加密 PDF');
+    await expect(protect(locked)).rejects.toThrow('locked.pdf：這份 PDF 有密碼或限制，請先用「PDF 解除密碼」');
+    await expect(composePdf([{ file: locked, range: '' }])).rejects.toThrow('locked.pdf：這份 PDF 有密碼或限制，請先用「PDF 解除密碼」');
   });
 });
 

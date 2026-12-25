@@ -2,45 +2,15 @@ import {
   ParseSpeeds, PDFArray, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFHexString, PDFInvalidObject, PDFName, PDFObjectStream,
   PDFRawStream, PDFRef, PDFStream, PDFString, PDFTrailer, type PDFContext, type PDFObject,
 } from 'pdf-lib';
+import { type Bytes, encryptBlocks, hashPassword, importKey, join, NO_IV } from './pdf-crypt';
 import { describePdfFailure, PdfProblem } from './pdf-files';
 
-type Bytes = Uint8Array<ArrayBuffer>;
 const OBJECTS_PER_STREAM = 100;
-const NO_IV = new Uint8Array(16);
 const { subtle } = crypto;
 const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
 const name = (value: string) => PDFName.of(value);
 
-function join(...parts: Uint8Array[]): Bytes {
-  const joined = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
-  let at = 0;
-  for (const part of parts) {
-    joined.set(part, at);
-    at += part.length;
-  }
-  return joined;
-}
-
 const toHex = (bytes: Uint8Array) => PDFHexString.of(Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(''));
-const importKey = (key: Bytes) => subtle.importKey('raw', key, 'AES-CBC', false, ['encrypt']);
-
-/** 長度剛好是 16 的倍數、不補位的加密。瀏覽器一定會補一塊，所以去掉最後那一塊。 */
-async function encryptBlocks(key: Bytes, iv: Bytes, data: Bytes): Promise<Bytes> {
-  const encrypted = await subtle.encrypt({ name: 'AES-CBC', iv }, await importKey(key), data);
-  return new Uint8Array(encrypted, 0, data.length);
-}
-
-/** ISO 32000-2 的演算法 2.B：反覆雜湊至少 64 次，讓試密碼變慢。 */
-async function hashPassword(password: Bytes, salt: Bytes, user: Bytes = new Uint8Array()): Promise<Bytes> {
-  let key: Bytes = new Uint8Array(await subtle.digest('SHA-256', join(password, salt, user)));
-  for (let round = 1; ; round++) {
-    const block = join(password, key, user);
-    const encrypted = await encryptBlocks(key.slice(0, 16), key.slice(16, 32), join(...Array<Bytes>(64).fill(block)));
-    const remainder = encrypted.subarray(0, 16).reduce((sum, byte) => sum + byte, 0) % 3;
-    key = new Uint8Array(await subtle.digest(['SHA-256', 'SHA-384', 'SHA-512'][remainder], encrypted));
-    if (round >= 64 && encrypted[encrypted.length - 1] <= round - 32) return key.slice(0, 32);
-  }
-}
 
 /** 打開檔案需要的加密設定。檔案的金鑰是隨機的，再用密碼鎖住；兩種密碼都設成同一個，打開後不限制列印與複製。 */
 async function encryptionSettings(context: PDFContext, fileKey: Bytes, password: string): Promise<PDFDict> {

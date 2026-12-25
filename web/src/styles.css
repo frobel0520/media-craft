@@ -1350,6 +1350,11 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--border);
 }
 
+/* 沒有縮圖的卡片。 */
+.task-card.task-card--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .task-card__body {
   min-width: 0;
   display: flex;
@@ -1867,6 +1872,10 @@ input[type='range']::-moz-range-thumb {
 
   .task-card {
     grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .task-card.task-card--plain {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .task-card__thumb {

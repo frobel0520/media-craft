@@ -6,7 +6,7 @@ import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { flattenPdf } from '../lib/pdf-flatten';
 import { grayPdf } from '../lib/pdf-gray';
 import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
-import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfLockRequest, PdfLockResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
 import { sheetPdf } from '../lib/pdf-nup';
 import { findPictures } from '../lib/pdf-pictures';
@@ -14,6 +14,7 @@ import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { resizePdf } from '../lib/pdf-resize';
 import { stampPdf } from '../lib/pdf-stamp';
+import { readPdfLock, unlockPdf } from '../lib/pdf-unlock';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
 async function mergeFiles({ inputs, even, size, wasmUrl }: Extract<PdfRequest, { type: 'merge' }>, onProgress: (done: number, total: number) => void) {
@@ -21,7 +22,26 @@ async function mergeFiles({ inputs, even, size, wasmUrl }: Extract<PdfRequest, {
   return composePdf(inputs, { even, size, strip: engine ? (bytes) => engine.stripMetadata(bytes) : undefined, onProgress });
 }
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfEditRequest>) => {
+function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, total: number) => void) {
+  switch (data.type) {
+    case 'merge': return mergeFiles(data, onProgress);
+    case 'arrange': return arrangePdf(data.files, data.pages);
+    case 'unlock': return unlockPdf(data.file, data.password, onProgress);
+    case 'stamp': return stampPdf(data.file, data.images, data.stamps);
+    case 'mark': return markPdf(data.file, data.mark, onProgress);
+    case 'redact': return redactPdf(data.file, data.pages);
+    case 'protect': return protectPdf(data.file, data.password, onProgress);
+    case 'sheets': return sheetPdf(data.file, data.plan, onProgress);
+    case 'crop': return cropPdf(data.file, data.boxes);
+    case 'paper': return resizePdf(data.file, data.options);
+    case 'draw': return drawPdf(data.file, data.items, data.fixed);
+    case 'info': return setPdfInfo(data.file, data.texts, data.wipe);
+    case 'gray': return grayPdf(data.file, onProgress);
+    case 'flatten': return flattenPdf(data.file, data.options);
+  }
+}
+
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfLockRequest | PdfEditRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
@@ -44,32 +64,11 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
       self.postMessage({ ok: true, info: await readPdfInfo(data.file) } satisfies PdfInfoResponse);
       return;
     }
-    const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);
-    const result = data.type === 'merge'
-      ? await mergeFiles(data, editing)
-      : data.type === 'arrange'
-        ? await arrangePdf(data.files, data.pages)
-        : data.type === 'stamp'
-          ? await stampPdf(data.file, data.images, data.stamps)
-          : data.type === 'mark'
-            ? await markPdf(data.file, data.mark, editing)
-            : data.type === 'redact'
-              ? await redactPdf(data.file, data.pages)
-              : data.type === 'protect'
-                ? await protectPdf(data.file, data.password, editing)
-                : data.type === 'sheets'
-                  ? await sheetPdf(data.file, data.plan, editing)
-                  : data.type === 'crop'
-                    ? await cropPdf(data.file, data.boxes)
-                    : data.type === 'paper'
-                      ? await resizePdf(data.file, data.options)
-                      : data.type === 'draw'
-                        ? await drawPdf(data.file, data.items, data.fixed)
-                        : data.type === 'info'
-                          ? await setPdfInfo(data.file, data.texts, data.wipe)
-                          : data.type === 'gray'
-                            ? await grayPdf(data.file, editing)
-                            : await flattenPdf(data.file, data.options);
+    if (data.type === 'read-lock') {
+      self.postMessage({ ok: true, lock: await readPdfLock(data.file) } satisfies PdfLockResponse);
+      return;
+    }
+    const result = await makePdf(data, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse));
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {

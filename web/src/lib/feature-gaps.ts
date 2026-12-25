@@ -15,10 +15,10 @@ const both = (a: string, b: string) => new RegExp(`${a}.*${b}|${b}.*${a}`);
 
 export const FEATURE_GAPS: readonly FeatureGap[] = [
   // 文件
-  { match: /(解鎖|解密|解除|移除|去除|取消|破解|忘記).*(密碼|加密|保護)|(pdf.*(解鎖|解密)|(解鎖|解密).*pdf|unlock)/, note: '不能解除 PDF 的密碼。', instead: [] },
+  { match: /(破解|忘記|忘了|不知道|不記得|猜|找回).*密碼|密碼.*(破解|忘記|忘了|不知道|不記得|找回)/, note: '不知道密碼就打不開，這裡也試不出來。知道密碼時，可以存成不用密碼的檔案。', instead: ['PDF 解除密碼'] },
   { match: both(`(${IMAGE}|${VIDEO}|${AUDIO}|壓縮檔|zip|資料夾)`, '(加密|密碼|上鎖|password|encrypt)'), note: '只有 PDF 能加密碼。圖片可以先轉成 PDF，再加上密碼。', instead: ['圖片轉 PDF', 'PDF 加密碼'] },
-  { match: /(禁止|防止|不能|不讓|限制|防)(人)?(列印|複製|下載)/, note: '不能限制列印或複製。加上密碼後，不知道密碼的人打不開檔案。', instead: ['PDF 加密碼', 'PDF 加浮水印'] },
-  { match: /(禁止|防止|不能|不讓|限制|防)(人)?(編輯|修改|更改|竄改)/, note: '不能鎖住整份 PDF。填好的欄位與註解可以固定在頁面上，也可以加上密碼，不知道密碼的人打不開。', instead: ['PDF 固定表單與註解', 'PDF 加密碼'] },
+  { match: /(禁止|防止|不能|不讓|限制|防)(人)?(列印|複製|下載)/, note: '不能只限制列印或複製。加上密碼後，不知道密碼的人打不開檔案。要解除別人設的限制，需要當初的密碼。', instead: ['PDF 加密碼', 'PDF 解除密碼', 'PDF 加浮水印'] },
+  { match: /(禁止|防止|不能|不讓|限制|防)(人)?(編輯|修改|更改|竄改)/, note: '不能鎖住整份 PDF。填好的欄位與註解可以固定在頁面上，也可以加上密碼，不知道密碼的人打不開。要解除別人設的限制，需要當初的密碼。', instead: ['PDF 固定表單與註解', 'PDF 加密碼', 'PDF 解除密碼'] },
   // password 裡面也有 word，document 裡面也有 doc。
   { match: /(^|[^s]|ms)word|docx?(?!u)|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識文字|轉(成)?(純)?文字|轉txt|擷取文字|取出文字|複製.*文字/, note: '不能把圖片、文件或聲音變成文字。', instead: [] },
