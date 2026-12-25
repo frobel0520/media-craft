@@ -19,7 +19,7 @@ import { PdfWorkbench } from './components/PdfWorkbench';
 import { SvgWorkbench } from './components/SvgWorkbench';
 import { ModeSwitch } from './components/ModeSwitch';
 import { ModuleIcon } from './components/ModuleIcon';
-import { OpenFeature, ToolPane, type ToolEntry } from './components/ToolPane';
+import { entryFor, OpenFeature, type ToolEntry, ToolPane } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
 import { PLAIN_LOOK } from './lib/picture-look';
@@ -27,7 +27,7 @@ import { angleLabel } from './lib/straighten';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
-import { featureAt, searchFeatures, type Feature } from './lib/features';
+import { searchFeatures, type Feature } from './lib/features';
 import { categoryOf, MODULES, MODULE_GROUPS, hashOf, placeFromHash, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
@@ -125,12 +125,6 @@ function getInitialSidebarCollapsed(): boolean {
 function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   if (pref === 'light' || pref === 'dark') return pref;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-/** 沒有指定功能，但這個模式只做一件事時（例如 #pdf/number），就當成選了那個功能。 */
-function entryFor(place: Place | Feature, files?: File[]): ToolEntry {
-  const feature = 'title' in place ? place : featureAt(place);
-  return { mode: place.mode, part: feature?.part, feature, files };
 }
 
 export function App() {

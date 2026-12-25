@@ -31,7 +31,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
   {
     title: '影片',
     modules: [
-      { id: 'video', label: '影片壓縮與轉檔' },
+      { id: 'video', label: '影片工具' },
       { id: 'video-merge', label: '合併影片' },
       { id: 'video-split', label: '影片切成好幾段' },
       { id: 'video-layout', label: '影片並排與子母畫面' },

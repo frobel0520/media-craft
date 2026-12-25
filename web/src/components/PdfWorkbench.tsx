@@ -1,6 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { FEATURES } from '../lib/features';
 import {
   PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES,
   type PdfImageSize, type PdfInput, type PdfRequest, type PdfResponse,
@@ -18,7 +17,6 @@ import { PdfFill } from './PdfFill';
 import { PdfFlatten } from './PdfFlatten';
 import { PdfInfo } from './PdfInfo';
 import { PdfMarks } from './PdfMarks';
-import { PdfMenu } from './PdfMenu';
 import { PdfPageGrid } from './PdfPageGrid';
 import { PdfPaper } from './PdfPaper';
 import { PdfPictures } from './PdfPictures';
@@ -74,15 +72,6 @@ export function PdfWorkbench(props: PdfToImagesProps) {
   }
 
   useEntryMode(MODES, busy, openMode);
-
-  // 沒有指定要做什麼（例如從側欄進來）時先列出來；選好就收起，畫面只留那件事。
-  const [menuOpen, setMenuOpen] = useState(!entry?.feature);
-  const [seen, setSeen] = useState(entry);
-  if (entry !== seen) {
-    setSeen(entry);
-    setMenuOpen(!entry?.feature);
-  }
-  const current = entry?.feature ?? FEATURES.find((feature) => feature.tool === 'pdf' && feature.mode === mode);
 
   function stop() {
     const current = operation.current;
@@ -204,12 +193,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
 
   return (
     <>
-      <Hero tool="pdf" mode={mode} action={(
-        <button type="button" className="btn btn--secondary" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          {menuOpen ? '收起' : '換成其他 PDF 功能'}
-        </button>
-      )}>先選要做的事，再加入 PDF。</Hero>
-      {menuOpen && <PdfMenu current={current} disabled={busy} onPick={() => setMenuOpen(false)} />}
+      <Hero tool="pdf" mode={mode} menu="換成其他 PDF 功能" busy={busy}>先選要做的事，再加入 PDF。</Hero>
       {separate ? null : images ? (
         <FilePicker key="images" what="圖片" accept=".jpg,.jpeg,.png,image/jpeg,image/png" formats="JPEG、PNG" multiple
           limits={`最多 ${PDF_MAX_FILES} 張、合計 32 MB；單張最多 1,600 萬像素，任一邊最多 8,192 px，全部合計最多 4,000 萬像素`}

@@ -20,7 +20,7 @@ const HEAD_BYTES = 1024 * 1024;
 const CLEANUPS = {
   strip: <>傳給別人之前，可以先<a href="#image/lossless-strip">清除照片隱私資訊</a>。</>,
   'convert-image': <>用<a href="#image/compress">圖片壓縮與轉檔</a>另存一份，就不會帶著這些資訊。</>,
-  'convert-video': <>用<a href="#video/edit">影片壓縮與轉檔</a>另存一份，就不會帶著這些資訊。</>,
+  'convert-video': <>用<a href="#video/edit">影片工具</a>另存一份，就不會帶著這些資訊。</>,
 };
 
 type Entry = { id: number; file: File; info?: FileInfo; error?: string };

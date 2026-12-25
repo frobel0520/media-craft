@@ -303,7 +303,7 @@ it('starts from the list of features and returns to it from the logo', () => {
   // 標題就是選的那件事，其他功能先收起來。
   expect(screen.getByRole('heading', { level: 1, name: 'PDF 轉圖片' })).toBeTruthy();
   expect(document.title).toBe('PDF 轉圖片 · media-craft');
-  expect(screen.queryByRole('navigation', { name: 'PDF 能做的事' })).toBeNull();
+  expect(screen.queryByRole('navigation', { name: '這裡能做的事' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   expect(window.location.hash).toBe('');
   expect(home().hidden).toBe(false);
@@ -329,7 +329,7 @@ it('offers what a chosen file can do and hands the file to the right mode once',
   // 換模式再換回來，不會重複加入。
   for (const name of ['合併 PDF', '圖片轉 PDF']) {
     fireEvent.click(screen.getByRole('button', { name: '換成其他 PDF 功能' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'PDF 能做的事' })).getByRole('button', { name }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: '這裡能做的事' })).getByRole('button', { name }));
     expect(screen.getByRole('heading', { level: 1, name })).toBeTruthy();
   }
   expect(window.location.hash).toBe('#pdf/images');
@@ -383,13 +383,14 @@ it('searches by what the user wants to do and opens the first match', () => {
   expect(screen.getByRole('radio', { name: /^只清除隱私資訊/ }).getAttribute('aria-checked')).toBe('true');
 });
 
-it('keeps the original quality for trimming and shrinks for compressing', () => {
+it('asks for the video first when trimming, and shows the size settings when compressing', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
   const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('summary')!.textContent;
   fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
   expect(window.location.hash).toBe('#video/edit');
-  expect(more()).toBe('更多設定原畫質 · 原解析度 · 原影格率');
+  // 還沒有影片時，剪輯只要先選檔。
+  expect(screen.queryByRole('region', { name: '影片處理設定' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
   expect(more()).toBe('更多設定720p · 30 fps · 原速');

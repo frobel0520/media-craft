@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Feature } from '../lib/features';
+import { featureAt, type Feature } from '../lib/features';
+import type { Place } from '../lib/modules';
 
 /** 目前是否為畫面上的工具；切走的工具不接收拖放與貼上。 */
 export const ToolActive = createContext(true);
@@ -15,6 +16,12 @@ export interface ToolEntry {
   files?: File[];
 }
 
+/** 沒有指定功能，但這個模式只做一件事時（例如 #pdf/number），就當成選了那個功能。 */
+export function entryFor(place: Place | Feature, files?: File[]): ToolEntry {
+  const feature = 'title' in place ? place : featureAt(place);
+  return { mode: place.mode, part: feature?.part, feature, files };
+}
+
 export const CurrentEntry = createContext<ToolEntry | undefined>(undefined);
 
 /** 從工具裡換到另一個功能，效果和在首頁點它一樣。 */
@@ -24,13 +31,13 @@ export const OpenFeature = createContext<(feature: Feature) => void>(() => {});
  * 進入工具時切到指定的模式；處理中先不切，等處理完。
  * 在繪製時就切好，而不是等畫面更新後，選檔區才會是新模式的那一個。
  */
-export function useEntryMode<T extends string>(modes: ReadonlyArray<{ id: T }>, busy: boolean, openMode: (mode: T) => void): void {
+export function useEntryMode<T extends string>(modes: ReadonlyArray<{ id: T }>, busy: boolean, openMode: (mode: T, entry: ToolEntry) => void): void {
   const entry = useContext(CurrentEntry);
   const [handled, setHandled] = useState<ToolEntry>();
   if (!entry || entry === handled || busy) return;
   setHandled(entry);
   const mode = modes.find(({ id }) => id === entry.mode)?.id;
-  if (mode) openMode(mode);
+  if (mode) openMode(mode, entry);
 }
 
 /** 切換工具時只隱藏不移除，選好的檔案、設定與結果切回來還在。 */

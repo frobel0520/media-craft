@@ -48,7 +48,7 @@ it('lists every file and says how to remove what gives you away', async () => {
   expect(await within(card('a.jpg')).findByText('25.033964, 121.564472')).toBeTruthy();
   expect(await within(card('b.mp4')).findByText('0:05.0')).toBeTruthy();
   expect(within(card('a.jpg')).getByRole('link', { name: '清除照片隱私資訊' }).getAttribute('href')).toBe('#image/lossless-strip');
-  expect(within(card('b.mp4')).getByRole('link', { name: '影片壓縮與轉檔' }).getAttribute('href')).toBe('#video/edit');
+  expect(within(card('b.mp4')).getByRole('link', { name: '影片工具' }).getAttribute('href')).toBe('#video/edit');
 });
 
 it('still shows the size of files it cannot read', async () => {

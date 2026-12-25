@@ -28,7 +28,7 @@ const COMPRESSIONS: ReadonlyArray<{ id: BatchSettings['compression']; label: str
   { id: 'source', label: '原畫質' },
 ];
 
-/** 選了壓縮方式之後，解析度與影格率一起換成適合的值，和「影片壓縮與轉檔」相同。 */
+/** 選了壓縮方式之後，解析度與影格率一起換成適合的值，和「影片工具」相同。 */
 const PICTURE_DEFAULTS: Record<BatchSettings['compression'], Pick<BatchSettings, 'maxWidth' | 'fps'>> = {
   percent: { maxWidth: 1280, fps: 30 }, size: { maxWidth: 0, fps: 0 }, source: { maxWidth: 0, fps: 0 },
 };
@@ -186,7 +186,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
             </Fold>
           </fieldset>
         )}
-        <p className="field__hint video-tip">要剪片段、裁切、加字幕或配樂，請用 <a href="#video">影片壓縮與轉檔</a>，一次處理一部。</p>
+        <p className="field__hint video-tip">要剪片段、裁切、加字幕或配樂，請用 <a href="#video">影片工具</a>，一次處理一部。</p>
       </section>
 
       <MediaBatchQueue<VideoInfo> batch={batch} comparesSize={applied.kind === 'video'}

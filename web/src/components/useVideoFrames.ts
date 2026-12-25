@@ -15,9 +15,13 @@ export function useVideoFrames(player: RefObject<Playhead | null>, draw: (player
       if (!video.paused) timer = requestAnimationFrame(follow);
     };
     follow();
+    // 剛載入時 readyState 已經說可以畫，但第一格可能還沒出現，畫出來是黑的；真的出現時再畫一次。
+    const element = video as Partial<HTMLVideoElement>;
+    const first = element.requestVideoFrameCallback?.(follow);
     for (const name of EVENTS) video.addEventListener(name, follow);
     return () => {
       cancelAnimationFrame(timer);
+      if (first !== undefined) element.cancelVideoFrameCallback?.(first);
       for (const name of EVENTS) video.removeEventListener(name, follow);
     };
   }, [player, draw]);
