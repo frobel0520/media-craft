@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { matchesAccept, sortFiles } from '../lib/file-accept';
+import { isStream, listNames, matchesAccept, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -19,6 +19,8 @@ interface FilePickerProps {
   maxBytes?: number;
   /** 判斷規則比 accept 寬時才需要傳。 */
   accepts?: (file: File) => boolean;
+  /** 要的是原本的檔案，不必先換成瀏覽器打得開的格式。 */
+  asIs?: boolean;
   /** 還沒有檔案時只用一列顯示這句話，把空間留給其他內容。 */
   prompt?: string;
   /** 已加入的檔案說明；有值時縮成一列，把空間留給結果。 */
@@ -29,7 +31,7 @@ interface FilePickerProps {
 
 /** 所有工具共用的選檔區：按鈕、整頁拖放、貼上，並說明沒有加入的檔案。 */
 export function FilePicker({
-  what, accept, formats, limits, multiple = false, disabled: busy = false, loading = false, maxBytes, accepts, prompt, current, inputId, onFiles,
+  what, accept, formats, limits, multiple = false, disabled: busy = false, loading = false, maxBytes, accepts, asIs = false, prompt, current, inputId, onFiles,
 }: FilePickerProps) {
   const active = useContext(ToolActive);
   const entry = useContext(CurrentEntry);
@@ -38,7 +40,10 @@ export function FilePicker({
   const [notice, setNotice] = useState('');
   const waiting = useRef<File[]>([]);
   const [held, setHeld] = useState('');
-  const disabled = busy || loading;
+  /** 正在把 TS 檔換成 MP4。 */
+  const [unwrapping, setUnwrapping] = useState(false);
+  const [unwrapped, setUnwrapped] = useState('');
+  const disabled = busy || loading || unwrapping;
 
   function receive(files: File[]) {
     if (files.length === 0) return;
@@ -54,9 +59,30 @@ export function FilePicker({
       maxBytes,
     });
     setNotice(sorted.notice);
-    if (sorted.accepted.length > 0) onFiles(sorted.accepted);
+    setUnwrapped('');
+    if (sorted.accepted.length === 0) return;
+    if (asIs || !sorted.accepted.some(isStream)) onFiles(sorted.accepted);
+    else void unwrap(sorted.accepted, sorted.notice);
   }
 
+  async function unwrap(files: File[], note: string) {
+    setUnwrapping(true);
+    try {
+      const { unwrapStreams } = await import('../lib/transport-stream');
+      const { files: ready, changed, mute, problems } = await unwrapStreams(files);
+      const named = (names: string[]) => listNames(names.map((name) => ({ name })));
+      if (changed.length) {
+        setUnwrapped(`已把${named(changed)}換成 MP4，畫質不變。${mute.length ? `${named(mute)}的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。` : ''}`);
+      }
+      if (problems.length) setNotice([note, ...problems].join(''));
+      if (ready.length) onFilesLatest.current(ready);
+    } finally {
+      setUnwrapping(false);
+    }
+  }
+
+  const onFilesLatest = useRef(onFiles);
+  onFilesLatest.current = onFiles;
   const receiveLatest = useRef(receive);
   receiveLatest.current = receive;
 
@@ -160,6 +186,8 @@ export function FilePicker({
           {action}{noun}
         </button>
       </section>
+      {unwrapping ? <p className="alert alert--note dropzone-notice" role="status">正在把 TS 檔換成 MP4，畫質不變…</p>
+        : unwrapped && <p className="alert alert--note dropzone-notice" role="status">{unwrapped}</p>}
       {held && <p className="alert alert--note dropzone-notice" role="status">{held}</p>}
       {notice && <p className="alert alert--error dropzone-notice" role="alert">{notice}</p>}
       {dragging && !disabled && <div className="drop-overlay" aria-hidden="true">放開就會加入{noun}</div>}

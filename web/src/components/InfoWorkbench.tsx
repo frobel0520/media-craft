@@ -11,7 +11,7 @@ import { FilePicker } from './FilePicker';
 import { Hero } from './Hero';
 import { ListTools } from './SortableCards';
 
-const INFO_ACCEPT = `.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,.gif,.bmp,.ico,.svg,image/*,${VIDEO_INPUT_ACCEPT},.ts,.mts,${AUDIO_INPUT_ACCEPT},.opus`;
+const INFO_ACCEPT = `.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,.gif,.bmp,.ico,.svg,image/*,${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},.opus`;
 const MAX_FILES = 100;
 /** 圖片要整個讀進記憶體；更大的只讀開頭，拍攝資訊通常就在那裡。 */
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
@@ -98,7 +98,7 @@ export default function InfoWorkbench() {
   return (
     <>
       <Hero tool="info">列出照片的拍攝時間、地點與相機，以及影片和聲音的長度、每秒格數、編碼與位元率。</Hero>
-      <FilePicker what="檔案" accept={INFO_ACCEPT} formats="照片（含 HEIC）、GIF、SVG、影片與聲音檔" multiple limits={`一次最多 ${MAX_FILES} 個`}
+      <FilePicker what="檔案" asIs accept={INFO_ACCEPT} formats="照片（含 HEIC）、GIF、SVG、影片與聲音檔" multiple limits={`一次最多 ${MAX_FILES} 個`}
         current={entries.length ? `已加入 ${entries.length} 個檔案` : undefined} onFiles={addFiles} />
       {entries.length > 0 ? (
         <>

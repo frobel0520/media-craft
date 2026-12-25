@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { STREAM_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { saveFile } from '../lib/save-file';
 import { countProblem, STICKER_TEXT_MAX } from '../lib/sticker';
@@ -28,7 +29,7 @@ type Entry = QueueEntry<MovingArt> & {
   clip: Clip;
 };
 
-const ACCEPT = '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif,.mp4,.m4v,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime';
+const ACCEPT = `.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif,.mp4,.m4v,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime,${STREAM_ACCEPT}`;
 const MAX_BYTES = 200 * 1024 * 1024;
 const settingsOf = ({ wanted, clip }: Entry) => `${wanted} ${Object.values(clip).join(' ')}`;
 

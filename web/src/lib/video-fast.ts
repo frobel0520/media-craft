@@ -84,6 +84,15 @@ export function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
 }
 
+/**
+ * 瀏覽器解不開的聲音，例如攝影機的 AC-3。只能照原樣放進輸出檔，不能因為它就放棄整部影片。
+ * 輸出格式放不下時，`droppedReason` 會發現。
+ */
+async function isUnreadable(input: Input): Promise<boolean> {
+  const audio = await input.getPrimaryAudioTrack();
+  return audio !== null && !(await audio.canDecode());
+}
+
 async function audioOptions(
   input: Input,
   extension: 'mp4' | 'webm' | 'mkv',
@@ -91,6 +100,7 @@ async function audioOptions(
   change?: (sample: AudioSample) => AudioSample[],
 ): Promise<ConversionAudioOptions> {
   const preferred = extension === 'mp4' ? 'aac' : 'opus';
+  if (!change && (await isUnreadable(input))) return {};
   const canEncode = await canEncodeAudio(preferred, { bitrate });
   // 例如 Linux 沒有 AAC 編碼器：原本就是 AAC 時直接複製，否則改用瀏覽器有的編碼。剪接與變速一定要重新編碼，不能複製。
   if (!canEncode && !change) return {};
@@ -189,10 +199,10 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
       ...(trim.startSec > 0 ? { start: trim.startSec } : {}),
       ...(trim.endSec < duration - 0.02 ? { end: trim.endSec } : {}),
     };
-    const target = new BufferTarget();
+    let target = new BufferTarget();
+    let output = new Output({ format: createFormat(spec.extension), target });
     const shared = {
       input,
-      output: new Output({ format: createFormat(spec.extension), target }),
       tracks: 'primary',
       trim: trimOptions,
       // 手機影片的描述資料可能含拍攝地點，不帶到輸出檔。
@@ -210,11 +220,17 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     if (req.keepQuality && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles && !req.fade && !(req.keepAudio && req.soundFade)) {
       conversion = await Conversion.init({
         ...shared,
+        output,
         copy: { mode: 'forced' },
         video: { codec: CODECS[req.formatId] },
-        audio: req.keepAudio ? { codec: spec.extension === 'mp4' ? 'aac' : 'opus' } : { discard: true },
+        audio: !req.keepAudio ? { discard: true } : (await isUnreadable(input)) ? {} : { codec: spec.extension === 'mp4' ? 'aac' : 'opus' },
       });
-      if (droppedReason(conversion)) conversion = null;
+      if (droppedReason(conversion)) {
+        conversion = null;
+        // 不能複製的只有其中一條時，另一條已經加進輸出檔了，要換一個全新的，不然會重複。
+        target = new BufferTarget();
+        output = new Output({ format: createFormat(spec.extension), target });
+      }
     }
     if (cancelled) return null;
 
@@ -241,7 +257,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
         expectedFps = fps;
         const process = paints ? paintFrames(overlays, fade, { width, height }, whole, startSec, timeline, req.speed) : undefined;
         await encodeTimelapse({
-          track, output: shared.output, video: { ...video, transform: { ...(size ?? frame), fit: 'fill', ...turn, process } },
+          track, output, video: { ...video, transform: { ...(size ?? frame), fit: 'fill', ...turn, process } },
           timeline, startSec, speed: req.speed, fps, onProgress: req.onProgress, isCancelled: () => cancelled,
         });
       } else {
@@ -254,6 +270,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
         expectedFps = req.keepQuality ? Math.min(30, outputFps) : outputFps;
         conversion = await Conversion.init({
           ...shared,
+          output,
           video: {
             ...video,
             ...(size && { ...size, fit: 'fill' }),

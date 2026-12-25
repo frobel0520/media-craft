@@ -82,7 +82,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
         <input type="search" className="field__input" aria-label="搜尋想做的事" placeholder={files.length > 0 && possible.length > 8 ? `在這 ${possible.length} 個功能裡找` : '例如：去背、合併 PDF、影片轉 GIF'}
           value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
       </form>
-      <FilePicker what="檔案" accept={FEATURE_ACCEPT} formats="圖片、影片、GIF、音訊、PDF、SVG" multiple
+      <FilePicker what="檔案" asIs accept={FEATURE_ACCEPT} formats="圖片、影片、GIF、音訊、PDF、SVG" multiple
         prompt="先選檔案，看看能做什麼（也可以拖進來或貼上）" current={names}
         onFiles={(added) => setFiles((previous) => [...previous, ...added])} />
       {narrowed ? (

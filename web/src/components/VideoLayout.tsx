@@ -149,7 +149,7 @@ export default function VideoLayout() {
       <Hero tool="video-layout" mode={layout === 'inset' ? layout : 'columns'}>兩到四部影片放在同一個畫面同時播放：左右或上下對照、排成格子，或把小畫面放在角落。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法製作影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
       <ModeSwitch label="排法" modes={LAYOUTS} value={layout} disabled={busy} onChange={(next) => change({ layout: next })} />
-      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV 等瀏覽器能播放的影片" multiple
+      <FilePicker what="影片" accept={VIDEO_INPUT_ACCEPT} formats="MP4、MOV、WebM、MKV、MTS 等瀏覽器能播放的影片" multiple
         limits={`最多 ${LAYOUT_MAX_FILES} 部`} disabled={busy || unsupported}
         current={clips.length ? `已加入 ${clips.length} 部影片` : undefined} onFiles={(files) => void add(files)} />
       <section className="panel slideshow" aria-label="影片設定" aria-busy={busy} hidden={!clips.length}>

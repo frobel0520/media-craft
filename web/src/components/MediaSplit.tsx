@@ -34,7 +34,7 @@ interface Source extends SplitSource {
 
 const WORDS = {
   video: {
-    tool: 'video-split', what: '影片', accept: VIDEO_INPUT_ACCEPT, formats: 'MP4、MOV、WebM、MKV', seconds: 60, here: '從目前的畫面分開',
+    tool: 'video-split', what: '影片', accept: VIDEO_INPUT_ACCEPT, formats: 'MP4、MOV、WebM、MKV、MTS', seconds: 60, here: '從目前的畫面分開',
     desc: '把一部長影片切成好幾段，方便上傳或傳送。直接切開，不必重新壓縮，畫質不變。',
     waysDesc: '例如限時動態每段 60 秒',
   },
