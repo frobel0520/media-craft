@@ -199,6 +199,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M3 10v4M6 7v10M9 10v4M15 10v4M18 7v10M21 10v4M12 3v18" />
         </svg>
       );
+    case 'audio-tags':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 17V5l8-2v5" />
+          <circle cx="6.5" cy="17" r="2.5" />
+          <path d="M13.5 13h7M13.5 17h7M13.5 21h4" />
+        </svg>
+      );
     case 'audio-merge':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

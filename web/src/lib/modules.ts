@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'colors' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'colors' | 'video-batch' | 'video-merge' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'photo-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info';
 
 export interface ToolModule {
   id: ModuleId;
@@ -48,6 +48,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: GroupTitle; modules: readonly
       { id: 'audio-batch', label: '批次轉換音訊' },
       { id: 'audio-merge', label: '合併音訊' },
       { id: 'audio-split', label: '音訊分段' },
+      { id: 'audio-tags', label: '歌曲資訊與封面' },
     ],
   },
   {
