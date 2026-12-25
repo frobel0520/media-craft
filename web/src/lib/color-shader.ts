@@ -1,4 +1,4 @@
-import { adjustCanvas, hasAdjustment, type ColorAdjustment } from './adjust-color';
+import { adjustCanvas, hasAdjustment, warmthGains, type ColorAdjustment } from './adjust-color';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -19,18 +19,21 @@ precision mediump float;
 #endif
 uniform sampler2D picture;
 uniform vec3 settings;
+uniform vec3 warmth;
 varying vec2 at;
 void main() {
   vec4 color = texture2D(picture, at);
   vec3 tone = clamp((pow(color.rgb, vec3(settings.x)) - 0.5) * settings.y + 0.5, 0.0, 1.0);
   float gray = dot(tone, vec3(0.2126, 0.7152, 0.0722));
-  gl_FragColor = vec4(clamp(mix(vec3(gray), tone, settings.z), 0.0, 1.0) * color.a, color.a);
+  vec3 warm = clamp(clamp(mix(vec3(gray), tone, settings.z), 0.0, 1.0) * warmth, 0.0, 1.0);
+  gl_FragColor = vec4(warm * color.a, color.a);
 }`;
 
 interface Shader {
   canvas: HTMLCanvasElement;
   gl: WebGLRenderingContext;
   settings: WebGLUniformLocation | null;
+  warmth: WebGLUniformLocation | null;
 }
 
 /** 沒有顯示卡時瀏覽器會用處理器模擬，比直接計算慢兩倍。 */
@@ -65,16 +68,16 @@ function createShader(): Shader | null {
     [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
   ] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
-  return { canvas, gl, settings: gl.getUniformLocation(program, 'settings') };
+  return { canvas, gl, settings: gl.getUniformLocation(program, 'settings'), warmth: gl.getUniformLocation(program, 'warmth') };
 }
 
 /** 整頁共用一個；瀏覽器能同時開的數量有限。null 是這個瀏覽器不能用。 */
 let shared: Shader | null | undefined;
 
-function shade(context: Context2D, { brightness, contrast, saturation }: ColorAdjustment): boolean {
+function shade(context: Context2D, value: ColorAdjustment): boolean {
   shared = shared === undefined ? createShader() : shared;
   if (!shared) return false;
-  const { canvas, gl, settings } = shared;
+  const { canvas, gl, settings, warmth } = shared;
   if (gl.isContextLost()) {
     // 例如電腦睡眠後醒來。下一格重新建立。
     shared = undefined;
@@ -84,7 +87,8 @@ function shade(context: Context2D, { brightness, contrast, saturation }: ColorAd
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
   gl.viewport(0, 0, width, height);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, context.canvas);
-  gl.uniform3f(settings, 2 ** (-brightness / 100), 2 ** (contrast / 100), 1 + saturation / 100);
+  gl.uniform3f(settings, 2 ** (-value.brightness / 100), 2 ** (value.contrast / 100), 1 + value.saturation / 100);
+  gl.uniform3f(warmth, ...warmthGains(value.warmth));
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   if (gl.getError() !== gl.NO_ERROR) return false;
   context.save();

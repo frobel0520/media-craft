@@ -337,7 +337,7 @@ describe('VideoWorkbench', () => {
       expect(fold('調色').querySelector('summary')!.textContent).toBe('調色對比 +10 · 黑白');
       fireEvent.change(screen.getByLabelText(/^亮度/), { target: { value: '20' } });
       await send();
-      expect(transcodeVideo.mock.lastCall![0].color).toEqual({ brightness: 20, contrast: 10, saturation: -100 });
+      expect(transcodeVideo.mock.lastCall![0].color).toEqual({ brightness: 20, contrast: 10, saturation: -100, warmth: 0 });
       // 換一部影片就從原色開始。
       pickVideo(document.body, 'other.mp4', 10_000_000);
       loadMetadata(document.body, 10);

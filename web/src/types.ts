@@ -1,5 +1,6 @@
 import type { SvgSettings } from './lib/svg-settings';
 import type { FaviconOptions } from './lib/favicon-kit';
+import type { PictureLook } from './lib/picture-look';
 
 export type OutputFormat =
   | 'image/webp'
@@ -60,7 +61,7 @@ export interface InspectReport {
   };
 }
 
-export interface ProcessOptions {
+export interface ProcessOptions extends PictureLook {
   mode: ProcessMode;
   outputFormat: OutputFormat;
   quality: number; // 10..100
@@ -72,10 +73,6 @@ export interface ProcessOptions {
   flipH: boolean;
   flipV: boolean;
   cropRatio: CropRatio;
-  /** 調色，每項 -100..100，0 是不調整。 */
-  brightness: number;
-  contrast: number;
-  saturation: number;
   fileNameTemplate: string;
 }
 

@@ -21,7 +21,7 @@ import { ModuleIcon } from './components/ModuleIcon';
 import { ToolPane, type ToolEntry } from './components/ToolPane';
 import { VideoMerge } from './components/VideoMerge';
 import { VideoWorkbench } from './components/VideoWorkbench';
-import { NO_ADJUSTMENT } from './lib/adjust-color';
+import { PLAIN_LOOK } from './lib/picture-look';
 import { UnreadableImageError } from './lib/decode-image';
 import type { FaviconOptions } from './lib/favicon-kit';
 import { formatBytes, formatSavings, uniqueNames } from './lib/format';
@@ -155,7 +155,7 @@ export function App() {
     flipH: false,
     flipV: false,
     cropRatio: 'original',
-    ...NO_ADJUSTMENT,
+    ...PLAIN_LOOK,
     fileNameTemplate: '{name}-craft',
   });
 

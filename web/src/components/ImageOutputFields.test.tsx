@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { PLAIN_LOOK } from '../lib/picture-look';
 import type { ProcessOptions } from '../types';
 import { ImageOutputFields } from './ImageOutputFields';
 
@@ -12,7 +13,7 @@ function setup(initial: Partial<ProcessOptions> = {}) {
   function Form() {
     const [options, setOptions] = useState<ProcessOptions>({
       mode: 'compress', outputFormat: 'image/webp', quality: 82, targetBytes: null, sizeMode: 'original', sizeValue: 1920,
-      rotate: 0, flipH: false, flipV: false, cropRatio: 'original', brightness: 0, contrast: 0, saturation: 0, fileNameTemplate: '{name}', ...initial,
+      rotate: 0, flipH: false, flipV: false, cropRatio: 'original', ...PLAIN_LOOK, fileNameTemplate: '{name}', ...initial,
     });
     latest = options;
     return <ImageOutputFields options={options} onChange={(change) => setOptions({ ...options, ...change })} />;
