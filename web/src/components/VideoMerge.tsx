@@ -3,11 +3,10 @@ import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { detectFastFormats, formatDuration, formatTimestamp, VIDEO_INPUT_ACCEPT, type VideoOutputFormatId } from '../lib/video-compress';
 import {
-  clipSeconds, describeMergeProblem, MERGE_FORMATS, MERGE_MAX_FILES, MERGE_MAX_OUTPUT_BYTES, MERGE_QUALITIES, MERGE_SIZES, planMerge,
-  type ClipTrim, type MergeQuality, type MergeSize,
+  clipSeconds, MERGE_FORMATS, MERGE_MAX_FILES, MERGE_MAX_OUTPUT_BYTES, MERGE_QUALITIES, MERGE_SIZES, planMerge,
+  type MergeQuality, type MergeSize,
 } from '../lib/video-merge-plan';
 import { describeCopyProblem, type CopySpec } from '../lib/video-copy-plan';
-import type { VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
 import { VolumeField } from './AudioFormatFields';
@@ -16,8 +15,9 @@ import { FilePicker } from './FilePicker';
 import { ModeSwitch } from './ModeSwitch';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 import { TrimDialog } from './TrimDialog';
+import { clipKey, useVideoClips, type VideoClip } from './useVideoClips';
 
-type Entry = { id: number; file: File; info: VideoInfo; trim: ClipTrim | null; copy: CopySpec | null };
+type Entry = VideoClip & { copy: CopySpec | null };
 type Options = { prefersCopy: boolean; size: MergeSize; fit: 'contain' | 'cover'; quality: MergeQuality; formatId: VideoOutputFormatId; keepAudio: boolean; loudness: number | null };
 
 const MODES = [
@@ -26,27 +26,27 @@ const MODES = [
 ] as const;
 
 const toClips = (entries: readonly Entry[]) => entries.map(({ file, info, trim }) => ({ bytes: file.size, info, trim }));
-/** 剪的範圍改了，縮圖也要換。 */
-const thumbnailKey = ({ id, trim }: Entry) => (trim ? `${id}:${trim.startSec}-${trim.endSec}` : String(id));
+async function complete(clip: VideoClip): Promise<Entry> {
+  return { ...clip, copy: await import('../lib/video-copy').then(({ readCopySpec }) => readCopySpec(clip.file)).catch(() => null) };
+}
 
 /** 把多部影片依序接成一部。 */
 export function VideoMerge() {
-  const [entries, setEntries] = useState<Entry[]>([]);
   const [options, setOptions] = useState<Options>({ prefersCopy: true, size: 'first', fit: 'contain', quality: 'high', formatId: 'mp4-h264', keepAudio: true, loudness: null });
   /** 還在偵測時是 null。 */
   const [formats, setFormats] = useState<ReadonlySet<VideoOutputFormatId> | null>(null);
-  const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<VideoRunResult | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   /** 正在剪哪一部。 */
   const [trimming, setTrimming] = useState<number | null>(null);
-  const nextId = useRef(0);
   /** 取消或離開後，先前的工作就不能再更新畫面。 */
   const run = useRef(0);
   const abort = useRef<(() => void) | null>(null);
-  const thumbnails = useRef(new Map<string, string>());
+  const { clips: entries, reading, add: addFiles, replace: replaceEntries, trim: applyTrim, thumbnail, stopReading } = useVideoClips<Entry>({
+    max: MERGE_MAX_FILES, complete, onChange: outdate, onError: setError,
+  });
   const busy = reading !== null || progress !== null;
   const resultUrl = result?.url;
 
@@ -60,8 +60,6 @@ export function VideoMerge() {
   useEffect(() => () => {
     run.current++;
     abort.current?.();
-    for (const url of thumbnails.current.values()) URL.revokeObjectURL(url);
-    thumbnails.current.clear();
   }, []);
   useEffect(() => () => {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -85,62 +83,6 @@ export function VideoMerge() {
   function change(patch: Partial<Options>) {
     setOptions((current) => ({ ...current, ...patch }));
     outdate();
-  }
-
-  function replaceEntries(next: Entry[], note = '') {
-    const kept = new Set(next.map(thumbnailKey));
-    for (const [key, url] of thumbnails.current) {
-      if (kept.has(key)) continue;
-      URL.revokeObjectURL(url);
-      thumbnails.current.delete(key);
-    }
-    setEntries(next);
-    outdate(note);
-  }
-
-  async function addFiles(files: File[]) {
-    if (entries.length + files.length > MERGE_MAX_FILES) {
-      setError(`最多 ${MERGE_MAX_FILES} 部影片`);
-      return;
-    }
-    const current = ++run.current;
-    const added: Entry[] = [];
-    const problems: string[] = [];
-    setError('');
-    for (const [index, file] of files.entries()) {
-      setReading({ done: index, total: files.length });
-      const info = await import('../lib/video-fast').then(({ inspectVideo }) => inspectVideo(file)).catch(() => null);
-      if (run.current !== current) return;
-      const problem = describeMergeProblem(info);
-      if (problem || !info) problems.push(`${file.name}：${problem}`);
-      else {
-        const copy = await import('../lib/video-copy').then(({ readCopySpec }) => readCopySpec(file)).catch(() => null);
-        if (run.current !== current) return;
-        added.push({ id: ++nextId.current, file, info, trim: null, copy });
-      }
-    }
-    setReading(null);
-    if (added.length > 0) replaceEntries([...entries, ...added]);
-    setError(problems.join('\n'));
-  }
-
-  function applyTrim(id: number, trim: ClipTrim | null) {
-    setTrimming(null);
-    const index = entries.findIndex((entry) => entry.id === id);
-    const before = entries[index]!;
-    if (before.trim?.startSec === trim?.startSec && before.trim?.endSec === trim?.endSec) return;
-    const after = { ...before, trim };
-    replaceEntries(entries.map((entry) => (entry.id === id ? after : entry)),
-      trim ? `第 ${index + 1} 部剪成 ${clipSeconds(after).toFixed(1)} 秒` : `第 ${index + 1} 部已恢復整部`);
-  }
-
-  async function thumbnail(entry: Entry, isWanted: () => boolean) {
-    const key = thumbnailKey(entry);
-    const ready = thumbnails.current.get(key);
-    if (ready) return ready;
-    const url = await import('../lib/video-merge').then(({ videoThumbnail }) => videoThumbnail(entry.file, entry.trim, isWanted));
-    if (url) thumbnails.current.set(key, url);
-    return url;
   }
 
   async function merge() {
@@ -183,7 +125,7 @@ export function VideoMerge() {
     run.current++;
     abort.current?.();
     abort.current = null;
-    setReading(null);
+    stopReading();
     setProgress(null);
     setMessage('已取消');
   }
@@ -260,7 +202,7 @@ export function VideoMerge() {
             onSort={entries.length > 1 ? () => replaceEntries(sortByName(entries), '已依檔名排序') : undefined} onClear={() => replaceEntries([])} />
           <SortableCards items={entries} label="影片順序" unit="部" disabled={busy} nameOf={({ file }) => file.name}
             onChange={replaceEntries}
-            renderThumbnail={(entry) => <LazyThumbnail key={thumbnailKey(entry)} name={entry.file.name} load={(isWanted) => thumbnail(entry, isWanted)} />}
+            renderThumbnail={(entry) => <LazyThumbnail key={clipKey(entry)} name={entry.file.name} load={(isWanted) => thumbnail(entry, isWanted)} />}
             renderActions={(entry, position) => (
               <button type="button" className="btn btn--secondary" disabled={busy} aria-label={`剪第 ${position} 部的頭尾`}
                 onClick={() => setTrimming(entry.id)}>剪頭尾</button>
@@ -296,7 +238,10 @@ export function VideoMerge() {
       ) : error && <p role="alert" className="alert alert--error merge-errors">{error}</p>}
       {trimmingEntry && (
         <TrimDialog file={trimmingEntry.file} durationSec={trimmingEntry.info.durationSec} trim={trimmingEntry.trim}
-          onApply={(trim) => applyTrim(trimmingEntry.id, trim)} onClose={() => setTrimming(null)} />
+          onApply={(trim) => {
+            setTrimming(null);
+            applyTrim(trimmingEntry.id, trim);
+          }} onClose={() => setTrimming(null)} />
       )}
     </>
   );

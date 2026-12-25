@@ -140,6 +140,14 @@ describe('searchFeatures', () => {
     ['音樂淡出', '剪輯音訊'],
     ['統一音量', '統一音量'],
     ['影片統一音量', '影片統一音量'],
+    ['影片並排', '影片並排'],
+    ['兩部影片同時播放', '影片並排'],
+    ['分割畫面', '影片並排'],
+    ['影片前後對照', '影片並排'],
+    ['子母畫面', '子母畫面'],
+    ['畫中畫', '子母畫面'],
+    ['反應影片', '子母畫面'],
+    ['picture in picture', '子母畫面'],
     ['影片音量忽大忽小', '影片統一音量'],
     ['響度', '統一音量'],
     ['音量忽大忽小', '統一音量'],
@@ -483,7 +491,7 @@ describe('featuresFor', () => {
 
   it('leaves out features that take one file at a time when there are several', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁']);
-    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
+    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片並排', '子母畫面', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
     expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');

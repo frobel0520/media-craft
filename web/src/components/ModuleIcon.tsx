@@ -149,6 +149,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M7 4.5h11A2.5 2.5 0 0 1 20.5 7v9M8 11.5l4 2.5-4 2.5v-5Z" />
         </svg>
       );
+    case 'video-layout':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M11 19H5.5A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V11" />
+          <rect x="13.5" y="14" width="8" height="6" rx="1.6" />
+          <path d="M9 9.5v4.4l3.6-2.2L9 9.5Z" />
+        </svg>
+      );
     case 'photo-video':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

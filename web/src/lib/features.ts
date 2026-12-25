@@ -99,7 +99,7 @@ export const FEATURES: readonly Feature[] = [
   { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片 照片 長截圖 聊天 對話 拼接 合併 接圖 捲動 直向 stitch screenshot' },
   { title: '拼貼與並排', desc: '左右對照，或排成格子', tool: 'collage', mode: 'grid', groups: ['圖片'], accept: PHOTO,
-    keywords: '接在一起 放在一起 圖片合併 合併圖片 照片合併 合併照片 圖片拼接 圖片 照片 拼圖 合併 組圖 前後 比較 九宮格 橫向 collage grid merge 比較兩張圖 兩張圖比較' },
+    keywords: '接在一起 放在一起 圖片合併 合併圖片 照片合併 合併照片 圖片拼接 圖片 照片 拼圖 合併 組圖 前後對照 比較 九宮格 橫向 collage grid merge 比較兩張圖 兩張圖比較' },
   { title: '圖片切九宮格', desc: '切成格子，或把全景照切成連續貼文', tool: 'split', mode: 'grid', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 分割 切割 切圖 裁切 拆分 宮格 格子 拼圖 輪播 滑動 ig instagram split slice tile grid carousel' },
   { title: '長圖切成多張', desc: '避開文字，切在空白處', tool: 'split', mode: 'long', groups: ['圖片'], accept: PHOTO,
@@ -166,6 +166,11 @@ export const FEATURES: readonly Feature[] = [
     keywords: '多部影片 很多影片 一次 整批 批量 大量 同時 多個 全部 影片批次壓縮 批次轉檔 批次取出音訊 batch bulk multiple' },
   { title: '合併影片', desc: '把多部影片接成一部，也能剪掉頭尾', tool: 'video-merge', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '結合 拼接 串接 接起來 連接 多部 剪接 片段 組合 剪頭尾 直接接合 無損 不壓縮 merge join combine concat' },
+  { title: '影片並排', desc: '兩到四部同時播放，左右、上下或排成格子', tool: 'video-layout', part: 'columns', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    hint: '影片並排：加入兩部以上的影片，在「排法」選左右、上下或格子，也能加上「前」「後」的文字。',
+    keywords: '並排影片 影片拼貼 分割畫面 分屏 同時播放 前後對比 比較影片 左右對照 四格影片 多格 同框 合拍 split screen side by side compare grid collage' },
+  { title: '子母畫面', desc: '小影片放在角落，適合反應與解說影片', tool: 'video-layout', part: 'inset', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
+    keywords: '影片 畫中畫 疊影片 影片疊影片 小視窗 反應影片 解說影片 遊戲實況 臉部鏡頭 前後鏡頭 圓形 picture in picture pip reaction overlay' },
   { title: '影片切成好幾段', desc: '依長度、段數、檔案大小或章節分段，畫質不變', tool: 'video-split', groups: ['影片與 GIF'], accept: VIDEO_INPUT_ACCEPT,
     keywords: '影片分割 影片切割 影片分段 切段 切開 拆成 拆分 分成 限時動態 一分鐘 60秒 30秒 長影片 太長 太大 寄信 章節 split cut divide parts segments chapters story' },
   { title: '照片做成影片', desc: '配上音樂與淡入淡出', tool: 'photo-video', groups: ['影片與 GIF', '圖片'], accept: PHOTO,
@@ -348,7 +353,7 @@ export const featureGroups = MODULE_GROUPS.map(({ title }) => ({
 }));
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|audio-batch|audio-merge|audio-tags|svg|info|rename)\b|^pdf\/(pages|images|arrange)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename)\b|^pdf\/(pages|images|arrange)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

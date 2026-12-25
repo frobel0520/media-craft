@@ -90,7 +90,8 @@ export async function drawFilmstrip(file: File, canvas: HTMLCanvasElement, durat
   }
 }
 
-async function readClip(input: Input, trim: ClipTrim | null, wantsAudio: boolean) {
+/** 讀出畫面、聲音與要用的範圍。 */
+export async function readClip(input: Input, trim: ClipTrim | null, wantsAudio: boolean) {
   const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
   if (!video) throw new Error('檔案裡沒有影像');
   const sound = wantsAudio && audio && (await audio.canDecode()) ? audio : null;
@@ -99,11 +100,12 @@ async function readClip(input: Input, trim: ClipTrim | null, wantsAudio: boolean
   const ends = await Promise.all(tracks.map((track) => track.computeDuration()));
   const { averagePacketRate } = await video.computePacketStats(120);
   const end = Math.max(start + 0.01, Math.min(trim?.endSec ?? Infinity, Math.max(...ends)));
-  return { video, sound, start, end, length: end - start, fps: averagePacketRate };
+  return { video, sound, start, end, length: end - start, fps: averagePacketRate, fileSeconds: Math.max(...ends) };
 }
+export type OpenClip = Awaited<ReturnType<typeof readClip>>;
 
 /** 要放大幾倍，聲音才會到 `target`。 */
-async function measureGain({ sound, start, end }: Awaited<ReturnType<typeof readClip>>, target: number, isStopped: () => boolean): Promise<number> {
+async function measureGain({ sound, start, end }: OpenClip, target: number, isStopped: () => boolean): Promise<number> {
   if (!sound) return 1;
   let meter: LoudnessMeter | null = null;
   for await (const sample of new AudioSampleSink(sound).samples(start, end)) {

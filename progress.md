@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 影片並排與子母畫面：兩到四部影片同時播放，左右、上下、格子或角落的小畫面，可預覽、對齊時間與混合聲音；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/video-layout-20261225.md)；手機待 Owner 驗證。
   - 其他平台會動的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，格式、長度與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/moving-platforms-20261225.md)；實際上傳待 Owner 驗證。
   - 其他平台的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，尺寸、格式與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/sticker-platforms-20261225.md)；實際上傳待 Owner 驗證。
   - 壓縮 PNG：減少顏色並保留透明，截圖約小三分之二；無損的 PNG 也比瀏覽器輸出的小 25% 以上；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/png-palette-20261225.md)。
