@@ -176,6 +176,12 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5M20 14v2M14 20h2M20 20v-1" />
         </svg>
       );
+    case 'barcode':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 5v14M7.5 5v11M11 5v11M14 5v11M17 5v11M20 5v14M8 19.5h8" />
+        </svg>
+      );
     case 'pdf':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

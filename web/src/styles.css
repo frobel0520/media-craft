@@ -1948,6 +1948,10 @@ input[type='range']::-moz-range-thumb {
   cursor: pointer;
 }
 
+.checkbox-row:has(+ .checkbox-row) {
+  margin-right: 20px;
+}
+
 .checkbox-row input[type='checkbox'] {
   width: 18px;
   height: 18px;
@@ -3438,6 +3442,41 @@ input[type='range']::-moz-range-thumb {
   display: grid;
   place-items: center;
   padding: 24px;
+  text-align: center;
+}
+
+.barcode-problems {
+  white-space: pre-line;
+}
+
+.barcode-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  max-height: 480px;
+  margin-bottom: 16px;
+  padding: 16px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.barcode-list canvas {
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+}
+
+.barcode-list--clear {
+  background: repeating-conic-gradient(#e8eaed 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+}
+
+.barcode-empty {
+  margin: 0 0 16px;
+  padding: 48px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   text-align: center;
 }
 
