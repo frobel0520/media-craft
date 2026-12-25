@@ -72,6 +72,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '照片 相框 加框 外框 框線 白框 黑框 描邊 留白 白邊 border frame' },
   { title: '圖片加背景與陰影', desc: '讓截圖與商品照更好看', tool: 'frame', mode: 'card', groups: ['圖片'], accept: PHOTO,
     keywords: '照片 美化截圖 截圖美化 漸層背景 加陰影 影子 留白 螢幕截圖 商品圖 shadow gradient padding screenshot mockup' },
+  { title: '圖片補成正方形', desc: '不裁切，四周補模糊的畫面或顏色', tool: 'frame', mode: 'pad', groups: ['圖片'], accept: PHOTO,
+    keywords: '照片 圖片補成方形 圖片變正方形 照片變方形 補白 補邊 補成比例 指定比例 不裁切 填滿 模糊背景 圖片加模糊背景 1:1 4:5 9:16 16:9 限時動態 instagram ig 貼文 pad square fit blur background aspect ratio' },
   { title: '加浮水印', desc: '放文字、圖片或商標', tool: 'watermark', groups: ['圖片'], accept: PHOTO,
     keywords: '圖片加圖片 疊圖 圖片 照片 水印 版權 簽名 標誌 防盜 加字 上字 watermark logo' },
   { title: '截圖接成長圖', desc: '自動接起重複的部分', tool: 'collage', mode: 'column', groups: ['圖片'], accept: PHOTO,

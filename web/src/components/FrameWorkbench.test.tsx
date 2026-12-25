@@ -53,6 +53,21 @@ it('saves transparent corners as PNG and a plain border as JPEG', async () => {
   expect(sizes).toEqual(['1000x800 image/png', '1064x864 image/jpeg']);
 });
 
+it('pads to a square, or another shape, without asking for anything else', async () => {
+  render(<FrameWorkbench />);
+  style(/^補成方形/);
+  expect(screen.queryByLabelText(/^圓角：|^邊框粗細|^陰影/)).toBeNull();
+  expect(screen.queryByLabelText('背景顏色')).toBeNull();
+  add('a.jpg');
+  apply();
+  await screen.findByRole('button', { name: '下載 JPEG' });
+  fireEvent.change(screen.getByLabelText('比例'), { target: { value: String(16 / 9) } });
+  fireEvent.change(screen.getByLabelText('背景'), { target: { value: 'none' } });
+  apply();
+  await screen.findByRole('button', { name: '下載 PNG' });
+  expect(sizes).toEqual(['1000x1000 image/jpeg', '1422x800 image/png']);
+});
+
 it('remembers the settings of each style', () => {
   render(<FrameWorkbench />);
   fireEvent.change(screen.getByLabelText(/^圓角：/), { target: { value: '20' } });

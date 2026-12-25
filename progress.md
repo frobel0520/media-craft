@@ -5,6 +5,7 @@
 ## 現況
 
 - **第七輪功能（2026-12-24 起）**：依[第五次盤點](docs/05-roadmap.md#2-後續功能候選)的順序逐項實作，Owner 已授權檢查通過後直接合併與發布。
+  - 圖片補成正方形或指定比例：不裁切，四周補模糊的畫面、顏色或透明，一次 50 張。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/image-pad-20261225.md)；Safari 與實體手機待驗。
   - PDF 統一紙張大小與插入空白頁：大小不一的頁面都放到 A4 或其他紙上，文字、連結與書籤都保留；合併時可以補空白頁，方便雙面列印。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-paper-20261225.md)；Safari 與實體手機待驗。
   - 取出 PDF 裡的圖片：拿到原本的照片與插圖，JPEG 是原檔、其他格式的像素不變，透明背景保留。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-pictures-20261225.md)；Safari 與實體手機待驗。
   - PDF 裁白邊：打開檔案就自動找出四周的空白，也能拖曳或輸入寬度；滿版的封面不裁，掃描檔的黑邊與灰塵會忽略，文字、連結與書籤都保留。Chromium、Firefox 與 WebKit 核心驗收通過，見[驗收](docs/evidence/pdf-crop-20261225.md)；Safari 與實體手機待驗。

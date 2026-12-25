@@ -1,4 +1,5 @@
 import { BATCH_MAX_PIXELS, BATCH_MAX_SIDE, decodeBatchImage, saveBatchImage } from './image-batch';
+import { backdropPainter } from './video-backdrop';
 
 /** 長度都是圖片短邊的百分比，不同大小的圖片套用後看起來才會一樣。 */
 export interface FrameOptions {
@@ -12,8 +13,12 @@ export interface FrameOptions {
   borderColor: string;
   /** 圖片與外框四周留多少空間。 */
   padding: number;
+  /** 補成這個比例（寬除以高），圖片不裁切；0 是不補。 */
+  ratio: number;
   /** 沒有顏色是透明，兩個顏色是由左上到右下的漸層。 */
   background: readonly string[];
+  /** 背景改用圖片自己的模糊畫面。這時不畫圓角、邊框與陰影。 */
+  blur: boolean;
   shadow: keyof typeof SHADOWS;
   /** 輸出最長邊的上限，0 是不縮小。 */
   maxSide: number;
@@ -42,7 +47,9 @@ export function frameLayout(width: number, height: number, options: FrameOptions
   const blur = SHADOWS[options.shadow] / 100;
   // 陰影要有地方畫，留白不夠時自動加大，才不會被切掉一半。
   const around = Math.max(options.padding / 100, blur * 1.7) + options.border / 100;
-  const [fullWidth, fullHeight] = [crop.width + 2 * around * shorter, crop.height + 2 * around * shorter];
+  const [ownWidth, ownHeight] = [crop.width + 2 * around * shorter, crop.height + 2 * around * shorter];
+  const { ratio } = options;
+  const [fullWidth, fullHeight] = ratio ? [Math.max(ownWidth, ownHeight * ratio), Math.max(ownHeight, ownWidth / ratio)] : [ownWidth, ownHeight];
   const scale = Math.min(
     1, Math.min(options.maxSide || BATCH_MAX_SIDE, BATCH_MAX_SIDE) / Math.max(fullWidth, fullHeight),
     Math.sqrt(BATCH_MAX_PIXELS / (fullWidth * fullHeight)),
@@ -52,10 +59,17 @@ export function frameLayout(width: number, height: number, options: FrameOptions
   const inset = Math.max(border, Math.round(around * unit));
   // 沒有縮小時圖片維持原本的大小；有縮小時讓輸出剛好是選的尺寸。
   const fit = (side: number, full: number) => (scale === 1 ? side : Math.max(1, Math.round(full * scale) - 2 * inset));
-  const picture = { x: inset, y: inset, width: fit(crop.width, fullWidth), height: fit(crop.height, fullHeight) };
+  const picture = { x: inset, y: inset, width: fit(crop.width, ownWidth), height: fit(crop.height, ownHeight) };
+  let [outWidth, outHeight] = [picture.width + 2 * inset, picture.height + 2 * inset];
+  if (ratio) {
+    outWidth = Math.max(outWidth, Math.round(fullWidth * scale));
+    outHeight = Math.max(outHeight, Math.round(fullHeight * scale));
+    picture.x = Math.floor((outWidth - picture.width) / 2);
+    picture.y = Math.floor((outHeight - picture.height) / 2);
+  }
   return {
-    width: picture.width + 2 * inset,
-    height: picture.height + 2 * inset,
+    width: outWidth,
+    height: outHeight,
     crop, picture,
     radius: options.circle ? picture.width / 2 : (options.radius / 100) * Math.min(picture.width, picture.height),
     border,
@@ -64,8 +78,8 @@ export function frameLayout(width: number, height: number, options: FrameOptions
 }
 
 /** 圖片以外有沒有透明的地方；有的話不能存成 JPEG。 */
-export function hasClearParts({ circle, radius, padding, background, shadow }: FrameOptions): boolean {
-  return background.length === 0 && (circle || radius > 0 || padding > 0 || shadow !== 'none');
+export function hasClearParts({ circle, radius, padding, ratio, background, blur, shadow }: FrameOptions): boolean {
+  return !blur && background.length === 0 && (circle || radius > 0 || padding > 0 || ratio > 0 || shadow !== 'none');
 }
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -80,6 +94,15 @@ function addShape(context: Context2D, { picture: { x, y, width, height }, radius
 /** 畫在大小已經設成 `layout` 的空白畫布上。 */
 export function drawFrame(context: Context2D, source: CanvasImageSource, layout: FrameLayout, options: FrameOptions): void {
   const { width, height, crop, picture, border, shadow } = layout;
+  if (options.blur) {
+    // 透明的地方用白底，不然會變成黑色。
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(source, crop.x, crop.y, crop.width, crop.height, picture.x, picture.y, picture.width, picture.height);
+    backdropPainter({ kind: 'blur' }, picture, { width, height })(context);
+    return;
+  }
   if (options.background.length > 0) {
     const gradient = context.createLinearGradient(0, 0, width, height);
     options.background.forEach((color, index) => gradient.addColorStop(index / Math.max(1, options.background.length - 1), color));
