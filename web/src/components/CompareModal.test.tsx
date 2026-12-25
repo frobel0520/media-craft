@@ -11,6 +11,7 @@ const report: InspectReport = {
   hasExif: false, hasGps: false, hasXmp: false, hasIcc: false, hasComments: false,
   hasPrivacyRisk: false, metadataBytes: 0, cameraMake: null, cameraModel: null,
   software: null, dateTime: null, tagsFound: [],
+  shot: { exposure: null, aperture: null, iso: null, focalLength: null, focalLength35mm: null, lens: null, location: null },
 };
 const task: ImageTask = {
   id: 'fixture', file: new File(['data'], 'fixture.png', { type: 'image/png' }),

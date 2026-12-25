@@ -1,6 +1,7 @@
 //! Privacy metadata & EXIF/TIFF IFD inspector for JPEG, PNG, and WebP.
 
 use crate::format::ImageFormat;
+use crate::heif::read_heif;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MetadataReport {
@@ -17,6 +18,20 @@ pub struct MetadataReport {
     pub tags_found: Vec<String>,
     /// Shown rotated by a quarter turn, so the stored width and height swap.
     pub sideways: bool,
+    pub shot: ShotDetails,
+}
+
+/// How and where the photo was taken. Fractions stay as numerator and denominator.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ShotDetails {
+    pub exposure: Option<(u32, u32)>,
+    pub aperture: Option<(u32, u32)>,
+    pub iso: Option<u32>,
+    pub focal_length: Option<(u32, u32)>,
+    pub focal_length_35mm: Option<u32>,
+    pub lens: Option<String>,
+    /// Latitude and longitude in millionths of a degree; south and west are negative.
+    pub location: Option<(i32, i32)>,
 }
 
 pub(crate) const EXIF_PREFIX: &[u8] = b"Exif\0\0";
@@ -78,6 +93,7 @@ pub fn inspect_metadata(data: &[u8], format: ImageFormat) -> MetadataReport {
         ImageFormat::Jpeg => inspect_jpeg(data),
         ImageFormat::Png => inspect_png(data),
         ImageFormat::Webp => inspect_webp(data),
+        ImageFormat::Avif | ImageFormat::Heic => inspect_heif(data),
         _ => MetadataReport::default(),
     }
 }
@@ -262,6 +278,26 @@ fn inspect_webp(data: &[u8]) -> MetadataReport {
     report
 }
 
+fn inspect_heif(data: &[u8]) -> MetadataReport {
+    let mut report = MetadataReport::default();
+    let Some(heif) = read_heif(data) else {
+        return report;
+    };
+    // These files turn the picture with their own property and ignore the EXIF orientation.
+    report.sideways = heif.quarter_turn;
+    if heif.xmp {
+        report.has_xmp = true;
+        report.push_tag("XMP");
+    }
+    if let Some(tiff) = heif.exif.filter(|tiff| !is_orientation_only(tiff)) {
+        report.has_exif = true;
+        report.metadata_bytes = tiff.len();
+        report.push_tag("EXIF");
+        parse_tiff_exif(tiff, &mut report);
+    }
+    report
+}
+
 /// Minimal TIFF/EXIF IFD parser (supports both Little-Endian `II` and Big-Endian `MM`).
 fn parse_tiff_exif(tiff: &[u8], report: &mut MetadataReport) {
     if tiff.len() < 8 {
@@ -364,15 +400,56 @@ fn parse_ifd(
                 {
                     report.has_gps = true;
                     report.push_tag("GPS");
+                    report.shot.location = read_location(tiff, ptr, le);
                 }
             }
+            0x829A if field_type == 5 => report.shot.exposure = read_rational(tiff, entry_off + 8, 0, le),
+            0x829D if field_type == 5 => report.shot.aperture = read_rational(tiff, entry_off + 8, 0, le),
+            0x8827 if field_type == 3 => report.shot.iso = read_u16(tiff, entry_off + 8, le).filter(|&iso| iso > 0).map(u32::from),
+            0x920A if field_type == 5 => report.shot.focal_length = read_rational(tiff, entry_off + 8, 0, le),
+            0xA405 if field_type == 3 => {
+                report.shot.focal_length_35mm = read_u16(tiff, entry_off + 8, le).filter(|&length| length > 0).map(u32::from);
+            }
+            0xA434 if field_type == 2 => report.shot.lens = read_ascii(tiff, entry_off + 8, val_count, le),
             _ => {}
         }
     }
 }
 
+/// The `index`-th fraction a field points at; a zero numerator or denominator means the camera did not know.
+fn read_rational(tiff: &[u8], val_field_off: usize, index: usize, le: bool) -> Option<(u32, u32)> {
+    let at = (read_u32(tiff, val_field_off, le)? as usize).checked_add(index * 8)?;
+    let value = (read_u32(tiff, at, le)?, read_u32(tiff, at.checked_add(4)?, le)?);
+    (value.0 > 0 && value.1 > 0).then_some(value)
+}
+
+/// Latitude and longitude from the GPS IFD, in millionths of a degree.
+fn read_location(tiff: &[u8], ifd: usize, le: bool) -> Option<(i32, i32)> {
+    let count = read_u16(tiff, ifd, le)? as usize;
+    let field = |wanted: u16| {
+        (0..count.min(64)).map(|idx| ifd + 2 + idx * 12).find(|&entry| read_u16(tiff, entry, le) == Some(wanted)).map(|entry| entry + 8)
+    };
+    let axis = |sign_tag: u16, negative: u8, limit: i64| {
+        let value = field(sign_tag + 1)?;
+        let mut micro = 0u64;
+        // Degrees, minutes and seconds; phones may leave the last ones at zero.
+        for (index, unit) in [3_600_000_000u64, 60_000_000, 1_000_000].into_iter().enumerate() {
+            let at = (read_u32(tiff, value, le)? as usize).checked_add(index * 8)?;
+            let (top, bottom) = (u64::from(read_u32(tiff, at, le)?), u64::from(read_u32(tiff, at.checked_add(4)?, le)?));
+            if top > 0 {
+                micro = micro.checked_add(top.checked_mul(unit)?.checked_div(bottom)?)?;
+            }
+        }
+        let degrees = i64::try_from((micro + 1800) / 3600).ok().filter(|&degrees| degrees <= limit)?;
+        let south_or_west = tiff.get(field(sign_tag)?)?.eq_ignore_ascii_case(&negative);
+        i32::try_from(if south_or_west { -degrees } else { degrees }).ok()
+    };
+    // Cameras without a fix write zeros.
+    Some((axis(1, b'S', 90_000_000)?, axis(3, b'W', 180_000_000)?)).filter(|&place| place != (0, 0))
+}
+
 fn read_u16(buf: &[u8], off: usize, le: bool) -> Option<u16> {
-    let slice = buf.get(off..off + 2)?;
+    let slice = buf.get(off..off.checked_add(2)?)?;
     Some(if le {
         u16::from_le_bytes([slice[0], slice[1]])
     } else {
@@ -381,7 +458,7 @@ fn read_u16(buf: &[u8], off: usize, le: bool) -> Option<u16> {
 }
 
 fn read_u32(buf: &[u8], off: usize, le: bool) -> Option<u32> {
-    let slice = buf.get(off..off + 4)?;
+    let slice = buf.get(off..off.checked_add(4)?)?;
     Some(if le {
         u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]])
     } else {
@@ -406,4 +483,117 @@ fn read_ascii(tiff: &[u8], val_field_off: usize, count: usize, le: bool) -> Opti
         .collect::<Vec<u8>>();
     let s = String::from_utf8_lossy(&trimmed).trim().to_string();
     if s.is_empty() { None } else { Some(s) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    enum Value<'a> {
+        Text(&'a [u8]),
+        Short(u16),
+        Fractions(&'a [(u32, u32)]),
+    }
+
+    /// One IFD placed at `start`; `links` are entries that point at another IFD.
+    fn ifd(start: usize, le: bool, fields: &[(u16, Value)], links: &[(u16, usize)]) -> Vec<u8> {
+        let two = |value: u16| if le { value.to_le_bytes() } else { value.to_be_bytes() };
+        let four = |value: u32| if le { value.to_le_bytes() } else { value.to_be_bytes() };
+        let total = fields.len() + links.len();
+        let extra_start = start + 2 + total * 12 + 4;
+        let (mut out, mut extra) = (two(total as u16).to_vec(), Vec::new());
+        for (tag, value) in fields {
+            let (kind, count, bytes) = match value {
+                Value::Text(text) => (2, text.len(), text.to_vec()),
+                Value::Short(number) => (3, 1, [two(*number), [0, 0]].concat()),
+                Value::Fractions(list) => (5, list.len(), list.iter().flat_map(|&(top, bottom)| [four(top), four(bottom)].concat()).collect()),
+            };
+            out.extend(two(*tag));
+            out.extend(two(kind));
+            out.extend(four(count as u32));
+            if bytes.len() <= 4 {
+                out.extend(&bytes);
+                out.extend(vec![0; 4 - bytes.len()]);
+            } else {
+                out.extend(four((extra_start + extra.len()) as u32));
+                extra.extend(bytes);
+            }
+        }
+        for &(tag, target) in links {
+            out.extend(two(tag));
+            out.extend(two(4));
+            out.extend(four(1));
+            out.extend(four(target as u32));
+        }
+        out.extend([0; 4]);
+        out.extend(extra);
+        out
+    }
+
+    fn photo(le: bool) -> Vec<u8> {
+        let camera = [(0x0110, Value::Text(b"Test Phone\0"))];
+        let shot = [
+            (0x829A, Value::Fractions(&[(1, 250)])),
+            (0x829D, Value::Fractions(&[(178, 100)])),
+            (0x8827, Value::Short(64)),
+            (0x9003, Value::Text(b"2026:12:25 14:03:22\0")),
+            (0x920A, Value::Fractions(&[(686, 100)])),
+            (0xA405, Value::Short(24)),
+            (0xA434, Value::Text(b"Main Camera\0")),
+        ];
+        // 33°51'35.9"S 151°12'40"E
+        let place = [
+            (1, Value::Text(b"S\0")),
+            (2, Value::Fractions(&[(33, 1), (51, 1), (3590, 100)])),
+            (3, Value::Text(b"E\0")),
+            (4, Value::Fractions(&[(151, 1), (12, 1), (40, 1)])),
+        ];
+        let first_len = ifd(8, le, &camera, &[(0x8769, 0), (0x8825, 0)]).len();
+        let second = ifd(8 + first_len, le, &shot, &[]);
+        let third_start = 8 + first_len + second.len();
+        let mut tiff = if le { b"II*\0\x08\0\0\0".to_vec() } else { b"MM\0*\0\0\0\x08".to_vec() };
+        tiff.extend(ifd(8, le, &camera, &[(0x8769, 8 + first_len), (0x8825, third_start)]));
+        tiff.extend(second);
+        tiff.extend(ifd(third_start, le, &place, &[]));
+        tiff
+    }
+
+    fn read(tiff: &[u8]) -> MetadataReport {
+        let mut report = MetadataReport::default();
+        parse_tiff_exif(tiff, &mut report);
+        report
+    }
+
+    #[test]
+    fn reads_how_and_where_the_photo_was_taken() {
+        for le in [true, false] {
+            let report = read(&photo(le));
+            assert_eq!(report.camera_model.as_deref(), Some("Test Phone"));
+            assert_eq!(report.date_time.as_deref(), Some("2026:12:25 14:03:22"));
+            assert_eq!(report.shot, ShotDetails {
+                exposure: Some((1, 250)),
+                aperture: Some((178, 100)),
+                iso: Some(64),
+                focal_length: Some((686, 100)),
+                focal_length_35mm: Some(24),
+                lens: Some("Main Camera".into()),
+                location: Some((-33_859_972, 151_211_111)),
+            });
+        }
+    }
+
+    #[test]
+    fn survives_every_truncation_and_flipped_byte() {
+        let tiff = photo(true);
+        for end in 0..tiff.len() {
+            read(&tiff[..end]);
+        }
+        for at in 0..tiff.len() {
+            for value in [0, 1, 0x7F, 0xFF] {
+                let mut broken = tiff.clone();
+                broken[at] = value;
+                read(&broken);
+            }
+        }
+    }
 }

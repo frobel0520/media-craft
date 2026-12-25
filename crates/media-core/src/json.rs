@@ -32,8 +32,34 @@ pub fn serialize_inspect_report(report: &InspectReport) -> String {
     }
     out.push(']');
 
+    let shot = &report.metadata.shot;
+    out.push_str(",\"shot\":{");
+    push_kv_pair(&mut out, "exposure", shot.exposure, false);
+    push_kv_pair(&mut out, "aperture", shot.aperture, true);
+    push_kv_opt_u32(&mut out, "iso", shot.iso, true);
+    push_kv_pair(&mut out, "focalLength", shot.focal_length, true);
+    push_kv_opt_u32(&mut out, "focalLength35mm", shot.focal_length_35mm, true);
+    push_kv_opt_str(&mut out, "lens", shot.lens.as_deref(), true);
+    push_kv_pair(&mut out, "location", shot.location, true);
+    out.push('}');
+
     out.push('}');
     out
+}
+
+fn push_kv_pair<T: core::fmt::Display>(out: &mut String, key: &str, val: Option<(T, T)>, comma: bool) {
+    use core::fmt::Write;
+    if comma {
+        out.push(',');
+    }
+    push_escaped_str(out, key);
+    out.push(':');
+    match val {
+        Some((first, second)) => {
+            let _ = write!(out, "[{first},{second}]");
+        }
+        None => out.push_str("null"),
+    }
 }
 
 fn push_kv_str(out: &mut String, key: &str, val: &str, comma: bool) {

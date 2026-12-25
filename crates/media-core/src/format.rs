@@ -1,11 +1,14 @@
 //! Magic-byte image format detection and header dimension parsing.
 
+use crate::heif::read_heif;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
     Jpeg,
     Png,
     Webp,
     Avif,
+    Heic,
     Gif,
     Bmp,
     Svg,
@@ -20,6 +23,7 @@ impl ImageFormat {
             Self::Png => "png",
             Self::Webp => "webp",
             Self::Avif => "avif",
+            Self::Heic => "heic",
             Self::Gif => "gif",
             Self::Bmp => "bmp",
             Self::Svg => "svg",
@@ -34,6 +38,7 @@ impl ImageFormat {
             Self::Png => "image/png",
             Self::Webp => "image/webp",
             Self::Avif => "image/avif",
+            Self::Heic => "image/heic",
             Self::Gif => "image/gif",
             Self::Bmp => "image/bmp",
             Self::Svg => "image/svg+xml",
@@ -53,8 +58,11 @@ pub fn detect_format(data: &[u8]) -> ImageFormat {
     if data.len() >= 12 && &data[..4] == b"RIFF" && &data[8..12] == b"WEBP" {
         return ImageFormat::Webp;
     }
-    if is_avif(data) {
+    if has_brand(data, &[b"avif", b"avis"]) {
         return ImageFormat::Avif;
+    }
+    if has_brand(data, &[b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx"]) {
+        return ImageFormat::Heic;
     }
     if data.len() >= 6 && (&data[..6] == b"GIF87a" || &data[..6] == b"GIF89a") {
         return ImageFormat::Gif;
@@ -82,7 +90,7 @@ pub fn parse_dimensions(data: &[u8], format: ImageFormat) -> Option<(u32, u32)> 
         ImageFormat::Png => parse_png_dimensions(data),
         ImageFormat::Jpeg => parse_jpeg_dimensions(data),
         ImageFormat::Webp => parse_webp_dimensions(data),
-        ImageFormat::Avif => parse_avif_dimensions(data),
+        ImageFormat::Avif | ImageFormat::Heic => read_heif(data).and_then(|heif| heif.size).or_else(|| scan_heif_dimensions(data)),
         ImageFormat::Gif => parse_gif_dimensions(data),
         ImageFormat::Bmp => parse_bmp_dimensions(data),
         ImageFormat::Ico => parse_ico_dimensions(data),
@@ -200,7 +208,7 @@ fn parse_bmp_dimensions(data: &[u8]) -> Option<(u32, u32)> {
     Some((w, h))
 }
 
-fn is_avif(data: &[u8]) -> bool {
+fn has_brand(data: &[u8], brands: &[&[u8; 4]]) -> bool {
     if data.len() < 12 || &data[4..8] != b"ftyp" {
         return false;
     }
@@ -209,12 +217,12 @@ fn is_avif(data: &[u8]) -> bool {
     if end < 12 {
         return false;
     }
-    if &data[8..12] == b"avif" || &data[8..12] == b"avis" {
+    if brands.iter().any(|&brand| &data[8..12] == brand) {
         return true;
     }
     let mut i = 16usize;
     while i + 4 <= end {
-        if &data[i..i + 4] == b"avif" || &data[i..i + 4] == b"avis" {
+        if brands.iter().any(|&brand| &data[i..i + 4] == brand) {
             return true;
         }
         i += 4;
@@ -222,7 +230,8 @@ fn is_avif(data: &[u8]) -> bool {
     false
 }
 
-fn parse_avif_dimensions(data: &[u8]) -> Option<(u32, u32)> {
+/// Fallback for files whose structure we cannot follow: the first size mentioned.
+fn scan_heif_dimensions(data: &[u8]) -> Option<(u32, u32)> {
     // Scan first 64 KiB for ISOBMFF 'ispe' (Image Spatial Extents) fullbox.
     let limit = data.len().min(65_536);
     if limit < 20 {

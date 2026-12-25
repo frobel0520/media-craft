@@ -9,6 +9,7 @@ pub mod gif_build;
 mod gif_codec;
 pub mod gif_compress;
 pub mod gif_edit;
+mod heif;
 pub mod json;
 pub mod strip;
 pub mod svg;

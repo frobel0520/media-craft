@@ -30,7 +30,7 @@ export interface CropSelection {
 }
 
 export interface InspectReport {
-  format: 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'svg' | 'ico' | 'unknown';
+  format: 'jpeg' | 'png' | 'webp' | 'avif' | 'heic' | 'gif' | 'bmp' | 'svg' | 'ico' | 'unknown';
   mimeType: string;
   byteLength: number;
   width: number | null;
@@ -47,6 +47,17 @@ export interface InspectReport {
   software: string | null;
   dateTime: string | null;
   tagsFound: string[];
+  /** 拍攝設定；分數維持分子與分母。 */
+  shot: {
+    exposure: [number, number] | null;
+    aperture: [number, number] | null;
+    iso: number | null;
+    focalLength: [number, number] | null;
+    focalLength35mm: number | null;
+    lens: string | null;
+    /** 緯度與經度，單位是百萬分之一度；南緯與西經是負的。 */
+    location: [number, number] | null;
+  };
 }
 
 export interface ProcessOptions {

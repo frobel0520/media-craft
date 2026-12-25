@@ -213,6 +213,17 @@ describe('searchFeatures', () => {
     ['ig貼文不裁切', '圖片補成正方形'],
     ['圖片補白', '圖片補成正方形'],
     ['照片加日期', '照片加上拍攝日期'],
+    ['看照片拍攝時間', '看照片的拍攝資訊'],
+    ['照片在哪裡拍的', '看照片的拍攝資訊'],
+    ['查看照片資訊', '看照片的拍攝資訊'],
+    ['圖片幾dpi', '看照片的拍攝資訊'],
+    ['查看exif', '看照片的拍攝資訊'],
+    ['影片資訊', '看影片、GIF 與音訊規格'],
+    ['影片幾fps', '看影片、GIF 與音訊規格'],
+    ['影片編碼', '看影片、GIF 與音訊規格'],
+    ['影片位元率', '看影片、GIF 與音訊規格'],
+    ['音訊取樣率', '看影片、GIF 與音訊規格'],
+    ['mediainfo', '看影片、GIF 與音訊規格'],
     ['照片加時間', '照片加上拍攝日期'],
     ['照片加時間戳記', '照片加上拍攝日期'],
     ['圖片印日期', '照片加上拍攝日期'],
@@ -283,7 +294,7 @@ describe('searchFeatures', () => {
     ['pdf轉word', '不能和 Word', []],
     ['圖片轉文字', '變成文字', []],
     ['去雜音', '不能去除雜音', []],
-    ['heic轉jpg', '不能開 HEIC', []],
+    ['heic轉jpg', 'HEIC 照片只能看拍攝資訊', ['看照片的拍攝資訊']],
     ['圖片轉svg', '不能把圖片變成 SVG', []],
     ['wav轉mp3', '不能輸出 MP3', ['音訊轉檔']],
     ['影片轉mp3', '不能輸出 MP3', ['取出影片的聲音']],
@@ -345,7 +356,7 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '產生網站圖示']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '看影片、GIF 與音訊規格', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
@@ -354,8 +365,8 @@ describe('featuresFor', () => {
 
   it('leaves out features that take one file at a time when there are several', () => {
     expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁']);
-    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片統一音量']);
-    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊']);
+    expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片統一音量', '看影片、GIF 與音訊規格']);
+    expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '統一音量', '合併音訊', '看影片、GIF 與音訊規格']);
     expect(suggest('a.jpg', 'b.jpg')).toEqual(expect.arrayContaining(['壓縮圖片', '加浮水印', '拼貼與並排', '照片做成影片', '圖片合成 GIF', '圖片轉 PDF', '拍照轉掃描檔']));
     expect(suggest('a.jpg', 'b.jpg')).not.toContain('圖片去背');
   });
