@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 const LARGE_FILE_BYTES = 2 * 1024 * 1024;
 
 /** 不需要離線使用，或不能直接當成網頁資源讀取的檔案。 */
-const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|licenses\/.*)$/;
+const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|icon-maskable-.*|licenses\/.*)$/;
 
 /** 數量多但很少用到（PDF 沒有內嵌字型時的字元對照表），用到才下載。 */
 const RARELY_USED = /\.bcmap$/;
