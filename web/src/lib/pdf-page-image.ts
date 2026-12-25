@@ -5,7 +5,14 @@ export interface PageImageOptions {
   dpi: number;
   /** 0–1，只用在 JPEG。 */
   quality: number;
+  /** 沒有畫到的地方保持透明，只用在 PNG；預設是白底。 */
+  clear?: boolean;
+  /** 放寬單張的上限，取出高解析度的圖片時才用；裝置記憶體不夠時會失敗。 */
+  large?: boolean;
 }
+
+const LARGE_MAX_SIDE = 16_384;
+const LARGE_MAX_PIXELS = 80_000_000;
 
 export interface PageImage {
   blob: Blob;
@@ -18,9 +25,10 @@ export interface PageImage {
 }
 
 /** PDF 的長度單位是 1/72 英吋。 */
-export function pageImageScale(width: number, height: number, dpi: number): { scale: number; reduced: boolean } {
+export function pageImageScale(width: number, height: number, dpi: number, large = false): { scale: number; reduced: boolean } {
   const wanted = dpi / 72;
-  const limit = Math.min(PDF_IMAGE_MAX_SIDE / Math.max(width, height), Math.sqrt(PDF_IMAGE_MAX_PIXELS / (width * height)));
+  const [side, pixels] = large ? [LARGE_MAX_SIDE, LARGE_MAX_PIXELS] : [PDF_IMAGE_MAX_SIDE, PDF_IMAGE_MAX_PIXELS];
+  const limit = Math.min(side / Math.max(width, height), Math.sqrt(pixels / (width * height)));
   return { scale: Math.min(wanted, limit), reduced: wanted > limit };
 }
 

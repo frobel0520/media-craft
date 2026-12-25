@@ -2838,6 +2838,11 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.45;
 }
 
+/* 透明的地方看得出來。 */
+.pdf-page__thumb--clear .pdf-page__sheet img {
+  background: repeating-conic-gradient(#d5d9de 0% 25%, #f4f5f7 0% 50%) 0 0 / 16px 16px;
+}
+
 .pdf-page-size {
   max-width: 320px;
 }

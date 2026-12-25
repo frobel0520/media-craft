@@ -3,14 +3,15 @@ import { compressPdf } from '../lib/pdf-compress';
 import { cropPdf } from '../lib/pdf-crop';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { composeImagePdf } from '../lib/pdf-images';
-import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
 import { sheetPdf } from '../lib/pdf-nup';
+import { findPictures } from '../lib/pdf-pictures';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { stampPdf } from '../lib/pdf-stamp';
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfEditRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfEditRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
@@ -21,6 +22,12 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
     if (data.type === 'split') {
       const buffers = await splitPdf(data.file, data.parts, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfSplitResponse));
       self.postMessage({ ok: true, buffers } satisfies PdfSplitResponse, { transfer: buffers });
+      return;
+    }
+    if (data.type === 'pictures') {
+      const found = await findPictures(data.file, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfPicturesResponse));
+      const buffers = [found.sheets, ...found.pictures.map(({ source }) => source)].filter((each) => each instanceof ArrayBuffer);
+      self.postMessage({ ok: true, ...found } satisfies PdfPicturesResponse, { transfer: buffers });
       return;
     }
     const editing = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse);

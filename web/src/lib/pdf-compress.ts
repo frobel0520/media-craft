@@ -125,32 +125,44 @@ function listOf(value: PDFObject | undefined): Array<PDFObject | undefined> {
   return value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : [value];
 }
 
-/** 讀出可以重新壓縮的圖片；不支援的格式回傳 null，維持原樣。 */
-function readImage(stream: PDFRawStream, context: PDFContext): { source: PdfImageSource; gray: boolean } | null {
-  const { dict } = stream;
+/** 內容就是看到的顏色：每色 8 位元的灰階或彩色，沒有對調、沒有以顏色當透明，也沒有和透明度混合。其他圖片回傳 null。 */
+export function plainColors({ dict }: PDFRawStream, context: PDFContext): 1 | 3 | null {
   const colors = countColors(dict.lookup(name('ColorSpace')), context);
   const bits = numberOf(dict.lookup(name('BitsPerComponent')));
   const mask = dict.lookup(name('SMask'));
-  // 顏色對調、以顏色當透明，或和透明度混合過的圖片，重新壓縮後會變色。
   const decode = dict.lookup(name('Decode'));
   const plain = decode === undefined || (decode instanceof PDFArray && listOf(decode).every((value, index) => numberOf(value) === index % 2));
-  if (!colors || bits !== 8 || !plain || dict.lookup(name('ImageMask')) === PDFBool.True
+  return !colors || bits !== 8 || !plain || dict.lookup(name('ImageMask')) === PDFBool.True
     || dict.lookup(name('Mask')) instanceof PDFArray
-    || (mask instanceof PDFStream && mask.dict.has(name('Matte')))) return null;
+    || (mask instanceof PDFStream && mask.dict.has(name('Matte'))) ? null : colors;
+}
 
+function readFilters({ dict }: PDFRawStream) {
   const filters = listOf(dict.lookup(name('Filter')));
-  const params = listOf(dict.lookup(name('DecodeParms'))).at(filters.length - 1);
-  const isJpeg = filters.at(-1) === name('DCTDecode');
+  return { filters, params: listOf(dict.lookup(name('DecodeParms'))).at(filters.length - 1), isJpeg: filters.at(-1) === name('DCTDecode') };
+}
+
+/** 嵌在 PDF 裡的 JPEG 檔，一個位元組都沒動；不是 JPEG，或要特別換算顏色時是 null。 */
+export function embeddedJpeg(stream: PDFRawStream, context: PDFContext): Uint8Array | null {
+  const { filters, params, isJpeg } = readFilters(stream);
+  if (!isJpeg || (params instanceof PDFDict && params.has(name('ColorTransform')))) return null;
+  if (filters.length === 1) return stream.contents;
+  const outer = stream.dict.clone(context);
+  outer.set(name('Filter'), context.obj(filters.slice(0, -1) as PDFName[]));
+  outer.delete(name('DecodeParms'));
+  return decodePDFRawStream(PDFRawStream.of(outer, stream.contents)).decode();
+}
+
+/** 讀出可以重新壓縮的圖片；不支援的格式回傳 null，維持原樣。 */
+export function readImage(stream: PDFRawStream, context: PDFContext): { source: PdfImageSource; gray: boolean } | null {
+  const { dict } = stream;
+  // 顏色經過換算的圖片，重新壓縮後會變色。
+  const colors = plainColors(stream, context);
+  if (!colors) return null;
+  const { params, isJpeg } = readFilters(stream);
   if (isJpeg) {
-    if (params instanceof PDFDict && params.has(name('ColorTransform'))) return null;
-    let bytes: Uint8Array = stream.contents;
-    if (filters.length > 1) {
-      const outer = dict.clone(context);
-      outer.set(name('Filter'), context.obj(filters.slice(0, -1) as PDFName[]));
-      outer.delete(name('DecodeParms'));
-      bytes = decodePDFRawStream(PDFRawStream.of(outer, bytes)).decode();
-    }
-    const jpeg = bareJpeg(bytes);
+    const bytes = embeddedJpeg(stream, context);
+    const jpeg = bytes && bareJpeg(bytes);
     if (!jpeg || jpeg.components !== colors || !jpeg.width || !jpeg.height || jpeg.width * jpeg.height > MAX_IMAGE_PIXELS) return null;
     return { source: { type: 'jpeg', bytes: jpeg.bytes, width: jpeg.width, height: jpeg.height }, gray: colors === 1 };
   }
