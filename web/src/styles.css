@@ -2659,6 +2659,10 @@ input[type='range']::-moz-range-thumb {
   flex: none;
 }
 
+.svg-options + .fold {
+  margin-top: 12px;
+}
+
 .svg-options__decimals {
   width: min(100%, 320px);
   margin-top: 8px;
@@ -3596,6 +3600,8 @@ input[type='range']::-moz-range-thumb {
 
 .qr-empty {
   display: grid;
+  aspect-ratio: auto;
+  min-height: 140px;
   place-items: center;
   padding: 24px;
   text-align: center;

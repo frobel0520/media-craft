@@ -15,6 +15,7 @@ import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { NumberField } from './NumberField';
 import { ListTools } from './SortableCards';
+import { useEntry, usePresets } from './ToolPane';
 
 const MAX_FILES = 500;
 /** 檔案清單以外還要留一點空間記錄檔名。 */
@@ -44,12 +45,17 @@ export default function RenameWorkbench() {
 
   useEffect(() => () => running.current?.abort(), []);
 
+  useEntry(busy, usePresets({
+    number: (on) => change({ pattern: on ? '{原檔名}_{編號}' : DEFAULT_RULE.pattern }), date: () => change({ pattern: DEFAULT_RULE.pattern }),
+  }, entries.length > 0));
+
   const sorted = useMemo(() => sortItems(entries, order), [entries, order]);
   const plans = useMemo(() => planNames(sorted, rule), [sorted, rule]);
   const repeated = plans.filter((plan) => plan.repeated).length;
   const changed = sorted.filter(({ file }, index) => plans[index]!.name !== file.name).length;
   const undated = entries.filter(({ moment }) => moment.from === 'file').length;
   const usesDate = /\{(日期|時間)\}/.test(rule.pattern);
+  const usesNumber = rule.pattern.includes('{編號}');
   const totalBytes = entries.reduce((sum, { file }) => sum + file.size, 0);
   const problem = !rule.pattern.trim() ? '請輸入新檔名的格式'
     : totalBytes > MAX_BYTES && entries.length > 1 ? `合計 ${formatBytes(totalBytes)}，超過 ZIP 的上限 4 GB，請分次處理` : '';
@@ -144,33 +150,43 @@ export default function RenameWorkbench() {
               ))}
             </div>
             <p className="field__hint">直接打字就是固定的文字，例如「京都旅行_{'{'}編號{'}'}」。</p>
-            <div className="field-grid">
-              <label className="field">
-                <span className="field__label">編號順序</span>
-                <select className="field__input" value={order} disabled={busy} onChange={(event) => {
-                  setOrder(event.currentTarget.value as RenameOrder);
-                  change({});
-                }}>
-                  {ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </select>
-              </label>
-              <NumberField id="rename-start" label="從幾號開始" value={rule.start} min={0} max={99999} disabled={busy} onChange={(start) => change({ start })} />
-              <label className="field">
-                <span className="field__label">編號位數</span>
-                <select className="field__input" value={rule.digits} disabled={busy} onChange={(event) => change({ digits: Number(event.currentTarget.value) })}>
-                  <option value={0}>自動</option>
-                  {DIGITS.map((digits) => <option key={digits} value={digits}>{'1'.padStart(digits, '0')}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">日期寫法</span>
-                <select className="field__input" value={rule.dateFormat} disabled={busy} onChange={(event) => change({ dateFormat: event.currentTarget.value as DateFormat })}>
-                  {DATE_FORMATS.map(({ id }) => <option key={id} value={id}>{writeDate(example, id)}{id === 'roc' ? '（民國）' : ''}</option>)}
-                </select>
-              </label>
-            </div>
-            <Fold title="更多設定" value={[rule.find && `換掉「${rule.find}」`, rule.lowerExtension && '副檔名改成小寫'].filter(Boolean).join('、') || '不使用'}>
+            {(usesNumber || usesDate) && <div className="field-grid">
+              {usesNumber && (
+                <label className="field">
+                  <span className="field__label">編號順序</span>
+                  <select className="field__input" value={order} disabled={busy} onChange={(event) => {
+                    setOrder(event.currentTarget.value as RenameOrder);
+                    change({});
+                  }}>
+                    {ORDERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {usesDate && (
+                <label className="field">
+                  <span className="field__label">日期寫法</span>
+                  <select className="field__input" value={rule.dateFormat} disabled={busy} onChange={(event) => change({ dateFormat: event.currentTarget.value as DateFormat })}>
+                    {DATE_FORMATS.map(({ id }) => <option key={id} value={id}>{writeDate(example, id)}{id === 'roc' ? '（民國）' : ''}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>}
+            <Fold title="更多設定" value={[
+              usesNumber && `從 ${rule.start} 號開始`, rule.find && `換掉「${rule.find}」`, rule.lowerExtension && '副檔名改成小寫',
+            ].filter(Boolean).join('、') || '不使用'}>
               <div className="field-grid">
+                {usesNumber && (
+                  <>
+                    <NumberField id="rename-start" label="從幾號開始" value={rule.start} min={0} max={99999} disabled={busy} onChange={(start) => change({ start })} />
+                    <label className="field">
+                      <span className="field__label">編號位數</span>
+                      <select className="field__input" value={rule.digits} disabled={busy} onChange={(event) => change({ digits: Number(event.currentTarget.value) })}>
+                        <option value={0}>自動</option>
+                        {DIGITS.map((digits) => <option key={digits} value={digits}>{'1'.padStart(digits, '0')}</option>)}
+                      </select>
+                    </label>
+                  </>
+                )}
                 <label className="field">
                   <span className="field__label">把原檔名裡的</span>
                   <input className="field__input" type="text" value={rule.find} disabled={busy} autoComplete="off" placeholder="例如 IMG_"

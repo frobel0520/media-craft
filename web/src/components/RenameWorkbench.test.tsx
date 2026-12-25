@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { FEATURES } from '../lib/features';
 import type { FileMoment } from '../lib/file-moment';
 import { ContinueWith } from './ContinueButton';
 import RenameWorkbench from './RenameWorkbench';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const saved: File[] = [];
 const handed: File[] = [];
@@ -29,10 +32,17 @@ vi.mock('../lib/zip-blob', () => ({
   },
 }));
 
+let rerender: (page: ReactElement) => void;
+const page = (title: string) => (
+  <ContinueWith value={(...files) => { handed.push(...files); }}>
+    <CurrentEntry value={entryFor(FEATURES.find((feature) => feature.title === title)!)}><RenameWorkbench /></CurrentEntry>
+  </ContinueWith>
+);
+
 beforeEach(() => {
   saved.length = handed.length = zipped.length = 0;
   hold = null;
-  render(<ContinueWith value={(...files) => { handed.push(...files); }}><RenameWorkbench /></ContinueWith>);
+  ({ rerender } = render(page('照片依拍攝日期改名')));
 });
 afterEach(cleanup);
 
@@ -102,4 +112,10 @@ it('can stop reading and does not offer a download when nothing changes', async 
   release();
   await screen.findByText('已取消');
   expect(names()).toEqual(['a.jpg']);
+});
+
+it('keeps the old name and adds a number when the feature is not about dates', async () => {
+  rerender(page('批次改檔名'));
+  await add(['b.JPG', '26'], ['a.jpg', '25']);
+  expect(names()).toEqual(['a_01.jpg', 'b_02.jpg']);
 });

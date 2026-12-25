@@ -11,6 +11,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { PageTurner } from './PdfPageStage';
+import { useEntry, usePresets } from './ToolPane';
 import { usePdfEditor, type PdfSource } from './usePdfEditor';
 
 const DEFAULTS: SheetOptions = { way: 'flow', perSheet: 2, paper: 'a4', turn: 'auto', order: 'across', gap: 'small', border: false };
@@ -87,6 +88,9 @@ export function PdfSheets() {
   const [first, setFirst] = useState<{ preview: PdfPreview; page: number; size: Size } | null>(null);
   const busy = loading || saving;
   const booklet = options.way === 'booklet';
+
+  useEntry(busy, usePresets({ flow: () => change({ way: 'flow' }), booklet: (on) => change({ way: on ? 'booklet' : 'flow' }) }, source !== null));
+
   const preview = source?.preview;
   const pageCount = preview?.pageCount ?? 0;
 
@@ -150,7 +154,7 @@ export function PdfSheets() {
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void editor.openFile(file, () => setRange(''))} />
       {source && (
-        <section className="panel pdf-editor pdf-marks" aria-label="多頁合一" aria-busy={busy}>
+        <section className="panel pdf-editor pdf-marks" aria-label={booklet ? '小冊子' : '多頁合一'} aria-busy={busy}>
           {source.preview.signed && <p className="alert alert--note">這份 PDF 已有數位簽章，排成新的檔案後簽章不會保留。</p>}
           <div className="pdf-marks__settings">
             <div className="field-grid">

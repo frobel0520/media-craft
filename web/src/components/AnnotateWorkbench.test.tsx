@@ -2,7 +2,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Annotation } from '../lib/annotate';
+import { FEATURES } from '../lib/features';
 import AnnotateWorkbench from './AnnotateWorkbench';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const readPhoto = vi.hoisted(() => vi.fn());
 vi.mock('../lib/retouch-canvas', async (original) => ({ ...(await original<object>()), readPhoto }));
@@ -32,10 +34,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openPhoto() {
-  const { container } = render(<AnnotateWorkbench />);
+async function openPhoto(title = '圖片加文字') {
+  const page = (name: string) => <CurrentEntry value={entryFor(FEATURES.find((feature) => feature.title === name)!)}><AnnotateWorkbench /></CurrentEntry>;
+  const { container, rerender } = render(page(title));
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'shot.jpg')] } });
   await screen.findByRole('radiogroup', { name: '要加的標註' });
+  return (name: string) => rerender(page(name));
 }
 function drag(from: [number, number], to: [number, number], target: Element = screen.getByLabelText('標註畫布')) {
   fireEvent.pointerDown(target, { button: 0, pointerId: 1, clientX: from[0], clientY: from[1] });
@@ -124,4 +128,13 @@ it('works from the keyboard and saves at full size', async () => {
   expect(last().scale).toBe(1);
   fireEvent.keyDown(marks()[0], { key: 'Delete' });
   expect(marks()).toHaveLength(0);
+});
+
+it('starts with an arrow for screenshots, and keeps what is drawn when switching to text', async () => {
+  const switchTo = await openPhoto('截圖標註');
+  drag([20, 20], [120, 80]);
+  expect(last().items).toMatchObject([{ kind: 'arrow' }]);
+  switchTo('圖片加文字');
+  expect(screen.getByRole('radio', { name: '文字' }).getAttribute('aria-checked')).toBe('true');
+  expect(last().items).toMatchObject([{ kind: 'arrow' }]);
 });

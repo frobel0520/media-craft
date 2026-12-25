@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { describeBatchProblem, processBatchVideo, settingsKey, type BatchSettings } from '../lib/video-batch';
 import {
   COMPRESSION_PERCENT_PRESETS, detectFastFormats, getDefaultSupportedFormat, MAX_SOUND_SPEED, pickVideoFormatMime, TARGET_MB_PRESETS,
@@ -14,7 +14,7 @@ import { MediaBatchQueue } from './MediaBatchQueue';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { LazyThumbnail } from './SortableCards';
-import { useEntryMode } from './ToolPane';
+import { CurrentEntry, useEntry, usePresets } from './ToolPane';
 import { BATCH_MAX_FILES, useMediaBatch, type BatchEntry } from './useMediaBatch';
 
 const KINDS = [
@@ -64,7 +64,19 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
   });
   const { busy, entries } = batch;
 
-  useEntryMode(KINDS, busy, (kind) => change({ kind }));
+  const volumeFirst = useContext(CurrentEntry)?.part === 'volume';
+  const press = (compression: BatchSettings['compression']) => change({ compression, ...PICTURE_DEFAULTS[compression] });
+  const applyPreset = usePresets({
+    compress: () => press('percent'),
+    loudness: (on) => {
+      press(on ? 'source' : 'percent');
+      change({ loudness: on ? -14 : null });
+    },
+  }, entries.length > 0);
+  useEntry(busy, (entry) => {
+    change({ kind: KINDS.find(({ id }) => id === entry.mode)?.id ?? 'video' });
+    applyPreset(entry);
+  });
 
   useEffect(() => {
     void detectFastFormats().then((formats) => {
@@ -92,18 +104,22 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
     return url;
   }
 
+  const silent = applied.kind === 'video' && (!settings.keepAudio || timelapse);
+  const volumeField = (
+    <VolumeField key="volume" value={settings.loudness ?? 'original'} disabled={busy || silent} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
+      onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />
+  );
   const soundFields = (
     <>
       <DenoiseField value={settings.denoise} disabled={busy} onChange={(denoise) => change({ denoise })} />
-      <VolumeField value={settings.loudness ?? 'original'} disabled={busy} hint="每一部會一樣大聲，太大聲的瞬間會自動壓低。"
-        onChange={(value) => change({ loudness: typeof value === 'number' ? value : null })} />
+      {!volumeFirst && volumeField}
     </>
   );
   const moreSummary = [
     VIDEO_RES_PRESETS.find(({ value }) => value === settings.maxWidth)!.label.replace(/（.*/, ''),
     settings.fps ? `${settings.fps} fps` : '原影格率',
     settings.speed === 1 ? '原速' : `${settings.speed}x`,
-    !settings.keepAudio || timelapse ? '沒有聲音' : [settings.denoise && '去除雜音', settings.loudness !== null && '統一音量'].filter(Boolean).join('、'),
+    silent ? '沒有聲音' : [settings.denoise && '去除雜音', settings.loudness !== null && '統一音量'].filter(Boolean).join('、'),
   ].filter(Boolean).join(' · ');
 
   return (
@@ -113,10 +129,11 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
         limits={`最多 ${BATCH_MAX_FILES} 部`} disabled={busy}
         current={entries.length ? `已加入 ${entries.length} 部影片` : undefined} onFiles={(files) => void batch.addFiles(files)} />
 
-      <section className="panel controls" aria-label="套用到每一部的設定">
+      {entries.length > 0 && <section className="panel controls" aria-label="套用到每一部的設定">
         <ModeSwitch label="要做什麼" modes={KINDS} value={settings.kind} disabled={busy} onChange={(kind) => change({ kind })} />
         {settings.kind === 'audio' ? (
           <div className="controls-grid">
+            {volumeFirst && volumeField}
             <AudioFormatFields id="batch-audio-format" formatId={applied.audioFormatId} bitrate={settings.audioBitrate} supported={audioFormats} disabled={busy}
               onChange={({ formatId, bitrate }) => change({ ...(formatId && { audioFormatId: formatId }), ...(bitrate && { audioBitrate: bitrate }) })} />
             {soundFields}
@@ -124,12 +141,10 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
         ) : (
           <fieldset className="batch-fields" disabled={busy}>
             <div className="controls-grid">
+              {volumeFirst && volumeField}
               <label className="field">
                 <span className="field__label">壓縮方式</span>
-                <select className="field__input" value={settings.compression} onChange={(event) => {
-                  const compression = event.currentTarget.value as BatchSettings['compression'];
-                  change({ compression, ...PICTURE_DEFAULTS[compression] });
-                }}>
+                <select className="field__input" value={settings.compression} onChange={(event) => press(event.currentTarget.value as BatchSettings['compression'])}>
                   {COMPRESSIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                 </select>
                 {settings.compression === 'source' && <span className="field__hint">盡量維持原檔的畫質，適合只換格式</span>}
@@ -177,7 +192,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
                   </select>
                   {timelapse && <span className="field__hint">不保留原本的聲音</span>}
                 </label>
-                {settings.keepAudio && !timelapse && soundFields}
+                {!silent && soundFields}
               </div>
               <label className="checkbox-row">
                 <input type="checkbox" checked={settings.keepAudio && !timelapse} disabled={timelapse} onChange={(event) => change({ keepAudio: event.currentTarget.checked })} />
@@ -187,7 +202,7 @@ export default function VideoBatch({ wasmReady, encodeWav }: VideoBatchProps) {
           </fieldset>
         )}
         <p className="field__hint video-tip">要剪片段、裁切、加字幕或配樂，請用 <a href="#video">影片工具</a>，一次處理一部。</p>
-      </section>
+      </section>}
 
       <MediaBatchQueue<VideoInfo> batch={batch} comparesSize={applied.kind === 'video'}
         notReady={fastFormats === null || (applied.kind === 'audio' && applied.audioFormatId === 'wav' && !wasmReady)}

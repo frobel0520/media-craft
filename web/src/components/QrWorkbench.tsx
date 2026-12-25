@@ -7,6 +7,7 @@ import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ColorField } from './ColorField';
 import { ContinueButton } from './ContinueButton';
+import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { LogoField, useLogo } from './LogoField';
 import { ModeSwitch } from './ModeSwitch';
@@ -88,6 +89,10 @@ export default function QrWorkbench() {
   const scale = qr ? qrScale(qr.size, margin, wanted) : 1;
   const side = qr ? (qr.size + margin * 2) * scale : 0;
   const warning = colorProblem(look);
+  const lookSummary = [
+    SIZES.find(({ value }) => value === wanted)!.label.replace(/（.*/, ''),
+    colors.color === '#000000' && !colors.clear && colors.background === '#ffffff' ? '黑白' : '自訂顏色', hasLogo && '有商標',
+  ].filter(Boolean).join(' · ');
 
   useEffect(() => {
     if (canvas.current?.getContext('2d') && qr) drawQr(canvas.current, qr, look, qrScale(qr.size, look.margin, PREVIEW_SIDE), logo);
@@ -171,19 +176,21 @@ export default function QrWorkbench() {
         {qr && qr.size > DENSE_SIDE && (
           <p role="status" className="alert alert--note">內容比較長，圖案會很密。請印大一點，或縮短內容，會比較好掃。</p>
         )}
-        <div className="field-grid">
-          <ColorField id="qr-color" label="圖案顏色" value={colors.color} onChange={(color) => setColors({ ...colors, color })} />
-          <ColorField id="qr-background" label="背景顏色" value={colors.background} disabled={colors.clear}
-            onChange={(background) => setColors({ ...colors, background })} />
-          <LogoField value={picked} hint="可以不放；會放在正中間" removable />
-          {select('大小', wanted, SIZES, setWanted)}
-          {select('四周留白', margin, MARGINS, setMargin)}
-          {select('容錯', least, LEVELS, setLevel, hasLogo)}
-        </div>
-        <label className="checkbox-row">
-          <input type="checkbox" checked={colors.clear} onChange={(event) => setColors({ ...colors, clear: event.currentTarget.checked })} />
-          背景透明
-        </label>
+        <Fold title="大小、顏色與商標" value={lookSummary}>
+          <div className="field-grid">
+            <ColorField id="qr-color" label="圖案顏色" value={colors.color} onChange={(color) => setColors({ ...colors, color })} />
+            <ColorField id="qr-background" label="背景顏色" value={colors.background} disabled={colors.clear}
+              onChange={(background) => setColors({ ...colors, background })} />
+            <LogoField value={picked} hint="可以不放；會放在正中間" removable />
+            {select('大小', wanted, SIZES, setWanted)}
+            {select('四周留白', margin, MARGINS, setMargin)}
+            {select('容錯', least, LEVELS, setLevel, hasLogo)}
+          </div>
+          <label className="checkbox-row">
+            <input type="checkbox" checked={colors.clear} onChange={(event) => setColors({ ...colors, clear: event.currentTarget.checked })} />
+            背景透明
+          </label>
+        </Fold>
         {picked.error && <p role="alert" className="alert alert--error">{picked.error}</p>}
         <p className="field__hint">印出來之前，先用手機掃一次。要大量印刷或放很大，用 SVG 才不會模糊。</p>
       </section>

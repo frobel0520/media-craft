@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureAt, FEATURES, featuresFor, searchFeatures } from './features';
+import { featureAt, FEATURES, featuresFor, searchFeatures, type Feature } from './features';
 import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
@@ -24,6 +24,17 @@ describe('feature list', () => {
 
   it('does not repeat the name in the instructions, which are shown right under it', () => {
     for (const { title, hint } of FEATURES) expect([title, hint?.startsWith(title) ?? false, hint?.endsWith('。') ?? true]).toEqual([title, false, true]);
+  });
+
+  it('opens on something different for each feature, so nobody has to look for it again', () => {
+    // 這幾組要做的事本來就在同一個畫面，沒有可以先替使用者選好的地方。
+    const alike = [
+      ['剪影片與變速', '剪掉影片中間'], ['看照片的拍攝資訊', '看影片、GIF 與音訊規格'], ['修改歌曲資訊與封面', '修正歌名亂碼'], ['合併 PDF', '擷取 PDF 頁面'],
+      ['旋轉與排序 PDF 頁面', 'PDF 插入空白頁'], ['圖片合成 GIF', '合併 GIF'],
+    ];
+    const startOf = ({ tool, mode, part, preset }: Feature) => [tool, mode, part, preset].join();
+    const groups = [...new Set(FEATURES.map(startOf))].map((start) => FEATURES.filter((feature) => startOf(feature) === start).map(({ title }) => title));
+    expect(groups.filter((same) => same.length > 1).sort()).toEqual(alike.sort());
   });
 
   it('finds the feature behind an address only when it is the only one', () => {

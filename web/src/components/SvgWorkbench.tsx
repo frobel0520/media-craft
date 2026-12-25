@@ -166,7 +166,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
         inputId="svg-file-picker" loading={!wasmReady} current={tasks.length ? `已加入 ${tasks.length} 個 SVG` : undefined}
         onFiles={addFiles} />
 
-      <section className="panel controls" aria-label="SVG 清理設定">
+      {tasks.length > 0 && <section className="panel controls" aria-label="SVG 清理設定">
         <div className="svg-options">
           <label className="checkbox-row">
             <input
@@ -216,7 +216,7 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
             &lt;script&gt;、&lt;foreignObject&gt;、on* 事件、javascript: 連結、外部圖片與樣式（含 @import）、DOCTYPE 與實體、註解、&lt;metadata&gt;，以及 Inkscape、Sodipodi 等編輯器的資料。檔案內的 #id 引用與內嵌圖片（PNG、JPEG、GIF、WebP、AVIF）會保留。
           </p>
         </Fold>
-      </section>
+      </section>}
 
       {tasks.length > 0 && (
         <section className="panel queue" aria-label="SVG 清單">

@@ -2,9 +2,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FEATURES } from '../lib/features';
 import type { PdfEditRequest, PdfInfo as Info, PdfInfoRequest } from '../lib/pdf-limits';
 import { PdfFlatten } from './PdfFlatten';
 import { PdfInfo } from './PdfInfo';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
@@ -119,4 +121,23 @@ it('says when there is nothing to fix', async () => {
   await open(PdfFlatten);
   expect(screen.getByText('這份 PDF 沒有表單欄位，也沒有註解，不用固定。')).toBeTruthy();
   expect(button('下載 PDF').disabled).toBe(true);
+});
+
+it('only removes the notes when that is what was asked for, and leaves the form alone', async () => {
+  const start = (title: string) => entryFor(FEATURES.find((feature) => feature.title === title)!);
+  const Remove = () => <CurrentEntry value={entry}><PdfFlatten /></CurrentEntry>;
+  let entry = start('移除 PDF 註解');
+  await open(Remove);
+  expect(screen.getByText('4 個註解會移除')).toBeTruthy();
+  await download('已下載，註解都移除了');
+  expect(requests[0]).toMatchObject({ options: { fields: false, notes: 'remove' } });
+  cleanup();
+  found = { ...INFO, notes: 0, bare: 0 };
+  await open(Remove);
+  expect(screen.getByText('這份 PDF 沒有註解，不用移除。')).toBeTruthy();
+  expect(button('下載 PDF').disabled).toBe(true);
+  cleanup();
+  entry = start('PDF 固定表單與註解');
+  await open(Remove);
+  expect(screen.getByText('3 個欄位會固定')).toBeTruthy();
 });

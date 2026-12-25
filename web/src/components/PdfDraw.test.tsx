@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FEATURES } from '../lib/features';
 import type { PdfEditRequest, PdfResponse } from '../lib/pdf-limits';
 import { toRun } from '../lib/pdf-text-pick';
 import { PdfDraw } from './PdfDraw';
+import { CurrentEntry, entryFor } from './ToolPane';
 
 const openPdfPreview = vi.hoisted(() => vi.fn());
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview }));
@@ -42,8 +44,8 @@ afterEach(() => {
 });
 
 let layer: () => HTMLElement;
-async function openFile(name = 'lecture.pdf') {
-  const { container } = render(<PdfDraw />);
+async function openFile(name = 'lecture.pdf', title = 'PDF 畫重點') {
+  const { container } = render(<CurrentEntry value={entryFor(FEATURES.find((feature) => feature.title === title)!)}><PdfDraw /></CurrentEntry>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['pdf'], name)] } });
   await screen.findByAltText('第 1 頁');
   layer = () => container.querySelector<HTMLElement>('.pdf-draw-layer')!;
@@ -132,4 +134,9 @@ it('works without dragging', async () => {
   fireEvent.keyDown(screen.getByRole('group', { name: /箭頭/ }), { key: 'ArrowRight' });
   const { items } = await sent();
   expect(items).toMatchObject([{ kind: 'lines', boxes: [{ width: 60 }, { width: 60 }] }, { kind: 'arrow', from: { x: 197, y: 410 } }]);
+});
+
+it('starts with the pen when the feature is handwriting', async () => {
+  await openFile('lecture.pdf', 'PDF 手寫與標註');
+  expect(screen.getByRole('radio', { name: '畫筆' }).getAttribute('aria-checked')).toBe('true');
 });

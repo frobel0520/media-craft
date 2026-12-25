@@ -13,6 +13,7 @@ import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
 import { PdfPageStage, type PageOnStage } from './PdfPageStage';
+import { useEntry, usePresets } from './ToolPane';
 import { AnnotationFrames, stretchShape, useAnnotating } from './useAnnotating';
 import { useEdits } from './useEdits';
 import { usePdfEditor, type PdfSource } from './usePdfEditor';
@@ -95,6 +96,14 @@ export function PdfDraw() {
 
   const busy = loading || saving;
   const locked = busy || draft !== null;
+
+  function choose(next: Tool) {
+    setTool(next);
+    edits.select(null);
+  }
+
+  useEntry(locked, usePresets({ highlight: () => choose('highlight'), pen: (on) => choose(on ? 'pen' : 'highlight') }, source !== null));
+
   const size = sheet?.page === page ? sheet.size : null;
   const runs = text?.page === page ? text.runs : null;
   const shown = edits.shown.filter((item) => item.page === page);
@@ -182,10 +191,7 @@ export function PdfDraw() {
             {TOOLS.map(({ id, label }) => (
               <button key={id} type="button" role="radio" aria-checked={tool === id} tabIndex={tool === id ? 0 : -1} disabled={locked}
                 className={`btn btn--compact ${tool === id ? 'btn--secondary btn--active' : 'btn--ghost'}`}
-                onClick={() => {
-                  setTool(id);
-                  edits.select(null);
-                }}>{label}</button>
+                onClick={() => choose(id)}>{label}</button>
             ))}
           </div>
           {style && runs?.length === 0
