@@ -23,9 +23,9 @@ function picture(width: number, height: number): Uint8ClampedArray {
 }
 
 /** 只有測試用得到的畫布：記下瀏覽器有沒有被叫來存檔。 */
-function canvas(width: number, height: number, saved: Blob) {
+function canvas(width: number, height: number, saved: Blob, pixels = picture) {
   const convertToBlob = vi.fn(async () => saved);
-  const getImageData = () => ({ data: picture(width, height) });
+  const getImageData = () => ({ data: pixels(width, height) });
   return { width, height, convertToBlob, getContext: () => ({ getImageData }) } as unknown as OffscreenCanvas & { convertToBlob: typeof convertToBlob };
 }
 
@@ -39,13 +39,15 @@ it('writes small pictures itself, with the size in the file', async () => {
 });
 
 it('leaves large pictures to the browser, as long as that is lossless too', async () => {
+  // 這麼大的圖不看內容就交給瀏覽器，不必真的畫出來。
+  const large = (saved: Blob) => canvas(4000, 3000, saved, () => new Uint8ClampedArray());
   const lossless = webpFile([webpChunk('ICCP', new Uint8Array(8)), webpChunk('VP8L', new Uint8Array([0x2f, 1, 2, 3]))]);
-  const file = await encodeLosslessWebp(engine, canvas(4000, 3000, new Blob([lossless], { type: 'image/webp' })));
+  const file = await encodeLosslessWebp(engine, large(new Blob([lossless], { type: 'image/webp' })));
   expect(file).toEqual(webpFile([webpChunk('VP8L', new Uint8Array([0x2f, 1, 2, 3]))]));
 
   const lossy = new Blob([webpFile([webpChunk('VP8 ', new Uint8Array(4))])], { type: 'image/webp' });
   for (const saved of [lossy, new Blob([new Uint8Array(4)], { type: 'image/png' })]) {
-    await expect(encodeLosslessWebp(engine, canvas(4000, 3000, saved))).rejects.toThrow('圖片太大');
+    await expect(encodeLosslessWebp(engine, large(saved))).rejects.toThrow('圖片太大');
   }
 });
 
