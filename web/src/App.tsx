@@ -152,6 +152,7 @@ export function App() {
     outputFormat: 'image/webp',
     quality: 82,
     targetBytes: null,
+    pngColors: null,
     sizeMode: 'original',
     sizeValue: 1920,
     rotate: 0,
@@ -224,7 +225,12 @@ export function App() {
     setToolQuery('');
     if (!place) return;
     setEntries((previous) => ({ ...previous, [place.tool]: { mode: place.mode, hint: place.hint, part: place.part, files } }));
-    if (place.mode === 'compress' || place.mode === 'lossless-strip') setOptions((previous) => ({ ...previous, mode: place.mode as ProcessMode }));
+    if (place.mode === 'compress' || place.mode === 'lossless-strip') {
+      setOptions((previous) => ({
+        ...previous, mode: place.mode as ProcessMode,
+        ...(place.part === 'png' && { outputFormat: 'image/png', targetBytes: null, pngColors: 256 }),
+      }));
+    }
   }, []);
 
   useEffect(() => {
@@ -809,7 +815,7 @@ export function App() {
               >
                 <option value="image/webp" disabled={unsupported.includes('image/webp')}>WebP（檔案小，適合網頁）</option>
                 <option value="image/jpeg">JPEG（相容性最高，透明處會變白）</option>
-                <option value="image/png">PNG（無損，保留透明）</option>
+                <option value="image/png">PNG（保留透明，適合截圖與圖示）</option>
                 <option value="image/avif" disabled={unsupported.includes('image/avif')}>AVIF（檔案更小，舊裝置可能打不開）</option>
                 <option value="image/bmp">BMP（無壓縮）</option>
                 <option value="image/x-icon">ICO（圖示，最大 256 px）</option>

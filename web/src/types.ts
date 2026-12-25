@@ -69,6 +69,8 @@ export interface ProcessOptions extends PictureLook {
   quality: number; // 10..100
   /** 有值時改為自動找出品質與尺寸，讓每張不超過這個大小。 */
   targetBytes: number | null;
+  /** 只對 PNG 有效：最多幾種顏色，null 是不減少。 */
+  pngColors: number | null;
   sizeMode: SizeMode;
   sizeValue: number; // px，或 percent 時為 1..100
   rotate: RotationDeg;
@@ -83,6 +85,8 @@ export interface TargetOutcome {
   reached: boolean;
   /** 0..1；無損格式沒有品質設定。 */
   quality: number | null;
+  /** PNG 減少到幾種顏色；null 是沒有減少。 */
+  colors: number | null;
   /** 相對於設定尺寸的縮小比例，1 是沒有縮小。 */
   scale: number;
 }

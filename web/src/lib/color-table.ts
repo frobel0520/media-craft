@@ -4,14 +4,24 @@ export interface ColorTable {
   colors: Uint8Array;
   /** 每個像素換成第幾色。 */
   apply: (pixels: Uint8ClampedArray) => Uint8Array;
+  /** 同上，但把每個像素的誤差分給旁邊，漸層才不會變成一圈一圈的色帶。 */
+  dither: (pixels: Uint8ClampedArray, width: number) => Uint8Array;
 }
 
 /** 取樣這麼多像素就足夠知道有哪些顏色。 */
 const SAMPLES = 2_000_000;
 const REFINE_ROUNDS = 4;
-/** 紅 5、綠 6、藍 5、不透明度 4 位元，相近的顏色先歸成一類。 */
-const BINS = 1 << 20;
-const binOf = (r: number, g: number, b: number, a: number) => ((r >> 3) << 15) | ((g >> 2) << 9) | ((b >> 3) << 4) | (a >> 4);
+/** 抖色時，差距在這以內的顏色直接使用；其他的把誤差的一部分分給旁邊。 */
+const CLOSE = 2;
+const SPREAD = 0.85;
+/** 相近的顏色先歸成一類：不透明的紅綠藍各 6 位元；半透明的紅 4、綠 5、藍 4、不透明度 6 位元，柔和的陰影才分得出層次。 */
+const SOLID = 1 << 18;
+const BINS = SOLID + (1 << 19);
+const binOf = (r: number, g: number, b: number, a: number) => (a === 255
+  ? ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2)
+  : SOLID + (((r >> 4) << 15) | ((g >> 3) << 10) | ((b >> 4) << 6) | (a >> 2)));
+/** 完全透明的都算同一種。 */
+const CLEAR = SOLID;
 /** 人眼對綠色最敏感，對藍色最不敏感。 */
 const WEIGHTS = [1.4, 2, 1.2, 2.2] as const;
 
@@ -31,7 +41,7 @@ function toColor(point: ArrayLike<number>, at: number, out: Uint8Array, to: numb
 }
 
 /** 顏色本來就不多時完全不改；超過 `limit` 種時回傳 null。 */
-function exactTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable | null {
+export function exactColorTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable | null {
   const found = new Map<number, number>();
   const keyOf = (pixels: Uint8ClampedArray, at: number) => (
     pixels[at + 3] ? ((pixels[at]! << 24) | (pixels[at + 1]! << 16) | (pixels[at + 2]! << 8) | pixels[at + 3]!) >>> 0 : 0);
@@ -48,14 +58,24 @@ function exactTable(images: readonly Uint8ClampedArray[], limit: number): ColorT
   }
   const colors = new Uint8Array(found.size * 4);
   for (const [key, index] of found) colors.set([key >>> 24, (key >>> 16) & 255, (key >>> 8) & 255, key & 255], index * 4);
-  return { colors, apply: (pixels) => Uint8Array.from({ length: pixels.length / 4 }, (_, pixel) => found.get(keyOf(pixels, pixel * 4))!) };
+  const apply = (pixels: Uint8ClampedArray) => {
+    const indexes = new Uint8Array(pixels.length / 4);
+    let [last, index] = [-1, 0];
+    for (let pixel = 0; pixel < indexes.length; pixel++) {
+      const key = keyOf(pixels, pixel * 4);
+      if (key !== last) [last, index] = [key, found.get(key)!];
+      indexes[pixel] = index;
+    }
+    return indexes;
+  };
+  return { colors, apply, dither: apply };
 }
 
 interface Group { from: number; to: number; /** 分布最廣的方向，以及值得切開的程度。 */ axis: number; spread: number }
 
 /** 挑出最能代表這些圖片的顏色，最多 `limit` 種。 */
 export function buildColorTable(images: readonly Uint8ClampedArray[], limit: number): ColorTable {
-  const exact = exactTable(images, limit);
+  const exact = exactColorTable(images, limit);
   if (exact) return exact;
 
   const [counts, sums] = [new Uint32Array(BINS), new Float64Array(BINS * 4)];
@@ -64,13 +84,17 @@ export function buildColorTable(images: readonly Uint8ClampedArray[], limit: num
   for (const pixels of images) {
     for (let at = 0; at < pixels.length; at += step) {
       const a = pixels[at + 3]!;
-      const bin = a ? binOf(pixels[at]!, pixels[at + 1]!, pixels[at + 2]!, a) : 0;
+      const bin = a ? binOf(pixels[at]!, pixels[at + 1]!, pixels[at + 2]!, a) : CLEAR;
       counts[bin]!++;
       if (a) for (let channel = 0; channel < 4; channel++) sums[bin * 4 + channel]! += pixels[at + channel]!;
     }
   }
-  const used: number[] = [];
-  for (let bin = 0; bin < BINS; bin++) if (counts[bin]) used.push(bin);
+  const found: number[] = [];
+  for (let bin = 0; bin < BINS; bin++) if (counts[bin]) found.push(bin);
+  // 大片單色（底色）一定要有自己的顏色，放在最前面，不和別人平均。
+  const sampled = counts.reduce((sum, count) => sum + count, 0);
+  const large = found.filter((bin) => counts[bin]! * limit > sampled).sort((a, b) => counts[b]! - counts[a]!).slice(0, limit >> 2);
+  const used = [...large, ...found.filter((bin) => !large.includes(bin))];
   const points = new Float32Array(used.length * 4);
   const weights = new Float32Array(used.length);
   for (const [index, bin] of used.entries()) {
@@ -98,7 +122,8 @@ export function buildColorTable(images: readonly Uint8ClampedArray[], limit: num
     return { from, to, axis: spreads.indexOf(Math.max(...spreads)), spread };
   };
   // 每次把顏色最分散的一群切成兩半。
-  const groups = [measure(0, order.length)];
+  const groups: Group[] = large.map((_, index) => ({ from: index, to: index + 1, axis: 0, spread: 0 }));
+  if (used.length > large.length) groups.push(measure(large.length, used.length));
   while (groups.length < limit) {
     const widest = groups.reduce((best, group) => (group.spread > best.spread ? group : best));
     if (widest.spread <= 0) break;
@@ -137,7 +162,7 @@ export function buildColorTable(images: readonly Uint8ClampedArray[], limit: num
     }
     for (let group = 0; group < groups.length; group++) {
       const weight = totals[group * 5 + 4]!;
-      if (weight) for (let axis = 0; axis < 4; axis++) centers[group * 4 + axis] = totals[group * 5 + axis]! / weight;
+      if (weight && (round === 0 || group >= large.length)) for (let axis = 0; axis < 4; axis++) centers[group * 4 + axis] = totals[group * 5 + axis]! / weight;
     }
     if (round === REFINE_ROUNDS) break;
     for (let index = 0; index < used.length; index++) belongs[index] = nearest(points, index * 4);
@@ -148,18 +173,57 @@ export function buildColorTable(images: readonly Uint8ClampedArray[], limit: num
   const known = new Int16Array(BINS).fill(-1);
   for (const [index, bin] of used.entries()) known[bin] = nearest(points, index * 4);
   const point = new Float32Array(4);
+  const indexOf = (r: number, g: number, b: number, a: number): number => {
+    const bin = a ? binOf(r, g, b, a) : CLEAR;
+    if (known[bin]! < 0) {
+      if (a) toPoint(r, g, b, a, point, 0);
+      else point.fill(0);
+      known[bin] = nearest(point, 0);
+    }
+    return known[bin]!;
+  };
   return {
     colors,
     apply(pixels) {
       const indexes = new Uint8Array(pixels.length / 4);
-      for (let at = 0; at < pixels.length; at += 4) {
-        const [r, g, b, a] = [pixels[at]!, pixels[at + 1]!, pixels[at + 2]!, pixels[at + 3]!];
-        const bin = a ? binOf(r, g, b, a) : 0;
-        if (known[bin]! < 0) {
-          toPoint(r, g, b, a, point, 0);
-          known[bin] = nearest(point, 0);
+      for (let at = 0; at < pixels.length; at += 4) indexes[at >> 2] = indexOf(pixels[at]!, pixels[at + 1]!, pixels[at + 2]!, pixels[at + 3]!);
+      return indexes;
+    },
+    dither(pixels, width) {
+      const indexes = new Uint8Array(pixels.length / 4);
+      // 左右各多留一格，邊緣不必另外處理。
+      let [errors, below] = [new Float32Array((width + 2) * 4), new Float32Array((width + 2) * 4)];
+      const color = [0, 0, 0, 0];
+      for (let y = 0; y * width < indexes.length; y++) {
+        // 每一列換方向，誤差才不會全部往同一邊堆。
+        const step = y % 2 ? -1 : 1;
+        for (let count = 0, x = step > 0 ? 0 : width - 1; count < width; count++, x += step) {
+          const at = (y * width + x) * 4;
+          if (!pixels[at + 3]) {
+            indexes[at >> 2] = indexOf(0, 0, 0, 0);
+            continue;
+          }
+          const place = (x + 1) * 4;
+          const plain = indexOf(pixels[at]!, pixels[at + 1]!, pixels[at + 2]!, pixels[at + 3]!);
+          let off = 0;
+          for (let channel = 0; channel < 4; channel++) off = Math.max(off, Math.abs(pixels[at + channel]! - colors[plain * 4 + channel]!));
+          // 本來就很接近的顏色不加雜點，單色的地方才會乾淨。
+          if (off <= CLOSE) {
+            indexes[at >> 2] = plain;
+            continue;
+          }
+          for (let channel = 0; channel < 4; channel++) color[channel] = Math.min(255, Math.max(0, pixels[at + channel]! + errors[place + channel]!));
+          const index = indexOf(color[0]!, color[1]!, color[2]!, color[3]!);
+          indexes[at >> 2] = index;
+          for (let channel = 0; channel < 4; channel++) {
+            const error = (color[channel]! - colors[index * 4 + channel]!) * SPREAD;
+            errors[place + step * 4 + channel]! += (error * 7) / 16;
+            below[place - step * 4 + channel]! += (error * 3) / 16;
+            below[place + channel]! += (error * 5) / 16;
+            below[place + step * 4 + channel]! += error / 16;
+          }
         }
-        indexes[at >> 2] = known[bin]!;
+        [errors, below] = [below, errors.fill(0)];
       }
       return indexes;
     },

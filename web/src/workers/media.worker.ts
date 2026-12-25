@@ -6,8 +6,12 @@ import { drawPlan } from '../lib/draw-plan';
 import { MediaWasmEngine } from '../lib/wasm-client';
 import { renderFaviconBundle } from '../lib/favicon-bundle';
 import { findUnsupportedFormats, formatName } from '../lib/image-encoders';
-import { encodeToTarget } from '../lib/target-size';
+import { encodeLosslessPng, encodePalettePng } from '../lib/png';
+import { encodePngToTarget, encodeToTarget } from '../lib/target-size';
 import type { CropSelection, OutputFormat, ProcessOptions, TargetOutcome, WorkerRequest, WorkerResponse } from '../types';
+
+/** 自己壓的無損 PNG 比瀏覽器的小兩到五成，但比較慢；太大的圖交給瀏覽器。 */
+const MAX_OWN_PNG_PIXELS = 1 << 24;
 
 let enginePromise: Promise<MediaWasmEngine> | null = null;
 
@@ -88,28 +92,52 @@ async function compressAndConvert(
       return { bytes, width, height, mimeType, target: null };
     }
 
-    let canvas = draw(bitmap, plan, width, height, options).canvas;
-    const encode = async (scale: number, quality: number): Promise<Blob> => {
+    let drawn = draw(bitmap, plan, width, height, options);
+    const drawAt = (scale: number) => {
       const [w, h] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
-      if (canvas.width !== w || canvas.height !== h) canvas = draw(bitmap, plan, w, h, options).canvas;
-      const blob = await canvas.convertToBlob({ type: mimeType, quality: mimeType === 'image/png' ? undefined : quality });
+      if (drawn.canvas.width !== w || drawn.canvas.height !== h) drawn = draw(bitmap, plan, w, h, options);
+      return drawn;
+    };
+    const encode = async (scale: number, quality?: number): Promise<Blob> => {
+      const blob = await drawAt(scale).canvas.convertToBlob({ type: mimeType, quality });
       if (blob.type !== mimeType) throw new Error(`這個瀏覽器無法輸出 ${formatName(mimeType)}，請改選 JPEG 或 PNG`);
       return blob;
+    };
+    let lossless: { of: OffscreenCanvas; file: Uint8Array<ArrayBuffer> } | null = null;
+    const encodePng = async (scale: number, colors: number | null): Promise<{ size: number; blob: Blob; colors: number | null }> => {
+      const { canvas, ctx } = drawAt(scale);
+      const pack = (blob: Blob, used: number | null) => ({ size: blob.size, blob, colors: used });
+      const huge = canvas.width * canvas.height > MAX_OWN_PNG_PIXELS;
+      if (typeof CompressionStream === 'undefined' || (huge && colors === null)) return pack(await encode(scale), null);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      if (!huge && lossless?.of !== canvas) lossless = { of: canvas, file: await encodeLosslessPng(pixels, canvas) };
+      const exact = lossless?.of === canvas ? lossless.file : null;
+      const reduced = colors === null ? null : await encodePalettePng(pixels, canvas, colors);
+      // 顏色單純或規律的圖，不減少顏色反而更小。
+      return exact && (!reduced || exact.length <= reduced.length)
+        ? pack(new Blob([exact], { type: mimeType }), null)
+        : pack(new Blob([reduced!], { type: mimeType }), colors);
     };
 
     let blob: Blob;
     let target: TargetOutcome | null = null;
     let scale = 1;
-    if (options.targetBytes === null) {
+    const { targetBytes } = options;
+    const longestSide = Math.max(width, height);
+    if (mimeType === 'image/png') {
+      if (targetBytes === null) {
+        ({ blob } = await encodePng(1, options.pngColors));
+      } else {
+        const result = await encodePngToTarget({ targetBytes, longestSide, encode: encodePng });
+        [blob, scale] = [result.output.blob, result.scale];
+        target = { reached: result.reached, quality: null, colors: result.output.colors, scale };
+      }
+    } else if (targetBytes === null) {
       blob = await encode(1, Math.min(1, Math.max(0.1, options.quality / 100)));
     } else {
-      const lossy = mimeType !== 'image/png';
-      const result = await encodeToTarget({
-        targetBytes: options.targetBytes, lossy, longestSide: Math.max(width, height), encode,
-      });
-      blob = result.output;
-      scale = result.scale;
-      target = { reached: result.reached, quality: lossy ? result.quality : null, scale };
+      const result = await encodeToTarget({ targetBytes, longestSide, encode });
+      [blob, scale] = [result.output, result.scale];
+      target = { reached: result.reached, quality: result.quality, colors: null, scale };
     }
     return {
       bytes: new Uint8Array(await blob.arrayBuffer()),

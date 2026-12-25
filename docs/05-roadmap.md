@@ -6,7 +6,7 @@
 
 | 工具 | 可以做什麼 | 目前的限制 |
 | --- | --- | --- |
-| 圖片壓縮與轉檔 | 8 種輸入（含 SVG）轉 6 種輸出；品質或每張上限 KB；指定最長邊、寬、高或百分比；單張自由裁切（常用比例、證件照尺寸）與轉正（任意角度、自動找水平線）、整批置中裁切、旋轉、翻轉；調色（亮度、對比、飽和度、色溫、復古、黑白、負片）、銳利度與暗角；檔名規則；前後比較；ZIP | WebP 與 AVIF 依瀏覽器支援 |
+| 圖片壓縮與轉檔 | 8 種輸入（含 SVG）轉 6 種輸出；品質或每張上限 KB；PNG 可減少到 16–256 色，保留透明；指定最長邊、寬、高或百分比；單張自由裁切（常用比例、證件照尺寸）與轉正（任意角度、自動找水平線）、整批置中裁切、旋轉、翻轉；調色（亮度、對比、飽和度、色溫、復古、黑白、負片）、銳利度與暗角；檔名規則；前後比較；ZIP | WebP 與 AVIF 依瀏覽器支援 |
 | 圖片壓縮與轉檔：只清除隱私資訊 | 不重新壓縮，移除相機、時間、GPS 與附加影片，保留方向與色彩 | 只支援 JPEG、PNG、WebP |
 | 圖片去背 | 本機模型自動去背，筆刷擦除與還原；輸出透明 PNG，或換成單一顏色、自己的照片（主體可移動與縮放）、把原本的背景變模糊 | 最長邊 2048 px；第一次要下載約 20 MB 模型 |
 | LINE 貼圖製作 | 自動去背（照片或單色底的手繪圖）、白色外框、每張加文字；輸出主要圖片與標籤圖片，照規定命名打包。會動的貼圖：圖片套 7 種動作，或取 GIF 與影片的一段，自動壓在 1 MB 以內 | 靜態一組最多 40 張、會動的 24 張；不能做表情貼與有聲貼圖 |
@@ -63,7 +63,7 @@
 
 ### 已完成（2026-12-25 第六次盤點）
 
-圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）。
+圖片銳利度、色溫、暗角與負片（[驗收](evidence/picture-look-20261225.md)）、圖片轉正（[驗收](evidence/image-straighten-20261225.md)）、PDF 壓到指定大小（[驗收](evidence/pdf-target-size-20261225.md)）、去除雜音（[驗收](evidence/audio-denoise-20261225.md)）、音訊升降 key 與左右聲道（[驗收](evidence/audio-pitch-channels-20261225.md)）、PDF 畫重點與標註（[驗收](evidence/pdf-draw-20261225.md)）、iPhone 鈴聲（[驗收](evidence/iphone-ringtone-20261225.md)）、歌曲資訊與封面（[驗收](evidence/song-tags-20261225.md)）、PDF 文件資訊、固定表單與註解（[驗收](evidence/pdf-info-flatten-20261225.md)）、批次改檔名（[驗收](evidence/batch-rename-20261225.md)）、會動的 LINE 貼圖（[驗收](evidence/animated-stickers-20261225.md)）、壓縮 PNG（[驗收](evidence/png-palette-20261225.md)）。
 
 ### 已完成（2026-12-24 第五次盤點）
 
