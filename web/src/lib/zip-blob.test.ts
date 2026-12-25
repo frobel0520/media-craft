@@ -21,3 +21,14 @@ it('writes an archive with the contents, names and checksums in place', async ()
   expect(directory + view.getUint32(end + 12, true)).toBe(end);
   expect(view.getUint32(directory + 46 + nameBytes + 42, true)).toBe(second);
 });
+
+it('keeps the time a file was changed, reports progress and can be stopped', async () => {
+  const files = [{ name: 'a', blob: text('12345'), modified: new Date(2026, 11, 25, 14, 3, 22).getTime() }, { name: 'b', blob: text('67890'), modified: 0 }];
+  const seen: number[] = [];
+  const view = new DataView(await (await zipBlobs(files, { onProgress: (percent) => seen.push(percent) })).arrayBuffer());
+  expect([view.getUint16(10, true), view.getUint16(12, true)]).toEqual([(14 << 11) | (3 << 5) | 11, (46 << 9) | (12 << 5) | 25]);
+  // 1980 年以前寫不進去，用固定的日期。
+  expect([view.getUint16(36 + 10, true), view.getUint16(36 + 12, true)]).toEqual([0, 0x5421]);
+  expect(seen).toEqual([50, 100]);
+  await expect(zipBlobs(files, { signal: AbortSignal.abort() })).rejects.toThrow();
+});

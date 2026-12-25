@@ -4519,3 +4519,29 @@ fieldset.trim-fields {
     width: 88px;
   }
 }
+
+/* 批次改檔名 */
+.rename-rule {
+  display: grid;
+  gap: 14px;
+}
+
+.rename-rule > * {
+  margin-block: 0;
+}
+
+.rename-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rename-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.rename-list .download-list__file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
