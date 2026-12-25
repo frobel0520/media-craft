@@ -26,7 +26,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: both('pdf', '(修復|損壞|打不開)'), note: '不能修復打不開的 PDF。', instead: [] },
   { match: /epub|(轉|變)(成)?電子書|mobi|azw/, note: '不能打開或製作電子書檔。', instead: [] },
   { match: /svg(轉(成)?|存成|變(成)?)pdf/, note: '不能直接把 SVG 轉成 PDF，可以先轉成 PNG，再做成 PDF。', instead: ['圖片轉檔', '圖片轉 PDF'] },
-  { match: both('pdf', '(灰階|黑白|書籤|目錄|比較|比對|差異)'), note: '目前沒有這個功能。', instead: [] },
+  { match: both('pdf', '(書籤|目錄|比較|比對|差異)'), note: '目前沒有這個功能。', instead: [] },
 
   // 影片
   { match: both(VIDEO, '(自動|追蹤|跟著|跟隨).*(打碼|馬賽克|遮)|(打碼|馬賽克|遮).*(自動|追蹤|跟著|跟隨)'), note: '打碼的方框不會自動跟著移動，可以在東西移動的時候換位置。', instead: ['影片打碼'] },

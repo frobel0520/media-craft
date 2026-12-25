@@ -4,6 +4,7 @@ import { cropPdf } from '../lib/pdf-crop';
 import { drawPdf } from '../lib/pdf-draw';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { flattenPdf } from '../lib/pdf-flatten';
+import { grayPdf } from '../lib/pdf-gray';
 import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
@@ -66,7 +67,9 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
                         ? await drawPdf(data.file, data.items, data.fixed)
                         : data.type === 'info'
                           ? await setPdfInfo(data.file, data.texts, data.wipe)
-                          : await flattenPdf(data.file, data.options);
+                          : data.type === 'gray'
+                            ? await grayPdf(data.file, editing)
+                            : await flattenPdf(data.file, data.options);
     const response: PdfResponse = { ok: true, ...result };
     self.postMessage(response, { transfer: [result.buffer] });
   } catch (error) {
