@@ -6,7 +6,7 @@ import type { Plugin } from 'vite';
 const LARGE_FILE_BYTES = 2 * 1024 * 1024;
 
 /** 不需要離線使用，或不能直接當成網頁資源讀取的檔案。 */
-const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|icon-maskable-.*|licenses\/.*)$/;
+const SKIPPED = /^(_headers|index\.html|sw\.js|robots\.txt|sitemap\.xml|llms\.txt|og-.*|icon-maskable-.*|(licenses|privacy)\/.*)$/;
 
 /** 每個功能自己的頁面，內容和首頁一樣（見 `feature-pages/plugin.ts`），離線時用快取裡的首頁代替。 */
 const PAGE = /^([a-z-]+)\.html$/;

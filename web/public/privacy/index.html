@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>檔案與隱私｜media-craft</title>
+    <meta name="description" content="media-craft 怎麼處理你的檔案、瀏覽器裡存了什麼，以及怎麼刪除。" />
+    <link rel="canonical" href="https://media-craft.pages.dev/privacy/" />
+    <style>
+      :root { --text: #1d1d1f; --muted: #5f6368; --bg: #f5f7fa; --link: #0b57d0; }
+      @media (prefers-color-scheme: dark) {
+        :root { --text: #e8eaed; --muted: #a8adb4; --bg: #131517; --link: #8ab4f8; }
+      }
+      body { margin: 0; padding: 32px 16px 48px; background: var(--bg); color: var(--text); font: 16px/1.7 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+      main { max-width: 720px; margin: 0 auto; }
+      h1 { font-size: 1.6rem; line-height: 1.35; }
+      li { margin-bottom: 8px; }
+      a { color: var(--link); }
+      p.muted { color: var(--muted); }
+      h2 { margin: 32px 0 8px; font-size: 1.15rem; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>檔案與隱私</h1>
+      <p>你加入的檔案只在你的裝置上處理，不會上傳，也沒有人看得到。</p>
+
+      <h2>你的檔案</h2>
+      <ul>
+        <li>圖片、影片、聲音、PDF 和你輸入的文字與密碼，都由瀏覽器在你的裝置上處理。這個網站沒有接收檔案的伺服器。</li>
+        <li>瀏覽器被設定成只能向這個網站讀取網頁本身的檔案，不能把資料送到其他網站。</li>
+        <li>關掉或重新整理網頁後，沒有下載的檔案和做到一半的內容就會消失。</li>
+        <li>想自己確認的話，網頁打開後關掉網路，一樣可以用。圖片去背要先在有網路時用過一次。</li>
+      </ul>
+
+      <h2>存在你瀏覽器裡的東西</h2>
+      <ul>
+        <li>深色或淺色、側欄要不要收起來。</li>
+        <li>最近用過的功能名稱，最多 6 個。不會記錄檔案名稱或內容，在首頁按「清除紀錄」就會刪掉。</li>
+        <li>網頁本身的檔案，讓你沒有網路時也能用。</li>
+      </ul>
+      <p>這些只存在你的裝置上，不會送出來。要全部刪除，請在瀏覽器的設定裡清除這個網站的資料。</p>
+
+      <h2>這個網站不做的事</h2>
+      <ul>
+        <li>不用 Cookie，沒有廣告，也沒有流量分析或追蹤程式。</li>
+        <li>不需要註冊，不會問你的姓名、email 或電話。</li>
+      </ul>
+
+      <h2>網站放在 Cloudflare</h2>
+      <p>和開啟任何網站一樣，你的瀏覽器下載網頁時，代管網站的 Cloudflare 會收到 IP 位址、瀏覽器種類、開啟的網址與時間，用來傳送網頁和防止攻擊。瀏覽器連不上網站時，也可能把連線錯誤回報給 Cloudflare。網址只看得出打開了哪個功能，不含你的檔案。詳見 <a href="https://www.cloudflare.com/privacypolicy/" rel="noreferrer">Cloudflare 的隱私權政策（英文）</a>。</p>
+
+      <p class="muted">2026 年 12 月 25 日更新。做法有改變時，會先改這一頁。</p>
+      <p><a href="../">回到 media-craft</a></p>
+    </main>
+  </body>
+</html>

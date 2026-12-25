@@ -1194,6 +1194,7 @@ export function App() {
               media-craft · 檔案只在你的裝置上處理
             </p>
             <p>
+              <a href={`${import.meta.env.BASE_URL}privacy/index.html`}>檔案與隱私</a>
               <a href={`${import.meta.env.BASE_URL}licenses/index.html`}>第三方授權聲明</a>
             </p>
           </footer>
