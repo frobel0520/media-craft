@@ -39,6 +39,21 @@ export const AUDIO_BITRATES = [
   { value: 192_000, label: '192 kbps（音樂）' },
 ] as const;
 
+/** 平均每秒超過這個大小，就當成沒有壓縮過或無損壓縮。 */
+const LOSSLESS_BITRATE = 400_000;
+
+/**
+ * 沒有特別選格式時的預設。原本就是 MP3 這類壓縮過的格式時，存成 WAV 不會變好聽，只會大好幾倍，所以改存 M4A；
+ * 音質選不低於原檔的那一級，最高到「音樂」。
+ */
+export function suggestAudio(name: string, bytes: number, seconds: number): { formatId: 'wav' | 'm4a'; bitrate: number } {
+  const original = seconds > 0 ? (bytes * 8) / seconds : 0;
+  const lossless = /\.(wav|flac|aiff?)$/i.test(name) || original > LOSSLESS_BITRATE;
+  // 檔案裡還有封面與標題，算出來的會比實際高一點。
+  const bitrate = AUDIO_BITRATES.find(({ value }) => value >= original * 0.9) ?? AUDIO_BITRATES.at(-1)!;
+  return { formatId: lossless ? 'wav' : 'm4a', bitrate: bitrate.value };
+}
+
 /** WebCodecs 的編碼名稱。 */
 const CODEC_STRINGS: Record<CompressedFormatId, string> = { m4a: 'mp4a.40.2', m4r: 'mp4a.40.2', opus: 'opus' };
 

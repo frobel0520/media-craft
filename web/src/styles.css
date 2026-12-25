@@ -2304,6 +2304,12 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface-subtle);
 }
 
+.fold-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
 .fold .fold {
   background: var(--surface);
 }
@@ -2362,6 +2368,10 @@ input[type='range']::-moz-range-thumb {
 
 .fold__body {
   padding: 4px 14px 14px;
+}
+
+.fold__body > :first-child {
+  margin-top: 0;
 }
 
 .fold__body > .controls-grid {

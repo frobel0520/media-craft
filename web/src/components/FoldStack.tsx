@@ -1,0 +1,27 @@
+import { cloneElement, type ReactElement } from 'react';
+import { Fold, type FoldProps } from './Fold';
+
+type Item = ReactElement<FoldProps> | false | null | undefined;
+
+/**
+ * 一長串設定的順序：使用者選的那一組在最前面並展開，其他收成「其他調整」，標題旁列出改過哪些；輸出格式（key 是 output）在最後。
+ * 沒有指定要做哪一件事時，照順序全部列出來。每一組都要有 key。
+ */
+export function FoldStack({ part, others, children }: { part?: string; /** 「其他調整」裡有什麼，還沒改過任何一項時顯示。 */ others: string; children: Item[] }) {
+  const folds = children.filter((fold) => !!fold);
+  const chosen = folds.find(({ key }) => key === part);
+  if (!chosen) return folds;
+  const rest = folds.filter((fold) => fold !== chosen && fold.key !== 'output');
+  const changed = rest.filter(({ props }) => props.changed).map(({ props }) => props.title);
+  return (
+    <>
+      {cloneElement(chosen, { open: true })}
+      {rest.length > 0 && (
+        <Fold title="其他調整" value={changed.length > 0 ? `已改：${changed.join('、')}` : others}>
+          {rest.map((fold) => cloneElement(fold, { open: false }))}
+        </Fold>
+      )}
+      {folds.filter((fold) => fold !== chosen && fold.key === 'output').map((fold) => cloneElement(fold, { open: false }))}
+    </>
+  );
+}

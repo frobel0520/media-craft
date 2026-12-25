@@ -50,7 +50,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
   {
     title: '音訊',
     modules: [
-      { id: 'audio', label: '剪輯音訊' },
+      { id: 'audio', label: '音訊工具' },
       { id: 'audio-merge', label: '合併音訊' },
       { id: 'audio-split', label: '音訊切成好幾段' },
       { id: 'audio-batch', label: '批次轉換音訊' },

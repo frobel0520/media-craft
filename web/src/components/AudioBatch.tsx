@@ -65,7 +65,7 @@ export default function AudioBatch() {
             保留歌名、演出者、專輯與封面
           </label>
         )}
-        <p className="field__hint video-tip">要剪片段或變速，請用 <a href="#audio">剪輯音訊</a>，一次處理一段。</p>
+        <p className="field__hint video-tip">要剪片段或變速，請用 <a href="#audio">音訊工具</a>，一次處理一段。</p>
       </section>
       <MediaBatchQueue<AudioInfo> batch={batch} notReady={unsupported} comparesSize thumbnail={() => <ModuleIcon id="audio" />} />
     </>
