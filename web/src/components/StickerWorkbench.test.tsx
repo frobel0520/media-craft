@@ -3,13 +3,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { StickerArt } from '../lib/sticker-render';
 import StickerWorkbench from './StickerWorkbench';
+import { ToolPane } from './ToolPane';
 
 const { prepareArt, stickerFiles } = vi.hoisted(() => ({
-  prepareArt: vi.fn(), stickerFiles: vi.fn(async (_stickers: Array<{ text: string }>, _cover: number, _style: unknown) => [{ name: 'main.png', buffer: new ArrayBuffer(1) }]),
+  prepareArt: vi.fn(), stickerFiles: vi.fn(async (_stickers: Array<{ text: string }>, _cover: number, _style: unknown, _platform: { id: string }) => [{ name: 'main.png', buffer: new ArrayBuffer(1) }]),
 }));
 vi.mock('../lib/sticker-render', () => {
   const draw = () => document.createElement('canvas');
-  return { prepareArt, stickerFiles, drawSticker: draw, drawMain: draw, drawTab: draw };
+  return { prepareArt, stickerFiles, drawImage: draw };
 });
 
 const art = (patch: Partial<StickerArt> = {}): StickerArt => {
@@ -54,11 +55,12 @@ it('handles the pictures one at a time and packs them under the chosen cover', a
   });
   const names = Array.from({ length: 8 }, (_, index) => `${index + 1}.png`);
   await open(...names);
-  await vi.waitFor(() => expect(status()).toBe('8 張，可以打包上傳'));
+  await vi.waitFor(() => expect(status()).toBe('8 張，可以打包'));
   fireEvent.change(screen.getByLabelText('第 2 張的文字'), { target: { value: ' 早安 ' } });
-  fireEvent.change(screen.getByLabelText('主要圖片與標籤用第幾張'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('主要圖片與聊天室標籤用第幾張'), { target: { value: '3' } });
   await act(async () => { fireEvent.click(button()); });
-  const [stickers, cover, style] = stickerFiles.mock.calls[0]!;
+  const [stickers, cover, style, platform] = stickerFiles.mock.calls[0]!;
+  expect(platform.id).toBe('line');
   expect(stickers.map(({ text }) => text)).toEqual(['', '早安', '', '', '', '', '', '']);
   expect(cover).toBe(2);
   expect(style).toEqual({ outline: 4, textColor: '#222222' });
@@ -110,7 +112,29 @@ it('warns about pictures that will look bad or may be rejected', async () => {
 
 it('accepts at most 40 pictures', async () => {
   const add = await open(...Array.from({ length: 40 }, (_, index) => `${index}.png`));
-  await vi.waitFor(() => expect(status()).toBe('40 張，可以打包上傳'));
+  await vi.waitFor(() => expect(status()).toBe('40 張，可以打包'));
   await add(files('one-more.png'));
   expect(screen.getByRole('alert').textContent).toBe('一組最多 40 張');
+});
+
+it('follows the rules of the chosen platform', async () => {
+  await open('a.png', 'b.png');
+  fireEvent.change(screen.getByLabelText(/^用在哪裡/), { target: { value: 'whatsapp' } });
+  await vi.waitFor(() => expect(status()).toBe('WhatsApp 一組至少 3 張，請再加 1 張'));
+  expect(screen.getByText('512 × 512 WebP，每張 100 KB 以內，自動符合')).toBeTruthy();
+  expect(screen.getByLabelText('貼圖組圖示用第幾張')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/^用在哪裡/), { target: { value: 'telegram' } });
+  expect(status()).toBe('2 張，可以打包');
+  // 沒有附加圖片就不必選。
+  expect(screen.queryByLabelText(/用第幾張$/)).toBeNull();
+  await act(async () => { fireEvent.click(button()); });
+  expect(stickerFiles.mock.calls[0]![3].id).toBe('telegram');
+  expect(saved).toEqual(['telegram-stickers.zip']);
+  // 換平台只是重畫，不必重新去背。
+  expect(prepareArt).toHaveBeenCalledTimes(2);
+});
+
+it('opens the platform that was picked on the home page', () => {
+  render(<ToolPane active entry={{ mode: 'still', part: 'discord' }}><StickerWorkbench wasmReady buildZip={buildZip} /></ToolPane>);
+  expect(screen.getByLabelText<HTMLSelectElement>(/^用在哪裡/).value).toBe('discord');
 });

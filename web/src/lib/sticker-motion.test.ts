@@ -71,6 +71,6 @@ describe('sampleTimes', () => {
 it('repeats as often as four seconds allow', () => expect([1, 2, 3, 4].map(playsWithin)).toEqual([4, 2, 1, 1]));
 
 it('asks for 8, 16 or 24 stickers', () => {
-  expect(countProblem(16, MOVING_COUNTS)).toBe('');
-  expect(countProblem(9, MOVING_COUNTS)).toBe('LINE 一組要 8、16 或 24 張，請再加 7 張或移除 1 張');
+  expect(countProblem(16, { name: 'LINE', counts: MOVING_COUNTS })).toBe('');
+  expect(countProblem(9, { name: 'LINE', counts: MOVING_COUNTS })).toBe('LINE 一組要 8、16 或 24 張，請再加 7 張或移除 1 張');
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseMethod, countProblem, plainColor, removePlain, stickerName } from './sticker';
+import { chooseMethod, countProblem, plainColor, removePlain, STICKER_COUNTS, stickerName } from './sticker';
 
 const WHITE = [255, 255, 255, 255];
 function pixels(width: number, height: number, at: (x: number, y: number) => number[]) {
@@ -10,14 +10,24 @@ function pixels(width: number, height: number, at: (x: number, y: number) => num
 const read = ({ data, width }: { data: Uint8ClampedArray; width: number }, x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
 
 it('names the images the way the upload expects', () => {
-  expect([0, 8, 39].map(stickerName)).toEqual(['01.png', '09.png', '40.png']);
+  expect([0, 8, 39].map((index) => stickerName(index))).toEqual(['01.png', '09.png', '40.png']);
+  expect(stickerName(4, 3)).toBe('005.png');
 });
 
-it('says how many images are missing for an uploadable set', () => {
-  for (const count of [8, 16, 24, 32, 40]) expect(countProblem(count)).toBe('');
-  expect(countProblem(5)).toBe('LINE 一組要 8、16、24、32 或 40 張，請再加 3 張');
-  expect(countProblem(10)).toBe('LINE 一組要 8、16、24、32 或 40 張，請再加 6 張或移除 2 張');
-  expect(countProblem(39)).toContain('請再加 1 張或移除 7 張');
+describe('countProblem', () => {
+  it('says how many images are missing for a fixed set', () => {
+    const line = { name: 'LINE', counts: STICKER_COUNTS };
+    for (const count of STICKER_COUNTS) expect(countProblem(count, line)).toBe('');
+    expect(countProblem(5, line)).toBe('LINE 一組要 8、16、24、32 或 40 張，請再加 3 張');
+    expect(countProblem(10, line)).toBe('LINE 一組要 8、16、24、32 或 40 張，請再加 6 張或移除 2 張');
+    expect(countProblem(43, line)).toBe('LINE 一組要 8、16、24、32 或 40 張，請移除 3 張');
+  });
+  it('accepts any number within a range', () => {
+    const range = { name: 'WhatsApp', min: 3, max: 30 };
+    expect([3, 17, 30].map((count) => countProblem(count, range))).toEqual(['', '', '']);
+    expect(countProblem(1, range)).toBe('WhatsApp 一組至少 3 張，請再加 2 張');
+    expect(countProblem(34, range)).toBe('WhatsApp 一組最多 30 張，請移除 4 張');
+  });
 });
 
 describe('chooseMethod', () => {

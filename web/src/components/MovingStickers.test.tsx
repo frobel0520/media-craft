@@ -10,7 +10,7 @@ vi.mock('../lib/sticker-moving', async (original) => {
   const draw = () => document.createElement('canvas');
   return { ...(await original<typeof import('../lib/sticker-moving')>()), prepareMoving, movingStickerFiles, drawMovingFrame: draw, drawMovingMain: draw };
 });
-vi.mock('../lib/sticker-render', async (original) => ({ ...(await original<typeof import('../lib/sticker-render')>()), drawTab: () => document.createElement('canvas') }));
+vi.mock('../lib/sticker-render', async (original) => ({ ...(await original<typeof import('../lib/sticker-render')>()), drawImage: () => document.createElement('canvas') }));
 
 const art = (file: File): MovingArt => {
   const canvas = document.createElement('canvas');
@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function open(...names: string[]) {
   render(<StickerWorkbench wasmReady buildZip={vi.fn()} />);
-  fireEvent.click(screen.getByRole('radio', { name: /會動的貼圖/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /會動的 LINE 貼圖/ }));
   const input = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')].find((element) => element.accept.includes('gif'))!;
   await act(async () => { fireEvent.change(input, { target: { files: names.map((name) => new File(['x'], name)) } }); });
 }

@@ -6,7 +6,8 @@ import {
   MOVING_MAX_BYTES, MOVING_MAX_FRAMES, MOVING_SECONDS, MOVING_STICKER, movementOf, playsWithin, sampleTimes, SPEEDS, STILL,
   type Motion, type Movement, type Speed,
 } from './sticker-motion';
-import { clearBackgrounds, drawSticker, drawTab, png, prepareArt, toSurface, type FrameArt, type StickerStyle } from './sticker-render';
+import { TAB } from './sticker-platforms';
+import { clearBackgrounds, drawImage, drawSticker, png, prepareArt, toSurface, type FrameArt, type StickerStyle } from './sticker-render';
 import { UPRIGHT } from './turn';
 import { currentWasmUrl } from './wasm-url';
 
@@ -168,5 +169,5 @@ export async function movingStickerFiles(
     await add(stickerName(index), playback, (frame) => drawMovingFrame(playback, frame, style, text));
   }
   // 聊天室標籤是靜態的。
-  return [...files, { name: 'tab.png', blob: new Blob([await png(drawTab(first.art.frames[0]!, style))], { type: 'image/png' }) }];
+  return [...files, { name: 'tab.png', blob: new Blob([await png(drawImage(first.art.frames[0]!, '', style, TAB))], { type: 'image/png' }) }];
 }

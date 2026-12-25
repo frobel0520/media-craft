@@ -3524,7 +3524,7 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 0 0 1px var(--border);
 }
 
-/* LINE 貼圖製作：底色模擬聊天室，白色外框才看得出來。 */
+/* 貼圖製作：底色模擬聊天室，白色外框才看得出來。 */
 .sticker .pdf-pages {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
 }
@@ -3535,6 +3535,7 @@ input[type='range']::-moz-range-thumb {
 
 .sticker-thumb {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   height: 100%;
   border-radius: var(--radius-md);
