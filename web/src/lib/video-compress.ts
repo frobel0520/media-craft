@@ -150,6 +150,11 @@ export const COMPRESSION_PERCENT_PRESETS = [
   { label: '20%（檔案最小）', targetPercent: 20 },
 ] as const;
 
+/** 滑桿停在這個比例大概是什麼結果。 */
+export const describePercent = (percent: number): string => (
+  percent >= 75 ? '畫質較好' : percent >= 50 ? '建議' : percent >= 30 ? '檔案較小' : '檔案最小，畫質會變差'
+);
+
 /** 常見的附件與上傳上限，單位是 MB。 */
 export const TARGET_MB_PRESETS = [10, 25, 50, 100] as const;
 

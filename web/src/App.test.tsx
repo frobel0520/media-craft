@@ -446,17 +446,17 @@ it('searches by what the user wants to do and opens the first match', () => {
   expect(screen.getByRole('heading', { level: 1, name: '清除照片隱私資訊' })).toBeTruthy();
 });
 
-it('asks for the video first when trimming, and shows the size settings when compressing', () => {
+it('asks for the video first', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  const more = () => within(screen.getByRole('region', { name: '影片處理設定' })).getByText('更多設定').closest('summary')!.textContent;
   fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
   expect(window.location.pathname).toBe('/trim-video');
-  // 還沒有影片時，剪輯只要先選檔。
   expect(screen.queryByRole('region', { name: '影片處理設定' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));
   fireEvent.click(within(home()).getByRole('link', { name: /^壓縮影片/ }));
-  expect(more()).toBe('更多設定720p · 30 fps · 原速');
+  // 還沒有影片時只要選檔，不先列一堆設定。
+  expect(screen.queryByRole('region', { name: '影片處理設定' })).toBeNull();
+  expect(screen.getByRole('link', { name: '批次處理影片' })).toBeTruthy();
 });
 
 it('answers common questions on the home page until something is searched', () => {

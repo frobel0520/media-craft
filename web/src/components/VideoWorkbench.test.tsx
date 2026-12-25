@@ -46,51 +46,74 @@ afterEach(() => {
 });
 
 describe('VideoWorkbench', () => {
-  it('renders FlexClip-style compression percentage controls and multi-format options', () => {
-    vi.stubGlobal('MediaRecorder', {
-      isTypeSupported: (mime: string) =>
-        mime.startsWith('video/mp4') ||
-        mime.startsWith('video/webm') ||
-        mime.startsWith('video/x-matroska'),
-    });
+  const fold = (title: string) => screen.getByText(title, { selector: 'strong' }).closest('details')!;
+  const summary = (title: string) => fold(title).querySelector('summary')!.textContent!.replace(title, '');
+  const openClip = (start: string, name = 'clip.mp4') => {
+    vi.stubGlobal('OffscreenCanvas', class { getContext = () => new Proxy({}, { get: () => () => undefined, set: () => true }); });
+    const { container } = render(<Video start={start} />);
+    pickVideo(container, name);
+    loadMetadata(container, 10);
+    return container;
+  };
+  const checked = () => screen.getAllByRole('radio').find((radio) => radio.getAttribute('aria-checked') === 'true')!.textContent;
 
-    render(<Video />);
-
-    expect(screen.getByLabelText(/目標檔案大小/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: '40%（檔案較小）' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: '40%（檔案較小）' }));
-    expect(screen.getByLabelText<HTMLInputElement>(/目標檔案大小/).value).toBe('40');
-
-    const formatSelect = screen.getByLabelText<HTMLSelectElement>('輸出格式');
-    const optionValues = Array.from(formatSelect.options).map((opt) => opt.value);
-    expect(optionValues).toEqual([
-      'mp4-h264',
-      'webm-vp9',
-      'webm-vp8',
-      'webm-av1',
-      'mkv-h264',
-      'mkv-vp9',
-    ]);
+  it('only asks how small when compressing, and explains what the chosen size means', () => {
+    openClip('壓縮影片');
+    expect(checked()).toBe('依原檔比例');
+    // 要壓縮的人不會選「原畫質」。
+    expect(screen.queryByRole('radio', { name: '原畫質' })).toBeNull();
+    const size = screen.getByLabelText<HTMLInputElement>(/目標檔案大小/);
+    expect(screen.getByText(/目標檔案大小/).textContent).toBe('目標檔案大小：原檔的 60%（建議）');
+    fireEvent.change(size, { target: { value: '20' } });
+    expect(screen.getByText(/目標檔案大小/).textContent).toBe('目標檔案大小：原檔的 20%（檔案最小，畫質會變差）');
+    fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
+    expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
+    expect(fold('其他調整').open).toBe(false);
+    expect(summary('輸出格式與解析度')).toMatch(/ · 720p · 30 fps$/);
   });
 
-  it('switches between compression, video-to-GIF, WAV extract, and snapshot modes', () => {
-    render(<Video />);
+  it('only asks for the format when converting, and keeps the quality', () => {
+    openClip('影片轉檔');
+    const format = screen.getByLabelText<HTMLSelectElement>('輸出格式');
+    expect(format.closest('details')).toBeNull();
+    expect([...format.options].map(({ value }) => value)).toEqual(['mp4-h264', 'webm-vp9', 'webm-vp8', 'webm-av1', 'mkv-h264', 'mkv-vp9']);
+    expect(summary('畫質與大小')).toBe('原畫質 · 原解析度 · 原影格率');
+    // 換成壓縮時改回壓縮的設定；自己調過的會留著。
+    openFeature('壓縮影片');
+    expect(checked()).toBe('依原檔比例');
+    expect(summary('輸出格式與解析度')).toMatch(/ · 720p · 30 fps$/);
+    fireEvent.click(screen.getByRole('radio', { name: '指定大小' }));
+    openFeature('剪影片與變速');
+    openFeature('壓縮影片');
+    expect(checked()).toBe('指定大小');
+  });
 
-    openFeature('影片轉 GIF');
-    expect(screen.getByLabelText('GIF 最大寬度')).toBeTruthy();
-    expect(screen.getByLabelText('GIF 影格率')).toBeTruthy();
+  it('switches between video-to-GIF, sound and snapshot', () => {
+    openClip('影片轉 GIF');
+    expect(fold('時間裁切').open).toBe(true);
+    expect(summary('GIF 尺寸與速度')).toBe('480 px · 8 fps · 原速');
+    expect(screen.queryByText(/一頓一頓/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('GIF 影格率'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '0.5' } });
+    // 10 秒慢動作要 240 格，放不下。
+    expect(screen.getByText(/一頓一頓/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '只用前 6 秒' }));
+    expect(summary('時間裁切')).toMatch(/共 6\.0 秒/);
+    expect(screen.queryByText(/一頓一頓/)).toBeNull();
 
     openFeature('擷取影片畫面');
     expect(screen.getByLabelText('輸出格式')).toBeTruthy();
-
-    openFeature('壓縮影片');
-    fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
-    expect(screen.getByLabelText('畫質位元率')).toBeTruthy();
+    expect(screen.queryByText('時間裁切', { selector: 'strong' })).toBeNull();
+    openFeature('取出影片的聲音');
+    expect(screen.getByLabelText('輸出格式').closest('details')).toBeNull();
+    expect(summary('其他調整')).toBe('已改：時間裁切');
+    fireEvent.change(screen.getByLabelText('音量'), { target: { value: 'peak' } });
+    expect(summary('其他調整')).toBe('已改：時間裁切、音量');
   });
 
   it('takes snapshots as JPEG when the browser cannot write WebP', () => {
-    render(<Video start="擷取影片畫面" unsupported={['image/webp', 'image/avif']} />);
+    const { container } = render(<Video start="擷取影片畫面" unsupported={['image/webp', 'image/avif']} />);
+    pickVideo(container, 'clip.mp4');
 
     const select = screen.getByLabelText<HTMLSelectElement>('輸出格式');
     expect(select.value).toBe('image/jpeg');
@@ -98,46 +121,25 @@ describe('VideoWorkbench', () => {
     expect(screen.getByText('這個瀏覽器無法輸出 WebP')).toBeTruthy();
   });
 
-  const fold = (title: string) => screen.getByText(title, { selector: 'strong' }).closest('details')!;
-
-  it('folds the less-used settings and shows their values next to the title', () => {
-    render(<Video />);
-    const more = fold('更多設定');
-    expect(more.open).toBe(false);
-    expect(more.querySelector('summary')!.textContent).toBe('更多設定720p · 30 fps · 原速');
-
-    fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '0' } });
-    fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '2' } });
-    expect(more.querySelector('summary')!.textContent).toBe('更多設定原解析度 · 30 fps · 2x');
-  });
-
   it('remembers compression and editing settings separately', () => {
-    const { container } = render(<Video start="剪影片與變速" />);
-    pickVideo(container, 'clip.mp4');
-    loadMetadata(container, 10);
-    const summary = (title: string) => fold(title).querySelector('summary')!.textContent!.replace(title, '');
-
+    openClip('剪影片與變速');
     expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 原解析度 · 原影格率$/);
     fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
     openFeature('壓縮影片');
-    expect(summary('更多設定')).toBe('720p · 30 fps · 原速');
+    expect(summary('輸出格式與解析度')).toMatch(/ · 720p · 30 fps$/);
     openFeature('剪影片與變速');
     expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 1080p · 原影格率$/);
   });
 
-  it('keeps the resolution when original quality is chosen for converting, and restores it afterwards', () => {
-    render(<Video />);
-    const summary = () => fold('更多設定').querySelector('summary')!.textContent;
-
-    fireEvent.click(screen.getByRole('radio', { name: '原畫質' }));
-    expect(summary()).toBe('更多設定原解析度 · 原影格率 · 原速');
+  it('keeps the resolution when original quality is chosen, and restores it afterwards', () => {
+    openClip('影片轉檔');
     fireEvent.click(screen.getByRole('radio', { name: '依原檔比例' }));
-    expect(summary()).toBe('更多設定720p · 30 fps · 原速');
-
+    expect(summary('畫質與大小')).toBe('原檔的 60% · 720p · 30 fps');
     fireEvent.click(screen.getByRole('radio', { name: '原畫質' }));
+    expect(summary('畫質與大小')).toBe('原畫質 · 原解析度 · 原影格率');
     fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
     fireEvent.click(screen.getByRole('radio', { name: '指定位元率' }));
-    expect(summary()).toBe('更多設定1080p · 原影格率 · 原速');
+    expect(summary('畫質與大小')).toMatch(/1080p · 原影格率$/);
   });
 
   it('opens trimming only where it is usually needed, and shows the chosen range', () => {
@@ -158,8 +160,6 @@ describe('VideoWorkbench', () => {
     expect(fold('時間裁切').querySelector('summary')!.textContent).toBe('時間裁切整部 10.0 秒');
 
     openFeature('影片轉 GIF');
-    expect(fold('時間裁切').open).toBe(true);
-    openFeature('取出影片的聲音');
     expect(fold('時間裁切').open).toBe(true);
   });
 
@@ -824,7 +824,7 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
     const titles = () => [...container.querySelectorAll('details')].map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
-    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '聲音與配樂', '輸出格式與畫質']);
+    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '聲音與配樂', '輸出格式與畫質']);
     openFeature('影片轉 GIF');
     expect(titles().filter((title) => title.startsWith('＊'))).toEqual(['＊時間裁切']);
     // GIF 沒有聲音。
@@ -832,15 +832,6 @@ describe('VideoWorkbench', () => {
   });
 
   describe('choosing the option for the user', () => {
-    const value = (title: string) => fold(title).querySelector('summary')!.textContent!.replace(title, '');
-    const openClip = (start: string) => {
-      vi.stubGlobal('OffscreenCanvas', class { getContext = () => new Proxy({}, { get: () => () => undefined, set: () => true }); });
-      const { container } = render(<Video start={start} />);
-      pickVideo(container, 'clip.mp4');
-      loadMetadata(container, 10);
-      return container;
-    };
-
     it.each([
       ['縮時影片', '播放速度', '8x'],
       ['影片倒轉', '倒轉與重複', '倒著播，共約 10.0 秒'],
@@ -851,22 +842,22 @@ describe('VideoWorkbench', () => {
     ])('%s', (feature, title, expected) => {
       openClip(feature);
       expect(fold(title).open).toBe(true);
-      expect(value(title)).toBe(expected);
+      expect(summary(title)).toBe(expected);
     });
 
     it('keeps it while working on the same video, and starts over for the next one', () => {
       const container = openClip('影片靜音');
       openFeature('影片淡入淡出');
-      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
       expect(container.querySelector('details strong')!.textContent).toBe('淡入淡出');
-      expect(value('其他調整')).toBe('已改：聲音與配樂');
+      expect(summary('其他調整')).toBe('已改：聲音與配樂');
       cleanup();
 
       render(<Video start="影片靜音" />);
       openFeature('影片調色');
       pickVideo(document.body, 'next.mp4');
       loadMetadata(document.body, 10);
-      expect(value('聲音與配樂')).toBe('照原本的聲音');
+      expect(summary('聲音與配樂')).toBe('照原本的聲音');
     });
 
     it('starts over when another video is brought in from the home page', () => {
@@ -876,11 +867,11 @@ describe('VideoWorkbench', () => {
       pickVideo(container, 'clip.mp4');
       loadMetadata(container, 10);
       rerender(pane(at('影片淡入淡出')));
-      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
+      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['靜音', '淡入 1 秒，淡出 1 秒']);
       rerender(pane(at('影片調色', [new File(['next'], 'next.mp4', { type: 'video/mp4' })])));
       loadMetadata(container, 10);
       expect(screen.getAllByText('next.mp4').length).toBeGreaterThan(0);
-      expect([value('聲音與配樂'), value('淡入淡出')]).toEqual(['照原本的聲音', '無']);
+      expect([summary('聲音與配樂'), summary('淡入淡出')]).toEqual(['照原本的聲音', '無']);
     });
   });
 

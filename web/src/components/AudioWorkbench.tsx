@@ -12,7 +12,7 @@ import { formatTime } from '../lib/waveform';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AudioFormatFields, DenoiseField, SidesField, useAudioFormats, VolumeField } from './AudioFormatFields';
-import { CutFields } from './CutFields';
+import { CutFields, CutList } from './CutFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
@@ -348,7 +348,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                         onChange={(event) => { setEnd(event.currentTarget.value); clearResult(); }} />
                     </label>
                   </div>
-                  <CutFields selected={selected} whole={whole} cuts={cuts} disabled={busy}
+                  <CutFields selected={selected} whole={whole} cuts={cuts} disabled={busy} listElsewhere={feature?.part === 'silence'}
                     onRestore={(next) => { setCuts(next); clearResult(); }}
                     onCut={(next) => {
                       setCuts(next);
@@ -360,6 +360,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                 <Fold key="silence" title="自動剪掉停頓" value="找出安靜的地方，一次剪掉">
                   <SilenceFields source={source} measure={(onProgress, signal) => measureBuffer(source, onProgress, signal)} selected={selected} cuts={cuts} disabled={busy}
                     onCut={(next) => { setCuts(next); clearResult(); }} />
+                  {feature?.part === 'silence' && <CutList cuts={cuts} disabled={busy} onRestore={(next) => { setCuts(next); clearResult(); }} />}
                 </Fold>,
                 <Fold key="denoise" title="去除雜音" value={denoise ? DENOISE_LEVELS.find(({ id }) => id === denoise)!.label : '不去除'} changed={denoise !== null}>
                   <DenoiseField label="強度" value={denoise} disabled={busy} onChange={(level) => { setDenoise(level); clearResult(); }} />
