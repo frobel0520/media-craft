@@ -25,6 +25,7 @@
   - UX 整理第十八步：圖片壓縮、轉檔、調整尺寸、調色與清除隱私資訊，選好圖片就自動處理，改設定自動重做。見[驗收](docs/evidence/auto-convert-20261225.md)。
   - UX 整理第十九步：擷取 PDF 頁面改成點縮圖，新增「刪除 PDF 頁面」。見[驗收](docs/evidence/pdf-pick-pages-20261225.md)。
   - UX 整理第二十步：新增「檔案與隱私」頁（`/privacy/`），寫明檔案怎麼處理、瀏覽器裡存了什麼、Cloudflare 會收到什麼。見[驗收](docs/evidence/privacy-page-20261225.md)。
+  - UX 整理第二十一步：排順序的縮圖卡片少一到兩列按鈕，移除改成右上角的 ✕。見[驗收](docs/evidence/compact-cards-20261225.md)。
   - 產生條碼：EAN-13、EAN-8、UPC-A、Code 128、Code 39 與發票載具的手機條碼，一次最多 100 個，存成 PNG 或 SVG；用獨立的程式讀回 1,400 個都正確，三個瀏覽器核心驗收通過，見[驗收](docs/evidence/barcode-20261225.md)；實際印刷與掃描槍待 Owner 驗證。
   - 影片並排與子母畫面：兩到四部影片同時播放，左右、上下、格子或角落的小畫面，可預覽、對齊時間與混合聲音；三個瀏覽器核心驗收通過，見[驗收](docs/evidence/video-layout-20261225.md)；手機待 Owner 驗證。
   - 其他平台會動的貼圖：LINE 表情貼、Telegram、WhatsApp 與 Discord，格式、長度與檔案大小自動符合；核心驗收通過，見[驗收](docs/evidence/moving-platforms-20261225.md)；實際上傳待 Owner 驗證。

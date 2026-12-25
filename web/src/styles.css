@@ -2949,11 +2949,55 @@ input[type='range']::-moz-range-thumb {
   height: 32px;
 }
 
-.pdf-page__label {
+.pdf-page__order {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pdf-page__details {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 縮圖右上角。看得到的圓形較小，可以按的範圍是 44 px。 */
+.pdf-page__remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pdf-page__remove::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.pdf-page__remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.pdf-page__remove:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .pdf-page__name {
@@ -2970,7 +3014,6 @@ input[type='range']::-moz-range-thumb {
 }
 
 .merge-meta {
-  grid-column: 1 / -1;
   margin: 0;
   font-size: 12.5px;
   color: var(--text-muted);
@@ -2983,10 +3026,10 @@ input[type='range']::-moz-range-thumb {
 .pdf-page__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 4px;
 }
 
-/* 沒有第三個按鈕時，刪除佔滿整列。 */
+/* 只有一個按鈕時佔滿整列。 */
 .pdf-page__actions > :last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }

@@ -10,7 +10,7 @@ interface SortableCardsProps<T extends { id: number }> {
   nameOf: (item: T) => string;
   renderThumbnail: (item: T) => ReactNode;
   renderDetails: (item: T, position: number) => ReactNode;
-  /** 移動與刪除以外的按鈕。 */
+  /** 移動與刪除以外的按鈕，一或兩個。 */
   renderActions?: (item: T, position: number) => ReactNode;
   /** 接在「已刪除第 1 頁」後面的說明。 */
   removedHint?: string;
@@ -87,24 +87,24 @@ export function SortableCards<T extends { id: number }>({
               }}>
               {renderThumbnail(item)}
             </div>
-            <div className="pdf-page__label">
-              <PositionField label={`第 ${position} ${unit}要移到第幾${unit}`} position={position} max={items.length} disabled={disabled}
-                onMove={(to) => move(item.id, to - 1, 'position')} />
-              {renderDetails(item, position)}
-            </div>
-            <div className="pdf-page__actions">
-              <button type="button" className="btn btn--secondary" data-control="earlier" disabled={disabled || index === 0}
-                aria-label={`把第 ${position} ${unit}往前移`} onClick={() => move(item.id, index - 1, 'earlier')}>←</button>
-              <button type="button" className="btn btn--secondary" data-control="later" disabled={disabled || position === items.length}
-                aria-label={`把第 ${position} ${unit}往後移`} onClick={() => move(item.id, index + 1, 'later')}>→</button>
-              {renderActions?.(item, position)}
-              <button type="button" className="btn btn--ghost" disabled={disabled} aria-label={`${remove}第 ${position} ${unit}`}
-                onClick={() => {
-                  const neighbour = items[index + 1] ?? items[index - 1];
-                  if (neighbour) refocus.current = { id: neighbour.id, control: 'remove' };
-                  onChange(items.filter(({ id }) => id !== item.id), `已${remove}第 ${position} ${unit}${removedHint}`);
-                }} data-control="remove">{remove}</button>
-            </div>
+            <button type="button" className="pdf-page__remove" data-control="remove" disabled={disabled} title={remove} aria-label={`${remove}第 ${position} ${unit}`}
+              onClick={() => {
+                const neighbour = items[index + 1] ?? items[index - 1];
+                if (neighbour) refocus.current = { id: neighbour.id, control: 'remove' };
+                onChange(items.filter(({ id }) => id !== item.id), `已${remove}第 ${position} ${unit}${removedHint}`);
+              }}>✕</button>
+            {items.length > 1 && (
+              <div className="pdf-page__order">
+                <button type="button" className="btn btn--secondary" data-control="earlier" disabled={disabled || index === 0}
+                  aria-label={`把第 ${position} ${unit}往前移`} onClick={() => move(item.id, index - 1, 'earlier')}>←</button>
+                <PositionField label={`第 ${position} ${unit}要移到第幾${unit}`} position={position} max={items.length} disabled={disabled}
+                  onMove={(to) => move(item.id, to - 1, 'position')} />
+                <button type="button" className="btn btn--secondary" data-control="later" disabled={disabled || position === items.length}
+                  aria-label={`把第 ${position} ${unit}往後移`} onClick={() => move(item.id, index + 1, 'later')}>→</button>
+              </div>
+            )}
+            <div className="pdf-page__details">{renderDetails(item, position)}</div>
+            {renderActions && <div className="pdf-page__actions">{renderActions(item, position)}</div>}
           </li>
         );
       })}

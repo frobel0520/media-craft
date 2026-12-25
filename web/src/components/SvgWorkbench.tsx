@@ -288,13 +288,14 @@ export function SvgWorkbench({ wasmReady, cleanSvg, buildZip }: SvgWorkbenchProp
                         比較
                       </button>
                     )}
-                    {task.result && (
+                    {task.result && tasks.length > 1 && (
                       <button
                         type="button"
-                        className="btn btn--primary"
+                        className="btn btn--secondary"
                         onClick={() => triggerDownload(task.result!.url, task.result!.fileName)}
+                        aria-label={`下載 ${task.file.name}`}
                       >
-                        下載 SVG
+                        下載
                       </button>
                     )}
                     <button
