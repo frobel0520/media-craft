@@ -33,7 +33,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /螢幕(錄影|錄製)|錄(螢幕|畫面)|錄影$|screenrecord/, note: '不能錄製螢幕，手機和電腦通常有內建的功能。', instead: [] },
 
   // GIF
-  { match: both('(gif|動圖)', '(字幕|srt|vtt)'), note: '還不能在 GIF 上逐句上字幕，可以加一段文字，並選擇出現的時間。', instead: ['GIF 加文字'] },
 
   // 音訊
   { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },

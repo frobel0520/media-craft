@@ -242,6 +242,23 @@ describe('逐格預覽', () => {
     }));
     expect(close).toHaveBeenCalled();
     expect(await screen.findByText('「早安」，整個 GIF')).toBeTruthy();
+    // 文字還在，所以要再讀一次每一格，不然輸出會沒有字。
+    expect(mocks.openPlayer).toHaveBeenCalledTimes(2);
+    expect(button('產生 GIF').disabled).toBe(false);
+  });
+
+  it('puts sentences on the frames where they are said', async () => {
+    await openGif();
+    await unfold('字幕');
+    act(() => player.show(2));
+    fireEvent.click(button('在目前畫面加一句'));
+    expect(button('產生 GIF').disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('第 1／1 句的文字'), { target: { value: '早安' } });
+    expect(screen.getByText('1 句')).toBeTruthy();
+    expect(button('產生 GIF').disabled).toBe(false);
+    act(() => player.show(6));
+    fireEvent.click(button('到目前畫面消失'));
+    expect([screen.getByLabelText<HTMLInputElement>('出現秒數').value, screen.getByLabelText<HTMLInputElement>('消失秒數').value]).toEqual(['0.2', '0.6']);
   });
 
   it('explains when the frames cannot be read', async () => {

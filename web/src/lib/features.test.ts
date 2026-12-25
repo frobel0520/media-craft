@@ -156,6 +156,10 @@ describe('searchFeatures', () => {
     ['gif加文字', 'GIF 加文字'],
     ['動圖加字', 'GIF 加文字'],
     ['gif 上字', 'GIF 加文字'],
+    ['gif字幕', 'GIF 逐句字幕'],
+    ['動圖加字幕', 'GIF 逐句字幕'],
+    ['gif srt', 'GIF 逐句字幕'],
+    ['字幕檔', '影片上字幕'],
     ['gif 浮水印', 'GIF 加文字'],
     ['影片倒放', '影片倒轉'],
     ['倒轉影片', '影片倒轉'],
@@ -304,7 +308,6 @@ describe('searchFeatures', () => {
     ['商品條碼', '不能產生商品用的一維條碼', ['產生 QR Code']],
     ['影片換背景', '目前沒有這個功能', []],
     ['影片背景模糊', '不能只把人物後面的背景變模糊', ['影片補成直式或方形']],
-    ['gif字幕', '還不能在 GIF 上逐句上字幕', ['GIF 加文字']],
   ])('says that %j cannot be done and offers what can', (query, message, instead) => {
     expect(note(query)).toContain(message);
     expect(find(query)).toEqual(instead);
@@ -356,7 +359,7 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', '取出 PDF 裡的圖片']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '看影片、GIF 與音訊規格', '產生網站圖示']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '看影片、GIF 與音訊規格', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');

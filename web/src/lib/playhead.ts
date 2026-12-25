@@ -9,6 +9,9 @@ export interface Playhead extends Pick<EventTarget, 'addEventListener' | 'remove
   readonly picture?: CanvasImageSource;
 }
 
+/** 目前這一格的中間；字幕看這個時間決定要不要出現，很短的句子才不會落在兩格之間。 */
+export const middleOf = ({ currentTime, frameEnd = currentTime }: Playhead) => (currentTime + frameEnd) / 2;
+
 /** 目前可以畫的畫面；影片還沒讀到時是 null。 */
 export function pictureOf(player: Playhead): CanvasImageSource | null {
   if (player.picture) return player.picture;
