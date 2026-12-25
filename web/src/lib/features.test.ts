@@ -206,6 +206,10 @@ describe('searchFeatures', () => {
     ['gif拆成圖片', 'GIF 拆成圖片'],
     ['縮時攝影', '縮時影片'],
     ['pdf一張放兩頁', 'PDF 多頁合一'],
+    ['pdf裁切', 'PDF 裁白邊'],
+    ['pdf 去白邊', 'PDF 裁白邊'],
+    ['crop pdf', 'PDF 裁白邊'],
+    ['pdf留白太多', 'PDF 裁白邊'],
     ['pdf 4合1', 'PDF 多頁合一'],
     ['多頁合一', 'PDF 多頁合一'],
     ['pdf小冊子', 'PDF 做成小冊子'],
@@ -321,7 +325,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加密碼', 'PDF 拆成多份', 'PDF 裁白邊', 'PDF 多頁合一', 'PDF 做成小冊子', '擷取 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 轉圖片']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 拆成圖片', '合併 GIF', '產生網站圖示']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).not.toContain('圖片轉 PDF');

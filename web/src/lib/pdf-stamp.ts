@@ -55,8 +55,8 @@ export function placeOnPage({ x, y, width, height }: Placement, area: Box, rotat
   };
 }
 
-/** 蓋上去的圖在紙張上占的範圍，單位與方向和 `placeOnPage` 的結果相同。 */
-function boundsOnPage(place: Placement, page: PDFPage): Box {
+/** 畫面上的一塊範圍在紙張上的位置，單位與方向和 `placeOnPage` 的結果相同。 */
+export function boundsOnPage(place: Placement, page: PDFPage): Box {
   const { x, y, width, height, cos, sin } = placeOnPage(place, areaOf(page), page.getRotation().angle);
   const [across, up] = [width * cos - height * sin, width * sin + height * cos];
   return normalize({ x, y, width: across, height: up });
