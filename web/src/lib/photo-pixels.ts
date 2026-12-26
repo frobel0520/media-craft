@@ -7,8 +7,8 @@ const LIMITS = { bytes: SCAN_MAX_BYTES, pixels: 64_000_000, side: 10_000 };
 /** iPhone 的畫布最多 1,677 萬像素。 */
 const WORK_PIXELS = 16_000_000;
 
-/** 讀出照片的像素；`side` 是最長邊的上限，預覽用小一點的就好。 */
-export async function readPixels(file: File, wasmUrl: string, side = Infinity): Promise<{ photo: Pixels; original: Size }> {
+/** 讀出照片的像素；`side` 是最長邊的上限，預覽用小一點的就好。`paper` 把透明的地方當成白紙。 */
+export async function readPixels(file: File, wasmUrl: string, side = Infinity, paper = true): Promise<{ photo: Pixels; original: Size }> {
   const { bitmap } = await readPhoto(file, LIMITS, wasmUrl);
   try {
     const { width, height } = bitmap;
@@ -16,9 +16,10 @@ export async function readPixels(file: File, wasmUrl: string, side = Infinity): 
     const canvas = new OffscreenCanvas(Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale)));
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('記憶體不足，請關閉其他分頁後再試');
-    // 透明的地方當成白紙。
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    if (paper) {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
     context.imageSmoothingQuality = 'high';
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return { photo: context.getImageData(0, 0, canvas.width, canvas.height), original: { width, height } };

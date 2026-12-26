@@ -6,12 +6,16 @@ export interface PaletteColor {
   share: number;
 }
 
-const MOST_COLORS = 8;
 const ROUNDS = 12;
-/** OKLab 距離小於這個值的兩群看起來是同一個顏色，合併。 */
-const SAME_COLOR = 0.07;
-/** 占不到這個比例的不列，通常是邊緣的過渡色。 */
-const LEAST_SHARE = 0.004;
+interface PaletteLimits {
+  /** 最多幾種。 */
+  most: number;
+  /** OKLab 距離小於這個值的兩群看起來是同一個顏色，合併。 */
+  same: number;
+  /** 占不到這個比例的不列，通常是邊緣的過渡色。 */
+  least: number;
+}
+const LIMITS: PaletteLimits = { most: 8, same: 0.07, least: 0.004 };
 /** 一群裡有這麼多像素是完全相同的顏色時，用那個顏色，商標與圖表的色碼才會剛好對。 */
 const EXACT_SHARE = 0.15;
 
@@ -38,7 +42,7 @@ function labOf(red: number, green: number, blue: number): Lab {
 const distance = (a: Lab, b: Lab) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** 找出主要顏色，占最多的排前面。`data` 是 RGBA，先縮小過比較快。 */
-export function findPalette(data: Uint8ClampedArray): PaletteColor[] {
+export function findPalette(data: Uint8ClampedArray, { most: mostColors, same, least }: PaletteLimits = LIMITS): PaletteColor[] {
   const counts = new Map<number, number>();
   let total = 0;
   for (let at = 0; at < data.length; at += 4) {
@@ -68,7 +72,7 @@ export function findPalette(data: Uint8ClampedArray): PaletteColor[] {
 
   // 第一個是最多的顏色，之後每次挑「多而且離已選的都遠」的，小面積的重點色也選得到。
   let centers: Lab[] = [points.reduce((most, point) => (point.count > most.count ? point : most)).lab];
-  while (centers.length < Math.min(MOST_COLORS, points.length)) {
+  while (centers.length < Math.min(mostColors, points.length)) {
     const next = points.reduce<{ score: number; lab: Lab | null }>((best, { count, lab }) => {
       const score = Math.sqrt(count) * Math.min(...centers.map((center) => distance(center, lab))) ** 2;
       return score > best.score ? { score, lab } : best;
@@ -97,7 +101,7 @@ export function findPalette(data: Uint8ClampedArray): PaletteColor[] {
     merged = false;
     outer: for (let a = 0; a < centers.length; a++) {
       for (let b = a + 1; b < centers.length; b++) {
-        if (distance(centers[a], centers[b]) >= SAME_COLOR) continue;
+        if (distance(centers[a], centers[b]) >= same) continue;
         centers.splice(b, 1);
         centers = assign().map(middle);
         merged = true;
@@ -114,5 +118,5 @@ export function findPalette(data: Uint8ClampedArray): PaletteColor[] {
       ? [key >> 16, (key >> 8) & 255, key & 255]
       : [0, 1, 2].map((axis) => Math.round(group.reduce((sum, point) => sum + point.sum[axis], 0) / count)) as unknown as Rgb;
     return { rgb, share: count / total };
-  }).filter(({ share }) => share >= LEAST_SHARE).sort((a, b) => b.share - a.share);
+  }).filter(({ share }) => share >= least).sort((a, b) => b.share - a.share);
 }

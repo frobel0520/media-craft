@@ -11,10 +11,12 @@ interface SplitCompareProps {
   stage?: HTMLAttributes<HTMLDivElement>;
   /** 疊在圖片下緣的一句提示。 */
   tip?: string;
+  /** 疊在圖片右下角的按鈕。 */
+  action?: ReactNode;
 }
 
 /** 左邊處理前、右邊處理後，拖曳滑桿移動分界。兩邊的圖片用 `compare-stage__img`。 */
-export function SplitCompare({ before, after, beforeLabel, afterLabel, aspect, stage, tip }: SplitCompareProps) {
+export function SplitCompare({ before, after, beforeLabel, afterLabel, aspect, stage, tip, action }: SplitCompareProps) {
   const [split, setSplit] = useState(50);
   const range = useId();
   return (
@@ -33,6 +35,7 @@ export function SplitCompare({ before, after, beforeLabel, afterLabel, aspect, s
           <span className="compare-pill">{afterLabel}</span>
         </div>
         {tip && <span className="compare-pill compare-tip">{tip}</span>}
+        {action && <div className="compare-action">{action}</div>}
       </div>
       <div className="compare-slider-row">
         <label htmlFor={range} className="compare-slider-row__label">比較位置（{split}%）</label>

@@ -1546,6 +1546,11 @@ input[type='range']::-moz-range-thumb {
   cursor: grabbing;
 }
 
+.compare-stage--clear,
+.compare-stage--clear .compare-stage__before {
+  background: repeating-conic-gradient(var(--border) 0% 25%, var(--surface) 0% 50%) 50% / 16px 16px;
+}
+
 .compare-stage--empty {
   display: grid;
   place-items: center;
@@ -1617,6 +1622,19 @@ input[type='range']::-moz-range-thumb {
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
+}
+
+.compare-action {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+
+/* 疊在圖片上，平常的淺底是半透明的，會看不清楚。 */
+.compare-action .btn,
+.compare-action .btn:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--border-strong);
 }
 
 /* 窄螢幕放不下時換到下一行，仍然靠右。 */
@@ -3385,6 +3403,11 @@ input[type='range']::-moz-range-thumb {
   .image-color__preview .compare-stage {
     max-height: 32vh;
   }
+}
+
+/* 直接放在白底的面板裡，不像調色收在灰底的摺疊區。 */
+.vector-panel .image-color__preview {
+  background: var(--surface);
 }
 
 /* 圖片加文字與標註 */
