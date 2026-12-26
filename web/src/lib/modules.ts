@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'photo-notes';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-key' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'photo-notes';
 
 export interface ToolModule {
   id: ModuleId;
@@ -41,6 +41,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'video-merge', label: '合併影片' },
       { id: 'video-split', label: '影片切成好幾段' },
       { id: 'video-layout', label: '影片並排與子母畫面' },
+      { id: 'video-key', label: '影片綠幕去背' },
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'video-batch', label: '批次處理影片' },
       { id: 'subtitle', label: '字幕檔轉檔與調整' },

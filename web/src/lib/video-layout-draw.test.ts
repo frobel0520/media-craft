@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { mixSounds } from './video-layout';
+import { mixSounds } from './video-compose';
 import { paintLayout, type LayoutPicture } from './video-layout-draw';
 import type { LayoutPlan } from './video-layout-plan';
 

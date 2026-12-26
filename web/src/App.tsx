@@ -61,6 +61,7 @@ const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
 const AudioVideo = lazy(() => import('./components/AudioVideo'));
 const AudioMix = lazy(() => import('./components/AudioMix'));
 const VideoLayout = lazy(() => import('./components/VideoLayout'));
+const VideoKey = lazy(() => import('./components/VideoKey'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
@@ -830,6 +831,7 @@ export function App() {
     'video-batch': <Suspense fallback={<p role="status">正在載入批次處理影片…</p>}><VideoBatch wasmReady={wasmReady} encodeWav={encodeWavViaWorker} /></Suspense>,
     'video-merge': <VideoMerge />,
     'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
+    'video-key': <Suspense fallback={<p role="status">正在載入影片綠幕去背…</p>}><VideoKey /></Suspense>,
     'audio-merge': <AudioMerge />,
     'audio-mix': <Suspense fallback={<p role="status">正在載入錄音加配樂…</p>}><AudioMix /></Suspense>,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,

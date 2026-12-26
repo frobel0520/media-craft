@@ -19,7 +19,7 @@ const gl = new Proxy({} as Record<string, unknown>, {
     const known: Record<string, unknown> = {
       getExtension: () => null, getParameter: () => renderer, getProgramParameter: () => true, isContextLost: () => broken === 'lost',
       getError: () => 0, NO_ERROR: 0,
-      uniform3f: (__: unknown, ...values: number[]) => calls.push(values.map((value) => value.toFixed(2)).join()),
+      uniform3fv: (__: unknown, values: number[]) => calls.push(values.map((value) => value.toFixed(2)).join()),
       texImage2D: () => { if (broken === 'upload') throw new TypeError('not supported'); calls.push('upload'); },
     };
     return name in known ? known[name] : /^[A-Z_\d]+$/.test(name) ? 1 : () => ({});
