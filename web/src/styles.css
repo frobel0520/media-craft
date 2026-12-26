@@ -5366,6 +5366,66 @@ fieldset.trim-fields {
   gap: 8px;
 }
 
+.photo-notes__shift {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.photo-notes > .mode-switch + .field-grid,
+.photo-notes > .field-grid + .checkbox-row,
+.photo-notes > .field__hint,
+.photo-notes > .alert {
+  margin-top: 14px;
+}
+
+.photo-notes__list {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.photo-notes__list li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 12px;
+}
+
+.photo-notes__list .download-list__file {
+  gap: 4px;
+}
+
+.photo-notes__thumb {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  overflow: hidden;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.photo-notes__thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.photo-notes__own {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-notes__own .field__input {
+  width: 240px;
+  max-width: 100%;
+}
+
 .rename-list {
   max-height: 60vh;
   overflow-y: auto;

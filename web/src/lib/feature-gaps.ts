@@ -63,7 +63,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /psd|photoshop|illustrator/, note: '打不開 PSD 與 AI 檔。可以先在原本的軟體另存成 JPEG、PNG 或 TIFF。', instead: ['圖片轉檔'] },
   { match: /lightroom|raw(檔|照片)?(顯影|沖洗|調整|調色|編輯|修圖)|(顯影|編輯|調整|修)(相機)?raw|camera ?raw/, note: '不能像 Lightroom 那樣調整 RAW 的原始資料。可以取出相機存好的照片，再調整顏色。', instead: ['相機 RAW 轉 JPG', '圖片調色'] },
   { match: /(重複|重覆|相似|類似|一樣)的?(照片|相片|圖片)/, note: '目前不能找出重複的照片。', instead: [] },
-  { match: /(修改|更改|編輯|改)(exif|gps|拍攝地點|相機型號)|(改|調整)dpi|dpi(修改|更改)/, note: '不能修改照片裡的紀錄，只能查看或清除。印刷要的大小看像素，可以在看照片的拍攝資訊裡查。', instead: ['看照片的拍攝資訊', '清除照片隱私資訊', '調整圖片尺寸'] },
+  { match: /(修改|更改|編輯|改|加上|加入|補上)(照片|圖片)?的?(gps|定位|座標|拍攝地點|地點|相機型號|相機)/, note: '不能修改照片裡的地點與相機，只能查看或清除。拍攝日期與 DPI 可以改。', instead: ['修改照片拍攝日期', '清除照片隱私資訊', '看照片的拍攝資訊'] },
   { match: /base64/, note: '目前沒有這個功能。', instead: [] },
   { match: /美顏|美肌|磨皮|換臉|換髮色|卡通化|轉動漫|轉卡通|動漫風/, note: '不能美肌、換臉或變成卡通。可以把照片變成素描，或自己修圖與調色。', instead: ['移除雜物與修圖', '圖片調色', '照片轉素描'] },
   { match: /heic|heif|iphone.*(照片|相片|圖片).*(轉|jpg)/, note: 'HEIC 照片只能看拍攝資訊，不能轉檔或編輯。在 iPhone 的「設定」→「相機」→「格式」選「最相容」，之後拍的照片就會是 JPEG。', instead: ['看照片的拍攝資訊'] },

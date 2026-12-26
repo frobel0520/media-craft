@@ -22,6 +22,7 @@ interface MediaWasmExports {
   last_output_len(): number;
   inspect_image_wasm(ptr: number, len: number): number;
   strip_metadata_wasm(ptr: number, len: number): number;
+  edit_photo_wasm(ptr: number, len: number, year: number, month: number, day: number, hour: number, minute: number, second: number, dpi: number): number;
   zip_begin(): void;
   zip_add_file(namePtr: number, nameLen: number, dataPtr: number, dataLen: number): number;
   zip_finish(): number;
@@ -118,6 +119,15 @@ export interface TiffFile {
   close(): void;
 }
 
+export interface PhotoNotes {
+  /** 裝置的當地時間；照片只記年月日時分秒，沒有時區。 */
+  moment?: Date;
+  dpi?: number;
+}
+const EDIT_PROBLEMS: Record<number, string> = {
+  1: '不能修改這種格式', 2: '檔案可能已損壞，讀不出裡面的紀錄', 3: '這個檔案沒有可以寫入的欄位',
+};
+
 export class MediaWasmEngine {
   private exports: MediaWasmExports;
 
@@ -201,6 +211,20 @@ export class MediaWasmEngine {
       if (outLen === 0) {
         throw new Error('「只清除隱私資訊」支援 JPEG、PNG、WebP，其他格式請改用「壓縮與轉檔」');
       }
+      return this.readLastOutput();
+    } finally {
+      this.exports.dealloc(ptr, len);
+    }
+  }
+
+  /** 只改拍攝日期或 dpi，畫面不動；沒有給的照舊。 */
+  editPhoto(bytes: Uint8Array, { moment, dpi = 0 }: PhotoNotes): Uint8Array {
+    const { ptr, len } = this.writeBytes(bytes);
+    const [year, ...rest] = moment
+      ? [moment.getFullYear(), moment.getMonth() + 1, moment.getDate(), moment.getHours(), moment.getMinutes(), moment.getSeconds()] as const : [0, 0, 0, 0, 0, 0] as const;
+    try {
+      const problem = this.exports.edit_photo_wasm(ptr, len, year, ...rest, dpi);
+      if (problem) throw new Error(EDIT_PROBLEMS[problem] ?? '無法修改這張照片');
       return this.readLastOutput();
     } finally {
       this.exports.dealloc(ptr, len);

@@ -22,6 +22,7 @@ pub fn serialize_inspect_report(report: &InspectReport) -> String {
     push_kv_opt_str(&mut out, "cameraModel", report.metadata.camera_model.as_deref(), true);
     push_kv_opt_str(&mut out, "software", report.metadata.software.as_deref(), true);
     push_kv_opt_str(&mut out, "dateTime", report.metadata.date_time.as_deref(), true);
+    push_kv_opt_u32(&mut out, "dpi", report.metadata.dpi, true);
 
     out.push_str(",\"tagsFound\":[");
     for (idx, tag) in report.metadata.tags_found.iter().enumerate() {

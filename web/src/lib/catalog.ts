@@ -23,7 +23,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['做成 PDF、影片或 GIF', '圖片轉 PDF', '拍照轉掃描檔', '照片做成影片', '圖片合成 GIF'],
     ['貼圖', '製作 LINE 貼圖', '製作會動的 LINE 貼圖', '製作 LINE 表情貼', '製作會動的 LINE 表情貼', '製作 Telegram 或 WhatsApp 貼圖',
       '製作會動的 Telegram 或 WhatsApp 貼圖', '製作 Discord 貼圖與表情'],
-    ['檔名與顏色', '批次改檔名', '照片依拍攝日期改名', '查圖片色碼'],
+    ['檔名、日期與顏色', '修改照片拍攝日期', '修改圖片 DPI', '照片依拍攝日期改名', '批次改檔名', '查圖片色碼'],
   ],
   影片: [
     ['壓縮與轉檔', '壓縮影片', '影片轉檔', '批次處理影片', '影片轉 GIF', '影片轉 MP3', '取出影片的聲音', '擷取影片畫面'],
@@ -59,7 +59,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   其他: [
     ['QR Code 與條碼', '產生 QR Code', '產生商品條碼', '製作發票載具條碼', '讀取 QR Code 與條碼'],
     ['網站素材', '清理與壓縮 SVG', '圖片轉 SVG', '產生網站圖示', '查圖片色碼'],
-    ['檔案', '批次改檔名', '看照片的拍攝資訊', '看影片、GIF 與音訊規格'],
+    ['檔案', '批次改檔名', '看照片的拍攝資訊', '修改照片拍攝日期', '看影片、GIF 與音訊規格'],
   ],
 };
 

@@ -77,6 +77,7 @@ const CodeReader = lazy(() => import('./components/CodeReader'));
 const InfoWorkbench = lazy(() => import('./components/InfoWorkbench'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
+const PhotoNotesWorkbench = lazy(() => import('./components/PhotoNotesWorkbench'));
 const RenameWorkbench = lazy(() => import('./components/RenameWorkbench'));
 const SongTagsWorkbench = lazy(() => import('./components/SongTagsWorkbench'));
 const RawWorkbench = lazy(() => import('./components/RawWorkbench'));
@@ -822,6 +823,7 @@ export function App() {
     'gif-edit': <Suspense fallback={<p role="status">正在載入 GIF 編輯…</p>}><GifEditWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'video-split': <Suspense fallback={<p role="status">正在載入影片工具…</p>}><MediaSplit kind="video" /></Suspense>,
     'audio-batch': <Suspense fallback={<p role="status">正在載入批次轉換音訊…</p>}><AudioBatch /></Suspense>,
+    'photo-notes': <Suspense fallback={<p role="status">正在載入照片日期與 DPI…</p>}><PhotoNotesWorkbench /></Suspense>,
     rename: <Suspense fallback={<p role="status">正在載入批次改檔名…</p>}><RenameWorkbench /></Suspense>,
     'audio-tags': <Suspense fallback={<p role="status">正在載入歌曲資訊…</p>}><SongTagsWorkbench /></Suspense>,
     'audio-split': <Suspense fallback={<p role="status">正在載入音訊工具…</p>}><MediaSplit kind="audio" /></Suspense>,

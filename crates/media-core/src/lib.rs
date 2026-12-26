@@ -15,6 +15,7 @@ mod heif;
 mod imdct;
 pub mod json;
 pub mod mp3;
+pub mod photo_edit;
 pub mod strip;
 pub mod svg;
 mod svg_numbers;

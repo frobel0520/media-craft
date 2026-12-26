@@ -84,6 +84,7 @@ export function describeImage(report: InspectReport, { gif, pages = 1 }: { gif?:
       ['格式', FORMAT_NAMES[format] ?? format.toUpperCase()],
       ['尺寸', pixels > 0 && describeSize(width!, height!)],
       ['像素', printable && pixels >= 100_000 && `${trimNumber(pixels / 10_000, 0)} 萬`],
+      ['dpi', printable && report.dpi !== null && String(report.dpi)],
       ['300 dpi 印出來', printable && `${cm(width!)} × ${cm(height!)} 公分`],
       ['頁數', pages > 1 && `${pages} 頁`],
       ['格數', gif && `${gif.frames} 格`],

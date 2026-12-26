@@ -33,8 +33,10 @@ const PDF = '.pdf,application/pdf';
 const PICTURE = `${PHOTO},.avif,.bmp,image/avif,image/bmp`;
 /** 首頁能選的檔案都能改檔名。 */
 const ANY_FILE = [STILL, '.apng,.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT, SUBTITLE_ACCEPT].join(',');
+/** 記得住拍攝日期的照片。 */
+const DATED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif`;
 /** 相機拍的照片與影片，才有拍攝日期。 */
-const CAPTURED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif,${VIDEO_INPUT_ACCEPT}`;
+const CAPTURED = `${DATED},${VIDEO_INPUT_ACCEPT}`;
 
 export const FEATURES: readonly Feature[] = [
   { title: '壓縮圖片', slug: 'compress-image', desc: '縮小檔案，可指定 KB 上限', tool: 'image', mode: 'compress', preset: 'compress', part: 'compress', about: ['圖片'], accept: STILL,
@@ -120,7 +122,13 @@ export const FEATURES: readonly Feature[] = [
   { title: '長圖切成多張', slug: 'split-long-image', desc: '避開文字，切在空白處', tool: 'split', mode: 'long', about: ['圖片'], accept: PHOTO,
     keywords: '圖片 長截圖分割 長圖切割 切割 切開 分段 拆成 拆開 條漫 列印 split slice screenshot' },
   { title: '看照片的拍攝資訊', slug: 'photo-info', desc: '拍攝時間、地點、相機、尺寸與 dpi', tool: 'info', about: ['圖片'], accept: `${STILL},.heic,.heif,image/heic,image/heif`,
-    keywords: '圖片 查看 exif gps 哪裡拍 何時拍 什麼時候拍 位置 座標 光圈 快門 iso 焦距 鏡頭 手機型號 照片資訊 圖片資訊 照片詳細資料 像素 解析度 幾萬像素 heic info metadata 檔案資訊 檔案詳細資料 300dpi 印刷尺寸' },
+    keywords: '圖片 查看 exif gps 哪裡拍 何時拍 什麼時候拍 位置 座標 光圈 快門 iso 焦距 鏡頭 手機型號 照片資訊 圖片資訊 照片詳細資料 像素 解析度 幾萬像素 heic info metadata 檔案資訊 檔案詳細資料 印刷尺寸' },
+  { title: '修改照片拍攝日期', slug: 'change-photo-date', desc: '相簿排錯順序時改回來，畫質不變', tool: 'photo-notes', mode: 'date', about: ['圖片'], accept: DATED,
+    hint: '加入照片後填新的日期，也可以整批提前、延後，或照檔名。',
+    keywords: '圖片 更改 變更 調整 編輯 補上 加入 設定 寫入 改拍攝日期 改拍照日期 改照片日期 改照片時間 改時間 改日期 拍攝時間 拍照時間 建立日期 日期錯誤 日期不對 時間錯誤 時差 時區 相機時間 掃描的照片 google相簿 google photos 排序 順序 改exif exif編輯 exif editor edit change date taken' },
+  { title: '修改圖片 DPI', slug: 'change-image-dpi', desc: '改成印刷或報名規定的 300 dpi，像素不變', tool: 'photo-notes', mode: 'dpi', about: ['圖片'], accept: DATED,
+    hint: '加入圖片後選 DPI，會同時列出印出來的大小。',
+    keywords: '照片 更改 變更 調整 設定 改dpi 改ppi 改解析度 圖片解析度 照片解析度 300dpi 350dpi 600dpi 72dpi轉300dpi ppi 印刷 送印 印表 列印 解析度 證件照 報名照片 准考證 投稿 每英吋 像素密度 change dpi converter resolution print' },
   { title: '圖片轉 SVG', slug: 'image-to-svg', desc: '商標與線稿描成向量圖，放大不會模糊', tool: 'vector', about: ['圖片'], accept: PHOTO,
     keywords: '照片 轉svg 變svg 轉成svg png轉svg jpg轉svg webp轉svg 點陣圖轉向量 向量圖 向量化 轉向量 轉成向量 描圖 描邊 商標 標誌 圖示 線稿 簽名 刺繡 雷射切割 割字 割字機 cricut 貼紙 logo vector vectorize trace svg' },
   { title: '相機 RAW 轉 JPG', slug: 'raw-to-jpg', desc: '取出相機存好的照片，一次可以很多張', tool: 'raw', about: ['圖片'], accept: RAW_ACCEPT,
@@ -458,7 +466,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {

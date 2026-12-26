@@ -5,7 +5,7 @@ import { describeCamera, describeImage, describeLength, describeRaw, describeSiz
 const REPORT: InspectReport = {
   format: 'jpeg', mimeType: 'image/jpeg', byteLength: 1000, width: 4032, height: 3024,
   hasExif: true, hasGps: true, hasXmp: false, hasIcc: false, hasComments: false, hasPrivacyRisk: true, metadataBytes: 500,
-  cameraMake: 'Acme', cameraModel: 'Acme One', software: null, dateTime: '2026:12:25 14:03:22', tagsFound: ['EXIF', 'Camera', 'DateTime', 'GPS'],
+  cameraMake: 'Acme', cameraModel: 'Acme One', software: null, dateTime: '2026:12:25 14:03:22', dpi: 72, tagsFound: ['EXIF', 'Camera', 'DateTime', 'GPS'],
   shot: { exposure: [1, 250], aperture: [178, 100], iso: 64, focalLength: [686, 100], focalLength35mm: 24, lens: 'Main Camera', location: [-33_859_972, 151_211_111] },
 };
 const EMPTY = { exposure: null, aperture: null, iso: null, focalLength: null, focalLength35mm: null, lens: null, location: null };
@@ -14,7 +14,7 @@ describe('describeImage', () => {
   it('lists how and where a photo was taken', () => {
     const { rows, privacy, cleanup } = describeImage(REPORT);
     expect(Object.fromEntries(rows.map(({ label, value }) => [label, value]))).toEqual({
-      格式: 'JPEG', 尺寸: '4032 × 3024（4:3）', 像素: '1219 萬', '300 dpi 印出來': '34.1 × 25.6 公分',
+      格式: 'JPEG', 尺寸: '4032 × 3024（4:3）', 像素: '1219 萬', dpi: '72', '300 dpi 印出來': '34.1 × 25.6 公分',
       拍攝時間: '2026/12/25 14:03', 拍攝地點: '-33.859972, 151.211111', 相機: 'Acme One',
       鏡頭: 'Main Camera · 6.9 mm（等效 24 mm）', 曝光: '1/250 秒 · f/1.8 · ISO 64',
     });
@@ -22,7 +22,7 @@ describe('describeImage', () => {
   });
 
   it('leaves out what the file does not say', () => {
-    const plain = { ...REPORT, format: 'png' as const, width: 100, height: 70, hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, tagsFound: [], shot: EMPTY };
+    const plain = { ...REPORT, format: 'png' as const, width: 100, height: 70, hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, dpi: null, tagsFound: [], shot: EMPTY };
     expect(describeImage(plain)).toEqual({
       rows: [{ label: '格式', value: 'PNG' }, { label: '尺寸', value: '100 × 70' }, { label: '300 dpi 印出來', value: '0.8 × 0.6 公分' }], cleanup: 'strip',
     });
@@ -30,7 +30,7 @@ describe('describeImage', () => {
   });
 
   it('counts the frames of an animation', () => {
-    const { rows } = describeImage({ ...REPORT, format: 'gif', hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, shot: EMPTY }, { gif: { width: 4032, height: 3024, frames: 24, durationMs: 1920 } });
+    const { rows } = describeImage({ ...REPORT, format: 'gif', hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, dpi: null, shot: EMPTY }, { gif: { width: 4032, height: 3024, frames: 24, durationMs: 1920 } });
     expect(rows.slice(2)).toEqual([{ label: '格數', value: '24 格' }, { label: '長度', value: '1.92 秒' }, { label: '每秒格數', value: '12.5' }]);
   });
 
@@ -83,6 +83,6 @@ it('describes a RAW file by what the camera wrote next to the photo', () => {
   ]);
   expect([privacy, cleanup]).toEqual(['拍攝地點、拍攝時間、相機，可能還有相機的序號', 'convert-raw']);
 
-  const bare = describeRaw('a.crw', { ...report, dateTime: null, cameraMake: null, cameraModel: null, shot: EMPTY }, { photo: null, full: null, place: null });
+  const bare = describeRaw('a.crw', { ...report, dateTime: null, dpi: null, cameraMake: null, cameraModel: null, shot: EMPTY }, { photo: null, full: null, place: null });
   expect(bare).toEqual({ rows: [{ label: '格式', value: '相機 RAW（CRW）' }, { label: '裡面的照片', value: '沒有' }], privacy: '相機寫的紀錄，可能包括序號' });
 });
