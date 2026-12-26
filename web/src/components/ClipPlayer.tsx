@@ -22,6 +22,8 @@ interface ClipPlayerProps {
   disabled: boolean;
   /** 畫出第 `at` 秒。還沒讀到畫面的影片是 null；`view` 是預覽的大小。 */
   paint: (context: CanvasRenderingContext2D, frames: ReadonlyArray<ComposeFrame | null>, at: number, view: Size) => void;
+  /** 每一格的畫法都不同，差一格就不對：換了一格才重畫，並告訴 `paint` 那一格的時間。 */
+  byFrame?: boolean;
   canvasProps?: HTMLAttributes<HTMLCanvasElement>;
 }
 
@@ -32,9 +34,11 @@ const LAST_FRAME_SEC = 0.05;
 const positionOf = ({ startSec, seconds, loops }: PlayerClip, at: number) => startSec + (loops ? at % seconds : Math.min(at, Math.max(0, seconds - LAST_FRAME_SEC)));
 
 /** 還沒輸出就能同時播放好幾部，由 `paint` 畫成一個畫面。 */
-export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, canvasProps }: ClipPlayerProps) {
+export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, byFrame = false, canvasProps }: ClipPlayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const videos = useRef(new Map<number, HTMLVideoElement>());
+  /** 目前顯示的那一格的時間；瀏覽器不會通知時沒有。 */
+  const shown = useRef(new Map<number, number>());
   const [playing, setPlaying] = useState(false);
   const [wanted, setTime] = useState(0);
   const [unplayable, setUnplayable] = useState<ReadonlySet<number>>(new Set());
@@ -49,7 +53,7 @@ export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, canvas
     draw(context, clips.map(({ id }) => {
       const video = videos.current.get(id);
       if (!video || video.readyState < 2 || !video.videoWidth) return null;
-      return { width: video.videoWidth, height: video.videoHeight, draw: (target, ...box) => target.drawImage(video, ...box) };
+      return { width: video.videoWidth, height: video.videoHeight, seconds: shown.current.get(id) ?? video.currentTime, draw: (target, ...box) => target.drawImage(video, ...box) };
     }), at, { width, height });
   }
   // 事件與計時器用的都是最新的設定。
@@ -69,7 +73,9 @@ export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, canvas
   }, [disabled]);
   // 剪了頭尾或換了順序，畫面要跟著換。
   useEffect(() => seekAll(latest.current.time), [ranges]);
-  useEffect(() => latest.current.paint(latest.current.time));
+  useEffect(() => {
+    if (!byFrame || !playing || !shown.current.size) latest.current.paint(latest.current.time);
+  });
 
   useEffect(() => {
     if (!playing) return;
@@ -109,6 +115,10 @@ export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, canvas
       <canvas ref={canvas} width={width} height={height} role="img" aria-label="影片預覽" {...canvasProps} />
       {clips.map(({ id, file }) => (
         <SourceVideo key={id} file={file} onFrame={() => latest.current.paint(latest.current.time)}
+          onShown={byFrame ? (at) => {
+            shown.current.set(id, at);
+            latest.current.paint(latest.current.time);
+          } : undefined}
           onReady={(video) => {
             const clip = latest.current.clips.find((each) => each.id === id);
             if (clip) video.currentTime = positionOf(clip, latest.current.time);
@@ -144,17 +154,34 @@ export function ClipPlayer({ clips, size, seconds, disabled, paint: draw, canvas
 }
 
 /** 看不見的播放器，畫面由畫布顯示。 */
-function SourceVideo({ file, register, onReady, onFrame, onError }: {
-  file: File; register: (video: HTMLVideoElement | null) => void; onReady: (video: HTMLVideoElement) => void; onFrame: () => void; onError: () => void;
+function SourceVideo({ file, register, onReady, onFrame, onShown, onError }: {
+  file: File; register: (video: HTMLVideoElement | null) => void; onReady: (video: HTMLVideoElement) => void; onFrame: () => void;
+  /** 每換一格就告知那一格的時間。 */
+  onShown?: (seconds: number) => void; onError: () => void;
 }) {
   const [url, setUrl] = useState<string>();
+  const element = useRef<HTMLVideoElement | null>(null);
+  const tell = useRef(onShown);
+  tell.current = onShown;
+  useEffect(() => {
+    const video = element.current;
+    if (!tell.current || !video?.requestVideoFrameCallback) return;
+    let request = video.requestVideoFrameCallback(function next(_, { mediaTime }) {
+      request = video.requestVideoFrameCallback(next);
+      tell.current?.(mediaTime);
+    });
+    return () => video.cancelVideoFrameCallback(request);
+  }, []);
   useEffect(() => {
     const next = URL.createObjectURL(file);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
   return (
-    <video ref={register} className="layout-source" src={url} playsInline muted preload="auto" aria-hidden="true" tabIndex={-1}
+    <video ref={(video) => {
+      element.current = video;
+      register(video);
+    }} className="layout-source" src={url} playsInline muted preload="auto" aria-hidden="true" tabIndex={-1}
       onLoadedMetadata={({ currentTarget }) => (currentTarget.videoWidth ? onReady(currentTarget) : onError())}
       onLoadedData={onFrame} onSeeked={onFrame} onError={onError} />
   );

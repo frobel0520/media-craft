@@ -163,6 +163,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M9 9.5v4.4l3.6-2.2L9 9.5Z" />
         </svg>
       );
+    case 'video-steady':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="6" y="7" width="12" height="10" rx="2.5" />
+          <path d="m10.8 10 3.2 2-3.2 2v-4ZM3 9.5c-1 1.7-1 3.3 0 5M21 9.5c1 1.7 1 3.3 0 5M9.5 4c1.7-1 3.3-1 5 0M9.5 20c1.7 1 3.3 1 5 0" />
+        </svg>
+      );
     case 'video-key':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
