@@ -458,6 +458,8 @@ export const FEATURES: readonly Feature[] = [
 
   { title: '批次改檔名', slug: 'batch-rename', desc: '加上編號或文字，一次改好很多檔案', tool: 'rename', preset: 'number', about: ['圖片', 'PDF'], accept: ANY_FILE,
     keywords: 'photo photos 照片 圖片 檔案 重新命名 改名 更名 改名字 檔名 編號 流水號 序號 批量 整批 大量 多個 排序 取代 文字 img dsc rename files batch bulk number sequence' },
+  { title: '找出重複的照片', slug: 'find-duplicate-photos', desc: '重複、改過大小或連拍很像的，選要留哪幾張', tool: 'duplicates', about: ['圖片'], accept: PICTURE,
+    keywords: '圖片 相片 相簿 整理照片 整理相簿 清理照片 清理相簿 清理空間 空間不足 省空間 釋放空間 手機容量 相似 類似 相似照片 照片太多 重複照片 重複圖片 重覆 一樣的照片 一樣的圖片 相同 比對 連拍 挑照片 選照片 最清楚 去重 刪除重複 刪重複 刪照片 找重複 檔案 duplicate duplicates dedupe similar photos similar images cleaner burst find same' },
   { title: '照片依拍攝日期改名', slug: 'rename-photos-by-date', desc: '檔名換成拍攝的日期與時間，方便排序', tool: 'rename', preset: 'date', about: ['圖片'], accept: CAPTURED,
     hint: '加入照片後，新檔名就會用拍攝日期，也可以再放入「時間」。',
     keywords: '影片 圖片 檔案 檔名 重新命名 整理照片 整理相簿 日期命名 時間命名 照時間排序 年月日 民國 rename by date taken exif organize' },
@@ -472,7 +474,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
