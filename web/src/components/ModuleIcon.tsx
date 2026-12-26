@@ -170,6 +170,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m3.5 11.5 3.5-3 5 5M10 20.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM19.5 18.5a2 2 0 1 1-2-2 2 2 0 0 1 2 2ZM10 20.5v-3l9.5-2v3" />
         </svg>
       );
+    case 'audio-video':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M7.5 11v2M10.5 8.5v7M13.5 10v4M16.5 9v6" />
+        </svg>
+      );
     case 'colors':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

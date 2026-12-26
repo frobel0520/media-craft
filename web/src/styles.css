@@ -5072,3 +5072,16 @@ fieldset.trim-fields {
 .field:has(.pdf-text) ~ .alert {
   margin-top: 12px;
 }
+
+/* 音訊轉影片 */
+.slide-preview audio {
+  width: 100%;
+}
+
+.audio-video__text {
+  margin-top: 16px;
+}
+
+.audio-video__text textarea {
+  resize: vertical;
+}
