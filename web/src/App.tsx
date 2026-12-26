@@ -67,6 +67,7 @@ const ScanWorkbench = lazy(() => import('./components/ScanWorkbench'));
 const AudioBatch = lazy(() => import('./components/AudioBatch'));
 const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
+const VectorWorkbench = lazy(() => import('./components/VectorWorkbench'));
 const ColorsWorkbench = lazy(() => import('./components/ColorsWorkbench'));
 const QrWorkbench = lazy(() => import('./components/QrWorkbench'));
 const BarcodeWorkbench = lazy(() => import('./components/BarcodeWorkbench'));
@@ -807,6 +808,7 @@ export function App() {
     frame: <Suspense fallback={<p role="status">正在載入邊框與圓角…</p>}><FrameWorkbench /></Suspense>,
     split: <Suspense fallback={<p role="status">正在載入圖片分割…</p>}><SplitWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
+    vector: <Suspense fallback={<p role="status">正在載入圖片轉 SVG 工具…</p>}><VectorWorkbench /></Suspense>,
     colors: <Suspense fallback={<p role="status">正在載入查色碼工具…</p>}><ColorsWorkbench /></Suspense>,
     'qr-code': <Suspense fallback={<p role="status">正在載入 QR Code 工具…</p>}><QrWorkbench /></Suspense>,
     barcode: <Suspense fallback={<p role="status">正在載入條碼工具…</p>}><BarcodeWorkbench /></Suspense>,

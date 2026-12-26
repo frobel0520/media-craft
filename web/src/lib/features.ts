@@ -120,6 +120,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 長截圖分割 長圖切割 切割 切開 分段 拆成 拆開 條漫 列印 split slice screenshot' },
   { title: '看照片的拍攝資訊', slug: 'photo-info', desc: '拍攝時間、地點、相機、尺寸與 dpi', tool: 'info', about: ['圖片'], accept: `${STILL},.heic,.heif,image/heic,image/heif`,
     keywords: '圖片 查看 exif gps 哪裡拍 何時拍 什麼時候拍 位置 座標 光圈 快門 iso 焦距 鏡頭 手機型號 照片資訊 圖片資訊 照片詳細資料 像素 解析度 幾萬像素 heic info metadata 檔案資訊 檔案詳細資料 300dpi 印刷尺寸' },
+  { title: '圖片轉 SVG', slug: 'image-to-svg', desc: '商標與線稿描成向量圖，放大不會模糊', tool: 'vector', about: ['圖片'], accept: PHOTO,
+    keywords: '照片 轉svg 變svg 轉成svg png轉svg jpg轉svg webp轉svg 點陣圖轉向量 向量圖 向量化 轉向量 轉成向量 描圖 描邊 商標 標誌 圖示 線稿 簽名 刺繡 雷射切割 割字 割字機 cricut 貼紙 logo vector vectorize trace svg' },
   { title: '查圖片色碼', slug: 'image-color-picker', desc: '點一下就知道顏色，也會列出主要顏色', tool: 'colors', about: ['圖片'], accept: PHOTO,
     keywords: '照片 取色 吸色 滴管 色號 顏色代碼 是什麼顏色 配色 調色盤 色票 hex rgb hsl css color picker palette eyedropper' },
 

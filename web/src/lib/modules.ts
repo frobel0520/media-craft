@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'vector' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
 
 export interface ToolModule {
   id: ModuleId;
@@ -28,6 +28,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'split', label: '圖片分割' },
       { id: 'frame', label: '圖片邊框與圓角' },
       { id: 'sticker', label: '製作貼圖' },
+      { id: 'vector', label: '圖片轉 SVG' },
       { id: 'colors', label: '查圖片色碼' },
     ],
   },

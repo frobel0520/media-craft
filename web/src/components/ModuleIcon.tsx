@@ -177,6 +177,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M7.5 11v2M10.5 8.5v7M13.5 10v4M16.5 9v6" />
         </svg>
       );
+    case 'vector':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 17c0-7 3.5-11 7-11s7 4 7 11M4 6h5.5M14.5 6H20" />
+          <path d="M9.5 4h5v4h-5zM3 17h4v4H3zM17 17h4v4h-4z" />
+        </svg>
+      );
     case 'colors':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
