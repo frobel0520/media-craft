@@ -2,6 +2,7 @@ import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { FEATURES, type Feature } from './features';
 import { matchesAccept } from './file-accept';
 import { CATEGORY_TITLES, type CategoryTitle } from './modules';
+import { SUBTITLE_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
 export interface Section {
@@ -28,7 +29,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['壓縮與轉檔', '壓縮影片', '影片轉檔', '批次處理影片', '影片轉 GIF', '影片轉 MP3', '取出影片的聲音', '擷取影片畫面'],
     ['剪輯', '剪影片與變速', '剪掉影片中間', '影片自動剪掉停頓', '合併影片', '影片加轉場', '影片切成好幾段', '影片淡入淡出'],
     ['畫面', '裁切影片畫面', '影片補成直式或方形', '影片調色', '影片打碼', '影片並排', '子母畫面'],
-    ['文字與字幕', '影片上字幕', '影片加文字或商標'],
+    ['文字與字幕', '影片上字幕', '影片加文字或商標', '字幕檔轉檔', '調整字幕時間', '修正字幕亂碼'],
     ['聲音', '影片換配樂', '調整影片音量', '影片靜音', '影片去除雜音', '影片統一音量', '影片左右聲道'],
     ['特殊效果', '縮時影片', '影片倒轉', '影片重複播放', '照片做成影片', '音訊轉影片'],
     ['資訊與檔名', '看影片、GIF 與音訊規格', '批次改檔名'],
@@ -79,7 +80,7 @@ export const CATEGORIES: ReadonlyArray<{ title: CategoryTitle; sections: readonl
 }));
 
 const FILE_KINDS: ReadonlyArray<readonly [CategoryTitle, accept: string]> = [
-  ['GIF', '.gif,image/gif'], ['PDF', '.pdf,application/pdf'], ['其他', '.svg,image/svg+xml'], ['影片', VIDEO_INPUT_ACCEPT], ['音訊', AUDIO_INPUT_ACCEPT],
+  ['GIF', '.gif,image/gif'], ['PDF', '.pdf,application/pdf'], ['其他', '.svg,image/svg+xml'], ['影片', `${VIDEO_INPUT_ACCEPT},${SUBTITLE_ACCEPT}`], ['音訊', AUDIO_INPUT_ACCEPT],
 ];
 
 /** 把這些檔案能用的功能照分類排好，檔案自己那一類在最前面，只剩一個功能的小標題併成「其他」；每個功能只出現一次。 */

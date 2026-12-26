@@ -5191,6 +5191,30 @@ fieldset.trim-fields {
   margin-top: 12px;
 }
 
+/* 字幕檔 */
+.subtitle-list {
+  max-height: 40vh;
+  margin-bottom: 16px;
+  overflow-y: auto;
+}
+
+.subtitle-list button.download-list__file {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subtitle-list button.download-list__file[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
 /* 音訊轉影片 */
 .slide-preview audio {
   width: 100%;

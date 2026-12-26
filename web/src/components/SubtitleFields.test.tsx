@@ -33,7 +33,7 @@ const open = (timeline?: typeof GIF_TIMELINE) => {
 };
 const paste = (value: string) => {
   click('貼上字幕');
-  fireEvent.change(screen.getByLabelText('SRT 或 VTT 的內容'), { target: { value } });
+  fireEvent.change(screen.getByLabelText('字幕檔的內容'), { target: { value } });
   click(/^(加入字幕|取代目前的字幕)$/);
 };
 
@@ -103,7 +103,7 @@ it('reads pasted subtitles, moves them all, and removes one', () => {
   click('貼上字幕');
   paste('1\n00:00:01,000 --> 00:00:02,000\n甲\n\n2\n00:00:03,000 --> 00:00:04,000\n乙\n\n3\n00:00:05,000 --> 00:00:04,000\n反了');
   expect(screen.getByRole('status').textContent).toBe('已加入 2 句，另外 1 句沒有文字或時間不對，沒有加入。');
-  expect(screen.queryByLabelText('SRT 或 VTT 的內容')).toBeNull();
+  expect(screen.queryByLabelText('字幕檔的內容')).toBeNull();
 
   click('全部延後');
   click('全部延後');
