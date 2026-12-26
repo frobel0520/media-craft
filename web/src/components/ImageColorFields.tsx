@@ -3,9 +3,11 @@ import { drawPlan } from '../lib/draw-plan';
 import { useDrawableUrl } from '../lib/drawable-url';
 import { planOutput } from '../lib/image-file';
 import { applyLook, type PictureLook } from '../lib/picture-look';
+import { SKETCH_STYLES } from '../lib/sketch';
 import type { ImageTask, ProcessOptions } from '../types';
 import { ColorFields } from './ColorFields';
 import { Fold, type FoldProps } from './Fold';
+import { moveRadio } from './ModeSwitch';
 import { SplitCompare } from './SplitCompare';
 
 /** 預覽的最長邊，拖曳滑桿時才跟得上。 */
@@ -19,7 +21,7 @@ function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOpti
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const { crop } = task;
-  const { brightness, contrast, saturation, warmth, sharpen, vignette, negative, cropRatio, rotate, flipH, flipV } = options;
+  const { brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth, cropRatio, rotate, flipH, flipV } = options;
 
   useEffect(() => {
     if (!url) return;
@@ -49,14 +51,15 @@ function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOpti
     ctx.canvas.width = before.current.width;
     ctx.canvas.height = before.current.height;
     ctx.drawImage(before.current, 0, 0);
-    applyLook(ctx, { brightness, contrast, saturation, warmth, sharpen, vignette, negative });
-  }, [image, crop, cropRatio, rotate, flipH, flipV, brightness, contrast, saturation, warmth, sharpen, vignette, negative]);
+    applyLook(ctx, { brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth });
+  }, [image, crop, cropRatio, rotate, flipH, flipV, brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth]);
 
+  const shown = sketch === 'none' ? '調色後' : '素描';
   if (error || failed) return <p className="field__hint" role="status">{error ?? '這張圖片無法預覽'}</p>;
   return (
-    <SplitCompare beforeLabel="原圖" afterLabel="調色後"
+    <SplitCompare beforeLabel="原圖" afterLabel={shown}
       before={<canvas ref={before} role="img" aria-label="原圖" className="compare-stage__img" />}
-      after={<canvas ref={after} role="img" aria-label="調色後的圖片" className="compare-stage__img" />} />
+      after={<canvas ref={after} role="img" aria-label={`${shown}的圖片`} className="compare-stage__img" />} />
   );
 }
 
@@ -120,6 +123,22 @@ export function ImageSharpenFields({ onChange, ...props }: LookFieldsProps) {
   return (
     <LookFold {...props}>
       <Slider label="銳利度" value={props.options.sharpen} onChange={(sharpen) => onChange({ sharpen })} />
+    </LookFold>
+  );
+}
+
+/** 整批圖片畫成素描。 */
+export function ImageSketchFields({ onChange, ...props }: LookFieldsProps) {
+  const { sketch, sketchDepth } = props.options;
+  return (
+    <LookFold {...props}>
+      <div className="transform-toolbar" role="radiogroup" aria-label="素描風格" onKeyDown={moveRadio}>
+        {SKETCH_STYLES.map(({ id, label }) => (
+          <button key={id} type="button" role="radio" aria-checked={id === sketch} tabIndex={id === sketch ? 0 : -1}
+            className={`btn btn--secondary btn--compact ${id === sketch ? 'btn--active' : ''}`} onClick={() => onChange({ sketch: id })}>{label}</button>
+        ))}
+      </div>
+      {sketch !== 'none' && <Slider label="濃淡" value={sketchDepth} onChange={(next) => onChange({ sketchDepth: next })} />}
     </LookFold>
   );
 }

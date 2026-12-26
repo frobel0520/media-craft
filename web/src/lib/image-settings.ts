@@ -3,6 +3,7 @@ import type { Feature } from './features';
 import { formatBytes } from './format';
 import { formatName } from './image-encoders';
 import { PLAIN_LOOK, describeLook } from './picture-look';
+import { SKETCH_STYLES, type Sketch } from './sketch';
 
 /** 選壓縮時看不太出差別的品質。 */
 const COMPRESS = { quality: 82, targetBytes: null, pngColors: 256, webpLossless: false };
@@ -29,13 +30,14 @@ const NO_TARGET_FORMATS: ReadonlyArray<ProcessOptions['outputFormat']> = ['image
 /** 指定大小只對能調整品質或尺寸的格式有效。 */
 export const supportsTarget = ({ outputFormat }: Pick<ProcessOptions, 'outputFormat'>): boolean => !NO_TARGET_FORMATS.includes(outputFormat);
 
-/** 選了這個功能，要替使用者先設好什麼。格式、尺寸與銳利度已經自己選過的，照原本的。 */
-function presetFor({ preset }: Feature, { outputFormat, sizeMode, sharpen }: ProcessOptions): Partial<ProcessOptions> {
+/** 選了這個功能，要替使用者先設好什麼。格式、尺寸、銳利度與素描已經自己選過的，照原本的。 */
+function presetFor({ preset }: Feature, { outputFormat, sizeMode, sharpen, sketch }: ProcessOptions): Partial<ProcessOptions> {
   if (preset === 'compress') return COMPRESS;
   if (preset === 'png') return { outputFormat: 'image/png', ...COMPRESS };
   if (preset === 'convert' && outputFormat === 'same') return { outputFormat: 'image/jpeg' };
   if (preset === 'resize' && sizeMode === 'original') return { sizeMode: 'longest', sizeValue: 1920 };
   if (preset === 'sharpen' && sharpen === 0) return { sharpen: 40 };
+  if (preset === 'sketch' && sketch === 'none') return { sketch: 'pencil' };
   return {};
 }
 
@@ -115,3 +117,6 @@ export const describeFormat = ({ outputFormat }: ProcessOptions): string => (out
 
 /** 銳利度另外列出來，不算在調色裡。 */
 export const describeColor = (options: ProcessOptions): string => describeLook({ ...options, sharpen: 0 });
+
+export const describeSketch = ({ sketch, sketchDepth }: Sketch): string => (
+  sketch === 'none' ? '不用' : `${SKETCH_STYLES.find(({ id }) => id === sketch)!.label} · 濃淡 ${sketchDepth}`);

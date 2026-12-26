@@ -1,7 +1,8 @@
 import { adjustmentParts, adjustPixels, editCanvas, hasAdjustment, NO_ADJUSTMENT, type ColorAdjustment } from './adjust-color';
+import { NO_SKETCH, sketchMargin, sketchPixels, type Sketch } from './sketch';
 
 /** 圖片的調色，比影片多了幾項。 */
-export interface PictureLook extends ColorAdjustment {
+export interface PictureLook extends ColorAdjustment, Sketch {
   /** 0 到 100。 */
   sharpen: number;
   /** 0 到 100。 */
@@ -9,7 +10,7 @@ export interface PictureLook extends ColorAdjustment {
   negative: boolean;
 }
 
-export const PLAIN_LOOK: PictureLook = { ...NO_ADJUSTMENT, sharpen: 0, vignette: 0, negative: false };
+export const PLAIN_LOOK: PictureLook = { ...NO_ADJUSTMENT, ...NO_SKETCH, sharpen: 0, vignette: 0, negative: false };
 
 /** 收起來也看得到的說明。 */
 export const describeLook = (look: PictureLook) => [
@@ -130,15 +131,17 @@ export function vignettePixels({ data, width, height }: ImageData, vignette: num
 }
 
 export function applyLook(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, look: PictureLook): void {
-  const { sharpen, vignette, negative } = look;
+  const { sharpen, vignette, negative, sketch } = look;
   const colored = hasAdjustment(look);
-  if (!colored && !sharpen && !vignette && !negative) return;
+  if (!colored && !sharpen && !vignette && !negative && sketch === 'none') return;
   const { width, height } = ctx.canvas;
   const radius = sharpenRadius(width, height);
-  editCanvas(ctx, sharpen ? Math.ceil(radius * 2.5) : 0, (strip, top) => {
+  const margin = (sharpen ? Math.ceil(radius * 2.5) : 0) + (sketch === 'none' ? 0 : sketchMargin(width, height));
+  editCanvas(ctx, margin, (strip, top) => {
     if (negative) invert(strip.data);
     if (colored) adjustPixels(strip.data, look);
     if (sharpen) sharpenPixels(strip, sharpen, radius);
+    sketchPixels(strip, look, top, height);
     if (vignette) vignettePixels(strip, vignette, top, height);
   });
 }
