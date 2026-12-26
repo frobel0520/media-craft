@@ -1421,6 +1421,11 @@ input[type='range']::-moz-range-thumb {
   color: var(--accent-text);
 }
 
+.badge--removed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .task-card__error {
   margin: 0;
   font-size: 13px;
@@ -5296,4 +5301,207 @@ fieldset.trim-fields {
 
 .audio-video__text textarea {
   resize: vertical;
+}
+
+/* 比較 PDF：兩份檔案、左右對照的頁面、不同的地方 */
+.compare-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.compare-files > ul {
+  display: grid;
+  flex: 1 1 280px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 60px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius-md);
+}
+
+.compare-file--new {
+  border-left-color: var(--ok);
+}
+
+.compare-file__name {
+  grid-row: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-file .btn {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.pdf-diff {
+  display: grid;
+  gap: 14px;
+}
+
+.pdf-diff__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.pdf-diff__pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pdf-diff__side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+
+.pdf-diff__side figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.pdf-diff__side--new figcaption {
+  color: var(--ok);
+}
+
+.pdf-diff .pdf-stage__frame {
+  padding: 8px;
+}
+
+.pdf-diff .pdf-stage__frame--zoomed {
+  height: min(56vh, 560px);
+}
+
+.pdf-diff__mark {
+  fill: rgba(217, 48, 37, 0.16);
+  stroke: rgba(217, 48, 37, 0.55);
+  stroke-width: 0.6;
+  mix-blend-mode: multiply;
+}
+
+.pdf-diff__side--new .pdf-diff__mark {
+  fill: rgba(24, 128, 56, 0.17);
+  stroke: rgba(24, 128, 56, 0.6);
+}
+
+.pdf-diff__mark--current {
+  stroke: #c5221f;
+  stroke-width: 1.8;
+}
+
+.pdf-diff__side--new .pdf-diff__mark--current {
+  stroke: #137333;
+}
+
+.pdf-diff__mark--caret {
+  fill: #c5221f;
+}
+
+.pdf-diff__side--new .pdf-diff__mark--caret {
+  fill: #137333;
+}
+
+.pdf-diff__list {
+  display: grid;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.pdf-diff__list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.pdf-diff__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pdf-diff__item:hover {
+  background: var(--surface-subtle);
+}
+
+.pdf-diff__item[aria-current] {
+  background: var(--accent-soft);
+}
+
+.pdf-diff__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pdf-diff__place {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.pdf-diff__text {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.pdf-diff__text del {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.pdf-diff__text ins {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+
+@media (min-width: 900px) {
+  .pdf-diff__item {
+    grid-template-columns: auto 11em minmax(0, 1fr);
+  }
+
+  .pdf-diff__text {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .pdf-diff__pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdf-diff .pdf-stage__frame--zoomed {
+    height: 34vh;
+  }
 }

@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { Hero } from './Hero';
 import { PdfArrange } from './PdfArrange';
+import { PdfCompare } from './PdfCompare';
 import { PdfCompress } from './PdfCompress';
 import { PdfCrop } from './PdfCrop';
 import { PdfDraw } from './PdfDraw';
@@ -27,7 +28,7 @@ import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = ([
   'pages', 'pick', 'remove', 'arrange', 'split', 'halve', 'crop', 'paper', 'sheets', 'gray', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
-  'watermark', 'flatten', 'info', 'protect', 'unlock', 'images', 'export', 'long', 'text', 'pictures',
+  'watermark', 'flatten', 'info', 'protect', 'unlock', 'images', 'export', 'long', 'text', 'pictures', 'compare',
 ] as const).map((id) => ({ id }));
 type Mode = (typeof MODES)[number]['id'];
 
@@ -65,6 +66,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'watermark'} entry={entry}><PdfMarks kind="watermark" /></ToolPane>
       <ToolPane active={toolActive && mode === 'flatten'} entry={entry}><PdfFlatten /></ToolPane>
       <ToolPane active={toolActive && mode === 'info'} entry={entry}><PdfInfo /></ToolPane>
+      <ToolPane active={toolActive && mode === 'compare'} entry={entry}><PdfCompare /></ToolPane>
       <ToolPane active={toolActive && mode === 'protect'} entry={entry}><PdfProtect /></ToolPane>
       <ToolPane active={toolActive && mode === 'unlock'} entry={entry}><PdfUnlock /></ToolPane>
     </>

@@ -51,7 +51,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   PDF: [
     ['整理頁面', '合併 PDF', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁'],
     ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', 'PDF 轉圖片', 'PDF 轉長圖', 'PDF 轉文字', '取出 PDF 裡的圖片', '拍照轉掃描檔'],
-    ['填寫與標註', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 畫重點', 'PDF 手寫與標註', 'PDF 加頁碼', 'PDF 加浮水印'],
+    ['填寫、標註與比較', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 畫重點', 'PDF 手寫與標註', 'PDF 加頁碼', 'PDF 加浮水印', '比較 PDF'],
     ['保護與清除', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 塗黑個資', '查看與清除 PDF 資訊', 'PDF 固定表單與註解', '移除 PDF 註解'],
     ['版面與列印', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階'],
   ],

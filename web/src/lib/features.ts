@@ -391,6 +391,9 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 轉長圖', slug: 'pdf-to-long-image', desc: '好幾頁接成一張，在聊天軟體直接看', tool: 'pdf', mode: 'long', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後按「接成長圖」；已經選好裁掉白邊，手機上字比較大。',
     keywords: '文件 長圖片 長截圖 接成一張 合成一張 接在一起 全部一張 直向 傳line line看 手機看 聊天 分享 轉檔 pdf轉一張圖 pdf轉jpg一張 long image scroll single image one image stitch' },
+  { title: '比較 PDF', slug: 'compare-pdf', desc: '標出兩個版本哪裡不一樣，左右對照', tool: 'pdf', mode: 'compare', about: ['PDF'], accept: PDF,
+    hint: '選好舊的和新的兩份 PDF，就會列出改過的字、圖片與線條。掃描檔沒有文字，只能比畫面。',
+    keywords: '文件 比對 差異 對照 核對 兩份 兩個版本 新舊版本 版本比較 合約 契約 報價單 圖面 修改了什麼 改了哪裡 哪裡不同 不一樣 找不同 找出差異 compare diff difference contract version' },
   { title: 'PDF 轉文字', slug: 'pdf-to-text', desc: '取出整份文字，複製或存成 TXT', tool: 'pdf', mode: 'text', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後就會列出文字，被換行切斷的句子會自動接好。掃描檔的每一頁都是圖片，不能取出文字。',
     keywords: '文件 純文字 文字檔 記事本 轉檔 轉換 pdf轉txt pdf轉純文字 複製文字 複製pdf文字 擷取文字 提取文字 取出文字 抽出文字 文字擷取 匯出文字 轉成文字 換行 斷行 段落 表格 直書 pdf to text txt extract copy' },
@@ -446,12 +449,12 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
   return FEATURES.filter(({ accept, tool, mode }) => (
-    (files.length < 2 || BATCH.test(`${tool}/${mode ?? ''}`)) && files.every((file) => matchesAccept(file, accept))
+    (files.length < 2 || BATCH.test(`${tool}/${mode ?? ''}`)) && (files.length < 3 || mode !== 'compare') && files.every((file) => matchesAccept(file, accept))
   ));
 }
 

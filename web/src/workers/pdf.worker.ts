@@ -14,6 +14,7 @@ import { findPictures } from '../lib/pdf-pictures';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { resizePdf } from '../lib/pdf-resize';
+import { sideBySidePdf } from '../lib/pdf-side-by-side';
 import { stampPdf } from '../lib/pdf-stamp';
 import { readPdfLock, unlockPdf } from '../lib/pdf-unlock';
 import { MediaWasmEngine } from '../lib/wasm-client';
@@ -39,6 +40,7 @@ function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, t
     case 'draw': return drawPdf(data.file, data.items, data.fixed);
     case 'info': return setPdfInfo(data.file, data.texts, data.wipe);
     case 'gray': return grayPdf(data.file, onProgress);
+    case 'compare': return sideBySidePdf(data.file, data.other, data.plan, onProgress);
     case 'flatten': return flattenPdf(data.file, data.options);
   }
 }

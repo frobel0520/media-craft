@@ -1,5 +1,6 @@
 import type { Box } from './crop-box';
 import type { InfoRow } from './file-info';
+import type { PdfSideBySide } from './pdf-side-by-side';
 import type { PdfDrawing } from './pdf-drawing';
 import type { PdfFoldPlan } from './pdf-fold';
 import type { PdfMark } from './pdf-marks';
@@ -22,6 +23,9 @@ export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 /** 只讀文字，不畫頁面，頁數可以比較多。 */
 export const PDF_TEXT_MAX_BYTES = 200 * 1024 * 1024;
 export const PDF_TEXT_MAX_PAGES = 2000;
+/** 每一頁都要畫出來比對。 */
+export const PDF_COMPARE_MAX_BYTES = 100 * 1024 * 1024;
+export const PDF_COMPARE_MAX_PAGES = 500;
 export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_STAMP_MAX_BYTES = 100 * 1024 * 1024;
 /** 帳單常常一次好幾個月。 */
@@ -90,7 +94,7 @@ export type PdfInfoRequest = { type: 'read-info'; file: File };
 export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
 /** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
 export type PdfFlattenOptions = { fields: boolean; notes: 'fix' | 'remove' | 'keep' };
-/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。 */
+/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。比較：`file` 是舊的、`other` 是新的，左右放在一起並標出不同。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'draw'; file: File; items: PdfDrawing[]; fixed: boolean }
@@ -103,7 +107,8 @@ export type PdfEditRequest =
   | { type: 'paper'; file: File; options: PaperOptions }
   | { type: 'info'; file: File; texts: PdfInfoTexts; wipe: boolean }
   | { type: 'flatten'; file: File; options: PdfFlattenOptions }
-  | { type: 'gray'; file: File };
+  | { type: 'gray'; file: File }
+  | { type: 'compare'; file: File; other: File; plan: PdfSideBySide };
 export interface PdfGrayResult {
   /** 有沒有換掉任何顏色。 */
   changed: boolean;

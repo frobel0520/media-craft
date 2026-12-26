@@ -15,7 +15,8 @@ interface PdfPageStageProps {
   frame?: Ref<HTMLDivElement>;
   /** 放大幾倍；超出時在框裡捲動。 */
   zoom?: number;
-  onPage: (page: number) => void;
+  /** 翻頁；由外面決定看哪一頁時不用傳。 */
+  onPage?: (page: number) => void;
   /** 這一頁畫好了。 */
   onShow?: (page: number, size: PageOnStage) => void;
   /** 蓋在頁面上的內容。 */
@@ -80,7 +81,7 @@ export function PdfPageStage({ preview, page, disabled = false, stage, frame, zo
 
   return (
     <div className="pdf-stage">
-      <PageTurner page={page} count={pageCount} disabled={disabled} onPage={onPage} />
+      {onPage && <PageTurner page={page} count={pageCount} disabled={disabled} onPage={onPage} />}
       <div ref={frame} className={`pdf-stage__frame ${zoom > 1 ? 'pdf-stage__frame--zoomed' : ''}`}>
         {ready ? (
           <div ref={stage} className="pdf-stage__page" style={zoom > 1 ? { width: `calc(min(100%, 720px, ${ready.width}px) * ${zoom})`, maxWidth: 'none' } : undefined}>

@@ -5,6 +5,7 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type { Size } from './crop-box';
 import { toRun, type TextRun } from './pdf-text-pick';
 import type { TextPiece } from './pdf-text';
+import type { Pixels } from './page-look';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -37,6 +38,8 @@ export interface PdfPreview {
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
   image: (page: number, options: PageImageOptions, signal: AbortSignal) => Promise<PageImage>;
+  /** 以指定的解析度畫出整頁，直接取得像素；`scale` 是一點（1/72 吋）幾個像素。 */
+  pixels: (page: number, dpi: number, signal: AbortSignal) => Promise<Pixels & { scale: number }>;
   close: () => void;
 }
 
@@ -64,6 +67,20 @@ class BundledData {
 /** 字的上緣與下緣離基線多遠，占字級的幾成。 */
 const [ABOVE, BELOW] = [0.88, 0.2];
 let ruler: CanvasRenderingContext2D | null | undefined;
+
+const letterWidths = new Map<string, number>();
+/** 一般字型裡這個字多寬，只看比例；PDF 只記整段的寬度，每個字在哪裡要照這個分。 */
+export function letterWidth(letter: string, family = 'sans-serif'): number {
+  const key = `${family}/${letter}`;
+  let width = letterWidths.get(key);
+  if (width === undefined) {
+    ruler ??= document.createElement('canvas').getContext('2d');
+    if (ruler) ruler.font = `100px ${family}`;
+    width = ruler?.measureText(letter).width || 1;
+    letterWidths.set(key, width);
+  }
+  return width;
+}
 
 /** 一段文字在頁面上的範圍；斜的與直排的回傳 null。PDF 只記整段的寬度，每個字照一般字型的比例分。 */
 function runOf({ str, width, transform }: { str: string; width: number; transform: number[] }, view: number[], family: string): TextRun | null {
@@ -100,11 +117,12 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
 
     const urls = new Map<number, string>();
     let closed = false;
-    const paint = async (
+    const paint = async <T,>(
       index: number,
       scaleFor: (width: number, height: number) => number,
-      output?: { type: string; quality: number; clear?: boolean; signal: AbortSignal },
-    ) => {
+      finish: (canvas: HTMLCanvasElement) => T | Promise<T>,
+      { clear = false, signal }: { clear?: boolean; signal?: AbortSignal } = {},
+    ): Promise<T & Size> => {
       const page = await pdf.getPage(index + 1);
       const { width, height } = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: scaleFor(width, height) });
@@ -113,20 +131,23 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
       canvas.height = Math.max(1, Math.round(viewport.height));
       const size = { width: canvas.width, height: canvas.height };
       // 只給畫布時 PDF.js 會用不透明的畫布，透明的地方變成黑色。
-      const target = output?.clear ? { canvas: null, canvasContext: canvas.getContext('2d')!, background: 'rgba(0, 0, 0, 0)' } : { canvas };
+      const target = clear ? { canvas: null, canvasContext: canvas.getContext('2d')!, background: 'rgba(0, 0, 0, 0)' } : { canvas };
       const rendering = page.render({ ...target, viewport, annotationMode: annotations ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
       const cancel = () => rendering.cancel();
-      output?.signal.addEventListener('abort', cancel);
+      signal?.addEventListener('abort', cancel);
       try {
         await rendering.promise;
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, output?.type, output?.quality));
-        if (!blob) throw new Error('Cannot encode the page');
-        return { blob, ...size };
+        return { ...await finish(canvas), ...size };
       } finally {
-        output?.signal.removeEventListener('abort', cancel);
+        signal?.removeEventListener('abort', cancel);
         canvas.width = canvas.height = 0;
         page.cleanup();
       }
+    };
+    const encode = (type?: string, quality?: number) => async (canvas: HTMLCanvasElement) => {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+      if (!blob) throw new Error('Cannot encode the page');
+      return { blob };
     };
     const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
       const job = queue.then(work);
@@ -167,7 +188,7 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
           const vertical = styles[item.fontName]?.vertical === true;
           pieces.push({
             text: item.str, x: x!, y: y!, width: Math.abs(vertical ? item.height : item.width), size: Math.hypot(c!, d!),
-            angle: (Math.atan2(b!, a!) * 180) / Math.PI + (vertical ? 90 : 0),
+            angle: (Math.atan2(b!, a!) * 180) / Math.PI + (vertical ? 90 : 0), family: styles[item.fontName]?.fontFamily,
           });
         }
         return pieces;
@@ -176,7 +197,7 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
         return enqueue(async () => {
           const ready = urls.get(page);
           if (ready || closed || !isWanted()) return ready ?? null;
-          const { blob } = await paint(page, (width, height) => THUMBNAIL_SIDE / Math.max(width, height));
+          const { blob } = await paint(page, (width, height) => THUMBNAIL_SIDE / Math.max(width, height), encode());
           if (closed) return null;
           const url = URL.createObjectURL(blob);
           urls.set(page, url);
@@ -190,8 +211,19 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
           const painted = await paint(page, (width, height) => {
             fitted = pageImageScale(width, height, dpi, large);
             return fitted.scale;
-          }, { type, quality, clear, signal });
+          }, encode(type, quality), { clear, signal });
           return { ...painted, ...fitted };
+        });
+      },
+      pixels(page, dpi, signal) {
+        return enqueue(async () => {
+          signal.throwIfAborted();
+          let scale = 1;
+          const { data, width, height } = await paint(page, (width, height) => {
+            scale = pageImageScale(width, height, dpi).scale;
+            return scale;
+          }, (canvas) => ({ data: canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data }), { signal });
+          return { data, width, height, scale };
         });
       },
       close() {

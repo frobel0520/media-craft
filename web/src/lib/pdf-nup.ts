@@ -1,6 +1,6 @@
 import {
   concatTransformationMatrix, drawObject, PDFName, popGraphicsState, pushGraphicsState, rectangle, setLineWidth, setStrokingGrayscaleColor, stroke,
-  type PDFPage,
+  type PDFDocument, type PDFEmbeddedPage, type PDFPage,
 } from 'pdf-lib';
 import type { Box } from './crop-box';
 import { keepKeys } from './pdf-resources';
@@ -31,22 +31,36 @@ export function placeContent({ x, y, width }: Box, area: Box, rotation: number):
   } as Record<number, Matrix>)[turn];
 }
 
+/** 把頁面顯示的範圍變成可以重複放的一塊，連同註解與表單；完全空白的頁面沒有內容，不在結果裡。 */
+export async function embedShown(document: PDFDocument, pages: readonly PDFPage[], wanted: readonly number[]): Promise<Map<number, PDFEmbeddedPage>> {
+  for (const index of wanted) drawAnnotations(pages[index]);
+  const drawn = wanted.filter((index) => (pages[index].node.normalizedEntries().Contents?.size() ?? 0) > 0);
+  if (!drawn.length) return new Map();
+  const forms = await document.embedPages(
+    drawn.map((index) => pages[index]),
+    drawn.map((index) => {
+      const { x, y, width, height } = areaOf(pages[index]);
+      return { left: x, bottom: y, right: x + width, top: y + height };
+    }),
+    drawn.map(() => [1, 0, 0, 1, 0, 0]),
+  );
+  return new Map(drawn.map((index, at) => [index, forms[at]]));
+}
+
+/** 做完以後只留下新的頁面。 */
+export async function keepNewPages(document: PDFDocument, before: number) {
+  // 內容要先寫進新的頁面，才能拿掉原本的。
+  await document.flush();
+  for (let left = before; left > 0; left--) document.removePage(left - 1);
+  keepKeys(document.catalog, CATALOG_KEYS);
+  dropUnused(document, () => new EveryName());
+}
+
 /** 把好幾頁排在同一張紙上。文字與線條維持原樣，不會變成圖片。 */
 export function sheetPdf(file: File, { sheet, cells, sheets, border }: SheetPlan, onProgress: (done: number, total: number) => void) {
   return editPdf(file, async (document, pages) => {
     const wanted = [...new Set(sheets.flat())].filter((index): index is number => index !== null);
-    for (const index of wanted) drawAnnotations(pages[index]);
-    // 完全空白的頁面沒有內容可以放。
-    const drawn = wanted.filter((index) => (pages[index].node.normalizedEntries().Contents?.size() ?? 0) > 0);
-    const forms = await document.embedPages(
-      drawn.map((index) => pages[index]),
-      drawn.map((index) => {
-        const { x, y, width, height } = areaOf(pages[index]);
-        return { left: x, bottom: y, right: x + width, top: y + height };
-      }),
-      drawn.map(() => [1, 0, 0, 1, 0, 0]),
-    );
-    const formOf = new Map(drawn.map((index, at) => [index, forms[at]]));
+    const formOf = await embedShown(document, pages, wanted);
 
     for (const [done, slots] of sheets.entries()) {
       if (done % 10 === 0) onProgress(done, sheets.length);
@@ -69,11 +83,7 @@ export function sheetPdf(file: File, { sheet, cells, sheets, border }: SheetPlan
         if (border) outline(output, place);
       }
     }
-    // 內容要先寫進新的頁面，才能拿掉原本的。
-    await document.flush();
-    for (let left = pages.length; left > 0; left--) document.removePage(left - 1);
-    keepKeys(document.catalog, CATALOG_KEYS);
-    dropUnused(document, () => new EveryName());
+    await keepNewPages(document, pages.length);
     onProgress(sheets.length, sheets.length);
   });
 }
