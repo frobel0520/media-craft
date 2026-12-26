@@ -24,7 +24,7 @@ async function crc32(blob: Blob, onRead: (bytes: number) => void): Promise<numbe
 }
 
 /** 依序寫入小端序的欄位；數字後面是位元組數。 */
-function pack(fields: ReadonlyArray<readonly [value: number, bytes: 2 | 4]>): Uint8Array<ArrayBuffer> {
+export function pack(fields: ReadonlyArray<readonly [value: number, bytes: 2 | 4]>): Uint8Array<ArrayBuffer> {
   const view = new DataView(new ArrayBuffer(fields.reduce((sum, [, bytes]) => sum + bytes, 0)));
   let at = 0;
   for (const [value, bytes] of fields) {
@@ -36,7 +36,7 @@ function pack(fields: ReadonlyArray<readonly [value: number, bytes: 2 | 4]>): Ui
 }
 
 /** ZIP 的時間用當地時間，兩秒一格，從 1980 年開始。沒有指定時用固定的日期，同樣的內容才會做出同樣的檔案。 */
-function dosTime(modified: number | undefined): [time: number, date: number] {
+export function dosTime(modified: number | undefined): [time: number, date: number] {
   const at = new Date(modified ?? NaN);
   if (!(at.getFullYear() >= 1980 && at.getFullYear() < 2108)) return [0, 0x5421];
   return [

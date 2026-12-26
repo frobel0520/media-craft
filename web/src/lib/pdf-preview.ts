@@ -6,6 +6,7 @@ import type { Size } from './crop-box';
 import { toRun, type TextRun } from './pdf-text-pick';
 import type { TextPiece } from './pdf-text';
 import type { Pixels } from './page-look';
+import { fontsIn, readMarks, type PageMarks, type PdfFont } from './page-marks';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -34,6 +35,8 @@ export interface PdfPreview {
   text: (page: number) => Promise<TextRun[]>;
   /** 頁面上所有的文字，照檔案裡的順序；包括直書與斜的。 */
   pieces: (page: number) => Promise<TextPiece[]>;
+  /** 每個字的位置，以及頁面上的直線與橫線，用來找表格。 */
+  marks: (page: number) => Promise<PageMarks>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -192,6 +195,20 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
           });
         }
         return pieces;
+      },
+      async marks(index) {
+        const page = await pdf.getPage(index + 1);
+        const list = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE });
+        const fonts = new Map<string, PdfFont>();
+        await Promise.all(fontsIn(list).map((name) => new Promise<void>((resolve) => {
+          page.commonObjs.get(name, (font: PdfFont) => {
+            fonts.set(name, font);
+            resolve();
+          });
+        })));
+        const marks = readMarks(list, page.getViewport({ scale: 1 }).transform, (name) => fonts.get(name));
+        page.cleanup();
+        return marks;
       },
       thumbnail(page, isWanted) {
         return enqueue(async () => {
