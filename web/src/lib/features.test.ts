@@ -578,6 +578,11 @@ describe('searchFeatures', () => {
     ['擷取表格', 'PDF 轉 Excel'],
     ['pdf轉csv', 'PDF 轉 Excel'],
     ['pdf to excel', 'PDF 轉 Excel'],
+    ['pdf轉word', 'PDF 轉 Word'],
+    ['pdf轉docx', 'PDF 轉 Word'],
+    ['word', 'PDF 轉 Word'],
+    ['pdf to word', 'PDF 轉 Word'],
+    ['pdf轉google文件', 'PDF 轉 Word'],
     ['pdf加文字', '在 PDF 上填寫文字'],
     ['只有一邊有聲音', '單聲道與左右聲道'],
     ['錄音只有左邊有聲音', '單聲道與左右聲道'],
@@ -586,7 +591,10 @@ describe('searchFeatures', () => {
 
   it.each([
     ['影片自動辨識人臉', '不能自動找出臉或車牌', ['影片打碼']],
-    ['pdf轉word', '不能和 Word', []],
+    ['word轉pdf', '不能讀取 Word 檔案', []],
+    ['docx轉pdf', '不能讀取 Word 檔案', []],
+    ['圖片轉word', '不能辨識圖片或掃描檔裡的字', ['PDF 轉 Word']],
+    ['pdf轉ppt', '不能和 PowerPoint 互轉', []],
     ['圖片轉excel', '不能辨識圖片或掃描檔裡的表格', ['PDF 轉 Excel']],
     ['excel轉pdf', '不能讀取 Excel', []],
     ['圖片轉文字', '變成文字', []],
@@ -601,7 +609,7 @@ describe('searchFeatures', () => {
     ['音訊加回音', '目前沒有這個功能', []],
     ['去回音', '不能去除回音', ['去除雜音']],
     ['amr轉mp3', '打不開 AMR', ['音訊轉檔']],
-    ['pdf改字', '不能直接改 PDF 裡原本的字', ['PDF 塗黑個資', '在 PDF 上填寫文字']],
+    ['pdf改字', '不能直接改 PDF 裡原本的字', ['PDF 轉 Word', 'PDF 塗黑個資', '在 PDF 上填寫文字']],
     ['壓縮zip', '不能打開或製作 ZIP', []],
     ['修改exif', '不能修改照片裡的紀錄', ['看照片的拍攝資訊', '清除照片隱私資訊', '調整圖片尺寸']],
     ['找重複照片', '不能找出重複的照片', []],
@@ -680,7 +688,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', '比較 PDF', 'PDF 轉文字', 'PDF 轉 Excel', '取出 PDF 裡的圖片', '批次改檔名']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', '比較 PDF', 'PDF 轉文字', 'PDF 轉 Word', 'PDF 轉 Excel', '取出 PDF 裡的圖片', '批次改檔名']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 拆成圖片', 'GIF 轉 WebP', 'GIF 轉 APNG', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).toContain('圖片轉 PDF');

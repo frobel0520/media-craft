@@ -1,10 +1,10 @@
 import { PDFDocument, PDFName, StandardFonts } from 'pdf-lib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
-import { covered, fontsIn, mergeLines, readMarks, turnLines, type PageMarks, type PdfFont } from './page-marks';
+import { covered, fontsIn, isDrawn, mergeLines, readMarks, turnLines, type PageContent, type PageMarks, type PdfFont } from './page-marks';
 
 /** 用指定的內容做一頁 200 × 100 點的 PDF，再讀出字與線的位置。 */
-async function marksOf(content: string, edit?: (document: PDFDocument) => void): Promise<PageMarks> {
+async function marksOf(content: string, edit?: (document: PDFDocument) => void): Promise<PageContent> {
   const document = await PDFDocument.create();
   const page = document.addPage([200, 100]);
   page.node.setFontDictionary(PDFName.of('F1'), (await document.embedFont(StandardFonts.Courier)).ref);
@@ -81,5 +81,27 @@ describe('lines', () => {
     expect(turnLines(lines, 90)).toEqual({ across: [{ at: -7, from: 2, to: 3 }], down: [{ at: 5, from: -4, to: -1 }] });
     expect(turnLines(turnLines(lines, 90), 270)).toEqual(lines);
     expect(turnLines(turnLines(lines, 180), 180)).toEqual(lines);
+  });
+});
+
+describe('looks and shapes', () => {
+  it('remembers the colour, the font and whether the text can be seen', async () => {
+    const { letters } = await marksOf('BT /F1 10 Tf 10 80 Td (A) Tj 1 0 0 rg (B) Tj 2 Tr (C) Tj 3 Tr (D) Tj ET');
+    expect(letters.map(({ text, look }) => [text, look!.color, look!.outlined, look!.hidden ?? false])).toEqual([['A', '#000000', false, false], ['B', '#ff0000', false, false], ['C', '#ff0000', true, false], ['D', '#ff0000', false, true]]);
+    expect(letters[0]!.look!.font.fallbackName).toBe('monospace');
+  });
+
+  it('tells lines, boxes and other shapes apart, and cuts them to what can be seen', async () => {
+    const { shapes } = await marksOf('0 0 1 RG 10 90 m 110 90 l S 1 0 0 rg 10 50 40 20 re f 10 20 m 40 40 l 70 20 l h f 0 1 0 rg q 100 0 50 50 re W n 80 20 60 60 re f Q 10 10 20 20 re S');
+    expect(shapes.map(({ kind, color, left, top, right, bottom }) => [kind, color, ...[left, top, right, bottom].map(round)])).toEqual([
+      ['line', '#0000ff', 10, 10, 110, 10], ['box', '#ff0000', 10, 30, 50, 50], ['path', '#ff0000', 10, 60, 70, 80], ['box', '#00ff00', 100, 50, 140, 80], ['box', null, 10, 70, 30, 90],
+    ]);
+  });
+
+  it('can draw one shape alone, without the text and without losing the clipping', () => {
+    const list = { fnArray: [OPS.save, OPS.constructPath, OPS.constructPath, OPS.showText, OPS.paintImageXObject, OPS.restore], argsArray: [null, [OPS.endPath], [OPS.fill], [[]], ['img'], null] };
+    const drawn = (only?: number[]) => list.fnArray.map((_, index) => isDrawn(list, index, only));
+    expect(drawn()).toEqual([true, true, true, false, true, true]);
+    expect(drawn([4])).toEqual([true, true, false, false, true, true]);
   });
 });
