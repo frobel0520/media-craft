@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { drawPlan } from '../lib/draw-plan';
-import { useDrawableUrl } from '../lib/drawable-url';
 import { planOutput } from '../lib/image-file';
 import { applyLook, type PictureLook } from '../lib/picture-look';
 import { SKETCH_STYLES } from '../lib/sketch';
@@ -8,7 +7,9 @@ import type { ImageTask, ProcessOptions } from '../types';
 import { ColorFields } from './ColorFields';
 import { Fold, type FoldProps } from './Fold';
 import { moveRadio } from './ModeSwitch';
+import { NoisePreview } from './NoisePreview';
 import { SplitCompare } from './SplitCompare';
+import { useTaskPicture } from './useTaskPicture';
 
 /** 預覽的最長邊，拖曳滑桿時才跟得上。 */
 const PREVIEW_SIDE = 800;
@@ -17,20 +18,9 @@ const PREVIEW_SIDE = 800;
 function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOptions }) {
   const before = useRef<HTMLCanvasElement>(null);
   const after = useRef<HTMLCanvasElement>(null);
-  const { url, error } = useDrawableUrl(task.file, task.previewUrl);
-  const [image, setImage] = useState<HTMLImageElement | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { image, error } = useTaskPicture(task);
   const { crop } = task;
   const { brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth, cropRatio, rotate, flipH, flipV } = options;
-
-  useEffect(() => {
-    if (!url) return;
-    let stopped = false;
-    const next = new Image();
-    next.src = url;
-    next.decode().then(() => !stopped && setImage(next), () => !stopped && setFailed(true));
-    return () => { stopped = true; };
-  }, [url]);
 
   useLayoutEffect(() => {
     const ctx = before.current?.getContext('2d');
@@ -51,11 +41,12 @@ function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOpti
     ctx.canvas.width = before.current.width;
     ctx.canvas.height = before.current.height;
     ctx.drawImage(before.current, 0, 0);
-    applyLook(ctx, { brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth });
+    // 縮小之後看不出雜訊，去雜訊有自己的預覽。
+    applyLook(ctx, { denoise: 0, brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth });
   }, [image, crop, cropRatio, rotate, flipH, flipV, brightness, contrast, saturation, warmth, sharpen, vignette, negative, sketch, sketchDepth]);
 
   const shown = sketch === 'none' ? '調色後' : '素描';
-  if (error || failed) return <p className="field__hint" role="status">{error ?? '這張圖片無法預覽'}</p>;
+  if (error) return <p className="field__hint" role="status">{error}</p>;
   return (
     <SplitCompare beforeLabel="原圖" afterLabel={shown}
       before={<canvas ref={before} role="img" aria-label="原圖" className="compare-stage__img" />}
@@ -66,12 +57,13 @@ function ColorPreview({ task, options }: { task: ImageTask; options: ProcessOpti
 type LookFoldProps = Omit<FoldProps, 'onToggle'> & {
   options: ProcessOptions;
   tasks: readonly ImageTask[];
+  Preview?: typeof ColorPreview;
 };
 
 type LookFieldsProps = Omit<LookFoldProps, 'children'> & { onChange: (change: Partial<PictureLook>) => void };
 
 /** 左邊是滑桿，右邊直接看得到效果。 */
-function LookFold({ options, tasks, open = false, children, ...fold }: LookFoldProps) {
+function LookFold({ options, tasks, open = false, children, Preview = ColorPreview, ...fold }: LookFoldProps) {
   /** 展開之後才讀圖片；沒有要調色的人不必多花時間。 */
   const [shown, setShown] = useState(open);
   const [chosen, setChosen] = useState('');
@@ -90,7 +82,7 @@ function LookFold({ options, tasks, open = false, children, ...fold }: LookFoldP
           )}
           {children}
         </div>
-        {task && shown && <div className="image-color__preview"><ColorPreview key={task.id} task={task} options={options} /></div>}
+        {task && shown && <div className="image-color__preview"><Preview key={task.id} task={task} options={options} /></div>}
       </div>
     </Fold>
   );
@@ -123,6 +115,15 @@ export function ImageSharpenFields({ onChange, ...props }: LookFieldsProps) {
   return (
     <LookFold {...props}>
       <Slider label="銳利度" value={props.options.sharpen} onChange={(sharpen) => onChange({ sharpen })} />
+    </LookFold>
+  );
+}
+
+/** 整批圖片去雜訊。 */
+export function ImageNoiseFields({ onChange, ...props }: LookFieldsProps) {
+  return (
+    <LookFold {...props} Preview={NoisePreview}>
+      <Slider label="強度" value={props.options.denoise} onChange={(denoise) => onChange({ denoise })} />
     </LookFold>
   );
 }

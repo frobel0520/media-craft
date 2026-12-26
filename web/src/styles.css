@@ -1536,6 +1536,16 @@ input[type='range']::-moz-range-thumb {
   height: auto;
 }
 
+/* 只看得到一小塊，拖曳圖片看別的地方。 */
+.compare-stage--pan {
+  cursor: grab;
+  touch-action: none;
+}
+
+.compare-stage--pan:active {
+  cursor: grabbing;
+}
+
 .compare-stage--empty {
   display: grid;
   place-items: center;
@@ -1596,6 +1606,17 @@ input[type='range']::-moz-range-thumb {
   font-size: 12px;
   font-weight: 600;
   backdrop-filter: blur(6px);
+}
+
+/* 畫面下緣的提示，不佔版面，也不擋拖曳。 */
+.compare-tip.compare-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* 窄螢幕放不下時換到下一行，仍然靠右。 */

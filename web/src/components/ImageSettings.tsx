@@ -6,7 +6,7 @@ import {
 } from '../lib/image-settings';
 import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
-import { ImageColorFields, ImageSharpenFields, ImageSketchFields } from './ImageColorFields';
+import { ImageColorFields, ImageNoiseFields, ImageSharpenFields, ImageSketchFields } from './ImageColorFields';
 import { ImageCompressFields, ImageSizeFields } from './ImageOutputFields';
 
 const FORMATS: ReadonlyArray<{ id: ProcessOptions['outputFormat']; label: string }> = [
@@ -32,7 +32,7 @@ const EXTENSIONS: Partial<Record<ProcessOptions['outputFormat'], string>> = {
   'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/bmp': 'bmp', 'image/x-icon': 'ico',
 };
 
-const OTHERS = { compress: '壓縮', size: '尺寸', crop: '裁切與旋轉', color: '調色', sharpen: '銳利度', sketch: '素描', name: '檔名' };
+const OTHERS = { compress: '壓縮', size: '尺寸', crop: '裁切與旋轉', color: '調色', noise: '去雜訊', sharpen: '銳利度', sketch: '素描', name: '檔名' };
 
 interface ImageSettingsProps {
   options: ProcessOptions;
@@ -89,6 +89,7 @@ export function ImageSettings({ options, tasks, unsupported, part, onChange }: I
               </div>
             </Fold>,
             <ImageColorFields key="color" title="調色" value={describeColor(options)} changed={describeColor(options) !== '原色'} options={options} tasks={tasks} onChange={onChange} />,
+            <ImageNoiseFields key="noise" title="去雜訊" value={options.denoise ? `強度 ${options.denoise}` : '不用'} changed={options.denoise > 0} options={options} tasks={tasks} onChange={onChange} />,
             <ImageSharpenFields key="sharpen" title="銳利度" value={sharpen ? String(sharpen) : '不加強'} changed={sharpen > 0} options={options} tasks={tasks} onChange={onChange} />,
             <ImageSketchFields key="sketch" title="素描" value={describeSketch(options)} changed={options.sketch !== 'none'} options={options} tasks={tasks} onChange={onChange} />,
             <Fold key="name" title="檔名規則" value={fileNameTemplate || DEFAULT_IMAGE_SETTINGS.fileNameTemplate} changed={fileNameTemplate !== DEFAULT_IMAGE_SETTINGS.fileNameTemplate}>
