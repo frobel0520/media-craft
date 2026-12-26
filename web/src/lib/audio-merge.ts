@@ -33,7 +33,7 @@ export interface AudioMergeRequest {
 
 const CODECS: Record<AudioFormatId, AudioCodec> = { wav: 'pcm-s16', mp3: 'mp3', m4a: 'aac', opus: 'opus' };
 
-const openAudio = (file: File) =>
+export const openAudio = (file: File) =>
   new Input({ source: new BlobSource(file), formats: [MP3, WAVE, MP4, QTFF, OGG, FLAC, ADTS, WEBM, MATROSKA] });
 
 const FORMATS: Record<AudioFormatId, () => OutputFormat> = {
@@ -92,7 +92,7 @@ async function* decodeWhole(file: File, { sampleRate, channels }: AudioInfo) {
 }
 
 /** 依序讀出整段聲音，時間從開頭算起。 */
-async function* readSound(file: File, info: AudioInfo): AsyncGenerator<SoundPiece> {
+export async function* readSound(file: File, info: AudioInfo): AsyncGenerator<SoundPiece> {
   const input = openAudio(file);
   let started = false;
   try {

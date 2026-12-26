@@ -46,7 +46,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(編輯|剪|裁|壓|加字|加文字|變速).*(動態|動畫|會動).*(webp|apng|png)/, note: '剪輯與壓縮動圖只收 GIF。先把 WebP 或 APNG 轉成 GIF 就可以了。', instead: ['WebP 轉 GIF'] },
 
   // 音訊
-  { match: /(音訊|音檔|音樂|錄音|mp3|wav)(轉|做|變)(成)?(影片|mp4)/, note: '影片要有畫面，可以選幾張照片再配上這段聲音。', instead: ['照片做成影片'] },
   { match: new RegExp(`噪點|${both(IMAGE, '(降噪|雜訊)').source}`), note: '不能去除照片的噪點。', instead: [] },
   { match: /回音|殘響/, note: '不能去除回音。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
   { match: /去人聲|去除人聲|人聲分離|(做|製作|取出|分離|留下|只要|轉)(成)?伴奏|去背景音|卡拉ok|karaoke/, note: '不能分離人聲和伴奏。可以升降 key。', instead: ['音訊升降 key'] },
