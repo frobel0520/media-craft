@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { describeLook, PLAIN_LOOK, type PictureLook } from '../lib/picture-look';
 import type { ImageTask, ProcessOptions } from '../types';
-import { ImageColorFields, ImageSharpenFields } from './ImageColorFields';
+import { ImageColorFields, ImageSharpenFields, ImageSketchFields } from './ImageColorFields';
 
 const adjusted: PictureLook[] = [];
 vi.mock('../lib/picture-look', async (original) => ({
@@ -32,9 +32,9 @@ afterEach(() => {
 });
 
 const task = (id: string) => ({ id, file: new File(['x'], `${id}.jpg`), previewUrl: `blob:${id}`, crop: null }) as ImageTask;
-function Fields({ open = true, tasks = [task('a'), task('b')], sharpen = false }) {
+function Fields({ open = true, tasks = [task('a'), task('b')], sharpen = false, sketch = false }) {
   const [options, setOptions] = useState({ ...PLAIN_LOOK, cropRatio: 'original', rotate: 90, flipH: false, flipV: false } as ProcessOptions);
-  const Section = sharpen ? ImageSharpenFields : ImageColorFields;
+  const Section = sketch ? ImageSketchFields : sharpen ? ImageSharpenFields : ImageColorFields;
   return <Section title="調色" value={describeLook(options)} options={options} tasks={tasks} open={open} onChange={(change) => setOptions({ ...options, ...change })} />;
 }
 const summary = () => document.querySelector('.fold__head .muted')!.textContent;
@@ -82,4 +82,14 @@ it('previews the sharpness on its own', async () => {
   await vi.waitFor(() => expect(last()).toEqual({ ...PLAIN_LOOK, sharpen: 30 }));
   // 只有一張時不必選要看哪一張。
   expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+it('draws the preview in the chosen style, and hides the strength when it is off', async () => {
+  render(<Fields sketch tasks={[task('a')]} />);
+  await screen.findByRole('img', { name: '調色後的圖片' });
+  expect(screen.queryByRole('slider', { name: /^濃淡/ })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: '線稿' }));
+  expect(screen.getByRole('img', { name: '素描的圖片' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('slider', { name: '濃淡：50' }), { target: { value: '80' } });
+  await vi.waitFor(() => expect(last()).toEqual({ ...PLAIN_LOOK, sketch: 'line', sketchDepth: 80 }));
 });

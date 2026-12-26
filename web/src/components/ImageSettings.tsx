@@ -2,11 +2,11 @@ import type { CropRatio, ImageTask, OutputFormat, ProcessOptions, RotationDeg } 
 import { formatName } from '../lib/image-encoders';
 import { formatOutputFileName } from '../lib/image-file';
 import {
-  DEFAULT_IMAGE_SETTINGS, describeColor, describeCompression, describeFormat, describeSize, describeTurn, isExactWebp, missingFormats, outputKinds,
+  DEFAULT_IMAGE_SETTINGS, describeColor, describeCompression, describeFormat, describeSize, describeSketch, describeTurn, isExactWebp, missingFormats, outputKinds,
 } from '../lib/image-settings';
 import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
-import { ImageColorFields, ImageSharpenFields } from './ImageColorFields';
+import { ImageColorFields, ImageSharpenFields, ImageSketchFields } from './ImageColorFields';
 import { ImageCompressFields, ImageSizeFields } from './ImageOutputFields';
 
 const FORMATS: ReadonlyArray<{ id: ProcessOptions['outputFormat']; label: string }> = [
@@ -32,7 +32,7 @@ const EXTENSIONS: Partial<Record<ProcessOptions['outputFormat'], string>> = {
   'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/bmp': 'bmp', 'image/x-icon': 'ico',
 };
 
-const OTHERS = { compress: '壓縮', size: '尺寸', crop: '裁切與旋轉', color: '調色', sharpen: '銳利度', name: '檔名' };
+const OTHERS = { compress: '壓縮', size: '尺寸', crop: '裁切與旋轉', color: '調色', sharpen: '銳利度', sketch: '素描', name: '檔名' };
 
 interface ImageSettingsProps {
   options: ProcessOptions;
@@ -90,6 +90,7 @@ export function ImageSettings({ options, tasks, unsupported, part, onChange }: I
             </Fold>,
             <ImageColorFields key="color" title="調色" value={describeColor(options)} changed={describeColor(options) !== '原色'} options={options} tasks={tasks} onChange={onChange} />,
             <ImageSharpenFields key="sharpen" title="銳利度" value={sharpen ? String(sharpen) : '不加強'} changed={sharpen > 0} options={options} tasks={tasks} onChange={onChange} />,
+            <ImageSketchFields key="sketch" title="素描" value={describeSketch(options)} changed={options.sketch !== 'none'} options={options} tasks={tasks} onChange={onChange} />,
             <Fold key="name" title="檔名規則" value={fileNameTemplate || DEFAULT_IMAGE_SETTINGS.fileNameTemplate} changed={fileNameTemplate !== DEFAULT_IMAGE_SETTINGS.fileNameTemplate}>
               <div className="field">
                 <label htmlFor="filename-template" className="field__label">檔名規則</label>
