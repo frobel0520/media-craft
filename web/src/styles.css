@@ -2748,6 +2748,30 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
+/* 低音到高音，一段一條 */
+.tone-bands {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+  margin-top: 12px;
+}
+
+.tone-band {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: 12px;
+}
+
+.tone-band .field__label {
+  margin: 0;
+}
+
+.tone-band output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .audio-toggles {
   display: flex;
   flex-wrap: wrap;
