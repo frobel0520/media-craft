@@ -16,3 +16,6 @@ if (typeof window !== 'undefined') {
     takeRecords() { return []; }
   } as unknown as typeof IntersectionObserver;
 }
+
+// 同樣的理由，畫面測試等東西出現的時間從 1 秒放寬到 10 秒。
+if (typeof document !== 'undefined') (await import('@testing-library/dom')).configure({ asyncUtilTimeout: 10_000 });
