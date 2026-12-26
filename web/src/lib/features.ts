@@ -2,6 +2,7 @@ import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { matchesAccept, PHOTO_ACCEPT as PHOTO } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
+import { SUBTITLE_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
 /** 使用者想做的一件事。一個工具通常能做好幾件，所以和工具分開列。 */
@@ -31,7 +32,7 @@ const PDF = '.pdf,application/pdf';
 /** 可以放進 PDF 的圖片。 */
 const PICTURE = `${PHOTO},.avif,.bmp,image/avif,image/bmp`;
 /** 首頁能選的檔案都能改檔名。 */
-const ANY_FILE = [STILL, '.apng,.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT].join(',');
+const ANY_FILE = [STILL, '.apng,.heic,.heif,image/*', SVG, GIF, PDF, VIDEO_INPUT_ACCEPT, AUDIO_INPUT_ACCEPT, SUBTITLE_ACCEPT].join(',');
 /** 相機拍的照片與影片，才有拍攝日期。 */
 const CAPTURED = `${PHOTO},.heic,.heif,.avif,image/heic,image/heif,image/avif,${VIDEO_INPUT_ACCEPT}`;
 
@@ -164,9 +165,18 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片加文字或商標', slug: 'add-text-to-video', desc: '加標題、來源或浮水印', tool: 'video', mode: 'edit', part: 'mark', accept: VIDEO_INPUT_ACCEPT,
     hint: '加入影片後，在「文字或商標」輸入文字或選圖片，位置與大小會直接顯示在預覽上。',
     keywords: '影片加圖片 影片放圖片 影片浮水印 標誌 圖案 版權 署名 片頭 打字 字 logo title caption text overlay watermark' },
-  { title: '影片上字幕', slug: 'add-subtitles', desc: '用 SRT 字幕檔，或逐句輸入', tool: 'video', mode: 'edit', part: 'subtitles', accept: VIDEO_INPUT_ACCEPT,
+  { title: '影片上字幕', slug: 'add-subtitles', desc: '用字幕檔，或逐句輸入', tool: 'video', mode: 'edit', part: 'subtitles', accept: VIDEO_INPUT_ACCEPT,
     hint: '加入影片後，在「字幕」選取字幕檔，或邊播放邊逐句輸入。',
     keywords: '影片字幕 上字 加字幕 燒字幕 內嵌字幕 硬字幕 字幕檔 srt vtt 歌詞 台詞 對白 翻譯 逐字稿 subtitle caption burn' },
+  { title: '字幕檔轉檔', slug: 'convert-subtitles', desc: 'SRT、VTT、ASS、LRC 互轉，或存成純文字', tool: 'subtitle', part: 'output', accept: SUBTITLE_ACCEPT,
+    hint: '加入字幕檔後，在「存成」選要轉成的格式；可以一次轉很多個。',
+    keywords: '字幕轉檔 字幕格式 字幕轉換 srt轉vtt vtt轉srt ass轉srt srt轉ass ssa轉srt sbv轉srt lrc轉srt srt轉lrc srt轉txt vtt轉txt 字幕轉文字 字幕轉純文字 字幕去掉時間 歌詞轉字幕 歌詞檔 動態歌詞 webvtt youtube字幕 批次 subtitle converter convert' },
+  { title: '調整字幕時間', slug: 'shift-subtitles', desc: '整份提前、延後，或修正越差越多', tool: 'subtitle', part: 'time', accept: SUBTITLE_ACCEPT,
+    hint: '加入字幕檔後，在「調整時間」填要提前或延後幾秒；越到後面差越多時，用兩句對準。',
+    keywords: '字幕不同步 字幕對不上 字幕太快 字幕太慢 字幕延遲 字幕提前 字幕延後 字幕時間軸 字幕校正 字幕對時 同步字幕 字幕同步 歌詞對不上 歌詞不同步 srt時間 時間軸平移 影格率 fps subtitle sync shift delay offset timing' },
+  { title: '修正字幕亂碼', slug: 'fix-garbled-subtitles', desc: '舊字幕檔換成每台裝置都看得懂的編碼', tool: 'subtitle', part: 'encoding', accept: SUBTITLE_ACCEPT,
+    hint: '加入字幕檔就會自動判斷編碼；內容還是亂碼時，在「文字編碼」換一種。',
+    keywords: '字幕亂碼 字幕變亂碼 字幕問號 字幕看不懂 字幕編碼 srt亂碼 歌詞亂碼 lrc亂碼 big5轉utf8 big5 gbk gb2312 utf8 utf-8 編碼轉換 轉編碼 encoding garbled mojibake charset' },
   { title: '影片換配樂', slug: 'add-music-to-video', desc: '加背景音樂，或換掉原本的聲音', tool: 'video', mode: 'edit', part: 'music', about: ['音訊'], accept: VIDEO_INPUT_ACCEPT,
     hint: '加入影片後選一首音樂，播放影片就能試聽；可以留著或去掉原本的聲音。',
     keywords: '影片加聲音 配音 影片加音樂 背景音樂 歌曲 蓋掉 雜音 混音 聲音 bgm music soundtrack replace audio 影片換聲音 換聲音 旁白 加旁白 影片加旁白' },

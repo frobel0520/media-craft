@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decodeSubtitleFile, parseSubtitles, subtitlePainter, textAt, wrapText, writeSrt } from './subtitles';
+import { decodeSubtitles } from './subtitle-encoding';
+import { parseSubtitles, subtitlePainter, textAt, wrapText, writeSrt } from './subtitles';
 import { overlayPainter, splitFrame } from './video-overlay';
 
 const SRT = '\uFEFF1\r\n00:00:01,000 --> 00:00:03,500\r\n第一句\r\n第二行\r\n\r\n2\r\n00:01:04,250 --> 00:01:06,000\r\n<i>1 < 2</i> &amp; {\\an8}好\r\n';
@@ -37,10 +38,10 @@ describe('parseSubtitles', () => {
 it('recognises the encodings old subtitle files use', () => {
   const big5 = [0xa7, 0x41, 0xa6, 0x6e, 0xa1, 0x41, 0xa7, 0xda, 0xac, 0x4f, 0xa4, 0x48];
   const gb = [0xc4, 0xe3, 0xba, 0xc3, 0xa3, 0xac, 0xce, 0xd2, 0xca, 0xc7, 0xc8, 0xcb];
-  expect(decodeSubtitleFile(Uint8Array.from(big5))).toBe('你好，我是人');
-  expect(decodeSubtitleFile(Uint8Array.from(gb))).toBe('你好，我是人');
-  expect(decodeSubtitleFile(new TextEncoder().encode('你好'))).toBe('你好');
-  expect(decodeSubtitleFile(Uint8Array.from([0xff, 0xfe, 0x60, 0x4f, 0x7d, 0x59]))).toContain('你好');
+  expect(decodeSubtitles(Uint8Array.from(big5)).text).toBe('你好，我是人');
+  expect(decodeSubtitles(Uint8Array.from(gb)).text).toBe('你好，我是人');
+  expect(decodeSubtitles(new TextEncoder().encode('你好')).text).toBe('你好');
+  expect(decodeSubtitles(Uint8Array.from([0xff, 0xfe, 0x60, 0x4f, 0x7d, 0x59])).text).toContain('你好');
 });
 
 it('shows each sentence only during its time and stacks the ones that overlap', () => {

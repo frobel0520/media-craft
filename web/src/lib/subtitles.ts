@@ -1,3 +1,5 @@
+import { plainText, readSubtitles, srtClock } from './subtitle-file';
+
 /** 一句字幕。時間以原本的影片為準，不受剪片段與變速影響。 */
 export interface Cue {
   startSec: number;
@@ -22,80 +24,24 @@ export interface Subtitles {
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export const SUBTITLE_ACCEPT = '.srt,.vtt';
 export const SUBTITLE_MAX_BYTES = 2 * 1024 * 1024;
 export const CUE_MAX_TEXT = 300;
-
-const TIME = String.raw`((?:\d+:)?\d{1,2}:\d{1,2}(?:[.,]\d{1,3})?)`;
-const TIME_LINE = new RegExp(String.raw`^\s*${TIME}\s*(?:-{1,2}>|→)\s*${TIME}`);
-/** 字幕檔裡的樣式標記；只拿掉認得的，「1 < 2」這種文字才會留著。 */
-const TAGS = /<\/?(?:[biusv]|font|c|lang|ruby|rt)(?:[\s.][^>]*)?>|<(?:\d+:)?\d{1,2}:\d{2}\.\d{3}>|\{\\[^}]*\}/gi;
-const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&nbsp;': ' ', '&lrm;': '', '&rlm;': '' };
-
-function readTime(text: string): number {
-  const [seconds, minutes, hours = 0] = text.replace(',', '.').split(':').reverse().map(Number);
-  return seconds + minutes * 60 + hours * 3600;
-}
 
 export const cleanCueText = (text: string) =>
   text.split('\n').map((line) => line.trim()).filter(Boolean).join('\n').slice(0, CUE_MAX_TEXT);
 
 export const sortCues = <T extends Cue>(cues: readonly T[]) => [...cues].sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
 
-/** 讀 SRT 或 VTT。`skipped` 是沒有文字或時間不對、沒有加入的句數。 */
+/** 讀字幕檔。`skipped` 是沒有文字或時間不對、沒有加入的句數。 */
 export function parseSubtitles(source: string): { cues: Cue[]; skipped: number } {
-  const lines = source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
-  const cues: Cue[] = [];
-  let skipped = 0;
-  for (let index = 0; index < lines.length; index++) {
-    const time = TIME_LINE.exec(lines[index]!);
-    if (!time) continue;
-    const text: string[] = [];
-    // 到空行為止；有的檔案句子之間沒有空行，所以遇到下一句的編號與時間也要停。
-    while (index + 1 < lines.length && lines[index + 1]!.trim() && !TIME_LINE.test(lines[index + 1]!)
-      && !(/^\s*\d+\s*$/.test(lines[index + 1]!) && TIME_LINE.test(lines[index + 2] ?? ''))) text.push(lines[++index]!);
-    const cue = {
-      startSec: readTime(time[1]!), endSec: readTime(time[2]!),
-      text: cleanCueText(text.join('\n').replace(TAGS, '').replace(/&(?:amp|lt|gt|nbsp|lrm|rlm);/g, (entity) => ENTITIES[entity]!)),
-    };
-    if (cue.text && cue.endSec > cue.startSec) cues.push(cue);
-    else skipped++;
-  }
-  return { cues: sortCues(cues), skipped };
-}
-
-function writeTime(sec: number): string {
-  const ms = Math.max(0, Math.round(sec * 1000));
-  const pad = (value: number, length = 2) => String(value).padStart(length, '0');
-  return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
+  const { lines, skipped } = readSubtitles(source) ?? { lines: [], skipped: 0 };
+  return { cues: lines.map(({ startSec, endSec, text }) => ({ startSec, endSec, text: cleanCueText(plainText(text)) })), skipped };
 }
 
 export const writeSrt = (cues: readonly Cue[]) => cues
   .filter(({ endSec }) => endSec > 0)
-  .map(({ startSec, endSec, text }, index) => `${index + 1}\n${writeTime(startSec)} --> ${writeTime(endSec)}\n${text}\n`)
+  .map(({ startSec, endSec, text }, index) => `${index + 1}\n${srtClock(startSec)} --> ${srtClock(endSec)}\n${text}\n`)
   .join('\n');
-
-/** 字幕檔的編碼：舊的繁體字幕多半是 Big5，簡體是 GB 18030，兩者都不會註明。 */
-export function decodeSubtitleFile(bytes: Uint8Array): string {
-  const [first, second] = bytes;
-  if (first === 0xff && second === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  if (first === 0xfe && second === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    // Big5 的常用字集中在 A4–C6；簡體編碼的常用字有一半在這個範圍外。
-    let common = 0;
-    let rare = 0;
-    for (let index = 0; index < bytes.length; index++) {
-      const lead = bytes[index]!;
-      if (lead < 0x80) continue;
-      index++;
-      if (lead >= 0xa4 && lead <= 0xc6) common++;
-      else if (lead < 0xa1 || lead > 0xa3) rare++;
-    }
-    return new TextDecoder(rare > (common + rare) * 0.15 ? 'gb18030' : 'big5').decode(bytes);
-  }
-}
 
 /** 這個時間要出現的文字；時間重疊的句子上下排在一起。 */
 export function textAt(cues: readonly Cue[], timeSec: number): string {

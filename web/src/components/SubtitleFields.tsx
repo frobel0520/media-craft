@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Box, Size } from '../lib/crop-box';
 import type { Span } from '../lib/cuts';
-import { matchesAccept, sortFiles } from '../lib/file-accept';
+import { canDrag, matchesAccept, sortFiles } from '../lib/file-accept';
 import {
-  CUE_MAX_TEXT, cleanCueText, decodeSubtitleFile, drawSubtitle, parseSubtitles, sortCues, SUBTITLE_ACCEPT, SUBTITLE_MAX_BYTES, textAt, writeSrt,
+  CUE_MAX_TEXT, cleanCueText, drawSubtitle, parseSubtitles, sortCues, SUBTITLE_MAX_BYTES, textAt, writeSrt,
   type Cue, type Subtitles, type SubtitleStyle,
 } from '../lib/subtitles';
 import { middleOf, type Playhead } from '../lib/playhead';
+import { decodeSubtitles } from '../lib/subtitle-encoding';
+import { SUBTITLE_ACCEPT, SUBTITLE_NAMES } from '../lib/subtitle-file';
 import { boxStyle } from './AdjustableBox';
 import { VIDEO_TIMELINE } from './ClipRangeFields';
 import { NumberField } from './NumberField';
@@ -92,11 +94,11 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
 
   async function choose(files: File[]) {
     const { accepted: [file], notice } = sortFiles(files, {
-      accepts: (candidate) => matchesAccept(candidate, SUBTITLE_ACCEPT), formats: 'SRT、VTT', multiple: false, maxBytes: SUBTITLE_MAX_BYTES,
+      accepts: (candidate) => matchesAccept(candidate, SUBTITLE_ACCEPT), formats: SUBTITLE_NAMES, multiple: false, maxBytes: SUBTITLE_MAX_BYTES,
     });
     if (!file) return setMessage({ text: notice, failed: true });
     try {
-      load(decodeSubtitleFile(new Uint8Array(await file.arrayBuffer())));
+      load(decodeSubtitles(new Uint8Array(await file.arrayBuffer())).text);
     } catch {
       setMessage({ text: `${file.name}：無法讀取，檔案可能損壞`, failed: true });
     }
@@ -159,7 +161,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
 
   return (
     <div className="subtitle-fields">
-      <input ref={input} type="file" hidden accept={SUBTITLE_ACCEPT} aria-label="字幕檔" onChange={(event) => {
+      <input ref={input} type="file" hidden accept={canDrag() ? SUBTITLE_ACCEPT : undefined} aria-label="字幕檔" onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = '';
         void choose(files);
@@ -173,7 +175,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
       {pasting && (
         <div className="subtitle-paste">
           <label className="field">
-            <span className="field__label">SRT 或 VTT 的內容</span>
+            <span className="field__label">字幕檔的內容</span>
             <textarea className="field__input" rows={5} value={pasted} disabled={disabled} spellCheck={false}
               placeholder={'1\n00:00:01,000 --> 00:00:03,000\n第一句字幕'} onChange={(event) => setPasted(event.currentTarget.value)} />
           </label>
@@ -185,7 +187,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
         </div>
       )}
       {message && <p role={message.failed ? 'alert' : 'status'} className={message.failed ? 'alert alert--error' : 'field__hint'}>{message.text}</p>}
-      {!current && !message && <p className="field__hint">可以用 SRT、VTT 字幕檔，或邊播放邊逐句輸入。字幕會直接畫在{what === 'GIF' ? ' GIF ' : what}上。</p>}
+      {!current && !message && <p className="field__hint">可以用 SRT、VTT、ASS 等字幕檔，或邊播放邊逐句輸入。字幕會直接畫在{what === 'GIF' ? ' GIF ' : what}上。</p>}
 
       {(current || edits.canUndo || edits.canRedo) && (
         <div className="transform-toolbar">

@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'vector' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'code-reader' | 'colors' | 'vector' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename';
 
 export interface ToolModule {
   id: ModuleId;
@@ -41,6 +41,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'video-layout', label: '影片並排與子母畫面' },
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'video-batch', label: '批次處理影片' },
+      { id: 'subtitle', label: '字幕檔轉檔與調整' },
     ],
   },
   {
