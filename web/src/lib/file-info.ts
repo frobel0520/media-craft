@@ -1,4 +1,5 @@
 import type { InspectReport } from '../types';
+import type { RawInfo } from './camera-raw';
 import { formatBytes } from './format';
 import type { GifInfo } from './gif-target';
 import { describeTags } from './metadata-labels';
@@ -11,7 +12,7 @@ export interface FileInfo {
   /** 傳給別人之前要留意的內容，例如「拍攝地點、相機」。 */
   privacy?: string;
   /** 這裡移除得掉的方式：直接清除，或轉檔時一起移除。 */
-  cleanup?: 'strip' | 'convert-image' | 'convert-video';
+  cleanup?: 'strip' | 'convert-image' | 'convert-video' | 'convert-raw';
 }
 
 /** 有值才列出來。 */
@@ -97,6 +98,24 @@ export function describeImage(report: InspectReport, { gif, pages = 1 }: { gif?:
     ]),
     ...(report.hasPrivacyRisk && { privacy: describeTags(report.tagsFound.filter((tag) => !['EXIF', 'eXIf', 'APP', 'APP1'].includes(tag))) || '拍攝資訊' }),
     ...(CLEANUP[format] && { cleanup: CLEANUP[format] }),
+  };
+}
+
+/** 相機的 RAW：`report` 是從裡面的拍攝紀錄得到的，沒有尺寸與位置。 */
+export function describeRaw(name: string, report: InspectReport, { photo, full, place }: Omit<RawInfo, 'record'>): FileInfo {
+  const { rows } = describeImage({ ...report, shot: { ...report.shot, location: place } });
+  const known = [place && '拍攝地點', report.dateTime && '拍攝時間', (report.cameraMake || report.cameraModel) && '相機'].filter(Boolean);
+  return {
+    rows: [
+      ...listRows([
+        ['格式', `相機 RAW（${name.replace(/^.*\./, '').toUpperCase()}）`],
+        ['尺寸', full && `大約 ${full.width} × ${full.height}`],
+        ['裡面的照片', photo ? `JPEG，${photo.width} × ${photo.height}` : '沒有'],
+      ]),
+      ...rows.filter(({ label }) => label !== '格式'),
+    ],
+    privacy: known.length ? `${known.join('、')}，可能還有相機的序號` : '相機寫的紀錄，可能包括序號',
+    ...(photo && { cleanup: 'convert-raw' as const }),
   };
 }
 

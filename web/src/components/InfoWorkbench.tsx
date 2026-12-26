@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AUDIO_INPUT_ACCEPT } from '../lib/audio-format';
-import { basicRows, describeImage, infoCsv, infoText, type FileInfo } from '../lib/file-info';
+import { isRaw, RAW_ACCEPT, RAW_MAX_BYTES } from '../lib/file-accept';
+import { basicRows, describeImage, describeRaw, infoCsv, infoText, type FileInfo } from '../lib/file-info';
 import { saveFile } from '../lib/save-file';
 import { VIDEO_INPUT_ACCEPT } from '../lib/video-compress';
 import type { MediaWasmEngine } from '../lib/wasm-client';
@@ -11,7 +12,7 @@ import { FilePicker } from './FilePicker';
 import { Hero } from './Hero';
 import { ListTools } from './SortableCards';
 
-const INFO_ACCEPT = `.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,.gif,.bmp,.ico,.svg,.tif,.tiff,image/*,${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},.opus`;
+const INFO_ACCEPT = `.jpg,.jpeg,.png,.webp,.avif,.heic,.heif,.gif,.bmp,.ico,.svg,.tif,.tiff,image/*,${RAW_ACCEPT},${VIDEO_INPUT_ACCEPT},${AUDIO_INPUT_ACCEPT},.opus`;
 const MAX_FILES = 100;
 /** 圖片要整個讀進記憶體；更大的只讀開頭，拍攝資訊通常就在那裡。 */
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
@@ -20,6 +21,7 @@ const HEAD_BYTES = 1024 * 1024;
 const CLEANUPS = {
   strip: <>傳給別人之前，可以先<a href="#image/lossless-strip">清除照片隱私資訊</a>。</>,
   'convert-image': <>用<a href="#image/compress">圖片壓縮與轉檔</a>另存一份，就不會帶著這些資訊。</>,
+  'convert-raw': <>用<a href="#raw">相機 RAW 轉 JPG</a> 取出照片，可以不留下這些資訊。</>,
   'convert-video': <>用<a href="#video/edit">影片工具</a>另存一份，就不會帶著這些資訊。</>,
 };
 
@@ -28,6 +30,12 @@ type Entry = { id: number; file: File; info?: FileInfo; error?: string };
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
 async function readInfo(file: File, engine: MediaWasmEngine): Promise<FileInfo> {
+  if (isRaw(file)) {
+    if (file.size > RAW_MAX_BYTES) throw new Error('Too large to read');
+    const { readRawInfo } = await import('../lib/camera-raw');
+    const { record, ...found } = readRawInfo(await bytesOf(file));
+    return describeRaw(file.name, engine.inspectImage(record), found);
+  }
   const head = await bytesOf(file.slice(0, HEAD_BYTES));
   if (engine.inspectImage(head).format === 'unknown') return (await import('../lib/file-info-media')).describeMedia(file);
   const bytes = file.size > HEAD_BYTES && file.size <= MAX_IMAGE_BYTES ? await bytesOf(file) : head;
@@ -104,7 +112,7 @@ export default function InfoWorkbench() {
   return (
     <>
       <Hero tool="info">列出照片的拍攝時間、地點與相機，以及影片和聲音的長度、每秒格數、編碼與位元率。</Hero>
-      <FilePicker what="檔案" asIs accept={INFO_ACCEPT} formats="照片（含 HEIC、TIFF）、GIF、SVG、影片與聲音檔" multiple limits={`一次最多 ${MAX_FILES} 個`}
+      <FilePicker what="檔案" asIs accept={INFO_ACCEPT} formats="照片（含 HEIC、TIFF、相機 RAW）、GIF、SVG、影片與聲音檔" multiple limits={`一次最多 ${MAX_FILES} 個`}
         current={entries.length ? `已加入 ${entries.length} 個檔案` : undefined} onFiles={addFiles} />
       {entries.length > 0 ? (
         <>

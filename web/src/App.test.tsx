@@ -324,7 +324,7 @@ it('keeps the chosen files and settings when switching to another tool and back'
   expect(screen.queryByText('report.pdf')?.closest('[hidden]')).toBeTruthy();
   // 切走的 PDF 工具不應該再接收檔案。
   fireEvent.drop(window, { dataTransfer: { types: ['Files'], files: [file] } });
-  expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP、TIFF。');
+  expect(screen.getByRole('alert').textContent).toContain('無法加入「report.pdf」，這裡支援 JPEG、PNG、WebP、TIFF、相機 RAW。');
 
   openTool('PDF', 'PDF 工具');
   expect(screen.getByLabelText<HTMLInputElement>('第 1 份要留下的頁碼，留白就是全部').value).toBe('1-3');

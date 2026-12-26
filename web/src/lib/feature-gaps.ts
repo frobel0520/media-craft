@@ -56,7 +56,8 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(去|去除|去掉|消除|移除)背景(音|聲)/, note: '不能把說話和背景音樂分開。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
 
   // 圖片
-  { match: /psd|photoshop|raw檔|raw轉|相機raw|cr[23]|\bnef\b|dng|illustrator/, note: '打不開 PSD 與相機的 RAW 檔。可以先在原本的軟體另存成 JPEG、PNG 或 TIFF。', instead: ['圖片轉檔'] },
+  { match: /psd|photoshop|illustrator/, note: '打不開 PSD 與 AI 檔。可以先在原本的軟體另存成 JPEG、PNG 或 TIFF。', instead: ['圖片轉檔'] },
+  { match: /lightroom|raw(檔|照片)?(顯影|沖洗|調整|調色|編輯|修圖)|(顯影|編輯|調整|修)(相機)?raw|camera ?raw/, note: '不能像 Lightroom 那樣調整 RAW 的原始資料。可以取出相機存好的照片，再調整顏色。', instead: ['相機 RAW 轉 JPG', '圖片調色'] },
   { match: /(重複|重覆|相似|類似|一樣)的?(照片|相片|圖片)/, note: '目前不能找出重複的照片。', instead: [] },
   { match: /(修改|更改|編輯|改)(exif|gps|拍攝地點|相機型號)|(改|調整)dpi|dpi(修改|更改)/, note: '不能修改照片裡的紀錄，只能查看或清除。印刷要的大小看像素，可以在看照片的拍攝資訊裡查。', instead: ['看照片的拍攝資訊', '清除照片隱私資訊', '調整圖片尺寸'] },
   { match: /base64/, note: '目前沒有這個功能。', instead: [] },

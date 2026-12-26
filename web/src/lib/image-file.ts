@@ -1,10 +1,11 @@
 import type { CropRatio, CropSelection, ProcessOptions } from '../types';
 import { fromSelection, getCropPreset, reshapeBox, roundBox, type Size } from './crop-box';
+import { isRaw } from './file-accept';
 import { formatName } from './image-encoders';
 import { straightenedSize } from './straighten';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
-  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico|tiff?)$/i.test(file.name);
+  return file.type.startsWith('image/') || isRaw(file) || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico|tiff?)$/i.test(file.name);
 }
 
 const CROP_RATIOS: Record<Exclude<CropRatio, 'original'>, number> = {

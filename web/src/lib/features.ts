@@ -1,5 +1,5 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
-import { matchesAccept, PHOTO_ACCEPT as PHOTO } from './file-accept';
+import { matchesAccept, PHOTO_ACCEPT as PHOTO, RAW_ACCEPT } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
 import { SUBTITLE_ACCEPT, SUBTITLED_VIDEO_ACCEPT } from './subtitle-file';
@@ -45,7 +45,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
-    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 tiff轉jpg tiff轉png tif 傳真檔 掃描檔 lossless convert format jfif' },
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 tiff轉jpg tiff轉png tif raw轉png raw轉webp 傳真檔 掃描檔 lossless convert format jfif' },
   { title: '調整圖片尺寸', slug: 'resize-image', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', preset: 'resize', part: 'size', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '在「輸出尺寸」選最長邊、寬、高或百分比。',
     keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize 臉書封面 facebook fb封面 封面照' },
@@ -123,6 +123,8 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 查看 exif gps 哪裡拍 何時拍 什麼時候拍 位置 座標 光圈 快門 iso 焦距 鏡頭 手機型號 照片資訊 圖片資訊 照片詳細資料 像素 解析度 幾萬像素 heic info metadata 檔案資訊 檔案詳細資料 300dpi 印刷尺寸' },
   { title: '圖片轉 SVG', slug: 'image-to-svg', desc: '商標與線稿描成向量圖，放大不會模糊', tool: 'vector', about: ['圖片'], accept: PHOTO,
     keywords: '照片 轉svg 變svg 轉成svg png轉svg jpg轉svg webp轉svg 點陣圖轉向量 向量圖 向量化 轉向量 轉成向量 描圖 描邊 商標 標誌 圖示 線稿 簽名 刺繡 雷射切割 割字 割字機 cricut 貼紙 logo vector vectorize trace svg' },
+  { title: '相機 RAW 轉 JPG', slug: 'raw-to-jpg', desc: '取出相機存好的照片，一次可以很多張', tool: 'raw', about: ['圖片'], accept: RAW_ACCEPT,
+    keywords: '照片 圖片 raw檔 raw檔轉檔 raw轉檔 轉jpeg 相機檔案 相機raw 相機照片 原始檔 開啟raw cr2 cr3 nef nrw arw raf orf rw2 pef dng srw x3f proraw canon nikon sony fujifilm 佳能 尼康 索尼 富士 單眼 微單 批次 photo' },
   { title: '查圖片色碼', slug: 'image-color-picker', desc: '點一下就知道顏色，也會列出主要顏色', tool: 'colors', about: ['圖片'], accept: PHOTO,
     keywords: '照片 取色 吸色 滴管 色號 顏色代碼 是什麼顏色 配色 調色盤 色票 hex rgb hsl css color picker palette eyedropper' },
 
@@ -444,7 +446,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader)\b|^pdf\/(pages|images|arrange|unlock)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
