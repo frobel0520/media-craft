@@ -5,6 +5,7 @@ import { drawPdf } from '../lib/pdf-draw';
 import { arrangePdf, composePdf, splitPdf } from '../lib/pdf-files';
 import { flattenPdf } from '../lib/pdf-flatten';
 import { grayPdf } from '../lib/pdf-gray';
+import { halvePdf } from '../lib/pdf-halve';
 import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
 import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfLockRequest, PdfLockResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
@@ -33,6 +34,7 @@ function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, t
     case 'protect': return protectPdf(data.file, data.password, onProgress);
     case 'sheets': return sheetPdf(data.file, data.plan, onProgress);
     case 'crop': return cropPdf(data.file, data.boxes);
+    case 'halve': return halvePdf(data.file, data.plan);
     case 'paper': return resizePdf(data.file, data.options);
     case 'draw': return drawPdf(data.file, data.items, data.fixed);
     case 'info': return setPdfInfo(data.file, data.texts, data.wipe);

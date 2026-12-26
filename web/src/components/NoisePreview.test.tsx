@@ -38,7 +38,8 @@ const last = () => areas.at(-1);
 it('shows the middle of the picture at full size and moves with the keyboard and by dragging', async () => {
   show();
   const stage = await screen.findByRole('application', { name: /原尺寸的一小塊/ });
-  expect(last()).toEqual([50, { x: 760, y: 350, width: 480, height: 300 }]);
+  // 畫面先出現，才開始算。
+  await vi.waitFor(() => expect(last()).toEqual([50, { x: 760, y: 350, width: 480, height: 300 }]));
   expect(screen.getByText('原尺寸，拖曳看別的地方')).toBeTruthy();
   fireEvent.keyDown(stage, { key: 'ArrowRight' });
   expect(last()![1]).toMatchObject({ x: 1000, y: 350 });
