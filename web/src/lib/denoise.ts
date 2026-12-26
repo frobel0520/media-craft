@@ -1,4 +1,4 @@
-import { Fft } from './fft';
+import { Spectra, SpectrumFilter } from './spectra';
 
 /**
  * 壓低一直都在的雜音，例如風扇、冷氣與錄音的底噪。
@@ -23,65 +23,6 @@ const STRENGTH: Record<DenoiseLevel, { floor: number; excess: number }> = {
 
 /** 一次分析大約 0.04 秒，每次往後移四分之一。 */
 const frameSize = (sampleRate: number) => 2 ** Math.max(6, Math.round(Math.log2(sampleRate * 0.04)));
-/** 分析與還原各乘一次，重疊四次相加剛好是 2。 */
-const makeWindow = (size: number) => Float64Array.from({ length: size }, (_, index) => Math.sin((Math.PI * (index + 0.5)) / size));
-
-/** 把聲音切成一格一格重疊的頻譜。兩個聲道合成一個複數一起算，省一半時間。 */
-class Spectra {
-  readonly size: number;
-  readonly bins: number;
-  readonly pairs: Array<{ re: Float64Array; im: Float64Array }>;
-  /** 每個頻率的能量，所有聲道加總。 */
-  readonly power: Float64Array;
-  readonly window: Float64Array;
-  readonly fft: Fft;
-  private input: Float32Array[];
-
-  constructor(sampleRate: number, readonly channels: number, private readonly hop: number, padding = 0) {
-    this.size = frameSize(sampleRate);
-    this.bins = this.size / 2 + 1;
-    this.fft = new Fft(this.size);
-    this.window = makeWindow(this.size);
-    this.power = new Float64Array(this.bins);
-    this.pairs = Array.from({ length: Math.ceil(channels / 2) }, () => ({ re: new Float64Array(this.size), im: new Float64Array(this.size) }));
-    this.input = Array.from({ length: channels }, () => new Float32Array(padding));
-  }
-
-  /** 每湊滿一格就算出頻譜，呼叫 `onFrame`。 */
-  push(planes: readonly Float32Array[], onFrame: () => void): void {
-    const { size, hop } = this;
-    this.input = this.input.map((kept, channel) => {
-      const joined = new Float32Array(kept.length + planes[channel]!.length);
-      joined.set(kept);
-      joined.set(planes[channel]!, kept.length);
-      return joined;
-    });
-    let from = 0;
-    for (; from + size <= this.input[0]!.length; from += hop) {
-      this.transform(from);
-      onFrame();
-    }
-    this.input = this.input.map((samples) => samples.slice(from));
-  }
-
-  private transform(from: number): void {
-    const { size, window, power } = this;
-    power.fill(0);
-    this.pairs.forEach(({ re, im }, pair) => {
-      const left = this.input[pair * 2]!;
-      const right = this.input[pair * 2 + 1];
-      for (let index = 0; index < size; index++) {
-        re[index] = left[from + index]! * window[index]!;
-        im[index] = right ? right[from + index]! * window[index]! : 0;
-      }
-      this.fft.forward(re, im);
-      for (let bin = 0; bin < power.length; bin++) {
-        const mirror = (size - bin) & (size - 1);
-        power[bin]! += (re[bin]! ** 2 + im[bin]! ** 2 + re[mirror]! ** 2 + im[mirror]! ** 2) / 2;
-      }
-    });
-  }
-}
 
 /** 每個頻率的雜音能量。 */
 export type NoiseProfile = Float64Array;
@@ -114,7 +55,7 @@ export class NoiseMeter {
   private readonly moments = new Map<number, { count: number; sum: Float64Array }>();
 
   constructor(sampleRate: number, channels: number) {
-    this.spectra = new Spectra(sampleRate, channels, frameSize(sampleRate) / 2);
+    this.spectra = new Spectra(frameSize(sampleRate), channels, frameSize(sampleRate) / 2);
     this.counts = new Uint32Array(this.spectra.bins * LEVELS);
     this.sum = new Float64Array(this.spectra.bins);
   }
@@ -189,60 +130,33 @@ const boost = (v: number) => {
 const MEMORY = 0.94;
 const LOWEST_RATIO = 10 ** (-25 / 10);
 
-/** 依 `NoiseMeter` 量到的雜音壓低聲音。輸出的總長度和輸入一樣，會晚幾格才拿得到。 */
-export class Denoiser {
-  private readonly spectra: Spectra;
-  private readonly hop: number;
+/** 依 `NoiseMeter` 量到的雜音壓低聲音。 */
+export class Denoiser extends SpectrumFilter {
   private readonly noise: Float64Array;
   private readonly floor: number;
   /** 前一格估計的聲音是雜音的幾倍。 */
   private readonly before: Float64Array;
   private readonly gains: Float64Array;
-  private readonly overlap: Float64Array[];
-  private skip: number;
-  private received = 0;
-  private emitted = 0;
 
   constructor(profile: NoiseProfile, sampleRate: number, channels: number, level: DenoiseLevel) {
-    const size = frameSize(sampleRate);
-    this.hop = size / 4;
-    // 開頭補空白，第一個取樣才會和其他的一樣重疊四次。
-    this.skip = size - this.hop;
-    this.spectra = new Spectra(sampleRate, channels, this.hop, this.skip);
+    super(frameSize(sampleRate), channels);
     const { floor, excess } = STRENGTH[level];
     this.floor = floor;
     this.noise = profile.map((power) => power * excess);
     this.before = new Float64Array(this.spectra.bins).fill(1);
     this.gains = new Float64Array(this.spectra.bins);
-    this.overlap = Array.from({ length: channels }, () => new Float64Array(size));
   }
 
-  push(planes: readonly Float32Array[]): Float32Array[] {
-    this.received += planes[0]!.length;
-    return this.run(planes);
-  }
-
-  /** 沒有更多聲音了，取回剩下的。 */
-  finish(): Float32Array[] {
-    return this.run(this.overlap.map(() => new Float32Array(this.spectra.size + this.hop)));
-  }
-
-  private run(planes: readonly Float32Array[]): Float32Array[] {
-    const pieces: Float32Array[][] = this.overlap.map(() => []);
-    this.spectra.push(planes, () => {
-      this.chooseGains();
-      this.rebuild();
-      const from = Math.min(this.hop, this.skip);
-      this.skip -= from;
-      const to = Math.min(this.hop, from + this.received - this.emitted);
-      this.overlap.forEach((samples, channel) => {
-        if (to > from) pieces[channel]!.push(Float32Array.from(samples.subarray(from, to)));
-        samples.copyWithin(0, this.hop);
-        samples.fill(0, samples.length - this.hop);
-      });
-      this.emitted += Math.max(0, to - from);
-    });
-    return pieces.map(concat);
+  protected change(): void {
+    this.chooseGains();
+    const { gains, spectra: { size, pairs } } = this;
+    for (const { re, im } of pairs) {
+      for (let index = 0; index < size; index++) {
+        const gain = gains[index < gains.length ? index : size - index]!;
+        re[index]! *= gain;
+        im[index]! *= gain;
+      }
+    }
   }
 
   private chooseGains(): void {
@@ -260,30 +174,4 @@ export class Denoiser {
       gains[bin] = Math.max(floor, gain);
     }
   }
-
-  private rebuild(): void {
-    const { gains, overlap, spectra: { size, pairs, fft, window } } = this;
-    pairs.forEach(({ re, im }, pair) => {
-      for (let index = 0; index < size; index++) {
-        const gain = gains[index < gains.length ? index : size - index]!;
-        re[index]! *= gain;
-        im[index]! *= gain;
-      }
-      fft.inverse(re, im);
-      [re, im].forEach((samples, side) => {
-        const target = overlap[pair * 2 + side];
-        if (target) for (let index = 0; index < size; index++) target[index]! += (samples[index]! * window[index]!) / 2;
-      });
-    });
-  }
-}
-
-function concat(pieces: Float32Array[]): Float32Array {
-  const joined = new Float32Array(pieces.reduce((sum, { length }) => sum + length, 0));
-  let offset = 0;
-  for (const piece of pieces) {
-    joined.set(piece, offset);
-    offset += piece.length;
-  }
-  return joined;
 }
