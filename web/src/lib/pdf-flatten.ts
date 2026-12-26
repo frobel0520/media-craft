@@ -7,7 +7,7 @@ import { PdfProblem } from './pdf-files';
 import type { PdfFlattenOptions } from './pdf-limits';
 import { editPdf } from './pdf-stamp';
 import { dropUnreachable } from './pdf-unused';
-import { appearanceOf, drawAppearance, shownRect } from './pdf-widgets';
+import { appearanceOf, drawAppearance, inherited, listAnnotations, shownRect } from './pdf-widgets';
 
 const name = (value: string) => PDFName.of(value);
 /** 使用者加在頁面上的註解。連結、附件與影片不在裡面，固定之後就不能用了。 */
@@ -19,14 +19,6 @@ const kindOf = (annotation: PDFDict) => annotation.lookup(name('Subtype'));
 export const isMarkup = (annotation: PDFDict) => MARKUPS.has(kindOf(annotation) as PDFName);
 const isField = (annotation: PDFDict) => kindOf(annotation) === name('Widget');
 
-export function listAnnotations(page: PDFPage): Array<{ entry: PDFObject; dict: PDFDict }> {
-  const list = page.node.lookup(name('Annots'));
-  return (list instanceof PDFArray ? list.asArray() : []).flatMap((entry) => {
-    const dict = page.doc.context.lookup(entry);
-    return dict instanceof PDFDict ? [{ entry, dict }] : [];
-  });
-}
-
 /** 有外觀才能畫到頁面上；隱藏的本來就看不到，不用畫。 */
 const isBare = (annotation: PDFDict) => shownRect(annotation) !== null && !appearanceOf(annotation);
 
@@ -34,17 +26,6 @@ export function countAnnotations(document: PDFDocument) {
   const all = document.getPages().flatMap((page) => listAnnotations(page).map(({ dict }) => dict));
   const notes = all.filter(isMarkup);
   return { fields: all.filter(isField).length, notes: notes.length, bare: notes.filter(isBare).length };
-}
-
-/** 欄位的設定可以寫在自己身上、上層，或整份表單。 */
-function inherited(field: PDFDict, key: string, form?: PDFDict): PDFObject | undefined {
-  let at: PDFObject | undefined = field;
-  for (let depth = 0; at instanceof PDFDict && depth < 50; depth++) {
-    const value = at.lookup(name(key));
-    if (value) return value;
-    at = at.lookup(name('Parent'));
-  }
-  return form?.lookup(name(key));
 }
 
 const textOf = (value: PDFObject | undefined): string => (value instanceof PDFString || value instanceof PDFHexString ? value.decodeText()

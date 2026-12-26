@@ -1,13 +1,15 @@
 import {
-  decodePDFRawStream, PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString,
+  decodePDFRawStream, PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream,
   type PDFContext, type PDFDocument, type PDFObject,
 } from 'pdf-lib';
 import { bareJpeg } from './pdf-compress';
 import { describePdfFailure } from './pdf-files';
-import { countAnnotations, isMarkup, listAnnotations } from './pdf-flatten';
+import { countAnnotations, isMarkup } from './pdf-flatten';
 import type { PdfInfo, PdfInfoField, PdfInfoTexts } from './pdf-limits';
 import { editPdf, loadPdf } from './pdf-stamp';
+import { textOf } from './pdf-strings';
 import { dropUnreachable } from './pdf-unused';
+import { listAnnotations } from './pdf-widgets';
 
 const name = (value: string) => PDFName.of(value);
 
@@ -23,14 +25,6 @@ const OTHERS = [
 ] as const;
 const KNOWN = new Set([...Object.values(FIELDS).map(([key]) => key), ...OTHERS.map(([, key]) => key), 'Trapped']);
 const LONGEST = 200;
-
-export function textOf(value: PDFObject | undefined): string {
-  if (value instanceof PDFName) return value.decodeText();
-  if (!(value instanceof PDFString || value instanceof PDFHexString)) return '';
-  const bytes = value.asBytes();
-  // PDF 2.0 可以用 UTF-8 存。
-  return (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? new TextDecoder().decode(bytes) : value.decodeText()).replace(/\0+$/, '').trim();
-}
 
 /** 「D:20190501120000+08'00'」換成「2019/05/01 12:00」，XMP 的「2019-05-01T12:00:00+08:00」也可以；`iso` 時換成 XMP 用的寫法。 */
 export function readPdfDate(text: string, iso = false): string {

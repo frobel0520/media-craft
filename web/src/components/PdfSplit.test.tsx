@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
+import type { PdfOutline, PdfOutlineRequest, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { formatPdfPart } from '../lib/pdf-range';
 import { PdfSplit } from './PdfSplit';
 
@@ -12,6 +12,7 @@ const requests: string[] = [];
 const saved: string[] = [];
 const zipped: string[][] = [];
 let terminated = 0;
+let bookmarks: PdfOutline['bookmarks'] = [];
 let answer: (request: PdfSplitRequest) => PdfSplitResponse | null;
 
 beforeEach(() => {
@@ -22,8 +23,9 @@ beforeEach(() => {
     thumbnail: async () => null, close: () => undefined,
   }));
   vi.stubGlobal('Worker', class {
-    onmessage?: (event: { data: PdfSplitResponse }) => void;
-    postMessage(request: PdfSplitRequest) {
+    onmessage?: (event: { data: unknown }) => void;
+    postMessage(request: PdfSplitRequest | PdfOutlineRequest) {
+      if (request.type === 'read-outline') return queueMicrotask(() => this.onmessage?.({ data: { ok: true, bookmarks, shown: false } }));
       requests.push(request.parts.map(formatPdfPart).join(','));
       const data = answer(request);
       if (data) queueMicrotask(() => this.onmessage?.({ data }));
@@ -117,4 +119,26 @@ it('can be cancelled and shows what went wrong', async () => {
   answer = () => ({ ok: false, error: 'book3.pdf：拆開後合計超過 256 MB' });
   fireEvent.click(splitButton());
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/256 MB/));
+});
+
+it('makes one file per chapter, named after its bookmark', async () => {
+  const mark = (title: string, page: number, level = 0) => ({ title, page, level, open: true, view: [] });
+  bookmarks = [mark('第一章: 緒論', 1), mark('1.1', 2, 1), mark('第二章', 4)];
+  await openFile('book6.pdf');
+  fireEvent.click(screen.getByRole('radio', { name: /依書籤/ }));
+  await waitFor(() => expect(status()).toBe('會拆成 3 份'));
+  fireEvent.click(splitButton());
+  await waitFor(() => expect(status()).toMatch(/^完成 3 份/));
+  expect(requests).toEqual(['1,2-4,5-6']);
+  expect(screen.getAllByRole('button', { name: /^下載 book6/ }).map((each) => each.getAttribute('aria-label'))).toEqual(['下載 book6-01.pdf', '下載 book6-02 第一章- 緒論.pdf', '下載 book6-03 第二章.pdf']);
+  fireEvent.change(screen.getByRole('combobox', { name: /分到第幾層/ }), { target: { value: '1' } });
+  expect(status()).toBe('會拆成 4 份');
+  bookmarks = [];
+});
+
+it('points to the bookmark tool when the file has none', async () => {
+  await openFile('plain6.pdf');
+  fireEvent.click(screen.getByRole('radio', { name: /依書籤/ }));
+  await waitFor(() => expect(status()).toBe('這份 PDF 沒有書籤，可以先用「PDF 加書籤」'));
+  expect(splitButton().disabled).toBe(true);
 });

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
+import { partName } from '../lib/media-split-plan';
+import { splitByBookmarks } from '../lib/pdf-bookmark-list';
+import type { Bookmark } from '../lib/pdf-bookmarks';
+import { readOutline } from '../lib/pdf-job';
 import { PDF_SPLIT_MAX_BYTES, PDF_SPLIT_MAX_PARTS, type PdfSplitRequest, type PdfSplitResponse } from '../lib/pdf-limits';
 import type { PdfPreview } from '../lib/pdf-preview';
 import { formatPdfPages, formatPdfPart, type PdfPart } from '../lib/pdf-range';
@@ -16,10 +20,13 @@ import type { PdfToImagesProps } from './PdfToImages';
 import { LazyThumbnail } from './SortableCards';
 
 type Source = { id: number; file: File; preview: PdfPreview };
-type Way = 'every' | 'cuts';
+type Way = 'every' | 'marks' | 'cuts';
+/** 依書籤分開時，每一份有自己的名稱。 */
+type Part = PdfPart & { title?: string };
 
 const WAYS: ReadonlyArray<{ id: Way; title: string; desc: string }> = [
   { id: 'every', title: '固定頁數', desc: '每幾頁一份，例如每頁一份' },
+  { id: 'marks', title: '依書籤', desc: '每一章一份，檔名用書籤的名稱' },
   { id: 'cuts', title: '自己選', desc: '看縮圖選從哪一頁分開，或輸入頁碼' },
 ];
 
@@ -30,6 +37,10 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
   const [every, setEvery] = useState(1);
   /** 每一份的頁碼，例如 `1-3,4-8`。 */
   const [ranges, setRanges] = useState('');
+  /** 檔案裡的書籤；選「依書籤」時才讀，還沒讀完是 null。 */
+  const [bookmarks, setBookmarks] = useState<readonly Bookmark[] | null>(null);
+  /** 看到書籤的第幾層，從 0 起算。 */
+  const [depth, setDepth] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -51,11 +62,23 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
     open.current?.close();
   }, []);
 
-  let parts: PdfPart[] = [];
+  useEffect(() => {
+    if (!source || way !== 'marks' || bookmarks) return;
+    const controller = new AbortController();
+    readOutline(source.file, controller.signal).then((read) => setBookmarks(read.bookmarks), (failure) => {
+      if (!controller.signal.aborted) setError(errorMessage(failure, '無法讀取書籤，請重試'));
+    });
+    return () => controller.abort();
+  }, [source, way, bookmarks]);
+
+  /** 跳得到頁面的書籤有幾層。 */
+  const depths = [...new Set(bookmarks?.flatMap(({ page, level }) => (page === null ? [] : [level])))].sort((a, b) => a - b);
+  let parts: Part[] = [];
   let problem = '';
   if (source) {
     try {
-      parts = way === 'every' ? splitEvery(pageCount, size) : splitAt(ranges, pageCount);
+      parts = way === 'every' ? splitEvery(pageCount, size) : way === 'cuts' ? splitAt(ranges, pageCount) : splitByBookmarks(bookmarks ?? [], depths[Math.min(depth, depths.length - 1)] ?? 0, pageCount);
+      if (way === 'marks' && !parts.length) problem = bookmarks ? '這份 PDF 沒有書籤，可以先用「PDF 加書籤」' : '正在讀取書籤…';
       if (parts.length > PDF_SPLIT_MAX_PARTS) problem = `一次最多拆成 ${PDF_SPLIT_MAX_PARTS} 份，現在是 ${parts.length} 份`;
     } catch (failure) {
       problem = (failure as Error).message;
@@ -95,6 +118,8 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
       open.current = preview;
       setSource({ id: ++nextId.current, file, preview });
       setRanges(`1-${preview.pageCount}`);
+      setBookmarks(null);
+      setDepth(0);
       reset();
     } catch (failure) {
       setError(errorMessage(failure, '無法讀取 PDF，請重試'));
@@ -123,12 +148,15 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
           return;
         }
         stop();
-        const made = data.buffers.map((buffer, index) => new File([buffer], partFileName(file.name, parts[index], pageCount), { type: 'application/pdf' }));
+        const made = data.buffers.map((buffer, index) => {
+          const { title } = parts[index];
+          return new File([buffer], title === undefined ? partFileName(file.name, parts[index], pageCount) : partName(file.name, index, parts.length, title, 'pdf'), { type: 'application/pdf' });
+        });
         setFiles(made);
         setStatus(`完成 ${made.length} 份，合計 ${formatBytes(made.reduce((sum, { size }) => sum + size, 0))}`);
       };
       running.onerror = running.onmessageerror = () => fail('無法拆開這份 PDF，檔案可能太大或已損壞');
-      running.postMessage({ type: 'split', file, parts } satisfies PdfSplitRequest);
+      running.postMessage({ type: 'split', file, parts: parts.map(({ first, last }) => ({ first, last })) } satisfies PdfSplitRequest);
     } catch {
       fail('無法拆開 PDF，請重新整理頁面後再試');
     }
@@ -153,12 +181,12 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
 
   const rest = pageCount % size;
   const everyHint = `共 ${parts.length} 份${rest ? `，最後一份 ${rest} 頁` : ''}`;
-  const idle = problem || (whole ? '還沒有分開，請先選從哪一頁分開' : `會拆成 ${parts.length} 份`);
+  const idle = problem || (whole ? (way === 'marks' ? '只有一份，請分到下一層，或改用其他分法' : '還沒有分開，請先選從哪一頁分開') : `會拆成 ${parts.length} 份`);
 
   return (
     <>
       <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
-        limits={`最大 100 MB，最多拆成 ${PDF_SPLIT_MAX_PARTS} 份；不支援加密檔案，連結、註解與表單不會保留`} maxBytes={PDF_SPLIT_MAX_BYTES}
+        limits={`最大 100 MB，最多拆成 ${PDF_SPLIT_MAX_PARTS} 份；不支援加密檔案，註解與表單不會保留`} maxBytes={PDF_SPLIT_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file)} />
       <section className="panel pdf-split" aria-label="PDF 拆成多份" aria-busy={busy} hidden={!source}>
@@ -175,6 +203,17 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
                     setEvery(value);
                     reset();
                   }} />
+              ) : way === 'marks' ? (
+                <label className="field">
+                  <span className="field__label">分到第幾層書籤</span>
+                  <select className="field__input" value={Math.min(depth, Math.max(0, depths.length - 1))} disabled={busy || depths.length < 2} onChange={(event) => {
+                    setDepth(Number(event.currentTarget.value));
+                    reset();
+                  }}>
+                    {(depths.length ? depths : [0]).map((level, index) => <option key={level} value={index}>{index ? `第 ${index + 1} 層也分開` : '只看最上層'}</option>)}
+                  </select>
+                  <span className="field__hint">{problem || `共 ${parts.length} 份`}</span>
+                </label>
               ) : (
                 <label className="field">
                   <span className="field__label">每一份的頁碼</span>
@@ -206,7 +245,7 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
                     </span>
                     <p className="pdf-page__name">
                       <strong>第 {page + 1} 頁</strong>
-                      <span>{index < 0 ? '不輸出' : `第 ${index + 1} 份`}</span>
+                      <span>{index < 0 ? '不輸出' : parts[index].title && parts[index].first === page ? parts[index].title : `第 ${index + 1} 份`}</span>
                     </p>
                     {cut && (
                       <button type="button" className="btn btn--secondary" disabled={busy}

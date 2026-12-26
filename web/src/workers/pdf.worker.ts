@@ -1,4 +1,5 @@
 import { errorMessage } from '../lib/error-message';
+import { readOutline, setBookmarks } from '../lib/pdf-bookmark-edit';
 import { compressPdf } from '../lib/pdf-compress';
 import { cropPdf } from '../lib/pdf-crop';
 import { drawPdf } from '../lib/pdf-draw';
@@ -7,7 +8,7 @@ import { flattenPdf } from '../lib/pdf-flatten';
 import { grayPdf } from '../lib/pdf-gray';
 import { halvePdf } from '../lib/pdf-halve';
 import { readPdfInfo, setPdfInfo } from '../lib/pdf-info';
-import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfLockRequest, PdfLockResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
+import type { PdfCompressRequest, PdfCompressResponse, PdfEditRequest, PdfEditResponse, PdfInfoRequest, PdfInfoResponse, PdfLockRequest, PdfLockResponse, PdfOutlineRequest, PdfOutlineResponse, PdfPicturesRequest, PdfPicturesResponse, PdfRequest, PdfResponse, PdfSplitRequest, PdfSplitResponse } from '../lib/pdf-limits';
 import { markPdf } from '../lib/pdf-marks';
 import { sheetPdf } from '../lib/pdf-nup';
 import { findPictures } from '../lib/pdf-pictures';
@@ -19,9 +20,9 @@ import { stampPdf } from '../lib/pdf-stamp';
 import { readPdfLock, unlockPdf } from '../lib/pdf-unlock';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
-async function mergeFiles({ inputs, even, size, wasmUrl }: Extract<PdfRequest, { type: 'merge' }>, onProgress: (done: number, total: number) => void) {
+async function mergeFiles({ inputs, even, titles, size, wasmUrl }: Extract<PdfRequest, { type: 'merge' }>, onProgress: (done: number, total: number) => void) {
   const engine = inputs.some(({ picture }) => picture) ? await MediaWasmEngine.load(wasmUrl) : null;
-  return composePdf(inputs, { even, size, strip: engine ? (bytes) => engine.stripMetadata(bytes) : undefined, onProgress });
+  return composePdf(inputs, { even, titles, size, strip: engine ? (bytes) => engine.stripMetadata(bytes) : undefined, onProgress });
 }
 
 function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, total: number) => void) {
@@ -40,12 +41,13 @@ function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, t
     case 'draw': return drawPdf(data.file, data.items, data.fixed);
     case 'info': return setPdfInfo(data.file, data.texts, data.wipe);
     case 'gray': return grayPdf(data.file, onProgress);
+    case 'bookmarks': return setBookmarks(data.file, data.rows, data.show);
     case 'compare': return sideBySidePdf(data.file, data.other, data.plan, onProgress);
     case 'flatten': return flattenPdf(data.file, data.options);
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfLockRequest | PdfEditRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest | PdfSplitRequest | PdfPicturesRequest | PdfInfoRequest | PdfLockRequest | PdfOutlineRequest | PdfEditRequest>) => {
   try {
     if (data.type === 'compress') {
       const progress = (done: number, total: number) => self.postMessage({ ok: null, done, total } satisfies PdfCompressResponse);
@@ -70,6 +72,10 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest | PdfCompressRequest |
     }
     if (data.type === 'read-lock') {
       self.postMessage({ ok: true, lock: await readPdfLock(data.file) } satisfies PdfLockResponse);
+      return;
+    }
+    if (data.type === 'read-outline') {
+      self.postMessage({ ok: true, ...await readOutline(data.file) } satisfies PdfOutlineResponse);
       return;
     }
     const result = await makePdf(data, (done, total) => self.postMessage({ ok: null, done, total } satisfies PdfEditResponse));

@@ -6,6 +6,26 @@ import type { Box } from './crop-box';
 
 const name = (value: string) => PDFName.of(value);
 
+/** 頁面上的註解、連結與表單欄位；`entry` 是清單裡的寫法，多半是編號。 */
+export function listAnnotations(page: PDFPage): Array<{ entry: PDFObject; dict: PDFDict }> {
+  const list = page.node.lookup(name('Annots'));
+  return (list instanceof PDFArray ? list.asArray() : []).flatMap((entry) => {
+    const dict = page.doc.context.lookup(entry);
+    return dict instanceof PDFDict ? [{ entry, dict }] : [];
+  });
+}
+
+/** 欄位的設定可以寫在自己身上、上層，或整份表單。 */
+export function inherited(field: PDFDict, key: string, form?: PDFDict): PDFObject | undefined {
+  let at: PDFObject | undefined = field;
+  for (let depth = 0; at instanceof PDFDict && depth < 50; depth++) {
+    const value = at.lookup(name(key));
+    if (value) return value;
+    at = at.lookup(name('Parent'));
+  }
+  return form?.lookup(name(key));
+}
+
 const numbers = (value: PDFObject | undefined, count: number): number[] | null => {
   const list = value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : [];
   return list.length === count && list.every((item) => item instanceof PDFNumber) ? list.map((item) => (item as PDFNumber).asNumber()) : null;

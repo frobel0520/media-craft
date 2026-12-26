@@ -1,7 +1,7 @@
-import type { PdfLock, PdfLockRequest, PdfLockResponse, PdfRequest, PdfResponse } from './pdf-limits';
+import type { PdfLock, PdfLockRequest, PdfLockResponse, PdfOutline, PdfOutlineRequest, PdfOutlineResponse, PdfRequest, PdfResponse } from './pdf-limits';
 
 function ask<Response extends { ok: true } | { ok: false; error: string }>(
-  request: PdfRequest | PdfLockRequest, signal: AbortSignal, crashed: string, onProgress?: (percent: number) => void,
+  request: PdfRequest | PdfLockRequest | PdfOutlineRequest, signal: AbortSignal, crashed: string, onProgress?: (percent: number) => void,
 ): Promise<Extract<Response, { ok: true }>> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
@@ -31,4 +31,9 @@ export const runPdf = (request: PdfRequest, signal: AbortSignal, onProgress?: (p
 /** 在背景看一份 PDF 要不要密碼。 */
 export const readLock = async (file: File, signal: AbortSignal): Promise<PdfLock> => (
   (await ask<PdfLockResponse>({ type: 'read-lock', file }, signal, '無法讀取這份 PDF，檔案可能太大或已損壞')).lock
+);
+
+/** 在背景讀出一份 PDF 的書籤。 */
+export const readOutline = (file: File, signal: AbortSignal): Promise<PdfOutline> => (
+  ask<PdfOutlineResponse>({ type: 'read-outline', file }, signal, '無法讀取這份 PDF，檔案可能太大或已損壞')
 );

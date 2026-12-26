@@ -277,10 +277,10 @@ function headingLevels(lines: readonly StyledLine[], body: number): Map<number, 
   return levels;
 }
 
-export interface DocumentOptions { /** 保留照片與圖表。 */ pictures: boolean; /** 每一頁都從新的一頁開始。 */ breaks: boolean }
+export interface DocumentOptions { /** 保留照片與圖表。 */ pictures: boolean; /** 每一頁都從新的一頁開始。 */ breaks: boolean; /** 紙張比 Word 的上限大也照樣讀文字。 */ anySize?: boolean }
 
 /** 把 PDF 的每一頁變成段落、表格與圖片。頁數多時每隔一下讓畫面更新。 */
-export async function readDocument(sources: readonly SourcePage[], { pictures, breaks }: DocumentOptions, signal?: AbortSignal): Promise<PdfDocument> {
+export async function readDocument(sources: readonly SourcePage[], { pictures, breaks, anySize = false }: DocumentOptions, signal?: AbortSignal): Promise<PdfDocument> {
   let started = performance.now();
   const rest = async () => {
     signal?.throwIfAborted();
@@ -290,7 +290,7 @@ export async function readDocument(sources: readonly SourcePage[], { pictures, b
   };
   const asPicture = garbledPages(sources);
   // 海報、工程圖這種大張的，縮小之後整頁放圖片。
-  const oversized = sources.flatMap(({ size }, page) => (Math.max(size.width, size.height) > PAPER_MAX ? [page] : []));
+  const oversized = sources.flatMap(({ size }, page) => (!anySize && Math.max(size.width, size.height) > PAPER_MAX ? [page] : []));
   const covers = sources.map(({ content, size }, page) => (asPicture.includes(page) || oversized.includes(page) ? { left: 0, top: 0, right: size.width, bottom: size.height, labels: true, density: 2.5 } : pictures ? coverOf(content, size) : null));
   // 整頁是圖的頁面本來就畫著頁首，不能再放一份。
   const whole = covers.some((cover) => cover?.labels);
