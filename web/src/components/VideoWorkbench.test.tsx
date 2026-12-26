@@ -11,6 +11,8 @@ const { arrangeVideo, inspectVideo, runExtractAudio, runVideoToGif, transcodeVid
 }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
 vi.mock('../lib/video-arrange', () => ({ arrangeVideo }));
+const followFrames = vi.hoisted(() => vi.fn());
+vi.mock('../lib/follow-path', async (original) => ({ ...(await original<object>()), followFrames }));
 vi.mock('../lib/video-sound', () => ({ transcodeWithSound }));
 vi.mock('../lib/video-runner', async (original) => ({ ...(await original<object>()), runExtractAudio, runVideoToGif, transcodeVideo }));
 
@@ -412,6 +414,65 @@ describe('VideoWorkbench', () => {
       click('復原');
       click('復原');
       expect(places()).toEqual(['第 1 處（整部影片）']);
+    });
+
+    it('follows what is inside the box, and says where it lost it', async () => {
+      const video = openClip();
+      click('加入方框');
+      seek(video, 1);
+      let finish!: (result: object) => void;
+      followFrames.mockImplementationOnce((_frames, _box, _size, { onFrame }) => {
+        onFrame(4);
+        return new Promise((resolve) => { finish = resolve; });
+      });
+      click('自動跟著移動');
+      expect(screen.getByText('正在一格一格往後找… 33%')).toBeTruthy();
+      // 還沒找完就輸出，會漏掉後面的位置。
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: /^輸出/ }).disabled).toBe(true);
+      const box = { x: 100, y: 50, width: 60, height: 60 };
+      const points = [{ atSec: 1, box }, { atSec: 2, box: { ...box, x: 200 } }, { atSec: 6, box: { ...box, x: 300 } }];
+      await act(async () => finish({ points, unsure: [{ startSec: 3, endSec: 4 }], lostSec: 6 }));
+      expect(places()).toEqual(['第 1 處（整部影片，會跟著移動）']);
+      expect(video.currentTime).toBe(6);
+      expect(screen.getByText(/^跟到 0:06.0。/)).toBeTruthy();
+      click('0:03.0 – 0:04.0');
+      expect(video.currentTime).toBe(3);
+
+      // 在中途移動方框：前面不變，後面一起移。
+      seek(video, 2);
+      fireEvent.keyDown(screen.getByRole('group', { name: /^第 1 處/ }), { key: 'ArrowDown' });
+      const [{ path }] = await send();
+      const down = path.points[1].box.y - box.y;
+      expect(down).toBeGreaterThan(0);
+      expect(path.points.map(({ box: { x, y } }: { box: { x: number; y: number } }) => [x, y])).toEqual([[100, 50], [200, 50 + down], [300, 50 + down]]);
+
+      click('遮到這裡就好');
+      expect((await send())[0]).toMatchObject({ startSec: 0, endSec: 6.3 });
+      click('復原');
+      click('復原');
+      click('復原');
+      expect(places()).toEqual(['第 1 處（整部影片）']);
+    });
+
+    it('explains why it cannot follow, and forgets the work when the video changes', async () => {
+      const video = openClip();
+      click('加入方框');
+      followFrames.mockRejectedValueOnce(new Error('這個瀏覽器不能一格一格讀這部影片'));
+      click('自動跟著移動');
+      await screen.findByText('這個瀏覽器不能一格一格讀這部影片');
+      let signal!: AbortSignal;
+      followFrames.mockImplementationOnce((_frames, _box, _size, options) => {
+        signal = options.signal;
+        return new Promise(() => undefined);
+      });
+      click('自動跟著移動');
+      seek(video, 0);
+      pickVideo(document.body, 'next.mp4');
+      expect(signal.aborted).toBe(true);
+      loadMetadata(document.body, 5);
+      expect(summary()).toBe('打碼沒有遮');
+      click('加入方框');
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: '自動跟著移動' }).disabled).toBe(false);
     });
 
     it('covers to the very end when the time reaches it, and starts again with a new video', async () => {

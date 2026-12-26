@@ -1,3 +1,5 @@
+import type { Size } from './crop-box';
+import { patchReader, type FollowFrame } from './follow-path';
 import type { FrameRange } from './gif-edit';
 import { startGifFrames } from './gif-job';
 import type { Playhead } from './playhead';
@@ -85,6 +87,17 @@ export class GifPlayer extends EventTarget implements Playhead {
       this.show(next < first || next >= end ? first : next);
       this.#wait();
     }, Math.round((this.frameEnd - this.currentTime) * 1000));
+  }
+}
+
+/** 從 `fromSec` 那一格到 `toSec` 的每一格，給自動跟著移動用。預覽可能縮小過，照原本的大小畫。 */
+export async function* gifFrames(frames: readonly GifFrame[], { width, height }: Size, fromSec: number, toSec: number): AsyncGenerator<FollowFrame> {
+  const context = new OffscreenCanvas(8, 8).getContext('2d', { willReadFrequently: true })!;
+  for (const { picture, startSec, endSec } of frames) {
+    if (endSec <= fromSec || startSec >= toSec) continue;
+    yield { atSec: startSec, read: patchReader(context, (to) => to.drawImage(picture, 0, 0, width, height)) };
+    // 讓進度與「停在這裡」有機會更新。
+    await new Promise((resolve) => { setTimeout(resolve); });
   }
 }
 

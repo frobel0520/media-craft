@@ -1,10 +1,10 @@
 import { rgbOf } from './color';
 import type { Box, Size } from './crop-box';
-import { mosaicCell } from './redact';
+import { pathArea } from './follow-path';
 import { drawSubtitle, textAt, type Subtitles } from './subtitles';
 import type { Turn } from './turn';
 import type { VideoMark } from './video-mark';
-import { coveredArea, toTurned, type VideoRedaction } from './video-redact';
+import { cellFor, coveredArea, toTurned, type VideoRedaction } from './video-redact';
 import { drawWatermark } from './watermark';
 
 /** 蓋在 GIF 上的一層，對應 Rust 的 GifLayer；後面的蓋在前面的上面。 */
@@ -55,11 +55,12 @@ export function trimPicture({ data, width, height }: ImageData): { area: Box; pi
   return { area, pixels };
 }
 
-function redactionLayer({ id, fill }: VideoRedaction, box: Box, kept: Box): Pick<GifLayer, 'area' | 'cover'> | null {
+function redactionLayer(item: VideoRedaction, box: Box, kept: Box): Pick<GifLayer, 'area' | 'cover'> | null {
   const area = coveredArea(box, kept, kept);
   if (!area) return null;
+  const { fill } = item;
   if (fill.kind === 'mosaic') {
-    const cell = mosaicCell({ id, fill, shape: 'box', box }, fill.level);
+    const cell = cellFor(item);
     return { area, cover: { columns: Math.max(1, Math.floor(area.width / cell)), rows: Math.max(1, Math.floor(area.height / cell)) } };
   }
   const pixels = new Uint8Array(area.width * area.height * 4);
@@ -91,7 +92,16 @@ export function subtitleRuns({ cues }: Subtitles, frames: readonly Times[]): Arr
 export function gifLayers({ redactions, mark, subtitles, source, turn, kept, frames }: {
   redactions: readonly VideoRedaction[]; mark: VideoMark | null; subtitles: Subtitles | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
 }): GifLayer[] {
-  const layers = redactions.map((item) => ({ ...redactionLayer(item, toTurned(item.box, source, turn), kept), ...framesDuring(frames, item) }));
+  const layers = redactions.flatMap((item) => {
+    const { path } = item;
+    const { first, end } = framesDuring(frames, item);
+    if (!path) return [{ ...redactionLayer(item, toTurned(item.box, source, turn), kept), first, end }];
+    // 跟著移動的每一格各放一層。每一格的時間很清楚，只看中間那一刻。
+    return frames.slice(first, end).map(({ startSec, endSec }, index) => {
+      const middle = (startSec + endSec) / 2;
+      return { ...redactionLayer(item, toTurned(pathArea(path, middle, middle), source, turn), kept), first: first + index, end: first + index + 1 };
+    });
+  });
   if (mark) layers.push({ ...pictureLayer(kept, (context) => drawWatermark(context, kept.width, kept.height, mark.options)), ...framesDuring(frames, mark) });
   for (const { text, first, end } of subtitles ? subtitleRuns(subtitles, frames) : []) {
     layers.push({ ...pictureLayer(kept, (context) => drawSubtitle(context, kept.width, kept.height, text, subtitles!.style)), first, end });

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { describeAdjustment, hasAdjustment, NO_ADJUSTMENT } from '../lib/adjust-color';
 import { AUDIO_FORMATS, fitBitrate, usualFormat, type AudioFormatId } from '../lib/audio-format';
+import type { Size } from '../lib/crop-box';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
@@ -136,6 +137,10 @@ const GIF_FPS_PRESETS = [
 const NONE: readonly OutputFormat[] = [];
 const NO_CUTS: readonly Span[] = [];
 const NO_REDACTIONS: readonly VideoRedaction[] = [];
+/** 用到時才載入讀影格的元件。 */
+async function* framesOf(file: File, size: Size, fromSec: number, toSec: number) {
+  yield* (await import('../lib/follow-video')).videoFrames(file, size, fromSec, toSec);
+}
 /** 最短可以選取的片段。 */
 const MIN_TRIM_SEC = 0.2;
 
@@ -1031,7 +1036,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     ),
     meta && meta.width > 0 && showsPicture && (
       <Fold key="redact" title="打碼" value={videoRedact.summary} changed={redactions.length > 0} onToggle={setRedactOpen}>
-        <VideoRedactFields videoRedact={videoRedact} player={videoRef} source={meta} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
+        <VideoRedactFields videoRedact={videoRedact} player={videoRef} source={meta} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy}
+          readFrames={(from, to) => framesOf(file!, meta, from, to)} />
       </Fold>
     ),
     meta && meta.width > 0 && showsPicture && (
@@ -1302,7 +1308,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             <span className="muted">{busy ? file.name : markMissing || (result ? resultSummary : fileSummary)}</span>
           </>
         }>
-          <button type="button" className={`btn ${result && !outdated ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || action.blocked} onClick={action.start}>
+          <button type="button" className={`btn ${result && !outdated ? 'btn--secondary' : 'btn--primary'}`} disabled={busy || action.blocked || videoRedact.following !== null} onClick={action.start}>
             {busy ? '處理中…' : action.label}
           </button>
           {busy && <button type="button" className="btn btn--secondary" onClick={() => abortRef.current?.()}>取消</button>}
