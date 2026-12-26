@@ -2,7 +2,7 @@ import { PDFDict, PDFDocument, PDFName, type PDFRawStream } from 'pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { composePdf } from './pdf-files';
-import { picturePage, placePicture, readJpeg, readPicture, readPng } from './pdf-picture';
+import { bleed, picturePage, placePicture, readJpeg, readPicture, readPng } from './pdf-picture';
 import { encodeLosslessPng, joinBytes, PNG_SIGNATURE, pngChunk, u16, u32 } from './png';
 
 const segment = (marker: number, body: ArrayLike<number>) => joinBytes([[0xff, marker], u16(body.length + 2), body]);
@@ -122,6 +122,16 @@ describe('merging pictures and PDFs', () => {
     const blank = (await PDFDocument.load(buffer)).getPages().map((page) => (page.node.Contents() || page.getWidth() === 100 ? 'x' : '-')).join('');
     // 三頁＋空白、三張圖＋空白、三頁＋空白、一張圖。空白頁和前一頁一樣大，所以 PDF 後面的看不出來，用頁數確認。
     expect(blank).toBe('xxxxxxx-xxxxx');
+  });
+
+  it('gives invisible pixels the color next to them, so edges do not turn gray', () => {
+    const [red, blue, none] = [[255, 0, 0], [0, 0, 255], [0, 0, 0]];
+    const colors = Uint8Array.from([none, none, none, none, red, blue, none, none, none].flat());
+    bleed(colors, Uint8Array.from([0, 0, 0, 0, 255, 9, 0, 0, 0]), 3);
+    expect([...colors]).toEqual([red, red, blue, red, red, blue, red, red, blue].flat());
+    const empty = new Uint8Array(6);
+    bleed(empty, new Uint8Array(2), 2);
+    expect([...empty]).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('names the picture that cannot be read', async () => {

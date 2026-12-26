@@ -24,6 +24,12 @@ describe('PDF composition', () => {
     expect(doc.getPage(1).node.get(PDFName.of('AA'))).toBeUndefined();
   });
 
+  it('starts each document on a front page, but keeps drawings one after another', async () => {
+    const one = await fixture('one.pdf', [100]);
+    const { buffer } = await composePdf([{ file: one, range: '', drawing: true }, { file: one, range: '', drawing: true }, { file: one, range: '' }, { file: one, range: '' }], { even: true });
+    expect((await PDFDocument.load(buffer)).getPageCount()).toBe(5);
+  });
+
   it('can extract a page from a single PDF and reports invalid input by filename', async () => {
     const a = await fixture('a.pdf', [100, 110]);
     const result = await composePdf([{ file: a, range: '2' }]);

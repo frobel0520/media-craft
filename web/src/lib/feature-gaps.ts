@@ -33,7 +33,6 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: both('pdf', '(修改|更改|改|編輯)(pdf)?(原本的|裡的|裡面的|內文)?(文字|字|內容)'), note: '不能直接改 PDF 裡原本的字。可以轉成 Word 再改，或把舊的字移除，再填上新的。', instead: ['PDF 轉 Word', 'PDF 塗黑個資', '在 PDF 上填寫文字'] },
   { match: both('pdf', '(修復|損壞|打不開)'), note: '不能修復打不開的 PDF。', instead: [] },
   { match: /epub|(轉|變)(成)?電子書|mobi|azw/, note: '不能打開或製作電子書檔。', instead: [] },
-  { match: /svg(轉(成)?|存成|變(成)?)pdf/, note: '不能直接把 SVG 轉成 PDF，可以先轉成 PNG，再做成 PDF。', instead: ['圖片轉檔', '圖片轉 PDF'] },
   { match: both('pdf', '(超連結|附件)'), note: '目前沒有這個功能。', instead: [] },
 
   // 影片

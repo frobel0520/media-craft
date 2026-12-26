@@ -336,7 +336,7 @@ export const FEATURES: readonly Feature[] = [
     hint: '已經選好 MP3，按「取出音訊」就開始；只要其中一段的話，在「其他調整」剪輯。',
     keywords: 'mp4轉mp3 mov轉mp3 webm轉mp3 mkv轉mp3 影片存成mp3 視頻轉mp3 短片轉mp3 音樂 音檔 video to mp3 converter' },
 
-  { title: '合併 PDF', slug: 'merge-pdf', desc: '好幾份 PDF 接成一份，也能插入圖片', tool: 'pdf', mode: 'pages', about: ['PDF'], accept: `${PDF},${PICTURE}`,
+  { title: '合併 PDF', slug: 'merge-pdf', desc: '好幾份 PDF 接成一份，也能插入圖片', tool: 'pdf', mode: 'pages', about: ['PDF'], accept: `${PDF},${PICTURE},${SVG}`,
     hint: '加入 PDF 或圖片，排好順序再下載。',
     keywords: '文件 結合 拼接 照片 圖片和pdf合併 插入圖片 混合 merge combine' },
   { title: '壓縮 PDF', slug: 'compress-pdf', desc: '縮小掃描檔，或壓到指定大小', tool: 'pdf', mode: 'compress', about: ['PDF'], accept: PDF,
@@ -420,8 +420,11 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 轉 Excel', slug: 'pdf-to-excel', desc: '找出表格，存成 XLSX 或 CSV', tool: 'pdf', mode: 'tables', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後會列出找到的表格，跨頁的自動接起來，數字可以直接加總。掃描檔的每一頁都是圖片，不能轉換。',
     keywords: '文件 表格 試算表 轉檔 轉換 excel xlsx xls csv pdf轉excel pdf轉xlsx pdf轉csv pdf表格 擷取表格 提取表格 取出表格 匯出表格 複製表格 對帳單 交易明細 帳單 報價單 明細 清單 google試算表 google sheets numbers pdf to excel table extract spreadsheet' },
-  { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁，畫質不變', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: PICTURE,
+  { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁，畫質不變', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: `${PICTURE},${SVG}`,
     keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf tiff轉pdf tif 傳真 傳真檔 掃描檔 多頁 image to pdf' },
+  { title: 'SVG 轉 PDF', slug: 'svg-to-pdf', desc: '線條與文字維持向量，放大、印刷都清楚', tool: 'pdf', mode: 'svg', about: ['PDF', '圖片'], accept: SVG,
+    hint: '文字會變成外框，對方的電腦沒有同樣的字型也不會跑掉，但仍然找得到、複製得了。',
+    keywords: '向量圖 向量檔 向量 商標 標誌 圖示 線稿 圖表 流程圖 印刷 送印 送印檔 名片 轉檔 轉換 svg轉pdf svg存成pdf logo inkscape figma mermaid drawio vector svg to pdf' },
   { title: '取出 PDF 裡的圖片', slug: 'extract-pdf-images', desc: '拿到原本的照片與插圖，不是整頁截圖', tool: 'pdf', mode: 'pictures', about: ['PDF', '圖片'], accept: PDF,
     hint: '加入 PDF 後會列出所有圖片，勾選要的再下載。',
     keywords: '文件 抽出 擷取 提取 匯出 照片 相片 插圖 圖檔 素材 原圖 extract images export pictures' },
@@ -480,7 +483,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|arrange|unlock|compare)$/;
+const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|svg|arrange|unlock|compare)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
 export function featuresFor(files: readonly File[]): readonly Feature[] {
