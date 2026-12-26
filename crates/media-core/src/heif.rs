@@ -82,6 +82,13 @@ pub fn read_heif(data: &[u8]) -> Option<Heif<'_>> {
     Some(heif)
 }
 
+/// Where the TIFF block with the EXIF fields starts and ends in the file.
+pub fn exif_range(data: &[u8]) -> Option<(usize, usize)> {
+    let exif = read_heif(data)?.exif?;
+    let from = exif.as_ptr() as usize - data.as_ptr() as usize;
+    Some((from, from + exif.len()))
+}
+
 fn primary_item(pitm: &[u8]) -> Option<usize> {
     be(pitm, 4, if pitm.first()? == &0 { 2 } else { 4 })
 }
@@ -156,6 +163,7 @@ fn item_bytes<'a>(data: &'a [u8], meta: &'a [u8], item: usize) -> Option<&'a [u8
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::photo_edit::{EditError, PhotoEdit, edit_photo};
 
     fn make(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
         let body = parts.concat();
@@ -193,7 +201,26 @@ mod tests {
     fn reads_the_main_picture_instead_of_a_tile() {
         for inside_meta in [false, true] {
             let data = sample(b"II*\0rest", inside_meta);
+            let (from, to) = exif_range(&data).expect("exif");
+            assert_eq!(&data[from..to], b"II*\0rest");
             assert_eq!(read_heif(&data), Some(Heif { size: Some((4032, 3024)), quarter_turn: true, exif: Some(b"II*\0rest"), xmp: true }));
+        }
+    }
+
+    /// These files list positions elsewhere, so a note only changes where it already is.
+    #[test]
+    fn changes_the_date_in_place_or_not_at_all() {
+        let edit = PhotoEdit { moment: Some(*b"2024:02:29 08:05:09"), dpi: None };
+        let dates = |digits: &[u8]| {
+            let entry = |tag: u16, at: u32| [&tag.to_be_bytes()[..], &[0, 2, 0, 0, 0, 20], &at.to_be_bytes()].concat();
+            let first = [&[0, 2][..], &entry(0x0132, 80), &[0x87, 0x69, 0, 4, 0, 0, 0, 1, 0, 0, 0, 38], &[0; 4]].concat();
+            let shot = [&[0, 1][..], &entry(0x9003, 56), &[0; 4]].concat();
+            [b"MM\0*\0\0\0\x08", &first[..], &shot, digits, b"\0\0\0\0\0", digits, b"\0"].concat()
+        };
+        for inside_meta in [false, true] {
+            let after = edit_photo(&sample(&dates(b"2020:01:01 00:00:00"), inside_meta), &edit);
+            assert_eq!(after, Ok(sample(&dates(b"2024:02:29 08:05:09"), inside_meta)));
+            assert_eq!(edit_photo(&sample(b"MM\0*\0\0\0\x08\0\0\0\0\0\0", inside_meta), &edit), Err(EditError::NoRoom));
         }
     }
 

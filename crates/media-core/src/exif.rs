@@ -15,6 +15,8 @@ pub struct MetadataReport {
     pub camera_model: Option<String>,
     pub software: Option<String>,
     pub date_time: Option<String>,
+    /// Print resolution across, as the file states it. Many cameras write 72 without meaning anything by it.
+    pub dpi: Option<u32>,
     pub tags_found: Vec<String>,
     /// Shown rotated by a quarter turn, so the stored width and height swap.
     pub sideways: bool,
@@ -135,6 +137,10 @@ fn inspect_jpeg(data: &[u8]) -> MetadataReport {
         let payload = &data[i + 2..i + seg_len];
 
         match marker {
+            // JFIF counts its units from zero, TIFF from one.
+            0xE0 if payload.starts_with(b"JFIF\0") && payload.len() >= 12 => {
+                report.dpi = to_dpi(f64::from(u16::from_be_bytes([payload[8], payload[9]])), u16::from(payload[7]) + 1);
+            }
             0xE1 => {
                 // APP1: EXIF or XMP
                 report.metadata_bytes = report.metadata_bytes.saturating_add(seg_len + 2);
@@ -221,6 +227,9 @@ fn inspect_png(data: &[u8]) -> MetadataReport {
             b"tIME" => {
                 report.metadata_bytes = report.metadata_bytes.saturating_add(len + 12);
                 report.push_tag("tIME");
+            }
+            b"pHYs" if len == 9 && payload[8] == 1 => {
+                report.dpi = to_dpi(f64::from(u32::from_be_bytes([payload[0], payload[1], payload[2], payload[3]])) / 100.0, 3);
             }
             b"iCCP" => report.has_icc = true,
             b"IEND" => break,
@@ -344,6 +353,7 @@ fn parse_ifd(
     let Some(count) = read_u16(tiff, offset, le).map(|v| v as usize) else {
         return;
     };
+    let (mut density, mut unit) = (None, 2);
     // Guard against malformed huge entry counts.
     let bounded = count.min(128);
     for idx in 0..bounded {
@@ -376,6 +386,8 @@ fn parse_ifd(
                     report.push_tag("Camera");
                 }
             }
+            0x011A if field_type == 5 => density = read_rational(tiff, entry_off + 8, 0, le),
+            0x0128 if field_type == 3 => unit = read_u16(tiff, entry_off + 8, le).unwrap_or(2),
             // Software
             0x0131 if field_type == 2 => {
                 if let Some(s) = read_ascii(tiff, entry_off + 8, val_count, le) {
@@ -422,6 +434,9 @@ fn parse_ifd(
             0xA434 if field_type == 2 => report.shot.lens = read_ascii(tiff, entry_off + 8, val_count, le),
             _ => {}
         }
+    }
+    if report.dpi.is_none() {
+        report.dpi = density.and_then(|(top, bottom)| to_dpi(f64::from(top) / f64::from(bottom), unit));
     }
 }
 
@@ -473,6 +488,12 @@ pub(crate) fn read_u32(buf: &[u8], off: usize, le: bool) -> Option<u32> {
     } else {
         u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]])
     })
+}
+
+/// Dots per inch; `unit` is 2 for inches and 3 for centimetres.
+fn to_dpi(density: f64, unit: u16) -> Option<u32> {
+    let dpi = density * if unit == 3 { 2.54 } else { 1.0 };
+    ((2..=3).contains(&unit) && (1.0..1_000_000.0).contains(&dpi)).then(|| dpi.round() as u32)
 }
 
 fn read_ascii(tiff: &[u8], val_field_off: usize, count: usize, le: bool) -> Option<String> {

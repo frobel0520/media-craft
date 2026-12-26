@@ -49,6 +49,8 @@ export interface InspectReport {
   cameraModel: string | null;
   software: string | null;
   dateTime: string | null;
+  /** 檔案裡寫的 dpi；很多手機一律寫 72，沒有特別的意思。 */
+  dpi: number | null;
   tagsFound: string[];
   /** 拍攝設定；分數維持分子與分母。 */
   shot: {

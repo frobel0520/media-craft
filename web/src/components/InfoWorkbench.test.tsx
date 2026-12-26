@@ -69,7 +69,7 @@ it('copies one or all, and saves a table that Excel opens in Chinese', async () 
   fireEvent.click(screen.getByRole('button', { name: '下載 CSV' }));
   const bytes = new Uint8Array(await saved[0]!.arrayBuffer());
   expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-  expect(new TextDecoder().decode(bytes).split('\r\n')[0]).toBe('"檔名","檔案大小","格式","尺寸","像素","300 dpi 印出來","拍攝地點","長度"');
+  expect(new TextDecoder().decode(bytes).split('\r\n')[0]).toBe('"檔名","檔案大小","格式","尺寸","像素","dpi","300 dpi 印出來","拍攝地點","長度"');
 });
 
 it('drops a file from the list', async () => {

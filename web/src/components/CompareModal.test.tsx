@@ -10,7 +10,7 @@ const report: InspectReport = {
   format: 'png', mimeType: 'image/png', byteLength: 4, width: 2, height: 2,
   hasExif: false, hasGps: false, hasXmp: false, hasIcc: false, hasComments: false,
   hasPrivacyRisk: false, metadataBytes: 0, cameraMake: null, cameraModel: null,
-  software: null, dateTime: null, tagsFound: [],
+  software: null, dateTime: null, dpi: null, tagsFound: [],
   shot: { exposure: null, aperture: null, iso: null, focalLength: null, focalLength35mm: null, lens: null, location: null },
 };
 const task: ImageTask = {

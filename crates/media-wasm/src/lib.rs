@@ -9,6 +9,7 @@ use media_core::ac3::{Ac3Decoder, FRAME_SAMPLES, parse_header};
 use media_core::gif_build::{GifBuildOptions, GifBuilder};
 use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, GifTurn, edit_gif};
 use media_core::mp3;
+use media_core::photo_edit::{EditError, PhotoEdit, edit_photo};
 use media_core::strip::strip_metadata;
 use media_core::tiff::{self, Page, Problem};
 use media_core::webp::encode_lossless;
@@ -104,6 +105,36 @@ pub unsafe extern "C" fn strip_metadata_wasm(ptr: *const u8, len: usize) -> usiz
         Err(_) => {
             set_output(Vec::new());
             0
+        }
+    }
+}
+
+/// Changes when a photo was taken (local time; `year` 0 keeps it) and its print resolution (`dpi` 0 keeps it).
+/// Returns 0 and leaves the file in the output buffer, or 1 for another format, 2 for a damaged file
+/// and 3 when the file has no room for the note.
+///
+/// # Safety
+/// `ptr` must point to a valid, readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn edit_photo_wasm(ptr: *const u8, len: usize, year: u32, month: u32, day: u32, hour: u32, minute: u32, second: u32, dpi: u32) -> u32 {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return 1;
+    }
+    let input = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let moment = format!("{year:04}:{month:02}:{day:02} {hour:02}:{minute:02}:{second:02}").into_bytes().try_into().ok().filter(|_| year > 0);
+    match edit_photo(input, &PhotoEdit { moment, dpi: (dpi > 0).then_some(dpi) }) {
+        Ok(bytes) => {
+            set_output(bytes);
+            0
+        }
+        Err(problem) => {
+            set_output(Vec::new());
+            match problem {
+                EditError::Unsupported => 1,
+                EditError::Damaged => 2,
+                EditError::NoRoom => 3,
+            }
         }
     }
 }
