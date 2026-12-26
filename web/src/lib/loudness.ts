@@ -70,7 +70,7 @@ class Weighting {
   }
 }
 
-const toLufs = (energy: number) => 10 * Math.log10(energy) - 0.691;
+export const toLufs = (energy: number) => 10 * Math.log10(energy) - 0.691;
 const toGain = (decibels: number) => 10 ** (decibels / 20);
 
 /** 整段的音量（LUFS），`powers` 是每 20 毫秒的能量。太短或全是靜音時是 null。 */
@@ -93,8 +93,9 @@ function integrate(powers: ArrayLike<number>): number | null {
  * 單聲道當作左右各放一份，和立體聲的檔案接在一起時才會一樣大聲。
  */
 export class LoudnessMeter {
-  private readonly powers: number[] = [];
-  private readonly peaks: number[] = [];
+  /** 每 20 毫秒的能量與最大音量。 */
+  readonly powers: number[] = [];
+  readonly peaks: number[] = [];
   private readonly weightings: readonly Weighting[];
   private readonly stepFrames: number;
   private filled = 0;

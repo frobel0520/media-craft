@@ -248,6 +248,15 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M13.5 13h7M13.5 17h7M13.5 21h4" />
         </svg>
       );
+    case 'audio-mix':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4.5" y="3" width="5" height="9" rx="2.5" />
+          <path d="M2 10a5 5 0 0 0 10 0M7 15v4M4.5 19h5" />
+          <path d="M17 18V8l4.5-1" />
+          <circle cx="15" cy="18" r="2" />
+        </svg>
+      );
     case 'audio-merge':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
