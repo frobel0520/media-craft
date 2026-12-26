@@ -1279,6 +1279,7 @@ input[type='range']::-moz-range-thumb {
 
 /* Alerts */
 .alert {
+  white-space: pre-line;
   padding: 12px 16px;
   border-radius: var(--radius-md);
   font-size: 14px;

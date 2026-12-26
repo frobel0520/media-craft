@@ -2,7 +2,7 @@ import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { matchesAccept, PHOTO_ACCEPT as PHOTO } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
-import { SUBTITLE_ACCEPT } from './subtitle-file';
+import { SUBTITLE_ACCEPT, SUBTITLED_VIDEO_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
 /** 使用者想做的一件事。一個工具通常能做好幾件，所以和工具分開列。 */
@@ -168,6 +168,9 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片上字幕', slug: 'add-subtitles', desc: '用字幕檔，或逐句輸入', tool: 'video', mode: 'edit', part: 'subtitles', accept: VIDEO_INPUT_ACCEPT,
     hint: '加入影片後，在「字幕」選取字幕檔，或邊播放邊逐句輸入。',
     keywords: '影片字幕 上字 加字幕 燒字幕 內嵌字幕 硬字幕 字幕檔 srt vtt 歌詞 台詞 對白 翻譯 逐字稿 subtitle caption burn' },
+  { title: '取出影片的字幕', slug: 'extract-subtitles', desc: 'MKV、MP4 裡的字幕存成 SRT、ASS 或 VTT', tool: 'subtitle', preset: 'video', part: 'output', accept: SUBTITLED_VIDEO_ACCEPT,
+    hint: '加入影片後，會列出裡面的每一份字幕。直接印在畫面上的字幕取不出來。',
+    keywords: '提取字幕 擷取字幕 抽出字幕 分離字幕 匯出字幕 影片字幕 內嵌字幕 內封字幕 軟字幕 外掛字幕 字幕軌 mkv字幕 mp4字幕 mkv轉srt mp4轉srt mkv轉ass 影片轉字幕 影片轉srt extract subtitle demux track' },
   { title: '字幕檔轉檔', slug: 'convert-subtitles', desc: 'SRT、VTT、ASS、LRC 互轉，或存成純文字', tool: 'subtitle', part: 'output', accept: SUBTITLE_ACCEPT,
     hint: '加入字幕檔後，在「存成」選要轉成的格式；可以一次轉很多個。',
     keywords: '字幕轉檔 字幕格式 字幕轉換 srt轉vtt vtt轉srt ass轉srt srt轉ass ssa轉srt sbv轉srt lrc轉srt srt轉lrc srt轉txt vtt轉txt 字幕轉文字 字幕轉純文字 字幕去掉時間 歌詞轉字幕 歌詞檔 動態歌詞 webvtt youtube字幕 批次 subtitle converter convert' },
