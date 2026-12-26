@@ -160,7 +160,7 @@ export class Flow {
       this.behind = panel && { panel, pad };
       const isShort = (!line.alone || styled.inline) && textOf(runs).length <= 60 && !LEADER.test(line.text);
       const paragraph: Paragraph = {
-        ...placed, kind: 'text', runs: runs.map((run) => ({ ...run })), level: isShort ? context.levels.get(runs[0]!.look.size) ?? 0 : 0, bullet: null, align: 'left', first: 0, pitch: 0, shade: null, behind: [], rules: { ...styled.rules },
+        ...placed, kind: 'text', at: { page, top: line.top }, runs: runs.map((run) => ({ ...run })), level: isShort ? context.levels.get(runs[0]!.look.size) ?? 0 : 0, bullet: null, align: 'left', first: 0, pitch: 0, shade: null, behind: [], rules: { ...styled.rules },
         stops: styled.starts.map((at, index) => (index === styled.starts.length - 1 && frame[1] - line.right < line.size * 0.6 ? { at: frame[1] - frame[0], right: true } : { at: at - frame[0], right: false })),
       };
       this.put(paragraph, line.bottom);

@@ -27,6 +27,8 @@ export interface Placed { /** 離上面的內容多遠，單位是點。 */ befo
 export interface Paragraph extends Placed {
   kind: 'text';
   runs: TextRun[];
+  /** 從第幾頁的哪裡開始；頁首頁尾沒有。 */
+  at?: { page: number; top: number };
   /** 標題的層級，1 最大；0 是內文。 */
   level: 0 | 1 | 2 | 3;
   /** 項目符號，由 Word 產生，不在文字裡。 */

@@ -29,6 +29,8 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
   const [size, setSize] = useState<PdfImageSize>('a4');
   /** 雙面列印：每份補成偶數頁。 */
   const [even, setEven] = useState(false);
+  /** 每個檔案加一個書籤。 */
+  const [titles, setTitles] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -125,7 +127,7 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
 
   async function make(deliver: Deliver) {
     const made = await run('正在產生 PDF…', (signal, report) => runPdf({
-      type: 'merge', inputs: entries.map(({ file, range, picture }) => ({ file, range, picture })), even: even && entries.length > 1, size, wasmUrl: currentWasmUrl(),
+      type: 'merge', inputs: entries.map(({ file, range, picture }) => ({ file, range, picture })), even: even && entries.length > 1, titles: titles && documents > 0 && entries.length > 1, size, wasmUrl: currentWasmUrl(),
     }, signal, report));
     if (!made) return;
     const base = entries[0]!.file.name.replace(/\.[^.]+$/, '');
@@ -166,6 +168,15 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
                   setMessage('');
                 }} />
                 雙面列印用：頁數是單數的檔案後面補一張空白頁，下一份就會從正面開始
+              </label>
+            )}
+            {documents > 0 && entries.length > 1 && (
+              <label className="checkbox-row">
+                <input type="checkbox" checked={titles} disabled={busy} onChange={(event) => {
+                  setTitles(event.currentTarget.checked);
+                  setMessage('');
+                }} />
+                每個檔案加上書籤，名稱是檔名；檔案裡原本的書籤放在下一層
               </label>
             )}
             <ListTools count={count} disabled={busy} onSort={entries.length > 1 ? () => change(sortByName(entries)) : undefined} onClear={() => change([])} />

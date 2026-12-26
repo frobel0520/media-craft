@@ -1,5 +1,7 @@
 import type { Box } from './crop-box';
 import type { InfoRow } from './file-info';
+import type { BookmarkRow } from './pdf-bookmark-list';
+import type { Bookmark } from './pdf-bookmarks';
 import type { PdfSideBySide } from './pdf-side-by-side';
 import type { PdfDrawing } from './pdf-drawing';
 import type { PdfFoldPlan } from './pdf-fold';
@@ -26,6 +28,8 @@ export const PDF_TEXT_MAX_PAGES = 2000;
 /** 整份的文字與圖形要一起排版，頁數比只讀文字少。 */
 export const PDF_WORD_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_WORD_MAX_PAGES = 300;
+/** 找標題要整份一起看，才知道哪些字比較大。 */
+export const PDF_HEADINGS_MAX_PAGES = 1000;
 /** 每一頁都要畫出來比對。 */
 export const PDF_COMPARE_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_COMPARE_MAX_PAGES = 500;
@@ -50,7 +54,7 @@ export type PdfPageEdit = { file: number; page: number; turn: PdfTurn; /** 不�
 export type PdfImageSize = 'a4' | 'a4-portrait' | 'original';
 export type PdfRequest =
   /** `even`：雙面列印時，每份檔案都從正面開始。 */
-  | { type: 'merge'; inputs: PdfInput[]; even: boolean; size: PdfImageSize; wasmUrl: string }
+  | { type: 'merge'; inputs: PdfInput[]; even: boolean; /** 每個檔案加一個書籤，名稱是檔名。 */ titles?: boolean; size: PdfImageSize; wasmUrl: string }
   | { type: 'arrange'; files: File[]; pages: PdfPageEdit[] }
   | { type: 'unlock'; file: File; password: string };
 /** 畫質優先、建議、檔案最小。 */
@@ -93,11 +97,14 @@ export interface PdfInfo {
 export type PdfLock = 'none' | 'free' | 'password' | 'limits';
 export type PdfLockRequest = { type: 'read-lock'; file: File };
 export type PdfLockResponse = { ok: true; lock: PdfLock } | { ok: false; error: string };
+export type PdfOutlineRequest = { type: 'read-outline'; file: File };
+export type PdfOutline = { bookmarks: Bookmark[]; /** 打開檔案時顯示書籤欄。 */ shown: boolean };
+export type PdfOutlineResponse = { ok: true } & PdfOutline | { ok: false; error: string };
 export type PdfInfoRequest = { type: 'read-info'; file: File };
 export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
 /** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
 export type PdfFlattenOptions = { fields: boolean; notes: 'fix' | 'remove' | 'keep' };
-/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。比較：`file` 是舊的、`other` 是新的，左右放在一起並標出不同。 */
+/** 簽名：把 PNG 蓋到頁面上。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。書籤：換成清單上的，`show` 是打開檔案時顯示書籤欄。比較：`file` 是舊的、`other` 是新的，左右放在一起並標出不同。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'draw'; file: File; items: PdfDrawing[]; fixed: boolean }
@@ -111,6 +118,7 @@ export type PdfEditRequest =
   | { type: 'info'; file: File; texts: PdfInfoTexts; wipe: boolean }
   | { type: 'flatten'; file: File; options: PdfFlattenOptions }
   | { type: 'gray'; file: File }
+  | { type: 'bookmarks'; file: File; rows: BookmarkRow[]; show: boolean }
   | { type: 'compare'; file: File; other: File; plan: PdfSideBySide };
 export interface PdfGrayResult {
   /** 有沒有換掉任何顏色。 */

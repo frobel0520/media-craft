@@ -33,6 +33,13 @@ export function useEdits<T extends { id: number }>() {
     setItems(next);
   }
 
+  function load(start: readonly T[]) {
+    setItems(start);
+    setPast([]);
+    setFuture([]);
+    setSelected(null);
+  }
+
   return {
     items, shown, draft, setDraft, commit,
     current: shown.find(({ id }) => id === selected),
@@ -56,11 +63,8 @@ export function useEdits<T extends { id: number }>() {
       setSelected(null);
     },
     /** 換一張圖片，連復原紀錄一起清掉。 */
-    reset() {
-      setItems([]);
-      setPast([]);
-      setFuture([]);
-      setSelected(null);
-    },
+    reset: () => load([]),
+    /** 放進檔案裡原本就有的。 */
+    load,
   };
 }
