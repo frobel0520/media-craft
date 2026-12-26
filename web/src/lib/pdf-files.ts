@@ -53,7 +53,9 @@ export async function composePdf(inputs: PdfInput[], { even = false, titles = fa
   const profiles = new Map<string, PDFRef>();
   const bookmarks: Bookmark[] = [];
   let shown = titles;
-  for (const [index, { file, range, picture }] of inputs.entries()) {
+  const isImage = ({ picture, drawing }: PdfInput) => !!(picture || drawing);
+  for (const [index, input] of inputs.entries()) {
+    const { file, range, picture } = input;
     const start = output.getPageCount();
     let own: Bookmark[] = [];
     if (picture) {
@@ -80,7 +82,7 @@ export async function composePdf(inputs: PdfInput[], { even = false, titles = fa
     for (const mark of own) bookmarks.push(mark);
     const next = inputs[index + 1];
     // 前面每一份都補過，所以只要看總頁數是不是單數。
-    if (even && next && !(picture && next.picture) && output.getPageCount() % 2) addBlank(output, output.getPage(output.getPageCount() - 1));
+    if (even && next && !(isImage(input) && isImage(next)) && output.getPageCount() % 2) addBlank(output, output.getPage(output.getPageCount() - 1));
     onProgress?.(index + 1, inputs.length);
   }
   return finish(output, bookmarks, shown);

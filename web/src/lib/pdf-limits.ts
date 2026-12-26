@@ -45,7 +45,7 @@ export const PDF_TO_IMAGE_MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 export const PDF_IMAGE_MAX_PIXELS = 16_000_000;
 export const PDF_IMAGE_MAX_SIDE = 8192;
 
-export type PdfInput = { file: File; /** 要保留的頁碼；圖片只有一頁，不用填。 */ range: string; picture?: boolean };
+export type PdfInput = { file: File; /** 要保留的頁碼；圖片只有一頁，不用填。 */ range: string; picture?: boolean; /** 從 SVG 做成的一頁，雙面列印時和圖片一樣接著排。 */ drawing?: boolean };
 /** 順時針轉的角度。 */
 export type PdfTurn = 0 | 90 | 180 | 270;
 /** 輸出的一頁：第幾份檔案的第幾頁（從 0 起算），再多轉幾度。 */

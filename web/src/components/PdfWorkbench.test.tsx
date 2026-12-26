@@ -5,9 +5,10 @@ import type { PdfRequest } from '../lib/pdf-limits';
 import { PdfWorkbench } from './PdfWorkbench';
 import { CurrentEntry } from './ToolPane';
 
-const { openPdfPreview, readFirstPage, saveFile } = vi.hoisted(() => ({ openPdfPreview: vi.fn(), readFirstPage: vi.fn(), saveFile: vi.fn() }));
+const { convertSvg, openPdfPreview, readFirstPage, saveFile } = vi.hoisted(() => ({ convertSvg: vi.fn(), openPdfPreview: vi.fn(), readFirstPage: vi.fn(), saveFile: vi.fn() }));
 vi.mock('../lib/pdf-preview', () => ({ openPdfPreview, readFirstPage }));
 vi.mock('../lib/save-file', () => ({ saveFile }));
+vi.mock('../lib/svg-to-pdf', async (original) => ({ ...await original<object>(), convertSvg }));
 
 const requests: PdfRequest[] = [];
 const closed: string[] = [];
@@ -41,7 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  for (const mock of [openPdfPreview, readFirstPage, saveFile]) mock.mockReset();
+  for (const mock of [convertSvg, openPdfPreview, readFirstPage, saveFile]) mock.mockReset();
 });
 
 /** 畫面上看得到的選檔區；其他功能的藏起來了。 */
@@ -133,6 +134,46 @@ it('adds the files it can read and says what is wrong with the others', async ()
   await waitFor(() => expect(order()).toEqual(['one1.pdf']));
   await download();
   expect(saveFile.mock.calls[0]![0].name).toBe('one1-pages.pdf');
+});
+
+const svgFile = (name: string) => new File(['<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'], name, { type: 'image/svg+xml' });
+const convertTo = (...missing: string[]) => convertSvg.mockImplementation(async (file: File) => ({ file: new File(['%PDF'], file.name.replace('.svg', '.pdf')), missing: new Set(missing) }));
+
+it('turns SVGs into one PDF or one each, and says what became a picture', async () => {
+  convertTo('picture', '動畫');
+  const { container } = render(<CurrentEntry value={{ mode: 'svg' }}><PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} /></CurrentEntry>);
+  fireEvent.change(picker(container), { target: { files: [svgFile('logo.svg')] } });
+  await screen.findByRole('list', { name: '檔案順序' });
+  expect(screen.queryByRole('combobox', { name: '存成' })).toBeNull();
+  await download();
+  expect(convertSvg.mock.calls[0]![1]).toMatchObject({ paper: 'original' });
+  expect(requests).toHaveLength(0);
+  expect(saveFile.mock.calls[0]!.map(({ name }: File) => name)).toEqual(['logo.pdf']);
+  expect(screen.getByText('陰影、模糊這類特效 PDF 沒有，那幾個地方改成 300 DPI 的圖片。這些沒有轉進去：動畫。')).toBeTruthy();
+
+  fireEvent.change(picker(container), { target: { files: [svgFile('chart.svg')] } });
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('2 個 SVG'));
+  expect(screen.queryByText(/300 DPI/)).toBeNull();
+  await download();
+  expect(requests[0]).toMatchObject({ type: 'merge', inputs: [{ file: { name: 'logo.pdf' }, drawing: true }, { file: { name: 'chart.pdf' }, drawing: true }] });
+  expect(saveFile.mock.calls[1]![0].name).toBe('logo-merged.pdf');
+
+  fireEvent.change(screen.getByRole('combobox', { name: '存成' }), { target: { value: 'apart' } });
+  click('下載 ZIP');
+  await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^完成，共 2 份/));
+  expect(saveFile.mock.calls[2]![0].name).toBe('svg-pdf.zip');
+});
+
+it('mixes SVGs with PDFs and pictures', async () => {
+  convertTo();
+  const { container } = render(<PdfWorkbench wasmReady buildZip={async () => new ArrayBuffer(0)} />);
+  add(container, 'two2.pdf');
+  await screen.findByRole('list', { name: 'PDF 順序' });
+  fireEvent.change(picker(container), { target: { files: [svgFile('logo.svg')] } });
+  await screen.findByRole('list', { name: '檔案順序' });
+  await download();
+  expect(convertSvg.mock.calls[0]![1]).toMatchObject({ paper: 'a4' });
+  expect(requests[0]).toMatchObject({ inputs: [{ file: { name: 'two2.pdf' } }, { file: { name: 'logo.pdf' }, drawing: true }] });
 });
 
 it('turns pictures into a PDF named after the first one', async () => {

@@ -15,6 +15,8 @@ describe('sizeSvg', () => {
     ['viewBox="0 0 24 12"', [24, 12]],
     ['width="100%" height="100%" viewBox="0,0,30,10"', [30, 10]],
     ['width="60" viewBox="0 0 24 12"', [60, 30]],
+    ['width="100mm" height="50mm" viewBox="0 0 10 5"', [378, 189]],
+    ['width="1in" height="72pt"', [96, 96]],
     ['', [300, 150]],
     ['viewBox="0 0 20000 10000"', [8192, 4096]],
   ])('reads the size from %s', (attributes, expected) => {

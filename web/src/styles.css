@@ -5587,6 +5587,10 @@ fieldset.trim-fields {
   overflow-wrap: anywhere;
 }
 
+.merge-settings {
+  margin: 0 0 16px;
+}
+
 .merge-range {
   grid-column: 1 / -1;
   display: grid;

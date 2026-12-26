@@ -108,6 +108,29 @@ export function readPng(bytes: Uint8Array): RawPicture | null {
   };
 }
 
+/** 看不見的像素換成旁邊看得見的顏色：閱讀器縮放時會把顏色和旁邊混在一起，原本的黑色會變成一圈灰邊。 */
+export function bleed(colors: Uint8Array, mask: Uint8Array, width: number) {
+  const height = mask.length / width;
+  const filled: number[] = [];
+  for (let row = 0; row < height; row++) {
+    const start = row * width;
+    let last = mask.subarray(start, start + width).findIndex((value) => value > 0);
+    if (last < 0) continue;
+    filled.push(row);
+    for (let column = 0; column < width; column++) {
+      if (mask[start + column]) last = column;
+      else colors.copyWithin((start + column) * 3, (start + last) * 3, (start + last) * 3 + 3);
+    }
+  }
+  // 整列都看不見的，抄最近的那一列。
+  let next = 0;
+  for (let row = 0; row < height && filled.length; row++) {
+    while (next + 1 < filled.length && Math.abs(filled[next + 1]! - row) <= Math.abs(filled[next]! - row)) next++;
+    const from = filled[next]! * width * 3;
+    if (filled[next] !== row) colors.copyWithin(row * width * 3, from, from + width * 3);
+  }
+}
+
 /** 把解碼後的像素放進 PDF；有透明時，顏色和不透明度分開存。 */
 async function fromPixels(pixels: Uint8ClampedArray, width: number, height: number): Promise<RawPicture> {
   let clear = false;
@@ -119,6 +142,7 @@ async function fromPixels(pixels: Uint8ClampedArray, width: number, height: numb
     colors.set(pixels.subarray(index * 4, index * 4 + 3), index * 3);
     mask[index] = pixels[index * 4 + 3]!;
   }
+  bleed(colors, mask, width);
   return {
     width, height, orientation: 1, filter: 'FlateDecode', bits: 8, channels: 3,
     data: await deflate(filterRows(colors, width * 3, 3)), mask: await deflate(filterRows(mask, width, 1)),
@@ -223,7 +247,7 @@ export function addPicturePage(output: PDFDocument, picture: RawPicture, size: P
 }
 
 /** 把圖片加進文件，回傳可以畫在頁面上的參照。相同的描述檔只存一份。 */
-function embedPicture({ context }: PDFDocument, picture: RawPicture, profiles: Map<string, PDFRef>): PDFRef {
+export function embedPicture({ context }: PDFDocument, picture: RawPicture, profiles: Map<string, PDFRef>): PDFRef {
   const { width, height, bits, channels, data, filter, palette, profile, mask } = picture;
   const plain = channels === 1 ? 'DeviceGray' : 'DeviceRGB';
   const rows = (colors: number) => ({ Predictor: 15, Colors: colors, BitsPerComponent: bits, Columns: width });

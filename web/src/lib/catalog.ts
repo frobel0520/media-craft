@@ -50,7 +50,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   ],
   PDF: [
     ['整理頁面', '合併 PDF', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁'],
-    ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', '拍照轉掃描檔', 'PDF 轉圖片', 'PDF 轉長圖'],
+    ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', 'SVG 轉 PDF', '拍照轉掃描檔', 'PDF 轉圖片', 'PDF 轉長圖'],
     ['取出內容', 'PDF 轉 Word', 'PDF 轉 Excel', 'PDF 轉文字', '取出 PDF 裡的圖片'],
     ['填寫、標註與比較', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 畫重點', 'PDF 手寫與標註', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加書籤', '比較 PDF'],
     ['保護與清除', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 塗黑個資', '查看與清除 PDF 資訊', 'PDF 固定表單與註解', '移除 PDF 註解'],
@@ -59,7 +59,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   其他: [
     ['QR Code 與條碼', '產生 QR Code', '產生商品條碼', '製作發票載具條碼', '讀取 QR Code 與條碼'],
     ['標籤貼紙', 'QR Code 貼紙', '條碼貼紙', '姓名貼與編號貼紙'],
-    ['網站素材', '清理與壓縮 SVG', '圖片轉 SVG', '產生網站圖示', '查圖片色碼'],
+    ['網站素材', '清理與壓縮 SVG', 'SVG 轉 PDF', '圖片轉 SVG', '產生網站圖示', '查圖片色碼'],
     ['檔案', '批次改檔名', '看照片的拍攝資訊', '修改照片拍攝日期', '看影片、GIF 與音訊規格'],
   ],
 };
