@@ -58,6 +58,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   ],
   其他: [
     ['QR Code 與條碼', '產生 QR Code', '產生商品條碼', '製作發票載具條碼', '讀取 QR Code 與條碼'],
+    ['標籤貼紙', 'QR Code 貼紙', '條碼貼紙', '姓名貼與編號貼紙'],
     ['網站素材', '清理與壓縮 SVG', '圖片轉 SVG', '產生網站圖示', '查圖片色碼'],
     ['檔案', '批次改檔名', '看照片的拍攝資訊', '修改照片拍攝日期', '看影片、GIF 與音訊規格'],
   ],

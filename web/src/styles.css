@@ -4111,6 +4111,37 @@ input[type='range']::-moz-range-thumb {
   text-align: center;
 }
 
+.qr-text + .fold {
+  margin-top: 16px;
+}
+
+.label-settings > .fold + .field__hint {
+  margin-top: 12px;
+}
+
+.label-page {
+  display: block;
+  width: auto;
+  max-width: min(100%, 560px);
+  max-height: 640px;
+  margin: 16px auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.label-page--pick {
+  cursor: pointer;
+}
+
+.label-page + .page-turner {
+  margin-bottom: 16px;
+}
+
+.label-sizes {
+  margin-top: 16px;
+}
+
 .watermark-tip {
   margin-top: 12px;
 }

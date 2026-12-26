@@ -61,7 +61,7 @@ const inHole = (hole: Hole | null, x: number, y: number) => (
 );
 
 /** 每一列連在一起的深色格子。 */
-function darkRuns(qr: QrCode, hole: Hole | null): Array<{ x: number; y: number; length: number }> {
+export function darkRuns(qr: QrCode, hole: Hole | null): Array<{ x: number; y: number; length: number }> {
   const runs = [];
   for (let y = 0; y < qr.size; y++) {
     for (let x = 0; x < qr.size; x++) {

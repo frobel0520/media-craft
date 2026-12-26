@@ -236,6 +236,12 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13.5 8H16v2.5M8 13.5V16h2.5M13.5 13.5H16V16M3 12h18" />
         </svg>
       );
+    case 'labels':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8.5 7v5M11.5 7v5M15.5 7v5" />
+        </svg>
+      );
     case 'barcode':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
