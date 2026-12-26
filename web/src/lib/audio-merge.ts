@@ -27,6 +27,11 @@ export interface AudioMergeRequest {
   loudness?: number | null;
   /** 每段各自去除一直都在的雜音；null 是不去除。 */
   denoise?: DenoiseLevel | null;
+  /** 第一段之前與最後一段之後各留多少空白。 */
+  leadSec?: number;
+  tailSec?: number;
+  /** 接好之後再加上別的聲音；`from` 是這一小段在輸出裡從第幾格開始。 */
+  mix?: (piece: Stereo, from: number) => Stereo;
   onProgress: (percent: number) => void;
   registerAbort: (stop: () => void) => void;
 }
@@ -122,7 +127,7 @@ const MEASURE_SHARE = 0.25;
 
 /** 依序解碼每段聲音，換成同樣的規格再接起來。一次只處理一小段，只有輸出檔會整個放在記憶體。取消時回傳 null。 */
 export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | null> {
-  const { sampleRate, channels, gapSec, loudness = null, denoise = null } = req;
+  const { sampleRate, channels, gapSec, loudness = null, denoise = null, leadSec = 0, tailSec = 0, mix } = req;
   const codec = CODECS[req.format];
   const target = new BufferTarget();
   const output = new Output({ format: FORMATS[req.format](), target });
@@ -134,14 +139,16 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
     void output.cancel().catch(() => undefined);
   });
 
-  const totalFrames = (req.clips.reduce((sum, { info }) => sum + info.durationSec, 0) + gapSec * (req.clips.length - 1)) * sampleRate;
+  const totalFrames = (req.clips.reduce((sum, { info }) => sum + info.durationSec, 0) + gapSec * (req.clips.length - 1) + leadSec + tailSec) * sampleRate;
   const joiner = new AudioJoiner(sampleRate);
   // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
   const blocks = new FixedBlocks(packetFrames(codec, sampleRate));
-  const limiter = loudness === null ? null : new StepLimiter(sampleRate);
+  // 調大聲或加在一起後可能超過上限。
+  const limiter = loudness === null && !mix ? null : new StepLimiter(sampleRate);
   const soundSec = req.clips.reduce((sum, { info }) => sum + info.durationSec, 0);
   const encodeFrom = MEASURE_SHARE * (Number(loudness !== null) + Number(denoise !== null));
   let written = 0;
+  let joined = 0;
   const encode = async (pieces: Iterable<Stereo>) => {
     for (const piece of pieces) {
       if (cancelled) return;
@@ -160,7 +167,15 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
   };
   const addSound = async (pieces: Iterable<Stereo>) => {
     if (!limiter) return pack(pieces);
-    for (const piece of pieces) await pack(limiter.push(piece));
+    for (const piece of pieces) {
+      await pack(limiter.push(mix ? mix(piece, joined) : piece));
+      joined += piece[0].length;
+    }
+  };
+  const addSilence = async (seconds: number) => {
+    if (seconds <= 0) return;
+    joiner.begin(seconds);
+    await addSound(joiner.end());
   };
   /** 每段的雜音，以及要放大幾倍。 */
   const noises: (Noise | null)[] = [];
@@ -204,11 +219,9 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
     }
     if (cancelled) return null;
     await output.start();
+    await addSilence(leadSec);
     for (const [index, { info }] of req.clips.entries()) {
-      if (index > 0 && gapSec > 0) {
-        joiner.begin(gapSec);
-        await addSound(joiner.end());
-      }
+      if (index > 0) await addSilence(gapSec);
       joiner.begin(info.durationSec);
       for await (const { planes, sampleRate: sourceRate, timestamp } of read(index)) {
         if (cancelled) return null;
@@ -216,6 +229,7 @@ export async function mergeAudio(req: AudioMergeRequest): Promise<ArrayBuffer | 
       }
       await addSound(joiner.end());
     }
+    await addSilence(tailSec);
     if (limiter) await pack(limiter.end());
     await encode(blocks.end());
     if (cancelled) return null;

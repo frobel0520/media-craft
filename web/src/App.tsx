@@ -58,6 +58,7 @@ const GifEditWorkbench = lazy(() => import('./components/GifEditWorkbench'));
 const MovingConvert = lazy(() => import('./components/MovingConvert'));
 const PhotoVideo = lazy(() => import('./components/PhotoVideo'));
 const AudioVideo = lazy(() => import('./components/AudioVideo'));
+const AudioMix = lazy(() => import('./components/AudioMix'));
 const VideoLayout = lazy(() => import('./components/VideoLayout'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
@@ -821,6 +822,7 @@ export function App() {
     'video-merge': <VideoMerge />,
     'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
     'audio-merge': <AudioMerge />,
+    'audio-mix': <Suspense fallback={<p role="status">正在載入錄音加配樂…</p>}><AudioMix /></Suspense>,
     'gif-maker': <GifMaker wasmReady={wasmReady} wasmUrl={WASM_URL} />,
     'gif-convert': <Suspense fallback={<p role="status">正在載入動圖轉檔…</p>}><MovingConvert wasmReady={wasmReady} wasmUrl={WASM_URL} /></Suspense>,
     'photo-video': <Suspense fallback={<p role="status">正在載入照片做成影片…</p>}><PhotoVideo /></Suspense>,

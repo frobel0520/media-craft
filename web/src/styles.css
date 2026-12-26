@@ -2135,6 +2135,78 @@ input[type='range']::-moz-range-thumb {
   gap: 8px;
 }
 
+/* 說話與音樂上下兩列，看得出音樂什麼時候變小聲。 */
+.mix-lanes {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.mix-lane {
+  position: relative;
+  height: 64px;
+}
+
+.mix-lane + .mix-lane {
+  border-top: 1px solid var(--border);
+}
+
+.mix-lane figcaption {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 1;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mix-lane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mix-lane path {
+  fill: var(--accent);
+}
+
+.mix-lane--music path {
+  fill: var(--ok);
+}
+
+.mix-lanes__head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.mix-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.mix-player input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mix-player .muted {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* 按鈕和檔名排成一列，放不下時檔名換到下一行。 */
 .music-file {
   display: flex;
