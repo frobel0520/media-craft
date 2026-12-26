@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { isTiff, listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
+import { canDrag, isTiff, listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -165,6 +165,7 @@ export function FilePicker({
   // 英文名稱（PDF、GIF）和中文之間留空格。
   const latin = /^[A-Za-z]/.test(what);
   const noun = latin ? ` ${what}` : what;
+  const choose = canDrag() ? `把${noun}${/[A-Za-z]$/.test(what) ? ' ' : ''}拖到這裡，或點這裡選取` : `點這裡選取${noun}`;
   const action = current ? (multiple ? '再加入' : '更換') : '選取';
 
   return (
@@ -191,7 +192,7 @@ export function FilePicker({
             receive(files);
           }}
         />
-        <p className="dropzone__title">{current ?? prompt ?? `把${noun}${latin ? ' ' : ''}拖到這裡，或點這裡選取${multiple ? '（可多選）' : ''}`}</p>
+        <p className="dropzone__title">{current ?? prompt ?? `${choose}${multiple ? '（可多選）' : ''}`}</p>
         {!current && !prompt && (
           <p className="dropzone__hint">
             支援 {formats}{limits ? `，${limits}` : ''}。檔案只在你的裝置上處理，不會上傳。

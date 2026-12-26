@@ -8,7 +8,10 @@ const { openTiffs, unwrapStreams } = vi.hoisted(() => ({ openTiffs: vi.fn(), unw
 vi.mock('../lib/transport-stream', () => ({ unwrapStreams }));
 vi.mock('../lib/tiff-files', () => ({ openTiffs }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const png = (name = 'a.png') => new File(['x'], name, { type: 'image/png' });
 const transfer = (...files: File[]) => ({ dataTransfer: { types: ['Files'], files } });
@@ -63,6 +66,20 @@ it('keeps files dropped while the tool is loading and adds them once it is ready
   rerender(picker(true));
   rerender(picker(false));
   expect(onFiles).toHaveBeenCalledOnce();
+});
+
+it('does not tell phones to drag files', () => {
+  setup();
+  expect(screen.getByText(/拖到這裡，或點這裡選取/)).toBeTruthy();
+  cleanup();
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query !== '(any-pointer: fine)' }));
+  setup();
+  expect(screen.queryByText(/拖到這裡/)).toBeNull();
+  expect(screen.getByText(/^點這裡選取/)).toBeTruthy();
+  cleanup();
+  vi.unstubAllGlobals();
+  setup({ what: 'PDF 或圖片' });
+  expect(screen.getByText('把 PDF 或圖片拖到這裡，或點這裡選取')).toBeTruthy();
 });
 
 it('ignores drags that start on the page and drags without files', () => {
