@@ -85,6 +85,28 @@ describe('tables without lines', () => {
     expect([article, list, stacked].map((letters) => rowsOf(page(letters)))).toEqual([[], [], []]);
   });
 
+  it('does not take bullets, blanks to fill in or the other half of an article for columns', () => {
+    const bullets = ['先確認需求再開始', '每週回報一次進度', '完成後一起驗收'].flatMap((text, index) => [write('•', 50, 100 + index * 20), write(text, 70, 100 + index * 20)]);
+    expect(rowsOf(page(bullets))).toEqual([]);
+    const blanks = ['甲方', '乙方', '日期'].map((text, index) => write(`${text}：`, 50, 100 + index * 30));
+    expect(rowsOf(page(blanks, { across: [0, 1, 2].map((index) => across(102 + index * 30, 80, 250)) }))).toEqual([]);
+    // 左右兩欄的行剛好對齊，還有一個橫跨兩欄的表格。
+    const half = (index: number) => '每一行都寫滿二十個字的文章左右兩欄剛好對齊在同樣的高度'.slice(index % 6, (index % 6) + 20);
+    const columns = Array.from({ length: 14 }, (_, index) => [write(half(index), 50, 100 + index * 16), write(half(index + 3), 290, 100 + index * 16)]).flat();
+    const wide = [['型號', '一月', '二月', '三月', '合計'], ['A1', '10', '20', '30', '60'], ['A2', '11', '21', '31', '63'], ['A3', '12', '22', '32', '66']];
+    expect(rowsOf(page([...columns, ...table(wide, [[50, 'left'], [180, 'right'], [270, 'right'], [360, 'right'], [480, 'right']], 360)]))).toEqual([wide]);
+  });
+
+  it('joins a shaded heading with the rows below it, and keeps a sidebar apart', () => {
+    const rows = [['地區', '訂單', '金額'], ['北部', '120', '4,560'], ['中部', '81', '2,980'], ['南部', '94', '3,310']];
+    const letters = table(rows, [[60, 'left'], [240, 'right'], [340, 'right']]);
+    const heading = { across: [across(86, 50, 350), across(106, 50, 350)], down: [50, 150, 250, 350].map((at) => ({ at, from: 86, to: 106 })) };
+    expect(findTables(page(letters, heading), 0).map(({ rows: found, heights }) => [found, heights.length])).toEqual([[rows, 4]]);
+    const side = ['電話', '地址', '網站', '信箱'].map((text, index) => write(text, 20, 100 + index * 20));
+    const main = ['二〇二三年到現在', '二〇二〇年到二〇二三年', '二〇一六年到二〇二〇年', '更早之前'].map((text, index) => write(text, 200, 100 + index * 20));
+    expect(findTables(page([...side, ...main]), 0, [{ left: 0, top: 0, right: 150, bottom: 800 }])).toEqual([]);
+  });
+
   it('reads a page that is turned', () => {
     const turned = page(table(statement, BANK)).letters.map((letter): Letter => ({ ...letter, x: 800 - letter.y, y: letter.x, angle: 90 }));
     expect(rowsOf({ letters: turned, across: [], down: [] })).toEqual([statement]);
@@ -100,6 +122,12 @@ describe('tables with lines', () => {
   it('puts text into the cells even when a column is empty', () => {
     const rows = [['姓名', '電話', '簽名'], ['王', '1234', ''], ['林', '5678', '']];
     expect(rowsOf(page(inGrid(rows), grid))).toEqual([rows]);
+  });
+
+  it('keeps the empty rows of a form, but not the gap of a double border', () => {
+    const [xs, ys] = [[50, 150, 250], [84, 86.5, 106, 126, 146]];
+    const [form] = findTables(page(table([['日期', '品名']], [[60, 'left'], [160, 'left']]), { across: ys.map((at) => across(at, 50, 250)), down: xs.map((at) => ({ at, from: 84, to: 146 })) }), 0);
+    expect([form!.rows, form!.heights.map(Math.round)]).toEqual([[['日期', '品名'], ['', ''], ['', '']], [22, 20, 20]]);
   });
 
   it('finds merged cells', () => {

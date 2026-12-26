@@ -6,7 +6,9 @@ import type { Size } from './crop-box';
 import { toRun, type TextRun } from './pdf-text-pick';
 import type { TextPiece } from './pdf-text';
 import type { Pixels } from './page-look';
-import { fontsIn, readMarks, type PageMarks, type PdfFont } from './page-marks';
+import { fontsIn, isDrawn, readMarks, type PageContent, type PdfFont } from './page-marks';
+import type { PageLink } from './pdf-blocks';
+import type { Figure } from './pdf-figures';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -35,8 +37,12 @@ export interface PdfPreview {
   text: (page: number) => Promise<TextRun[]>;
   /** 頁面上所有的文字，照檔案裡的順序；包括直書與斜的。 */
   pieces: (page: number) => Promise<TextPiece[]>;
-  /** 每個字的位置，以及頁面上的直線與橫線，用來找表格。 */
-  marks: (page: number) => Promise<PageMarks>;
+  /** 每個字的位置與樣子，以及頁面上的線條、圖片與圖形；用來找表格與排版。 */
+  marks: (page: number) => Promise<PageContent>;
+  /** 連到網站的連結在頁面上的哪裡。 */
+  links: (page: number) => Promise<PageLink[]>;
+  /** 只畫頁面上的一張圖。 */
+  figure: (page: number, figure: Figure, signal: AbortSignal) => Promise<Blob>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -100,7 +106,7 @@ let sharedWorker: PDFWorker | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 /** `annotations`：要不要畫出註解與表單內容。輸出會移除它們時就不畫，看到的才會和結果一致。 */
-export async function openPdfPreview(file: File, annotations = false): Promise<PdfPreview> {
+export async function openPdfPreview(file: File, annotations = false, /** 要知道字型的名稱，才分得出粗體與襯線。 */ fontNames = false): Promise<PdfPreview> {
   GlobalWorkerOptions.workerSrc = workerUrl;
   sharedWorker ??= new PDFWorker();
   const task = getDocument({
@@ -108,6 +114,7 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
     worker: sharedWorker,
     BinaryDataFactory: BundledData,
     useWorkerFetch: false,
+    fontExtraProperties: fontNames,
   });
   try {
     const pdf = await task.promise;
@@ -209,6 +216,43 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
         const marks = readMarks(list, page.getViewport({ scale: 1 }).transform, (name) => fonts.get(name));
         page.cleanup();
         return marks;
+      },
+      async links(index) {
+        const page = await pdf.getPage(index + 1);
+        const viewport = page.getViewport({ scale: 1 });
+        const found = await page.getAnnotations() as Array<{ subtype?: string; url?: string; rect: number[] }>;
+        return found.flatMap(({ subtype, url, rect: [left, bottom, right, top] }) => {
+          if (subtype !== 'Link' || !url) return [];
+          const [a, b] = [viewport.convertToViewportPoint(left!, bottom!), viewport.convertToViewportPoint(right!, top!)] as [number[], number[]];
+          return { url, left: Math.min(a[0]!, b[0]!), right: Math.max(a[0]!, b[0]!), top: Math.min(a[1]!, b[1]!), bottom: Math.max(a[1]!, b[1]!) };
+        });
+      },
+      figure(index, { left, top, right, bottom, labels, density, photo, only }, signal) {
+        return enqueue(async () => {
+          signal.throwIfAborted();
+          const page = await pdf.getPage(index + 1);
+          const [width, height] = [right - left, bottom - top];
+          const { scale } = pageImageScale(width, height, 72 * Math.min(4, Math.max(2, density)));
+          const viewport = page.getViewport({ scale, offsetX: -left * scale, offsetY: -top * scale });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const rendering = page.render({
+            canvas, viewport, annotationMode: AnnotationMode.DISABLE,
+            // 留在文章裡的字不要畫進圖片，不然會有兩份。
+            operationsFilter: labels ? undefined : (at, list) => isDrawn(list, at, only),
+          });
+          const cancel = () => rendering.cancel();
+          signal.addEventListener('abort', cancel);
+          try {
+            await rendering.promise;
+            return (await encode(photo ? 'image/jpeg' : 'image/png', 0.92)(canvas)).blob;
+          } finally {
+            signal.removeEventListener('abort', cancel);
+            canvas.width = canvas.height = 0;
+            page.cleanup();
+          }
+        });
       },
       thumbnail(page, isWanted) {
         return enqueue(async () => {

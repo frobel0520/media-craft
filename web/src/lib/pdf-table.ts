@@ -1,4 +1,4 @@
-import { covered, mergeLines, turnLines, type Letter, type Line, type PageMarks, type PageLines } from './page-marks';
+import { covered, mergeLines, turnLines, type Area, type Letter, type Line, type PageMarks, type PageLines } from './page-marks';
 import { clean, directionOf, joinLines, spaceBetween, WIDE } from './pdf-text';
 
 /** 合併的儲存格：從第幾列第幾欄開始，佔幾列幾欄。 */
@@ -16,7 +16,17 @@ export interface PdfTable {
   /** 前幾列每一格的第一個詞有多寬，最後一列每一格後面還剩多寬；換頁時用來判斷是不是同一列被切開。 */
   heads: number[][];
   room: number[];
+  /** 每一格的字從哪裡寫到哪裡，和 `rows` 一樣排；沒有字的是 null。 */
+  spots: Array<Array<Spot | null>>;
+  /** 每一列有多高；沒有橫線、量不出來的是 0。 */
+  heights: number[];
+  /** 有畫線分欄。 */
+  ruled: boolean;
+  /** 字轉了幾度；位置都是轉正之後的。 */
+  turn: number;
 }
+/** 一格裡最寬的範圍、第一個字，以及照順序的每一個字。 */
+export interface Spot { left: number; right: number; top: number; first: Letter; letters: Letter[] }
 
 interface Word {
   text: string;
@@ -27,6 +37,8 @@ interface Word {
   size: number;
   /** 和前一個詞之間只有一個空白字元；等寬字的空白和字一樣寬，光看距離會誤認成兩欄。 */
   spaced: boolean;
+  first: Letter;
+  letters: Letter[];
 }
 interface Row { words: Word[]; top: number; bottom: number }
 
@@ -58,8 +70,9 @@ function placeWords(letters: readonly Letter[], turn: number): Word[] {
     // 重新定位的字另外算一個詞：前一欄的字太長被截斷時，會緊貼著下一欄。
     if (open && !letter.starts && Math.abs(left - open.right) < size * 0.18 && Math.abs(top - open.top) < size * 0.1 && Math.abs(open.size - size) < 0.1) {
       open.text += text;
+      open.letters.push(letter);
       open.right = left + letter.width;
-    } else words.push(open = { text, left, right: left + letter.width, top, bottom: base + size * 0.2, size, spaced: Math.abs(left - after) < size * 0.05 });
+    } else words.push(open = { text, left, right: left + letter.width, top, bottom: base + size * 0.2, size, spaced: Math.abs(left - after) < size * 0.05, first: letter, letters: [letter] });
     after = NaN;
   }
   const rules = words.filter(({ text }) => RULE.test(text));
@@ -130,6 +143,12 @@ function cellText(words: readonly Word[], right: number): string {
     end = row.words.at(-1)!.right;
   }
   return text;
+}
+
+function spotOf(words: readonly Word[]): Spot | null {
+  if (!words.length) return null;
+  const first = words.reduce((best, word) => (word.top < best.top - best.size * 0.5 || (word.left < best.left && word.top < best.bottom) ? word : best));
+  return { left: Math.min(...words.map(({ left }) => left)), right: Math.max(...words.map(({ right }) => right)), top: first.top, first: first.first, letters: toRows(words).flatMap((row) => row.words.flatMap(({ letters }) => letters)) };
 }
 
 const NUMBER = /^[-+−(（]?\s*(?:NT\$|US\$|HK\$|\$|￥|¥|€|£)?\s*[-−]?\d[\d,]*(?:\.\d+)?\s*[%)）元]?$/;
@@ -312,25 +331,33 @@ function ruledTable({ across, down }: PageLines, words: readonly Word[], page: n
     return at < 0 ? height - 1 : at;
   };
   const bands = Array.from({ length: height }, (_, row) => own.filter((word) => rowAt(word) === row));
-  const table: PdfTable = { page, lastPage: page, rows: [], merges: [], columns: xs.slice(1).map((edge, index) => [xs[index]!, edge] as const), top: ys[0]!, bottom: ys.at(-1)!, heads: [], room: [] };
+  const table: PdfTable = { page, lastPage: page, rows: [], merges: [], columns: xs.slice(1).map((edge, index) => [xs[index]!, edge] as const), top: ys[0]!, bottom: ys.at(-1)!, heads: [], room: [], spots: [], heights: [], ruled: true, turn: 0 };
+  const put = (cells: ReadonlyArray<readonly [words: readonly Word[], right: number]>) => {
+    table.rows.push(cells.map(([words, right]) => cellText(words, right)));
+    table.spots.push(cells.map(([words]) => spotOf(words)));
+  };
   Object.assign(table, ends(bands.filter((band) => band.length).map(toRows), edgesOf(own, columnOf, width), columnOf));
   const edges = edgesOf(own, columnOf, width);
   const starts: number[] = [];
+  const blanks: number[] = [];
   // 橫線不多，但裡面有很多列字。
   const loose = ys.length <= 4 || toRows(own).length > height * 4;
   bands.forEach((band, row) => {
     starts.push(table.rows.length);
+    const height = ys[row + 1]! - ys[row]!;
+    // 畫好格子但沒有字的列，是留著填寫的。
+    if (height > 9 && new Set(owner[row]!.map(String)).size > 1) blanks.push(table.rows.length);
     const tall = cells.some((cell) => cell.rows > 1 && cell.row <= row && cell.row + cell.rows > row);
     const records = tall ? [] : toRecords(toRows(band), columnOf, width, loose);
     if (records.length > 1) {
-      for (const record of records) {
-        table.rows.push(Array.from({ length: width }, (_, column) => cellText(record.flatMap((each) => each.words).filter((word) => columnOf(word) === column), edges[column]!)));
-      }
+      for (const record of records) put(edges.map((edge, column) => [record.flatMap((each) => each.words).filter((word) => columnOf(word) === column), edge]));
+      table.heights.push(...records.map(() => 0));
       return;
     }
-    table.rows.push(Array.from({ length: width }, (_, column) => {
+    table.heights.push(height);
+    put(edges.map((_, column) => {
       const cell = cells.find((each) => each.row === row && each.column === column);
-      return cell ? cellText(own.filter((word) => inside(word, xs[column]!, xs[column + cell.columns]!, ys[row]!, ys[row + cell.rows]!)), Math.max(...edges.slice(column, column + cell.columns))) : '';
+      return cell ? [own.filter((word) => inside(word, xs[column]!, xs[column + cell.columns]!, ys[row]!, ys[row + cell.rows]!)), Math.max(...edges.slice(column, column + cell.columns))] : [[], 0];
     }));
   });
   starts.push(table.rows.length);
@@ -338,20 +365,24 @@ function ruledTable({ across, down }: PageLines, words: readonly Word[], page: n
     const [from, to] = [starts[row]!, starts[row + rows]!];
     if (columns > 1 || (rows > 1 && to - from > 1)) if (to - from === rows) table.merges.push({ row: from, column, rows, columns });
   }
-  return tidy(table);
+  return tidy(table, blanks);
 }
 
-/** 沒有字的列與欄拿掉；有些表格用兩條很近的線畫邊框。 */
-function tidy(table: PdfTable): PdfTable | null {
+/** 沒有字的列與欄拿掉；有些表格用兩條很近的線畫邊框。`blanks` 是沒有字也要留的列。 */
+function tidy(table: PdfTable, blanks: readonly number[]): PdfTable | null {
   const { rows, merges, columns } = table;
   const keepRows = rows.map((row) => row.some(Boolean));
   const keepColumns = columns.map((_, column) => rows.some((row) => row[column]));
   // 空白的欄位可能是留著填寫的，夠寬就保留。
   columns.forEach(([left, right], column) => { if (right - left > 24) keepColumns[column] = true; });
-  if (keepColumns.filter(Boolean).length < 2 || keepRows.filter(Boolean).length < 1) return null;
+  if (keepColumns.filter(Boolean).length < 2 || !keepRows.some(Boolean)) return null;
+  for (const row of blanks) keepRows[row] = true;
   const place = (keep: readonly boolean[], at: number) => keep.slice(0, at).filter(Boolean).length;
   return {
-    ...table, rows: rows.filter((_, row) => keepRows[row]).map((row) => row.filter((_, column) => keepColumns[column])), columns: columns.filter((_, column) => keepColumns[column]),
+    ...table, rows: rows.filter((_, row) => keepRows[row]).map((row) => row.filter((_, column) => keepColumns[column])),
+    spots: table.spots.filter((_, row) => keepRows[row]).map((row) => row.filter((_, column) => keepColumns[column])),
+    heights: table.heights.filter((_, row) => keepRows[row]),
+    columns: columns.filter((_, column) => keepColumns[column]),
     heads: table.heads.map((widths) => widths.filter((_, column) => keepColumns[column])), room: table.room.filter((_, column) => keepColumns[column]),
     merges: merges.map((merge) => {
       const [row, column] = [place(keepRows, merge.row), place(keepColumns, merge.column)];
@@ -379,10 +410,14 @@ const partsOf = ({ words }: Row) => words.reduce((count, word, index) => count +
 
 const MARKER = /^(?:[•●○■□◆◇▪▫‣·※★☆✓✔➤➢*–—-]|[(（]?[\dA-Za-z一二三四五六七八九十]{1,4}[)）.、．]?)$/;
 
+/** 項目符號或帶標點的編號；只有數字的欄位可能是表格的編號。 */
+const BULLET = /^(?:[•●○■□◆◇▪▫‣·※★☆✓✔➤➢*–—\-\ue000-\uf8ff]|[(（]?[\dA-Za-z一二三四五六七八九十]{1,4}[)）.、．])$/;
+
 /** 兩欄或三欄的文章也會左右對齊，但每一行都寫滿；前面有編號的條列也是文章。 */
 function isProse(rows: readonly Row[], columns: PdfTable['columns']): boolean {
   if (rows.length < 3) return false;
   const size = rows[0]!.bottom - rows[0]!.top;
+  if (columns.length === 2 && rows.every(({ words }) => words[0]!.left >= columns[1]![0] - 1 || BULLET.test(textOf(words.filter((word) => word.right <= columns[0]![1] + 1))))) return true;
   const kinds = columns.map(([left, right]) => {
     const parts = rows.map(({ words }) => words.filter((word) => word.left >= left - 1 && word.right <= right + 1)).filter((words) => words.length);
     if (right - left < size * 3 && parts.every((words) => MARKER.test(textOf(words)))) return 'marker';
@@ -390,6 +425,62 @@ function isProse(rows: readonly Row[], columns: PdfTable['columns']): boolean {
     return right - left > size * 8 && full >= parts.length * (right - left > size * 14 ? 0.35 : 0.5) ? 'prose' : 'cells';
   });
   return kinds.includes('prose') && !kinds.includes('cells');
+}
+
+/** 分成兩欄的文章，中間的空白在哪裡；兩邊都要有很多行寫滿。沒有分欄是 null。 */
+export function flowGutter(rows: ReadonlyArray<{ words: ReadonlyArray<Pick<Word, 'left' | 'right' | 'size'>> }>): { edge: number; widths: [left: number, right: number] } | null {
+  if (rows.length < 12) return null;
+  // 同一頁也可能有欄位很多的表格，不拿來判斷。
+  const parts = rows.map((row) => splitRow(row).map((words) => [words[0]!.left, words.at(-1)!.right] as const)).filter((row) => row.length <= 3);
+  const counts = new Map<number, number>();
+  for (const row of parts) row.slice(1).forEach(([left], index) => {
+    for (let at = Math.ceil(row[index]![1] / 4); at * 4 <= left; at++) counts.set(at, (counts.get(at) ?? 0) + 1);
+  });
+  const size = median(rows.flatMap(({ words }) => words.map((word) => word.size)));
+  for (const [at] of [...counts].filter(([, count]) => count >= 6).sort((a, b) => b[1] - a[1])) {
+    const edge = at * 4;
+    const sides = [
+      parts.flatMap((row) => row.filter(([, right]) => right <= edge).slice(-1)),
+      parts.flatMap((row) => row.filter(([left]) => left >= edge).slice(0, 1)),
+    ];
+    const widths = sides.map((side) => {
+      if (side.length < 10) return 0;
+      const start = median(side.map(([left]) => left));
+      const end = side.map(([, right]) => right).sort((a, b) => a - b)[Math.floor(side.length * 0.9)]!;
+      return end - start > size * 12 && side.filter(([left, right]) => right - left > (end - start) * 0.8).length >= side.length * 0.5 ? end - start : 0;
+    }) as [number, number];
+    if (widths[0] && widths[1]) return { edge, widths };
+  }
+  return null;
+}
+
+/** 兩欄的文章左右分開看，才不會把兩邊對齊的行當成表格；橫跨兩欄的標題與表格照原樣。 */
+function flowParts(rows: readonly Row[], depth = 0): Row[][] {
+  const flow = depth < 2 ? flowGutter(rows) : null;
+  if (!flow) return [[...rows]];
+  const { edge, widths } = flow;
+  // 連續幾列都分成很多格，兩邊又都沒有寫滿，是橫跨兩欄的表格。
+  const cells = rows.map((row) => {
+    const parts = splitRow(row).map((words) => [words[0]!.left, words.at(-1)!.right] as const);
+    return parts.length > 3 && !parts.some(([left, right]) => right - left > widths[left < edge ? 0 : 1] * 0.7);
+  });
+  const isWide = (at: number) => cells[at] && [-2, -1, 0].some((from) => [0, 1, 2].every((step) => cells[at + from + step]));
+  const whole: Row[] = [];
+  const sides: [Word[], Word[]] = [[], []];
+  for (const [index, row] of rows.entries()) {
+    const at = row.words.findIndex((word) => word.right > edge);
+    const crossed = isWide(index) || at >= 0 && (row.words[at]!.left < edge || (at > 0 && row.words[at]!.left - row.words[at - 1]!.right < row.words[at]!.size * 0.9));
+    if (crossed) whole.push(row);
+    else for (const word of row.words) sides[word.left < edge ? 0 : 1].push(word);
+  }
+  // 橫跨的那幾列中間隔著兩欄的文章，不能接在一起。
+  const spans = whole.reduce<Row[][]>((found, row) => {
+    const last = found.at(-1)?.at(-1);
+    if (last && !rows.some((each) => each.top > last.top && each.top < row.top && !whole.includes(each))) found.at(-1)!.push(row);
+    else found.push([row]);
+    return found;
+  }, []);
+  return [...spans, ...sides.flatMap((side) => flowParts(toRows(side), depth + 1))];
 }
 
 /** 直書有時是一個字一個字往下擺；這種頁面左右對齊的字不是表格。 */
@@ -494,7 +585,7 @@ function startsIn(rows: readonly Row[], [from, to]: Span): number[] {
 }
 
 /** 一列裡隔得很開的每一段。 */
-const splitRow = ({ words }: Row) => words.reduce<Word[][]>((parts, word, index) => {
+const splitRow = <T extends Pick<Word, 'left' | 'right' | 'size'>>({ words }: { words: readonly T[] }) => words.reduce<T[][]>((parts, word, index) => {
   if (index && word.left - words[index - 1]!.right <= word.size * 0.9) parts.at(-1)!.push(word);
   else parts.push([word]);
   return parts;
@@ -510,7 +601,7 @@ function alignedTables(rows: readonly Row[], page: number, separators: readonly 
     const range = rangeFrom(rows, from, usual, best?.score ?? 0);
     if (!range) continue;
     const { plain, spaces } = range;
-    if (plain.length < 3 && (plain.length < 2 || spaces.length < 2)) continue;
+    if (plain.length < 3 && (plain.length < 2 || spaces.length < 2 || partsOf(plain[1]!) < 2)) continue;
     const [left, right] = [Math.min(...plain.map(({ words }) => words[0]!.left)), Math.max(...plain.flatMap(({ words }) => words.map((word) => word.right)))];
     const own = [[left, spaces[0]![0]] as const, ...spaces.map(([, start], index) => [start, spaces[index + 1]?.[0] ?? right] as const)];
     if (!isProse(plain, own)) [best, columns] = [range, own];
@@ -541,6 +632,8 @@ function alignedTables(rows: readonly Row[], page: number, separators: readonly 
   const table = fromRecords(rows.slice(head ? from + 1 : from, to), wide, columnOf, columns, separators, page);
   if (head) {
     table.rows.unshift(head.map(textOf));
+    table.spots.unshift(head.map(spotOf));
+    table.heights.unshift(0);
     table.heads.unshift(columns.map(() => 0));
     table.merges = table.merges.map((merge) => ({ ...merge, row: merge.row + 1 }));
     table.top = above!.top;
@@ -549,7 +642,7 @@ function alignedTables(rows: readonly Row[], page: number, separators: readonly 
 }
 
 function fromRecords(own: readonly Row[], wide: ReadonlySet<Row>, columnOf: ColumnOf, columns: PdfTable['columns'], separators: readonly Line[], page: number): PdfTable {
-  const table: PdfTable = { page, lastPage: page, rows: [], merges: [], columns, top: own[0]!.top, bottom: own.at(-1)!.bottom, heads: [], room: [] };
+  const table: PdfTable = { page, lastPage: page, rows: [], merges: [], columns, top: own[0]!.top, bottom: own.at(-1)!.bottom, heads: [], room: [], spots: [], heights: [], ruled: false, turn: 0 };
   // 每一筆之間都有橫線時，兩條線中間的是同一筆。
   const cuts = separators.filter(({ at }) => at > table.top && at < table.bottom).map(({ at }) => at);
   const bands: Row[][] = [];
@@ -573,7 +666,13 @@ function fromRecords(own: readonly Row[], wide: ReadonlySet<Row>, columnOf: Colu
         table.merges.push({ row: table.rows.length, column: from, rows: 1, columns: end - from + 1 });
       }
       table.rows.push(columns.map((_, column) => (column === from ? textOf(words) : '')));
-    } else table.rows.push(columns.map((_, column) => cellText(words.filter((word) => columnOf(word) === column), edges[column]!)));
+      table.spots.push(columns.map((_, column) => (column === from ? spotOf(words) : null)));
+    } else {
+      const cells = columns.map((_, column) => words.filter((word) => columnOf(word) === column));
+      table.rows.push(cells.map((cell, column) => cellText(cell, edges[column]!)));
+      table.spots.push(cells.map(spotOf));
+    }
+    table.heights.push(0);
   }
   return table;
 }
@@ -581,8 +680,9 @@ function fromRecords(own: readonly Row[], wide: ReadonlySet<Row>, columnOf: Colu
 /** 表格頂多幾百條線；比這還多的是工程圖或地圖，線條不拿來找表格，不然會算很久。 */
 const MOST_LINES = 2000;
 
-/** 找出一頁裡的表格，由上往下。 */
-export function findTables({ letters, ...lines }: PageMarks, page: number): PdfTable[] {
+/** 找出一頁裡的表格，由上往下。`panels` 是側欄這類有底色的區塊，裡面和外面的字分開看。 */
+export function findTables({ letters, across, down }: PageMarks, page: number, panels: readonly Area[] = []): PdfTable[] {
+  const lines = { across, down };
   const amount = new Map<number, number>();
   for (const { angle, text } of letters) {
     const direction = directionOf(angle);
@@ -594,18 +694,22 @@ export function findTables({ letters, ...lines }: PageMarks, page: number): PdfT
   const groups = stack(connect(placed), words);
   const tables = groups.flatMap((group) => (group.down.length && group.across.length ? ruledTable(group, words, page) ?? [] : []));
   // 外框裡面還有表格時，用裡面的。
-  const ruled = tables.filter((table) => !tables.some((other) => other !== table && other.top >= table.top - 1 && other.bottom <= table.bottom + 1 && other.rows.length * other.columns.length > table.rows.length * table.columns.length));
+  const framed = tables.filter((table) => !tables.some((other) => other !== table && other.top >= table.top - 1 && other.bottom <= table.bottom + 1 && other.rows.length * other.columns.length > table.rows.length * table.columns.length));
+  // 只有標題列每一格有底色時，看起來像單獨一列的表格；和下面的資料一起看才完整。
+  const [lone, ruled] = [framed.filter(({ rows }) => rows.length === 1), framed.filter(({ rows }) => rows.length > 1)];
   const left = words.filter((word) => !ruled.some((table) => inside(word, table.columns[0]![0], table.columns.at(-1)![1], table.top, table.bottom)));
   // 有格線的表格把上下的文字分開。
   const breaks = ruled.map(({ top }) => top).sort((a, b) => a - b);
   const zones = new Map<number, Word[]>();
   for (const word of left) {
-    const zone = breaks.filter((top) => top < word.top).length;
+    const panel = turn === 0 ? panels.findIndex((each) => inside(word, each.left, each.right, each.top, each.bottom)) + 1 : 0;
+    const zone = breaks.filter((top) => top < word.top).length * (panels.length + 1) + panel;
     zones.set(zone, [...(zones.get(zone) ?? []), word]);
   }
-  if (isStacked(letters, turn)) return ruled;
-  const aligned = [...zones.values()].flatMap((zone) => alignedTables(toRows(zone), page, placed.across));
-  return [...ruled, ...aligned].sort((a, b) => a.top - b.top);
+  if (isStacked(letters, turn)) return framed.map((table) => ({ ...table, turn }));
+  const aligned = [...zones.values()].flatMap((zone) => flowParts(toRows(zone)).flatMap((rows) => alignedTables(rows, page, placed.across)));
+  const alone = lone.filter((table) => !aligned.some((other) => other.top < table.bottom && other.bottom > table.top));
+  return [...ruled, ...alone, ...aligned].sort((a, b) => a.top - b.top).map((table) => ({ ...table, turn }));
 }
 
 const sameText = (a: readonly string[] | undefined, b: readonly string[] | undefined) => a !== undefined && b !== undefined && a.join('\n').replace(/\s/g, '') === b.join('\n').replace(/\s/g, '');
@@ -622,7 +726,7 @@ export function joinTables(tables: readonly PdfTable[]): PdfTable[] {
         return Math.min(right, to) - Math.max(left, from) > Math.min(right - left, to - from) * 0.5 - 1;
       });
     if (!fits) {
-      joined.push({ ...table, rows: [...table.rows], merges: [...table.merges] });
+      joined.push({ ...table, rows: [...table.rows], spots: [...table.spots], heights: [...table.heights], merges: [...table.merges] });
       return;
     }
     let skip = 0;
@@ -639,6 +743,8 @@ export function joinTables(tables: readonly PdfTable[]): PdfTable[] {
     before.lastPage = table.page;
     const offset = before.rows.length - skip;
     before.rows.push(...table.rows.slice(skip));
+    before.spots.push(...table.spots.slice(skip));
+    before.heights.push(...table.heights.slice(skip));
     before.merges.push(...table.merges.filter(({ row }) => row >= skip).map((merge) => ({ ...merge, row: merge.row + offset })));
   });
   return joined;

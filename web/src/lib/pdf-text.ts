@@ -36,6 +36,8 @@ export interface TextLine extends Segment {
   flows: 'column' | 'page' | null;
   /** 這一塊文字的右邊界，寫到這裡才換行的才接得起來；不知道時是無限大。 */
   edge: number;
+  /** 分欄時，這一欄從哪裡到哪裡。 */
+  column?: readonly [left: number, right: number];
 }
 
 export interface PageText {
@@ -116,6 +118,9 @@ function toSegments(pieces: readonly PlacedPiece[]): Segment[] {
   }
   return segments.map((segment) => ({ ...segment, text: segment.text.trim() })).filter(({ text }) => text);
 }
+
+/** 朝同一個方向的字接成一段一段，隔得遠的分開；`from` 是用到的 `pieces` 編號。 */
+export const segmentsOf = (pieces: readonly TextPiece[], turn: number) => toSegments(pieces.flatMap((piece, index) => (piece.text.trim() && piece.size > 0 && directionOf(piece.angle) === turn ? [{ ...piece, angle: turn, index }] : [])));
 
 /** 同一行的線段放在一起，由上往下、由左往右。 */
 function toRows(segments: readonly Segment[]): Segment[][] {
@@ -222,10 +227,10 @@ function toLines({ segments: block, column }: Block): TextLine[] {
     const [first] = row as [Segment, ...Segment[]];
     const last = row.at(-1)!;
     // 文章裡字距被拉寬的一行，不是表格。
-    const spread = prose && row.every((each, at) => at === 0 || each.left - row[at - 1]!.right < each.size * 2.5);
+    const spread = isMarked(row) || prose && row.every((each, at) => at === 0 || each.left - row[at - 1]!.right < each.size * 2.5);
     return {
       text: row.map(({ text }) => text).join(spread ? ' ' : '\t'), left: first.left, right: last.right, top: first.top, bottom: first.bottom, size: first.size, from: row.flatMap(({ from }) => from),
-      alone: row.length > 1 && !spread, apart: index === 0 || steps[index - 1]! > Math.max(usual * 1.45, first.size * 1.9), edge,
+      alone: row.length > 1 && !spread, apart: index === 0 || steps[index - 1]! > Math.max(usual * 1.45, first.size * 1.9), edge, ...(column && { column: [left, right] as const }),
       flows: index > 0 || first.left > left + first.size * 0.8 ? null : column ? 'column' : 'page',
     };
   });
@@ -240,6 +245,9 @@ function toLines({ segments: block, column }: Block): TextLine[] {
   }
   return lines;
 }
+
+/** 項目符號或編號後面隔一段空白才是文字，仍然是同一句。 */
+const isMarked = ([mark, text, ...more]: readonly Segment[]) => Boolean(mark && text && !more.length && text.left - mark.right < mark.size * 3 && ITEM.exec(mark.text)?.[0].trim() === mark.text.trim());
 
 /** 書寫方向取最接近的 90 度；斜的（例如浮水印）另外放。 */
 export const directionOf = (angle: number) => {
@@ -296,10 +304,10 @@ export function readPage(pieces: readonly TextPiece[], { width, height }: { widt
 }
 
 /** 新的一段開頭：項目符號或編號。 */
-const ITEM = /^(?:[•●○■□◆◇▪▫‣·※★☆✓✔➤➢\-–—*]\s?|[(（]?(?:\d{1,3}|[a-zA-Z]|[ivxIVX]{1,4}|[一二三四五六七八九十]{1,3})[)）.、．](?!\d)|第[一二三四五六七八九十百\d]+[章節條項款])/;
+export const ITEM = /^(?:[•●○■□◆◇▪▫‣·※★☆✓✔➤➢\-–—*]\s?|[(（]?(?:\d{1,3}|[一二三四五六七八九十]{1,3})[)）.、．](?!\d)|[(（]?(?:[a-zA-Z]|[ivxIVX]{1,4})(?:[)）、．](?!\d)|\.(?![\da-zA-Z]))|第[一二三四五六七八九十百\d]+[章節條項款])/;
 
 /** 後面這一行是不是接著前面寫下來的，只是寫到邊界才換行。 */
-function continues(before: TextLine, after: TextLine, newPage: boolean): boolean {
+export function continues(before: TextLine, after: TextLine, newPage: boolean): boolean {
   const flows = after.flows === 'column' || (newPage && after.flows !== null);
   if (flows && /[。！？.!?:：」』]$/.test(before.text)) return false;
   if (before.alone || after.alone || (after.apart && !flows) || Math.abs(before.size - after.size) > before.size * 0.15 || ITEM.test(after.text)) return false;
@@ -368,10 +376,12 @@ export function toText(pages: readonly PageText[], numbers: readonly number[], {
 
 /** 字型沒有附文字對照表時，取出來的會是看不懂的符號，幾乎沒有字。 */
 export function looksGarbled({ lines }: { lines: ReadonlyArray<Pick<TextLine, 'text'>> }): boolean {
-  // 目錄的點點點和填空的底線不算。
-  const letters = lines.map(({ text }) => text).join('').replace(/\s/g, '').replace(/(.)\1{2,}/g, '$1');
+  // 目錄的點點點、填空的底線、要打勾的格子，以及用部首代替的字不算。
+  const letters = lines.map(({ text }) => text).join('').replace(/\s/g, '').replace(/[□■☐☑☒○●\u2e80-\u2fdf]/g, '').replace(/(.)\1{2,}/g, '$1');
   const odd = letters.match(/[\p{P}\p{S}\p{Co}\p{Cc}\ufffd]/gu)?.length ?? 0;
-  return odd >= 20 && odd > letters.length * 0.3;
+  if (odd >= 20 && odd > letters.length * 0.3) return true;
+  // 也有把字型裡的編號當成文字的，讀出來是好幾國的字母混在一起。
+  return new Set((letters.match(/[\u0250-\u036f\u0530-\u1dff]/g) ?? []).map((letter) => letter.charCodeAt(0) >> 7)).size >= 5;
 }
 
 /** 文字檔的檔名。 */

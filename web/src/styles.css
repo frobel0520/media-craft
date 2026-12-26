@@ -5506,6 +5506,108 @@ fieldset.trim-fields {
   }
 }
 
+.word-page__frame {
+  max-height: 72vh;
+  margin: 0 0 16px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  container-type: inline-size;
+}
+
+/* 紙張照原本的比例；一點有多長由寬度決定，小螢幕上左右捲動才看得清楚。 */
+.word-page {
+  --pt: calc(clamp(560px, 100cqw - 32px, 794px) / var(--width));
+  position: relative;
+  z-index: 0;
+  box-sizing: border-box;
+  width: calc(var(--width) * var(--pt));
+  min-height: calc(var(--height) * var(--pt));
+  margin: 16px auto;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+}
+
+.word-page p {
+  position: relative;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+
+.word-page__dots {
+  display: flex;
+}
+
+.word-page__dots::after {
+  flex: 1;
+  margin: 0 4px 0.35em;
+  border-bottom: 1px dotted currentColor;
+  content: '';
+}
+
+.word-page img {
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.word-page__inline {
+  vertical-align: middle !important;
+}
+
+.word-page img.word-page__behind,
+.word-page img.word-page__cover {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+}
+
+.word-page img.word-page__cover {
+  inset: 0;
+  width: 100%;
+}
+
+.word-page__mark {
+  position: absolute;
+}
+
+.word-page__header,
+.word-page__footer {
+  position: absolute;
+}
+
+.word-page__columns {
+  display: flex;
+  width: max-content;
+}
+
+.word-page__columns > div {
+  box-sizing: border-box;
+}
+
+.word-page__table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.word-page__table td {
+  padding: 1px calc(4 * var(--pt));
+  overflow-wrap: break-word;
+  line-height: 1.3;
+}
+
+.word-page__table--all td {
+  border: 1px solid var(--line);
+}
+
+.word-page__table--rows tr {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
 .found-tables {
   display: grid;
   gap: 24px;

@@ -17,7 +17,7 @@ interface Job {
 }
 
 /** 開啟一份 PDF、逐頁預覽，改好後按一次就下載，或交給其他工具；簽名、頁碼與浮水印共用。 */
-export function usePdfEditor() {
+export function usePdfEditor({ fontNames = false }: { /** 要用字型的名稱判斷粗體與襯線。 */ fontNames?: boolean } = {}) {
   const [source, setSource] = useState<PdfSource | null>(null);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -64,7 +64,7 @@ export function usePdfEditor() {
       setError('');
       try {
         const { openPdfPreview } = await import('../lib/pdf-preview');
-        const preview = await openPdfPreview(file, true);
+        const preview = await openPdfPreview(file, true, fontNames);
         open.current?.close();
         open.current = preview;
         setSource({ file, preview });

@@ -104,11 +104,22 @@ it('gives nothing for a page without text', () => {
   expect(toText([readPage([], A4)], [1], JOIN)).toBe('');
 });
 
+it('joins the second line of a list item whose mark stands far to the left', () => {
+  const item = [at(50, 100, '•'), at(80, 100, words(35)), at(80, 118, '接下來的第二行'), at(50, 136, '•'), at(80, 136, '另一項')];
+  expect(read(item)).toBe(`• ${words(35)}接下來的第二行\n• 另一項`);
+  // 「o.x」是縮寫，不是編號。
+  expect(read([at(50, 100, `see ${'word '.repeat(15)}and`), at(50, 118, 'o.x for the rest')])).toContain('and o.x for');
+});
+
 it('tells symbols from text, numbers and dotted lines', () => {
   const page = (text: string) => readPage([at(50, 100, text)], A4);
   expect(looksGarbled(page('!" #$ %& \'( )*+ ,-./ :;< =>? @[ ]^_ `{|}'))).toBe(true);
   expect(looksGarbled(page('1,240 85.3% 2,046 7.2 18.5 3,210 5,875 12.5% 4.0 99.9%'))).toBe(false);
   expect(looksGarbled(page('第一章 .................................... 3'))).toBe(false);
+  // 用部首代替的字，以及要打勾的格子。
+  expect(looksGarbled(page('⼥⼈⽉⽇⽔⽕⼭⽥⽊⾦⼟⼿⾜⾞⾨□男□女□是□否□有□無□日□夜'))).toBe(false);
+  // 字型的編號被當成好幾國的字母。
+  expect(looksGarbled(page('\u0531\u0621\u0905\u0e01\u10a0\u1100abc'))).toBe(true);
 });
 
 it('names the text file after the PDF', () => {
