@@ -242,7 +242,7 @@ function toLines({ segments: block, column }: Block): TextLine[] {
 }
 
 /** 書寫方向取最接近的 90 度；斜的（例如浮水印）另外放。 */
-const directionOf = (angle: number) => {
+export const directionOf = (angle: number) => {
   const turned = ((angle % 360) + 360) % 360;
   const nearest = Math.round(turned / 90) * 90;
   return Math.abs(turned - nearest) <= 3 ? nearest % 360 : null;
@@ -315,7 +315,7 @@ function continues(before: TextLine, after: TextLine, newPage: boolean): boolean
 }
 
 /** 接起來：中文直接接，英文補空白，斷字的連字號拿掉。 */
-function joinLines(before: string, after: string): string {
+export function joinLines(before: string, after: string): string {
   if (/\u00ad$/.test(before) || (/[A-Za-z][-\u2010]$/.test(before) && /^[a-z]/.test(after))) return before.slice(0, -1) + after;
   return before + (WIDE.test(lastOf(before)) || WIDE.test(firstOf(after)) || /[A-Za-z]-$/.test(before) ? '' : ' ') + after;
 }
@@ -367,7 +367,7 @@ export function toText(pages: readonly PageText[], numbers: readonly number[], {
 }
 
 /** 字型沒有附文字對照表時，取出來的會是看不懂的符號，幾乎沒有字。 */
-export function looksGarbled({ lines }: PageText): boolean {
+export function looksGarbled({ lines }: { lines: ReadonlyArray<Pick<TextLine, 'text'>> }): boolean {
   // 目錄的點點點和填空的底線不算。
   const letters = lines.map(({ text }) => text).join('').replace(/\s/g, '').replace(/(.)\1{2,}/g, '$1');
   const odd = letters.match(/[\p{P}\p{S}\p{Co}\p{Cc}\ufffd]/gu)?.length ?? 0;

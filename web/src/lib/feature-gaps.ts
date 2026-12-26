@@ -20,7 +20,9 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(禁止|防止|不能|不讓|限制|防)(人)?(列印|複製|下載)/, note: '不能只限制列印或複製。加上密碼後，不知道密碼的人打不開檔案。要解除別人設的限制，需要當初的密碼。', instead: ['PDF 加密碼', 'PDF 解除密碼', 'PDF 加浮水印'] },
   { match: /(禁止|防止|不能|不讓|限制|防)(人)?(編輯|修改|更改|竄改)/, note: '不能鎖住整份 PDF。填好的欄位與註解可以固定在頁面上，也可以加上密碼，不知道密碼的人打不開。要解除別人設的限制，需要當初的密碼。', instead: ['PDF 固定表單與註解', 'PDF 加密碼', 'PDF 解除密碼'] },
   // password 裡面也有 word，document 裡面也有 doc。
-  { match: /(^|[^s]|ms)word|docx?(?!u)|excel|xlsx?|試算表|power?point|pptx?|簡報/, note: '不能和 Word、Excel、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
+  { match: /(圖|照片|相片|截圖|jpg|png|掃描).*(excel|xlsx?|試算表|表格)/, note: '不能辨識圖片或掃描檔裡的表格。PDF 裡的文字表格可以轉成 Excel。', instead: ['PDF 轉 Excel'] },
+  { match: /(excel|xlsx?|csv|試算表)(檔案?)?(轉|存|變|to|2)/, note: '不能讀取 Excel 檔案。要轉成 PDF，可以在 Excel 裡另存成 PDF。', instead: [] },
+  { match: /(^|[^s]|ms)word|docx?(?!u)|power?point|pptx?|簡報/, note: '不能和 Word、PowerPoint 互轉。要轉成 PDF，可以在原本的軟體裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識(文字|圖片|掃描)|(掃描|圖片).*pdf.*(文字|txt)|pdf.*(掃描|圖片).*(文字|txt)/, note: '不能辨識圖片或掃描檔裡的字。PDF 裡的字如果可以選取，就能取出來。', instead: ['PDF 轉文字'] },
   { match: /^(?!.*pdf)(.*(圖|照片|相片|音|影片|錄音|jpg|png|mp[34]|word).*(轉(成)?(純)?文字|轉txt|(擷取|提取|取出|複製).*文字)|(擷取|提取|取出|複製).*(圖|照片|相片).*文字)/, note: '不能把圖片或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },
