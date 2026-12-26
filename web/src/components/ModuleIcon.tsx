@@ -273,6 +273,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M3 10v4M6 7v10M9 10v4M15 10v4M18 7v10M21 10v4M12 3v18" />
         </svg>
       );
+    case 'duplicates':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="12" height="12" rx="2.5" />
+          <path d="M19 9.2a2.5 2.5 0 0 1 2 2.4v6.9a2.5 2.5 0 0 1-2.5 2.5h-6.9a2.5 2.5 0 0 1-2.4-2" />
+          <path d="m6.2 9.2 2 2 3.8-4" />
+        </svg>
+      );
     case 'rename':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
