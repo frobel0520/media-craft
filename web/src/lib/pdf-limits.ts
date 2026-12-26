@@ -1,6 +1,7 @@
 import type { Box } from './crop-box';
 import type { InfoRow } from './file-info';
 import type { PdfDrawing } from './pdf-drawing';
+import type { PdfFoldPlan } from './pdf-fold';
 import type { PdfMark } from './pdf-marks';
 import type { FoundPictures } from './pdf-picture-list';
 import type { PaperOptions } from './pdf-paper';
@@ -98,6 +99,7 @@ export type PdfEditRequest =
   | { type: 'protect'; file: File; password: string }
   | { type: 'sheets'; file: File; plan: SheetPlan }
   | { type: 'crop'; file: File; boxes: Array<Box | null> }
+  | { type: 'halve'; file: File; plan: PdfFoldPlan }
   | { type: 'paper'; file: File; options: PaperOptions }
   | { type: 'info'; file: File; texts: PdfInfoTexts; wipe: boolean }
   | { type: 'flatten'; file: File; options: PdfFlattenOptions }

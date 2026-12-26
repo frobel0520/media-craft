@@ -7,6 +7,7 @@ import { PdfDraw } from './PdfDraw';
 import { PdfFill } from './PdfFill';
 import { PdfFlatten } from './PdfFlatten';
 import { PdfGray } from './PdfGray';
+import { PdfHalve } from './PdfHalve';
 import { PdfInfo } from './PdfInfo';
 import { PdfLongImage } from './PdfLongImage';
 import { PdfMarks } from './PdfMarks';
@@ -25,7 +26,7 @@ import { PdfUnlock } from './PdfUnlock';
 import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = ([
-  'pages', 'pick', 'remove', 'arrange', 'split', 'crop', 'paper', 'sheets', 'gray', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
+  'pages', 'pick', 'remove', 'arrange', 'split', 'halve', 'crop', 'paper', 'sheets', 'gray', 'compress', 'fill', 'draw', 'sign', 'redact', 'number',
   'watermark', 'flatten', 'info', 'protect', 'unlock', 'images', 'export', 'long', 'text', 'pictures',
 ] as const).map((id) => ({ id }));
 type Mode = (typeof MODES)[number]['id'];
@@ -50,6 +51,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'text'} entry={entry}><PdfText /></ToolPane>
       <ToolPane active={toolActive && mode === 'pictures'} entry={entry}><PdfPictures {...props} /></ToolPane>
       <ToolPane active={toolActive && mode === 'split'} entry={entry}><PdfSplit {...props} /></ToolPane>
+      <ToolPane active={toolActive && mode === 'halve'} entry={entry}><PdfHalve /></ToolPane>
       <ToolPane active={toolActive && mode === 'crop'} entry={entry}><PdfCrop /></ToolPane>
       <ToolPane active={toolActive && mode === 'paper'} entry={entry}><PdfPaper /></ToolPane>
       <ToolPane active={toolActive && mode === 'sheets'} entry={entry}><PdfSheets /></ToolPane>
