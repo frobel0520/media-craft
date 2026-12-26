@@ -1,10 +1,12 @@
 import {
-  concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, StandardFonts, rgb, BlendMode,
+  concatTransformationMatrix, drawObject, PDFDict, PDFStream, popGraphicsState, pushGraphicsState, StandardFonts, rgb, BlendMode,
   type PDFImage, type PDFPage,
 } from 'pdf-lib';
 import type { PageMark } from './pdf-compare';
+import { packLayers, unpackLayers } from './pdf-layers';
 import { embedShown, keepNewPages, placeContent } from './pdf-nup';
 import { areaOf, shownSize } from './pdf-page-box';
+import { RESOURCES } from './pdf-resources';
 import { editPdf, loadPdf } from './pdf-stamp';
 
 export interface PdfSide { page: number; marks: PageMark[] }
@@ -26,8 +28,11 @@ const LOOKS = {
 /** 把兩份的頁面左右放在一起，標出不同的地方。文字與線條維持原樣，不會變成圖片。 */
 export function sideBySidePdf(file: File, other: File, { sheets, labels }: PdfSideBySide, onProgress: (done: number, total: number) => void) {
   return editPdf(file, async (document, oldPages) => {
-    const newPages = (await loadPdf(other)).getPages();
+    const added = await loadPdf(other);
+    const newPages = added.getPages();
     const wanted = (side: 'old' | 'new') => [...new Set(sheets.flatMap((sheet) => (sheet[side] ? [sheet[side].page] : [])))];
+    // 舊的那一份是直接修改，設定都在；新的要把圖層的設定帶過來，隱藏的才不會跑出來。
+    packLayers(added, wanted('new').map((index) => newPages[index]!.node.normalizedEntries().Resources));
     const sides = {
       old: { pages: oldPages, forms: await embedShown(document, oldPages, wanted('old')), label: await document.embedPng(labels.old) },
       new: { pages: newPages, forms: await embedShown(document, newPages, wanted('new')), label: await document.embedPng(labels.new) },
@@ -71,6 +76,8 @@ export function sideBySidePdf(file: File, other: File, { sheets, labels }: PdfSi
         output.drawRectangle({ x, y: bottom, ...size, borderColor: rgb(0.6, 0.6, 0.6), borderWidth: 0.5 });
       }
     }
+    await document.flush();
+    unpackLayers(document, [...sides.new.forms.values()].map(({ ref }) => document.context.lookup(ref, PDFStream).dict.lookup(RESOURCES, PDFDict)));
     await keepNewPages(document, oldPages.length);
     onProgress(sheets.length, sheets.length);
   });

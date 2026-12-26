@@ -1,6 +1,7 @@
 import { PDFDict, PDFDocument, PDFName, PDFRef, type PDFObject, type PDFPage } from 'pdf-lib';
 import { goalFinder, keepBookmarks, readBookmarks, showsBookmarks, sortBookmarks, uriOf, viewOf, type Bookmark, type Goal } from './pdf-bookmarks';
 import { fixField, formOf, type FieldPainter } from './pdf-field';
+import { packLayers, unpackLayers } from './pdf-layers';
 import { keepKeys, trimResources } from './pdf-resources';
 import { isMarkup, isWidget, kindOf, listAnnotations } from './pdf-widgets';
 
@@ -74,7 +75,7 @@ async function tidyPage({ document, goalOf, form, links }: CopySource, index: nu
   links.set(index, goals);
 }
 
-/** 複製頁面。連結與註解一起帶著，連結指向的頁面沒有帶到就拿掉。 */
+/** 複製頁面。連結、註解與圖層的設定一起帶著，連結指向的頁面沒有帶到就拿掉。 */
 export async function copyPages(output: PDFDocument, source: CopySource, indices: readonly number[], paint?: FieldPainter): Promise<PDFPage[]> {
   const { document, links } = source;
   const isPart = indices.length < document.getPageCount();
@@ -82,7 +83,10 @@ export async function copyPages(output: PDFDocument, source: CopySource, indices
     await tidyPage(source, index, paint);
     if (isPart) trimResources(document.getPage(index).node);
   }
+  const putBack = packLayers(document, indices.map((index) => document.getPage(index).node));
   const pages = await output.copyPages(document, [...indices]);
+  putBack();
+  unpackLayers(output, pages.map((page) => page.node));
   const targets = new Map<number, PDFRef>();
   indices.forEach((index, at) => { if (!targets.has(index)) targets.set(index, pages[at]!.ref); });
   const used = new Set<PDFObject>();
