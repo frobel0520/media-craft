@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { matchesAccept } from '../lib/file-accept';
+import { matchesAccept, PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { createThumbnail } from '../lib/image-thumbnail';
 import { runPdf } from '../lib/pdf-job';
@@ -17,7 +17,7 @@ import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableC
 type Entry = PdfInput & { id: number; pages: number; thumb?: string };
 type Work = { label: string; percent: number };
 
-const PICTURE_ACCEPT = '.jpg,.jpeg,.png,.webp,.avif,.bmp,image/jpeg,image/png,image/webp,image/avif,image/bmp';
+const PICTURE_ACCEPT = `${PHOTO_ACCEPT},.avif,.bmp,image/avif,image/bmp`;
 const PDF_ACCEPT = '.pdf,application/pdf';
 const SIZES: ReadonlyArray<{ id: PdfImageSize; label: string }> = [
   { id: 'a4', label: 'A4，橫的圖片用橫頁' }, { id: 'a4-portrait', label: 'A4，全部直式' }, { id: 'original', label: '和圖片一樣大' },
@@ -140,9 +140,9 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
   return (
     <>
       {picturesOnly
-        ? <FilePicker what="圖片" accept={PICTURE_ACCEPT} formats="JPEG、PNG、WebP、AVIF、BMP" multiple limits={limits}
+        ? <FilePicker what="圖片" accept={PICTURE_ACCEPT} formats={`${PHOTO_FORMATS}、AVIF、BMP`} multiple limits={limits}
             disabled={busy} current={entries.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />
-        : <FilePicker what="PDF 或圖片" accept={`${PDF_ACCEPT},${PICTURE_ACCEPT}`} formats="PDF、JPEG、PNG、WebP、AVIF、BMP" multiple
+        : <FilePicker what="PDF 或圖片" accept={`${PDF_ACCEPT},${PICTURE_ACCEPT}`} formats={`PDF、${PHOTO_FORMATS}、AVIF、BMP`} multiple
             limits={`${limits}，輸出最多 ${PDF_MERGE_MAX_PAGES.toLocaleString('en')} 頁；不支援加密檔案與互動表單`}
             disabled={busy} current={entries.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />}
       <section className="panel" aria-label={picturesOnly ? '圖片轉 PDF' : '合併 PDF'} aria-busy={busy} hidden={!entries.length}>

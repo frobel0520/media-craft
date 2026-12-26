@@ -79,7 +79,7 @@ const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const IMAGE_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,.avif,.svg,.ico';
+  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,image/tiff,.avif,.svg,.ico,.tif,.tiff';
 
 /** 這件事要在裁切視窗裡做。 */
 const opensCrop = (feature?: Feature) => feature?.preset === 'crop' || feature?.preset === 'straighten';
@@ -974,7 +974,7 @@ export function App() {
       <Hero tool="image" mode={options.mode} menu="換成其他圖片功能" busy={batchProgress !== null}>縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張。</Hero>
 
       <FilePicker what="圖片" accept={IMAGE_ACCEPT} accepts={isAcceptedImageFile} multiple
-        formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
+        formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO、TIFF" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
         inputId="file-picker" current={tasks.length ? `已加入 ${tasks.length} 張圖片` : undefined}
         onFiles={(files) => void addFiles(files)} />
 

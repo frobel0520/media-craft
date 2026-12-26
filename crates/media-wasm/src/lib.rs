@@ -10,6 +10,7 @@ use media_core::gif_build::{GifBuildOptions, GifBuilder};
 use media_core::gif_edit::{GifArea, GifCover, GifEditOptions, GifFrames, GifLayer, GifOrder, GifTurn, edit_gif};
 use media_core::mp3;
 use media_core::strip::strip_metadata;
+use media_core::tiff::{self, Page, Problem};
 use media_core::webp::encode_lossless;
 use media_core::zip::{ZipEntry, build_zip};
 
@@ -25,6 +26,7 @@ thread_local! {
     static GIF_BUILDER: RefCell<Option<GifBuilder>> = const { RefCell::new(None) };
     static GIF_FRAMES: RefCell<Option<GifFrames<'static>>> = const { RefCell::new(None) };
     static GIF_LAYERS: RefCell<Vec<GifLayer>> = const { RefCell::new(Vec::new()) };
+    static TIFF_PAGES: RefCell<Vec<Result<Page, Problem>>> = const { RefCell::new(Vec::new()) };
     static ZIP_ENTRIES: RefCell<Vec<(String, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -568,6 +570,74 @@ pub extern "C" fn mp3_finish(total: usize) -> usize {
         encoder.finish(total);
         set_output(encoder.take())
     })
+}
+
+/// Lists the pages of a TIFF file as JSON in the output buffer and remembers them for the two functions below.
+/// Returns the JSON byte length.
+///
+/// # Safety
+/// `ptr` must point to a readable byte slice of length `len` in WASM linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tiff_pages(ptr: *const u8, len: usize) -> usize {
+    if ptr.is_null() || len == 0 || len > MAX_INPUT_BYTES {
+        return set_output(b"[]".to_vec());
+    }
+    let pages = tiff::read_pages(unsafe { core::slice::from_raw_parts(ptr, len) });
+    let listed: Vec<String> = pages.iter().map(describe_page).collect();
+    TIFF_PAGES.with(|cell| *cell.borrow_mut() = pages);
+    set_output(format!("[{}]", listed.join(",")).into_bytes())
+}
+
+fn describe_page(page: &Result<Page, Problem>) -> String {
+    match page {
+        Ok(page) => {
+            let (piece_width, piece_height) = page.piece_size();
+            let profile = page.profile.map_or("null".to_string(), |(at, length)| format!("[{at},{length}]"));
+            format!(
+                r#"{{"width":{},"height":{},"orientation":{},"stretchPermille":{},"profile":{profile},"cmyk":{},"jpegs":{},"piece":[{piece_width},{piece_height}]}}"#,
+                page.width,
+                page.height,
+                page.orientation,
+                (page.stretch * 1000.0).round() as u32,
+                page.is_cmyk(),
+                page.jpeg_count(),
+            )
+        }
+        Err(problem) => {
+            let problem = match problem {
+                Problem::Damaged => "damaged",
+                Problem::TooLarge => "large",
+                Problem::Packing => "packing",
+                Problem::Colours => "colours",
+            };
+            format!(r#"{{"problem":"{problem}"}}"#)
+        }
+    }
+}
+
+/// Puts the RGBA pixels of a page in the output buffer, or nothing if it is made of JPEG files.
+///
+/// # Safety
+/// `ptr` and `len` must be the same as for the last call to `tiff_pages`, with the same content.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tiff_page(ptr: *const u8, len: usize, page: usize) -> usize {
+    let data = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let pixels = TIFF_PAGES.with(|cell| match cell.borrow().get(page) {
+        Some(Ok(page)) if page.jpeg_count() == 0 => page.rgba(data),
+        _ => Vec::new(),
+    });
+    set_output(pixels)
+}
+
+/// Puts one of the JPEG files a page is made of in the output buffer. Returns 0 if it is damaged.
+///
+/// # Safety
+/// `ptr` and `len` must be the same as for the last call to `tiff_pages`, with the same content.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tiff_jpeg(ptr: *const u8, len: usize, page: usize, piece: usize) -> usize {
+    let data = unsafe { core::slice::from_raw_parts(ptr, len) };
+    let file = TIFF_PAGES.with(|cell| cell.borrow().get(page)?.as_ref().ok()?.jpeg(data, piece));
+    set_output(file.unwrap_or_default())
 }
 
 /// Error code of the last `clean_svg_wasm` call (0 = success).

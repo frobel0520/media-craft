@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import {
   GIF_BUILD_MAX_BYTES, GIF_BUILD_MAX_FILES, GIF_BUILD_MAX_SIDE, isGif, type GifBuildOptions,
@@ -152,7 +153,7 @@ export function GifMaker({ wasmReady, wasmUrl }: GifMakerProps) {
   return (
     <>
       <Hero tool="gif-maker">把多張圖片做成會動的 GIF，或把好幾個 GIF 接成一個，兩種也可以混著接。順序、時間與尺寸都能調整。</Hero>
-      <FilePicker what="圖片或 GIF" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" formats="JPEG、PNG、WebP、GIF" multiple
+      <FilePicker what="圖片或 GIF" accept={`${PHOTO_ACCEPT},.gif,image/gif`} formats={`${PHOTO_FORMATS}、GIF`} multiple
         limits={`最多 ${GIF_BUILD_MAX_FILES} 個、合計 200 MB`} disabled={busy}
         current={entries.length ? `已加入 ${amount}` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="GIF 設定" aria-busy={busy} hidden={!entries.length}>

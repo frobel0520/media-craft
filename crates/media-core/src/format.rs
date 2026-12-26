@@ -1,6 +1,7 @@
 //! Magic-byte image format detection and header dimension parsing.
 
 use crate::heif::read_heif;
+use crate::tiff;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
@@ -13,6 +14,7 @@ pub enum ImageFormat {
     Bmp,
     Svg,
     Ico,
+    Tiff,
     Unknown,
 }
 
@@ -28,6 +30,7 @@ impl ImageFormat {
             Self::Bmp => "bmp",
             Self::Svg => "svg",
             Self::Ico => "ico",
+            Self::Tiff => "tiff",
             Self::Unknown => "unknown",
         }
     }
@@ -43,6 +46,7 @@ impl ImageFormat {
             Self::Bmp => "image/bmp",
             Self::Svg => "image/svg+xml",
             Self::Ico => "image/x-icon",
+            Self::Tiff => "image/tiff",
             Self::Unknown => "application/octet-stream",
         }
     }
@@ -79,6 +83,9 @@ pub fn detect_format(data: &[u8]) -> ImageFormat {
     {
         return ImageFormat::Ico;
     }
+    if tiff::is_tiff(data) {
+        return ImageFormat::Tiff;
+    }
     if is_svg(data) {
         return ImageFormat::Svg;
     }
@@ -95,6 +102,7 @@ pub fn parse_dimensions(data: &[u8], format: ImageFormat) -> Option<(u32, u32)> 
         ImageFormat::Bmp => parse_bmp_dimensions(data),
         ImageFormat::Ico => parse_ico_dimensions(data),
         ImageFormat::Svg => parse_svg_dimensions(data),
+        ImageFormat::Tiff => tiff::read_size(data),
         ImageFormat::Unknown => None,
     }
 }

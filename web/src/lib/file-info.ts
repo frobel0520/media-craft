@@ -68,10 +68,10 @@ function describeLens({ lens, focalLength, focalLength35mm }: InspectReport['sho
   return [lens, length && (focalLength35mm ? `${length}（等效 ${focalLength35mm} mm）` : length)].filter(Boolean).join(' · ');
 }
 
-const CLEANUP: Partial<Record<InspectReport['format'], FileInfo['cleanup']>> = { jpeg: 'strip', png: 'strip', webp: 'strip', avif: 'convert-image' };
+const CLEANUP: Partial<Record<InspectReport['format'], FileInfo['cleanup']>> = { jpeg: 'strip', png: 'strip', webp: 'strip', avif: 'convert-image', tiff: 'convert-image' };
 const FORMAT_NAMES: Partial<Record<InspectReport['format'], string>> = { jpeg: 'JPEG', webp: 'WebP' };
 
-export function describeImage(report: InspectReport, gif?: GifInfo): FileInfo {
+export function describeImage(report: InspectReport, { gif, pages = 1 }: { gif?: GifInfo; pages?: number } = {}): FileInfo {
   const { format, width, height, shot } = report;
   const taken = parseTaken(report.dateTime);
   const pixels = width && height ? width * height : 0;
@@ -84,6 +84,7 @@ export function describeImage(report: InspectReport, gif?: GifInfo): FileInfo {
       ['尺寸', pixels > 0 && describeSize(width!, height!)],
       ['像素', printable && pixels >= 100_000 && `${trimNumber(pixels / 10_000, 0)} 萬`],
       ['300 dpi 印出來', printable && `${cm(width!)} × ${cm(height!)} 公分`],
+      ['頁數', pages > 1 && `${pages} 頁`],
       ['格數', gif && `${gif.frames} 格`],
       ['長度', gif && gif.frames > 1 && `${trimNumber(gif.durationMs / 1000, 2)} 秒`],
       ['每秒格數', gif && gif.frames > 1 && gif.durationMs > 0 && trimNumber(gif.frames / (gif.durationMs / 1000), 2)],

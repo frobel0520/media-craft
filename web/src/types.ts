@@ -33,7 +33,7 @@ export interface CropSelection {
 }
 
 export interface InspectReport {
-  format: 'jpeg' | 'png' | 'webp' | 'avif' | 'heic' | 'gif' | 'bmp' | 'svg' | 'ico' | 'unknown';
+  format: 'jpeg' | 'png' | 'webp' | 'avif' | 'heic' | 'gif' | 'bmp' | 'svg' | 'ico' | 'tiff' | 'unknown';
   mimeType: string;
   byteLength: number;
   width: number | null;

@@ -4,7 +4,7 @@ import { formatName } from './image-encoders';
 import { straightenedSize } from './straighten';
 
 export function isAcceptedImageFile(file: Pick<File, 'name' | 'type'>): boolean {
-  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico)$/i.test(file.name);
+  return file.type.startsWith('image/') || /\.(jpe?g|png|webp|avif|gif|bmp|svg|ico|tiff?)$/i.test(file.name);
 }
 
 const CROP_RATIOS: Record<Exclude<CropRatio, 'original'>, number> = {

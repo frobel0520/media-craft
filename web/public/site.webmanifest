@@ -106,6 +106,10 @@
         "image/bmp": [
           ".bmp"
         ],
+        "image/tiff": [
+          ".tif",
+          ".tiff"
+        ],
         "image/svg+xml": [
           ".svg"
         ],

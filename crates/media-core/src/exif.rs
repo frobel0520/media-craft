@@ -94,6 +94,7 @@ pub fn inspect_metadata(data: &[u8], format: ImageFormat) -> MetadataReport {
         ImageFormat::Png => inspect_png(data),
         ImageFormat::Webp => inspect_webp(data),
         ImageFormat::Avif | ImageFormat::Heic => inspect_heif(data),
+        ImageFormat::Tiff => inspect_tiff(data),
         _ => MetadataReport::default(),
     }
 }
@@ -298,6 +299,14 @@ fn inspect_heif(data: &[u8]) -> MetadataReport {
     report
 }
 
+/// An EXIF block is a small TIFF file, so a TIFF file is read the same way.
+fn inspect_tiff(data: &[u8]) -> MetadataReport {
+    let mut report = MetadataReport { sideways: is_sideways(data), ..MetadataReport::default() };
+    parse_tiff_exif(data, &mut report);
+    report.has_exif = !report.tags_found.is_empty();
+    report
+}
+
 /// Minimal TIFF/EXIF IFD parser (supports both Little-Endian `II` and Big-Endian `MM`).
 fn parse_tiff_exif(tiff: &[u8], report: &mut MetadataReport) {
     if tiff.len() < 8 {
@@ -448,7 +457,7 @@ fn read_location(tiff: &[u8], ifd: usize, le: bool) -> Option<(i32, i32)> {
     Some((axis(1, b'S', 90_000_000)?, axis(3, b'W', 180_000_000)?)).filter(|&place| place != (0, 0))
 }
 
-fn read_u16(buf: &[u8], off: usize, le: bool) -> Option<u16> {
+pub(crate) fn read_u16(buf: &[u8], off: usize, le: bool) -> Option<u16> {
     let slice = buf.get(off..off.checked_add(2)?)?;
     Some(if le {
         u16::from_le_bytes([slice[0], slice[1]])
@@ -457,7 +466,7 @@ fn read_u16(buf: &[u8], off: usize, le: bool) -> Option<u16> {
     })
 }
 
-fn read_u32(buf: &[u8], off: usize, le: bool) -> Option<u32> {
+pub(crate) fn read_u32(buf: &[u8], off: usize, le: bool) -> Option<u32> {
     let slice = buf.get(off..off.checked_add(4)?)?;
     Some(if le {
         u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]])

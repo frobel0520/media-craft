@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
 
-const { unwrapStreams } = vi.hoisted(() => ({ unwrapStreams: vi.fn() }));
+const { openTiffs, unwrapStreams } = vi.hoisted(() => ({ openTiffs: vi.fn(), unwrapStreams: vi.fn() }));
 vi.mock('../lib/transport-stream', () => ({ unwrapStreams }));
+vi.mock('../lib/tiff-files', () => ({ openTiffs }));
 
 afterEach(cleanup);
 
@@ -132,6 +133,21 @@ describe('files the browser cannot open as they are', () => {
     fireEvent.drop(document.body, transfer(stream('old.mts'), stream('a.txt')));
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('無法加入「a.txt」，這裡支援 MP4、MTS。「old.mts」讀不到畫面。'));
     expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it('turns the pages of a TIFF into pictures, and tells tools for one picture apart', async () => {
+    let finish!: (value: unknown) => void;
+    openTiffs.mockImplementationOnce((_files, _multiple, onProgress) => new Promise((resolve) => { onProgress(40); finish = resolve; }));
+    const onFiles = setup({ accept: 'image/png,.tif' });
+    const scan = new File(['x'], 'scan.tif');
+    fireEvent.drop(document.body, transfer(scan));
+    expect((await screen.findByRole('status')).textContent).toBe('正在讀取 TIFF… 40%');
+    expect(openTiffs).toHaveBeenCalledWith([scan], false, expect.any(Function));
+    const page = png('scan.png');
+    finish({ files: [page], notes: ['「scan.tif」有 3 頁，這裡只用第 1 頁。'], problems: [] });
+    await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([page]));
+    expect((await screen.findByRole('status')).textContent).toBe('「scan.tif」有 3 頁，這裡只用第 1 頁。');
+    expect(unwrapStreams).not.toHaveBeenCalledWith([page], expect.anything());
   });
 
   it('passes the original on to tools that ask for it', () => {

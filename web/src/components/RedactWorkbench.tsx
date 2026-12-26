@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { minHeight, minWidth, moveBox, roundBox, type Box } from '../lib/crop-box';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatName } from '../lib/image-encoders';
 import { boxBetween, drawRedactions, type Redaction } from '../lib/redact';
 import type { Point } from '../lib/retouch';
@@ -146,7 +147,7 @@ export default function RedactWorkbench() {
   return (
     <>
       <Hero tool="redact">遮住臉、車牌、地址與號碼。被遮的內容不會留在下載的圖片裡，拍攝地點等隱私資訊也會一併清除。</Hero>
-      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS}
         limits={`${PHOTO_LIMITS}，照原尺寸輸出`} maxBytes={PHOTO_MAX_BYTES}
         disabled={locked} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel retouch-panel" aria-label="圖片打碼" hidden={!photo}>

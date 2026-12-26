@@ -11,6 +11,14 @@ export function matchesAccept(file: FileInfo, accept: string): boolean {
   });
 }
 
+/** 掃描機、傳真與修圖軟體用的格式。瀏覽器打不開，選檔時先換成一般圖片，見 `tiff-files.ts`。 */
+const TIFF_ACCEPT = '.tif,.tiff,image/tiff';
+export const isTiff = (file: FileInfo) => matchesAccept(file, TIFF_ACCEPT);
+
+/** 大部分圖片工具能讀的格式。 */
+export const PHOTO_ACCEPT = `.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,${TIFF_ACCEPT}`;
+export const PHOTO_FORMATS = 'JPEG、PNG、WebP、TIFF';
+
 /** 攝影機、電視錄影與串流用的格式。瀏覽器打不開，選檔時先換成 MP4，見 `transport-stream.ts`。 */
 export const STREAM_ACCEPT = 'video/mp2t,.ts,.mts,.m2ts,.m2t';
 export const isStream = (file: FileInfo) => matchesAccept(file, STREAM_ACCEPT);

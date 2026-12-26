@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesAccept, sortFiles } from './file-accept';
+import { isTiff, matchesAccept, PHOTO_ACCEPT, sortFiles } from './file-accept';
 
 const file = (name: string, type = '', size = 10) => new File([new Uint8Array(size)], name, { type });
 const rules = {
@@ -20,6 +20,10 @@ describe('matchesAccept', () => {
   ])('%s (%s) against %s', (name, type, accept, expected) => {
     expect(matchesAccept({ name, type }, accept)).toBe(expected);
   });
+});
+
+it.each([['scan.TIF', ''], ['fax.tiff', ''], ['scan', 'image/tiff']])('takes %s (%s) as a picture that has to be converted first', (name, type) => {
+  expect([isTiff({ name, type }), matchesAccept({ name, type }, PHOTO_ACCEPT)]).toEqual([true, true]);
 });
 
 describe('sortFiles', () => {

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
+import { isTiff, listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -40,8 +40,8 @@ export function FilePicker({
   const [notice, setNotice] = useState('');
   const waiting = useRef<File[]>([]);
   const [held, setHeld] = useState('');
-  /** 看看要不要先換成 MP4；真的要換時才說明進度，不然只會閃一下。 */
-  const [unwrapping, setUnwrapping] = useState<false | 'checking' | number>(false);
+  /** 看看要不要先換成 MP4 或一般圖片；要等一下時才說明進度，不然只會閃一下。 */
+  const [unwrapping, setUnwrapping] = useState<false | 'checking' | { doing: string; percent: number }>(false);
   const [unwrapped, setUnwrapped] = useState('');
   const disabled = busy || loading || unwrapping !== false;
 
@@ -61,21 +61,36 @@ export function FilePicker({
     setNotice(sorted.notice);
     setUnwrapped('');
     if (sorted.accepted.length === 0) return;
-    if (asIs || !sorted.accepted.some(mayNeedMp4)) onFiles(sorted.accepted);
+    if (asIs || !sorted.accepted.some((file) => mayNeedMp4(file) || isTiff(file))) onFiles(sorted.accepted);
     else void unwrap(sorted.accepted, sorted.notice);
   }
 
   async function unwrap(files: File[], note: string) {
     setUnwrapping('checking');
+    let ready = files;
+    const notes: string[] = [];
+    const failed: string[] = [];
     try {
-      const { unwrapStreams } = await import('../lib/transport-stream');
-      const { files: ready, changed, mute, problems } = await unwrapStreams(files, setUnwrapping);
-      const named = (names: string[]) => listNames(names.map((name) => ({ name })));
-      setUnwrapped([
-        changed.length ? `已把${named(changed)}換成 MP4，畫質不變。` : '',
-        mute.length ? `${named(mute)}的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。` : '',
-      ].join(''));
-      if (problems.length) setNotice([note, ...problems].join(''));
+      if (ready.some(isTiff)) {
+        const { openTiffs } = await import('../lib/tiff-files');
+        let percent = 0;
+        const slow = setInterval(() => setUnwrapping({ doing: '正在讀取 TIFF…', percent }), 400);
+        const opened = await openTiffs(ready, multiple, (now) => { percent = now; }).finally(() => clearInterval(slow));
+        ready = opened.files;
+        notes.push(...opened.notes);
+        failed.push(...opened.problems);
+      }
+      if (ready.some(mayNeedMp4)) {
+        const { unwrapStreams } = await import('../lib/transport-stream');
+        const { files: videos, changed, mute, problems } = await unwrapStreams(ready, (percent) => setUnwrapping({ doing: '正在換成 MP4，畫質不變…', percent }));
+        const named = (names: string[]) => listNames(names.map((name) => ({ name })));
+        ready = videos;
+        if (changed.length) notes.push(`已把${named(changed)}換成 MP4，畫質不變。`);
+        if (mute.length) notes.push(`${named(mute)}的聲音是這個瀏覽器讀不到的格式，處理後可能沒有聲音。`);
+        failed.push(...problems);
+      }
+      setUnwrapped(notes.join(''));
+      if (failed.length) setNotice([note, ...failed].join(''));
       if (ready.length) onFilesLatest.current(ready);
     } finally {
       setUnwrapping(false);
@@ -187,7 +202,7 @@ export function FilePicker({
           {action}{noun}
         </button>
       </section>
-      {typeof unwrapping === 'number' ? <p className="alert alert--note dropzone-notice" role="status">正在換成 MP4，畫質不變…{unwrapping > 0 && <span aria-hidden="true"> {unwrapping}%</span>}</p>
+      {typeof unwrapping === 'object' ? <p className="alert alert--note dropzone-notice" role="status">{unwrapping.doing}{unwrapping.percent > 0 && <span aria-hidden="true"> {unwrapping.percent}%</span>}</p>
         : unwrapped && <p className="alert alert--note dropzone-notice" role="status">{unwrapped}</p>}
       {held && <p className="alert alert--note dropzone-notice" role="status">{held}</p>}
       {notice && <p className="alert alert--error dropzone-notice" role="alert">{notice}</p>}

@@ -23,6 +23,7 @@
 - **`crates/media-core`**（`#![forbid(unsafe_code)]`，零外部相依）
   - `format.rs`：Magic bytes 偵測與標頭解析（JPEG SOF0/SOF2、PNG IHDR、WebP VP8/VP8L/VP8X、GIF、BMP）。
   - `exif.rs`：TIFF Header（Little/Big Endian `II`/`MM`）與 IFD0 / ExifIFD / GPSIFD 解析器，萃取 `Make`、`Model`、`Software`、`DateTime`、`DateTimeOriginal` 與是否含 `GPS` 座標。
+  - `tiff/`：把 TIFF 的每一頁解成像素，或取出裡面的 JPEG，見[讀取 TIFF](#讀取-tiff)。
   - `heif.rs`：讀 HEIC 與 AVIF 的主圖尺寸、旋轉與 EXIF 位置。兩種格式把大圖切成小塊存放，要照主圖的編號找，不能拿第一個尺寸。
   - `strip.rs`：
     - 原則：移除能辨識人、地點與裝置的資料，保留決定畫面樣子的資料。
@@ -809,6 +810,18 @@
 - 「直接複製」試過不行、改成重新編碼時，要換一個全新的輸出檔。第一次可能已經把聲音加進去，重複加入會失敗，以前因此默默退回即時錄製。
 - 「看影片規格」、「批次改檔名」與首頁的「先選檔案」設 `asIs`，拿到的是原本的檔案。
 - [驗收](evidence/transport-stream-20261225.md)
+
+## 讀取 TIFF
+
+- 掃描機、傳真、排版與修圖軟體用的 TIFF，Chrome 與 Firefox 都打不開。`FilePicker` 選檔時用 `tiff-files.ts` 換成一般圖片，再交給工具，所以收照片的工具都能直接用，不必另外處理。
+- 一頁換成一張圖，檔名加上頁碼。一次只處理一張圖的工具用第一頁，並說明總共有幾頁。縮圖與遮罩不算一頁。
+- 解碼在 `media-core` 的 `tiff/`，依公開的 TIFF 6.0 與 ITU-T T.4、T.6 規格自己寫：不壓縮、PackBits、LZW、Deflate、傳真（Group 3 一維與二維、Group 4、不含換行記號的一種）；黑白、灰階、色盤、RGB、CMYK，1 到 32 位元整數；條狀與圖塊、分色存放、兩種位元組順序、水平差值與透明度。
+- 頁面由 JPEG 組成時，Rust 只補上共用的表格與色彩標記，交給瀏覽器解碼。整頁就是一個 JPEG 時原樣取出，不重新壓縮；其他存成每個像素都不變的 PNG。
+- 傳真上下的密度常只有左右的一半，依檔案記錄的解析度拉成正確的比例，用重複列的方式，黑白仍然是黑白。方向標籤也在這一步轉正。
+- RGB 的色彩描述檔跟著圖片走，顏色才不會偏。CMYK 沒有套用描述檔，用一般公式換算，畫面上會提醒。每色 16 位元以上取前 8 位元。
+- 拍攝地點、作者等描述資料不帶過去。「看照片的拍攝資訊」與「批次改檔名」設 `asIs`，讀的是原本的檔案。
+- 每個檔案開一個 Worker，讀完就關掉，記憶體跟著還回去。上限 100 MB、每頁 1 億像素。Lab、浮點數、CMYK 的 JPEG、舊式 JPEG 與 ZSTD 等少見格式會說明原因。
+- [驗收](evidence/tiff-20261226.md)
 
 ## 影片壓到指定大小
 

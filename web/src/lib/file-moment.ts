@@ -31,7 +31,7 @@ export function momentFromName(name: string): Date | null {
   return epoch ? new Date(Number(epoch[1])) : null;
 }
 
-const PHOTO = /\.(jpe?g|heic|heif|avif|png|webp)$/i;
+const PHOTO = /\.(jpe?g|heic|heif|avif|png|webp|tiff?)$/i;
 const MEDIA = /\.(mp4|m4v|mov|qt|3gp|webm|mkv|m4a|mts|ts)$/i;
 /** 拍攝資訊通常在開頭；JPEG 一定在。 */
 const HEAD_BYTES = 1024 * 1024;

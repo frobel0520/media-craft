@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decodeImage } from '../lib/decode-image';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { createThumbnail } from '../lib/image-thumbnail';
 import type { SlideLook } from '../lib/slideshow-draw';
@@ -25,7 +26,6 @@ import { useVideoMusic, VideoMusicFields } from './VideoMusicFields';
 type Entry = { id: number; file: File; seconds: number | null };
 
 const FADE_SEC = 0.6;
-const PHOTOS = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 
 /** 把多張照片依序做成影片，可以配上音樂。 */
 export default function PhotoVideo() {
@@ -172,7 +172,7 @@ export default function PhotoVideo() {
     <>
       <Hero tool="photo-video">把照片依序做成影片，可以加上音樂、淡入淡出與慢慢放大的效果。</Hero>
       {unsupported && <p role="alert" className="alert alert--error">這個瀏覽器無法製作影片，請更新瀏覽器，或改用電腦版的 Chrome 或 Edge。</p>}
-      <FilePicker what="照片" accept={PHOTOS} formats="JPEG、PNG、WebP" multiple limits={`最多 ${SLIDE_MAX_FILES} 張、合計 500 MB`}
+      <FilePicker what="照片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS} multiple limits={`最多 ${SLIDE_MAX_FILES} 張、合計 500 MB`}
         disabled={busy || unsupported} current={entries.length ? `已加入 ${entries.length} 張照片` : undefined} onFiles={addFiles} />
       <section className="panel slideshow" aria-label="影片設定" aria-busy={busy} hidden={!entries.length}>
         {entries.length > 0 && <>

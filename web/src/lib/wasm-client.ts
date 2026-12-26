@@ -58,6 +58,9 @@ interface MediaWasmExports {
   mp3_begin(sampleRate: number, kbps: number, channels: number): number;
   mp3_add(ptr: number, len: number, channels: number): number;
   mp3_finish(total: number): number;
+  tiff_pages(ptr: number, len: number): number;
+  tiff_page(ptr: number, len: number, page: number): number;
+  tiff_jpeg(ptr: number, len: number, page: number, piece: number): number;
 }
 
 const SVG_ERROR_MESSAGES: Record<number, string> = {
@@ -84,6 +87,35 @@ export interface Mp3Stream {
   add(planes: Float32Array): Uint8Array;
   /** 寫完剩下的幾格。 */
   finish(): Uint8Array;
+}
+
+/** 一頁 TIFF；還沒依方向轉正，也還沒拉成正確的比例。 */
+export interface TiffPage {
+  width: number;
+  height: number;
+  /** 和 EXIF 相同的方向編號。 */
+  orientation: number;
+  /** 顯示時的高度是千分之幾；傳真上下和左右的密度不同。 */
+  stretchPermille: number;
+  /** 色彩描述檔在檔案裡的位置與長度。 */
+  profile: [at: number, length: number] | null;
+  cmyk: boolean;
+  /** 由幾個 JPEG 拼成；0 是一般的像素。 */
+  jpegs: number;
+  /** 每一塊的寬與高，從左到右、再往下排。 */
+  piece: [width: number, height: number];
+}
+export interface TiffProblem {
+  problem: 'damaged' | 'large' | 'packing' | 'colours';
+}
+
+export interface TiffFile {
+  pages: Array<TiffPage | TiffProblem>;
+  /** 沒有轉正的 RGBA 像素。 */
+  pixels(page: number): Uint8ClampedArray<ArrayBuffer>;
+  /** 其中一塊；壞掉時是 null。 */
+  jpeg(page: number, piece: number): Uint8Array<ArrayBuffer> | null;
+  close(): void;
 }
 
 export class MediaWasmEngine {
@@ -142,6 +174,21 @@ export class MediaWasmEngine {
     } finally {
       this.exports.dealloc(ptr, len);
     }
+  }
+
+  /** 一次只能開一個；用完要關掉。 */
+  openTiff(bytes: Uint8Array): TiffFile {
+    const { ptr, len } = this.writeBytes(bytes);
+    this.exports.tiff_pages(ptr, len);
+    return {
+      pages: JSON.parse(textDecoder.decode(this.readLastOutput())) as TiffFile['pages'],
+      pixels: (page) => {
+        this.exports.tiff_page(ptr, len, page);
+        return new Uint8ClampedArray(this.readLastOutput().buffer as ArrayBuffer);
+      },
+      jpeg: (page, piece) => (this.exports.tiff_jpeg(ptr, len, page, piece) ? this.readLastOutput() as Uint8Array<ArrayBuffer> : null),
+      close: () => this.exports.dealloc(ptr, len),
+    };
   }
 
   stripMetadata(bytes: Uint8Array): Uint8Array {
