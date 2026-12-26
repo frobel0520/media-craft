@@ -5,6 +5,8 @@ import { FEATURES } from '../lib/features';
 import SubtitleWorkbench from './SubtitleWorkbench';
 import { entryFor, ToolPane } from './ToolPane';
 
+const readVideoSubtitles = vi.hoisted(() => vi.fn());
+vi.mock('../lib/video-subtitles', async (original) => ({ ...await original<object>(), readVideoSubtitles }));
 const saved: File[] = [];
 vi.mock('../lib/save-file', () => ({ saveFile: (file: File) => saved.push(file) }));
 
@@ -134,4 +136,48 @@ it('says when there is nothing to read', async () => {
   await add(fileOf('筆記.txt', '今天天氣很好'));
   expect(screen.getByRole('alert').textContent).toContain('找不到時間');
   expect(screen.queryByRole('button', { name: /^下載/ })).toBeNull();
+});
+
+const track = (language: string, title: string, ...lines: string[]) => ({
+  format: 'srt', language, title, forced: false, described: false, head: new Uint8Array(),
+  cues: lines.map((line, at) => ({ startSec: at, endSec: at + 1, text: new TextEncoder().encode(line) })),
+});
+
+it('lists every track of a video and saves one or all of them', async () => {
+  start('extract-subtitles');
+  expect(screen.getByRole('button', { name: '選取影片' })).toBeTruthy();
+  readVideoSubtitles.mockResolvedValueOnce({ tracks: [track('chi', '', '嗨'), track('eng', '導演評論', 'Hi', 'Bye')], pictures: 1, unknown: 0, broken: false });
+  await add(fileOf('電影.mkv', 'x'));
+  expect(screen.getByText('中文 · 1 句 · SRT · UTF-8')).toBeTruthy();
+  expect(screen.getByText('英文 · 導演評論 · 2 句 · SRT · UTF-8')).toBeTruthy();
+  expect(screen.getByText('電影.mkv：另外 1 份字幕是圖片，不能轉成文字。')).toBeTruthy();
+  expect(text()).toContain('嗨');
+  fireEvent.click(screen.getByText('電影.en.srt'));
+  expect(text()).toContain('Hi');
+  fireEvent.click(button('只下載這份'));
+  expect(saved.map(({ name }) => name)).toEqual(['電影.en.srt']);
+  pick('格式', 'txt');
+  fireEvent.click(button('下載 ZIP'));
+  await waitFor(() => expect(saved.at(-1)!.name).toBe('subtitles.zip'));
+});
+
+it('says why nothing came out, and can stop looking', async () => {
+  start('extract-subtitles');
+  const nothing = { tracks: [], pictures: 0, unknown: 0, broken: false };
+  readVideoSubtitles.mockResolvedValueOnce(nothing).mockResolvedValueOnce({ ...nothing, pictures: 2 });
+  await add(fileOf('a.mp4', 'x'), fileOf('b.mkv', 'x'));
+  expect(screen.getByRole('alert').textContent).toBe('a.mp4：裡面沒有字幕。看得到字幕的話，是直接印在畫面上，取不出來\nb.mkv：裡面的字幕是圖片（藍光或 DVD），不能轉成文字');
+  readVideoSubtitles.mockImplementationOnce((_file, { signal, onProgress }) => new Promise((_, reject) => {
+    onProgress(40);
+    signal.addEventListener('abort', () => reject(signal.reason));
+  }));
+  await add(fileOf('c.srt', srt(1)), fileOf('d.srt', srt(1)));
+  await add(fileOf('long.mkv', 'x'));
+  // 讀影片的時候不能改清單，不然讀完會用舊的清單蓋回來。
+  expect([button('清空').disabled, button('移除 c.srt').disabled]).toEqual([true, true]);
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');
+  await act(async () => { fireEvent.click(button('取消')); });
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(button('清空').disabled).toBe(false);
 });

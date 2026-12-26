@@ -2,6 +2,9 @@
 
 export const SUBTITLE_ACCEPT = '.srt,.vtt,.ass,.ssa,.lrc,.sbv';
 export const SUBTITLE_NAMES = 'SRT、VTT、ASS、LRC、SBV';
+/** 可以取出字幕的影片。 */
+export const SUBTITLED_VIDEO_ACCEPT = 'video/x-matroska,video/webm,video/mp4,video/quicktime,.mkv,.webm,.mp4,.m4v,.mov';
+export const SUBTITLED_VIDEO_NAMES = 'MKV、MP4、MOV、WebM';
 
 export const SUBTITLE_FORMATS = [
   { id: 'srt', name: 'SRT', type: 'application/x-subrip', note: '最通用，播放器與 YouTube 都能用' },
@@ -166,7 +169,7 @@ function readAss(source: readonly string[]): Read {
 }
 
 /** 一句裡面每個字的時間也要跟著改。 */
-const moveInner = (raw: string, move: (sec: number) => number, write: (sec: number) => string) => (
+export const moveInner = (raw: string, move: (sec: number) => number, write: (sec: number) => string) => (
   raw.replace(INNER_TIME, (_, time: string) => `<${write(Math.max(0, move(readClock(time))))}>`));
 
 /** 最後一句沒有下一句可以決定結束時間，給它這麼久。 */
@@ -224,6 +227,7 @@ function lrcClock(sec: number): string {
 }
 export const showClock = (sec: number) => clock(sec, 3, 2);
 export const srtClock = (sec: number) => clock(sec, 3, 2, ',');
+export const assClock = (sec: number) => clock(sec, 2, 1);
 
 const withTags = (text: string) => text.replace(EACH_MARK, (letter) => { const { name, open } = markOf(letter); return `<${open ? '' : '/'}${name}>`; });
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
