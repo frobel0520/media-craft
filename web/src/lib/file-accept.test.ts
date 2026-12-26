@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isTiff, matchesAccept, PHOTO_ACCEPT, sortFiles } from './file-accept';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isRaw, isTiff, matchesAccept, PHOTO_ACCEPT, pickerAccept, RAW_ACCEPT, RAW_MAX_BYTES, sortFiles } from './file-accept';
 
 const file = (name: string, type = '', size = 10) => new File([new Uint8Array(size)], name, { type });
 const rules = {
@@ -24,6 +24,32 @@ describe('matchesAccept', () => {
 
 it.each([['scan.TIF', ''], ['fax.tiff', ''], ['scan', 'image/tiff']])('takes %s (%s) as a picture that has to be converted first', (name, type) => {
   expect([isTiff({ name, type }), matchesAccept({ name, type }, PHOTO_ACCEPT)]).toEqual([true, true]);
+});
+
+describe('RAW files', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('are pictures by their name alone, because browsers do not know the type', () => {
+    for (const name of ['a.CR3', 'b.nef', 'c.Arw', 'd.dng']) expect([isRaw({ name, type: '' }), matchesAccept({ name, type: '' }, PHOTO_ACCEPT)]).toEqual([true, true]);
+    expect(isRaw({ name: 'nef.jpg', type: 'image/jpeg' })).toBe(false);
+  });
+
+  it('are left out of the list a phone uses to decide whether to open the photo album', () => {
+    const device = (matches: boolean) => vi.stubGlobal('window', { matchMedia: () => ({ matches }) });
+    device(true);
+    expect(pickerAccept(PHOTO_ACCEPT)).toContain('.nef');
+    device(false);
+    expect(pickerAccept(PHOTO_ACCEPT)).not.toContain('.nef');
+    expect(pickerAccept(PHOTO_ACCEPT)).toMatch(/image\/tiff$/);
+    expect(pickerAccept(RAW_ACCEPT)).toBe(RAW_ACCEPT);
+  });
+
+  it('may be larger than the photos a tool takes, since only the photo inside is used', () => {
+    const sized = (name: string, size: number) => ({ name, type: '', size }) as File;
+    const raw = { ...rules, accepts: () => true };
+    expect(sortFiles([sized('a.nef', 60 * 1024 * 1024)], raw).notice).toBe('');
+    expect(sortFiles([sized('a.nef', RAW_MAX_BYTES + 1)], raw).notice).toBe('「a.nef」超過 400 MB，無法加入。');
+  });
 });
 
 describe('sortFiles', () => {

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
-import { createThumbnail } from '../lib/image-thumbnail';
 import { PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_BYTES, type PdfPicturesRequest, type PdfPicturesResponse } from '../lib/pdf-limits';
 import { isTiny, pictureNames, type FoundPictures } from '../lib/pdf-picture-list';
 import type { PdfPreview } from '../lib/pdf-preview';
@@ -10,8 +9,8 @@ import { saveFile } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { FileThumbnail } from './FileThumbnail';
 import type { PdfToImagesProps } from './PdfToImages';
-import { LazyThumbnail } from './SortableCards';
 
 interface Picture { id: number; file: File; page: number; width: number; height: number; reduced: boolean }
 interface Taken { source: File; pictures: Picture[]; notes: string }
@@ -174,7 +173,7 @@ export function PdfPictures({ wasmReady, buildZip }: PdfToImagesProps) {
               <li key={id} className={`pdf-page ${picked.has(id) ? 'pdf-page--picked' : ''}`}>
                 <label className="pdf-page__pick">
                   <span className="pdf-page__thumb pdf-page__thumb--clear">
-                    <Thumbnail file={file} />
+                    <FileThumbnail file={file} />
                   </span>
                   <span>
                     <input type="checkbox" aria-label={file.name} checked={picked.has(id)} disabled={busy} onChange={() => {
@@ -206,14 +205,4 @@ export function PdfPictures({ wasmReady, buildZip }: PdfToImagesProps) {
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
     </>
   );
-}
-
-/** 縮圖的網址用完要釋放。 */
-function Thumbnail({ file }: { file: File }) {
-  const url = useRef<string | null>(null);
-  useEffect(() => () => { if (url.current) URL.revokeObjectURL(url.current); }, []);
-  return <LazyThumbnail name={file.name} load={async (isWanted) => {
-    url.current = await createThumbnail(file, isWanted);
-    return url.current;
-  }} />;
 }

@@ -34,7 +34,7 @@ it('arranges what a file can do, each once', () => {
 
 it.each([
   ['a.jpg', 'image/jpeg', '壓縮圖片'], ['a.mp4', 'video/mp4', '壓縮影片'], ['a.mov', '', '壓縮影片'], ['a.gif', 'image/gif', '壓縮 GIF'],
-  ['a.mp3', 'audio/mpeg', '剪輯音訊'], ['a.pdf', 'application/pdf', '合併 PDF'], ['a.svg', 'image/svg+xml', '清理與壓縮 SVG'],
+  ['a.mp3', 'audio/mpeg', '剪輯音訊'], ['a.pdf', 'application/pdf', '合併 PDF'], ['a.svg', 'image/svg+xml', '清理與壓縮 SVG'], ['a.nef', '', '相機 RAW 轉 JPG'],
 ])('starts with what suits %s', (name, type, first) => {
   const files = [new File(['x'], name, { type })];
   expect(arrange(featuresFor(files), files)[0].features[0].title).toBe(first);

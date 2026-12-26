@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { InspectReport } from '../types';
+import { rawFile } from './camera-raw.fixtures';
 import { momentFromExif, momentFromName, readMoment, writeDate, writeTime } from './file-moment';
 
 const stamp = (date: Date | null) => date && `${writeDate(date, 'dash')} ${writeTime(date)}`;
@@ -46,6 +47,12 @@ it('trusts the camera first, then the name, and the file date last', async () =>
   expect(await read(photo, null)).toEqual(['2026-12-25 140322', 'name']);
   expect(await read(new File(['x'], 'a.pdf', { lastModified }), '2024:01:02 03:04:05')).toEqual(['2020-01-02 030405', 'file']);
   expect(await readMoment(new File(['x'], 'broken.jpg', { lastModified }), () => { throw new Error('bad'); })).toMatchObject({ from: 'file' });
+});
+
+it('reads when a RAW was taken without the help of the photo reader', async () => {
+  const { date, from } = await readMoment(rawFile('IMG_1.CR2', [6000, 4000]), () => { throw new Error('not asked'); });
+  expect([stamp(date), from]).toEqual(['2026-12-25 140322', 'taken']);
+  expect(await readMoment(new File(['x'], 'IMG_20250101_010203.dng'), reports('2024:01:02 03:04:05'))).toMatchObject({ from: 'name' });
 });
 
 it('writes the date in every style', () => {

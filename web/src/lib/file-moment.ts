@@ -1,4 +1,5 @@
 import type { InspectReport } from '../types';
+import { isRaw, RAW_MAX_BYTES } from './file-accept';
 
 /** 檔案的時間從哪裡來：拍攝時的紀錄、檔名裡的日期，或檔案的修改時間。 */
 export type MomentSource = 'taken' | 'name' | 'file';
@@ -38,6 +39,11 @@ const HEAD_BYTES = 1024 * 1024;
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 
 async function readRecorded(file: File, inspect: (bytes: Uint8Array) => InspectReport): Promise<Date | null> {
+  if (isRaw(file)) {
+    const { readTaken } = await import('./shot-info');
+    const read = async (blob: Blob) => momentFromExif(readTaken(new Uint8Array(await blob.arrayBuffer())));
+    return await read(file.slice(0, HEAD_BYTES)) || (file.size > HEAD_BYTES && file.size <= RAW_MAX_BYTES ? read(file) : null);
+  }
   if (PHOTO.test(file.name)) {
     const read = async (blob: Blob) => momentFromExif(inspect(new Uint8Array(await blob.arrayBuffer())).dateTime);
     const date = await read(file.slice(0, HEAD_BYTES));

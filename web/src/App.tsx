@@ -29,6 +29,7 @@ import { addressOf, placeAt } from './lib/address';
 import { categoryOf, MODULES, MODULE_GROUPS, SITE_TITLE, type CategoryTitle, type ModuleId, type Place } from './lib/modules';
 import { addRecent, clearRecent, readRecent } from './lib/recent-features';
 import { formatName } from './lib/image-encoders';
+import { RAW_ACCEPT } from './lib/file-accept';
 import { explainLargerImage, isAcceptedImageFile, planOutput } from './lib/image-file';
 import { DEFAULT_IMAGE_SETTINGS, isExactWebp, missingFormats, settingsFor, supportsTarget } from './lib/image-settings';
 import { describeTags } from './lib/metadata-labels';
@@ -78,11 +79,12 @@ const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
 const RenameWorkbench = lazy(() => import('./components/RenameWorkbench'));
 const SongTagsWorkbench = lazy(() => import('./components/SongTagsWorkbench'));
+const RawWorkbench = lazy(() => import('./components/RawWorkbench'));
 const SplitWorkbench = lazy(() => import('./components/SplitWorkbench'));
 const RetouchWorkbench = lazy(() => import('./components/RetouchWorkbench'));
 
 const IMAGE_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,image/tiff,.avif,.svg,.ico,.tif,.tiff';
+  'image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp,image/svg+xml,image/x-icon,image/tiff,.avif,.svg,.ico,.tif,.tiff,' + RAW_ACCEPT;
 
 /** 這件事要在裁切視窗裡做。 */
 const opensCrop = (feature?: Feature) => feature?.preset === 'crop' || feature?.preset === 'straighten';
@@ -811,6 +813,7 @@ export function App() {
     favicon: <FaviconWorkbench wasmReady={wasmReady} generate={generateFavicon} />,
     subtitle: <Suspense fallback={<p role="status">正在載入字幕工具…</p>}><SubtitleWorkbench /></Suspense>,
     vector: <Suspense fallback={<p role="status">正在載入圖片轉 SVG 工具…</p>}><VectorWorkbench /></Suspense>,
+    raw: <Suspense fallback={<p role="status">正在載入相機 RAW 工具…</p>}><RawWorkbench /></Suspense>,
     colors: <Suspense fallback={<p role="status">正在載入查色碼工具…</p>}><ColorsWorkbench /></Suspense>,
     'qr-code': <Suspense fallback={<p role="status">正在載入 QR Code 工具…</p>}><QrWorkbench /></Suspense>,
     barcode: <Suspense fallback={<p role="status">正在載入條碼工具…</p>}><BarcodeWorkbench /></Suspense>,
@@ -980,7 +983,7 @@ export function App() {
       <Hero tool="image" mode={options.mode} menu="換成其他圖片功能" busy={batchProgress !== null}>縮小檔案、轉換格式、裁切、旋轉與調色，並清除照片裡的拍攝地點與相機資訊。可以一次處理多張。</Hero>
 
       <FilePicker what="圖片" accept={IMAGE_ACCEPT} accepts={isAcceptedImageFile} multiple
-        formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO、TIFF" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
+        formats="JPEG、PNG、WebP、AVIF、GIF、BMP、SVG、ICO、TIFF、相機 RAW" limits="單檔最大 100 MB" maxBytes={IMAGE_MAX_BYTES}
         inputId="file-picker" current={tasks.length ? `已加入 ${tasks.length} 張圖片` : undefined}
         onFiles={(files) => void addFiles(files)} />
 

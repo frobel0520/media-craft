@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
 
-const { openTiffs, unwrapStreams } = vi.hoisted(() => ({ openTiffs: vi.fn(), unwrapStreams: vi.fn() }));
+const { openRaws, openTiffs, unwrapStreams } = vi.hoisted(() => ({ openRaws: vi.fn(), openTiffs: vi.fn(), unwrapStreams: vi.fn() }));
 vi.mock('../lib/transport-stream', () => ({ unwrapStreams }));
 vi.mock('../lib/tiff-files', () => ({ openTiffs }));
+vi.mock('../lib/raw-files', () => ({ openRaws }));
 
 afterEach(() => {
   cleanup();
@@ -165,6 +166,20 @@ describe('files the browser cannot open as they are', () => {
     await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([page]));
     expect((await screen.findByRole('status')).textContent).toBe('「scan.tif」有 3 頁，這裡只用第 1 頁。');
     expect(unwrapStreams).not.toHaveBeenCalledWith([page], expect.anything());
+  });
+
+  it('takes the photo out of a RAW file, next to pictures that need nothing', async () => {
+    let finish!: (value: unknown) => void;
+    openRaws.mockImplementationOnce((_files, onProgress) => new Promise((resolve) => { onProgress(50); finish = resolve; }));
+    const onFiles = setup({ accept: 'image/png,.nef', multiple: true });
+    const [raw, other] = [new File(['x'], 'a.nef'), png('b.png')];
+    fireEvent.drop(document.body, transfer(raw, other));
+    expect((await screen.findByRole('status')).textContent).toBe('正在取出 RAW 裡的照片… 50%');
+    const ready = [new File(['y'], 'a.jpg', { type: 'image/jpeg' }), other];
+    finish({ files: ready, notes: ['已取出「a.nef」裡相機存好的 JPEG。'], problems: ['「c.nef」打不開。'] });
+    await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith(ready));
+    expect((await screen.findByRole('status')).textContent).toBe('已取出「a.nef」裡相機存好的 JPEG。');
+    expect(screen.getByRole('alert').textContent).toBe('「c.nef」打不開。');
   });
 
   it('passes the original on to tools that ask for it', () => {

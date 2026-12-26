@@ -1,6 +1,6 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { FEATURES, type Feature } from './features';
-import { matchesAccept } from './file-accept';
+import { isRaw, matchesAccept, RAW_ACCEPT } from './file-accept';
 import { CATEGORY_TITLES, type CategoryTitle } from './modules';
 import { SUBTITLE_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
@@ -13,7 +13,7 @@ export interface Section {
 /** 首頁怎麼排。功能的內容在 `features.ts`，這裡只決定放在哪裡：每一類依「想做的事」再分小標題，常用的放前面。同一個功能可以放在好幾類。 */
 const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...features: string[]]>> = {
   圖片: [
-    ['壓縮與轉檔', '壓縮圖片', '圖片轉檔', '調整圖片尺寸', '壓縮 PNG', '圖片轉 SVG'],
+    ['壓縮與轉檔', '壓縮圖片', '圖片轉檔', '調整圖片尺寸', '壓縮 PNG', '圖片轉 SVG', '相機 RAW 轉 JPG'],
     ['去背與證件照', '圖片去背', '照片換背景', '背景變模糊', '製作證件照'],
     ['裁切與修圖', '裁切與旋轉圖片', '照片轉正', '圖片調色', '照片去雜訊', '加強照片銳利度', '照片轉素描', '移除雜物與修圖'],
     ['文字與標註', '圖片加文字', '截圖標註', '圖片加浮水印', '照片加上拍攝日期'],
@@ -90,6 +90,8 @@ export function arrange(features: readonly Feature[], files: readonly File[]): S
   const own = CATEGORIES.filter(({ title }) => title === kind);
   const sections = [...own, ...CATEGORIES.filter((category) => !own.includes(category))].flatMap(({ sections }) => sections).flatMap(({ title, features: all }) => {
     const some = all.filter((feature) => left.delete(feature));
+    // 拿 RAW 來的人多半是要轉成 JPG。
+    if (files.every(isRaw)) some.sort((one, two) => Number(two.accept === RAW_ACCEPT) - Number(one.accept === RAW_ACCEPT));
     return some.length > 0 ? [{ title, features: some }] : [];
   });
   const single = sections.filter((section) => section.features.length === 1);

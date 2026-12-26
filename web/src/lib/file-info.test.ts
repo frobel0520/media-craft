@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InspectReport } from '../types';
-import { describeCamera, describeImage, describeLength, describeSize, infoCsv, infoText } from './file-info';
+import { describeCamera, describeImage, describeLength, describeRaw, describeSize, infoCsv, infoText } from './file-info';
 
 const REPORT: InspectReport = {
   format: 'jpeg', mimeType: 'image/jpeg', byteLength: 1000, width: 4032, height: 3024,
@@ -71,4 +71,18 @@ it('puts files with different details in one table', () => {
     '"\'=cmd.mp4","3 × 4","","他說 ""好"", -ok","\'-1+2"',
   ]);
   expect(infoText('a.jpg', files[0]!.rows)).toBe('a.jpg\n尺寸：1 × 2\n拍攝地點：-33.8, 151.2');
+});
+
+it('describes a RAW file by what the camera wrote next to the photo', () => {
+  const shot = { ...REPORT.shot, location: null };
+  const report = { ...REPORT, width: null, height: null, shot };
+  const { rows, privacy, cleanup } = describeRaw('IMG_1.nef', report, { photo: { width: 1616, height: 1080 }, full: { width: 6048, height: 4024 }, place: [-33_859_972, 151_211_111] });
+  expect(rows.map(({ label, value }) => `${label} ${value}`)).toEqual([
+    '格式 相機 RAW（NEF）', '尺寸 大約 6048 × 4024', '裡面的照片 JPEG，1616 × 1080', '拍攝時間 2026/12/25 14:03', '拍攝地點 -33.859972, 151.211111',
+    '相機 Acme One', '鏡頭 Main Camera · 6.9 mm（等效 24 mm）', '曝光 1/250 秒 · f/1.8 · ISO 64',
+  ]);
+  expect([privacy, cleanup]).toEqual(['拍攝地點、拍攝時間、相機，可能還有相機的序號', 'convert-raw']);
+
+  const bare = describeRaw('a.crw', { ...report, dateTime: null, cameraMake: null, cameraModel: null, shot: EMPTY }, { photo: null, full: null, place: null });
+  expect(bare).toEqual({ rows: [{ label: '格式', value: '相機 RAW（CRW）' }, { label: '裡面的照片', value: '沒有' }], privacy: '相機寫的紀錄，可能包括序號' });
 });

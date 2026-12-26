@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { canDrag, isTiff, listNames, matchesAccept, mayNeedMp4, sortFiles } from '../lib/file-accept';
+import { canDrag, isRaw, isTiff, listNames, matchesAccept, mayNeedMp4, pickerAccept, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -61,7 +61,7 @@ export function FilePicker({
     setNotice(sorted.notice);
     setUnwrapped('');
     if (sorted.accepted.length === 0) return;
-    if (asIs || !sorted.accepted.some((file) => mayNeedMp4(file) || isTiff(file))) onFiles(sorted.accepted);
+    if (asIs || !sorted.accepted.some((file) => mayNeedMp4(file) || isTiff(file) || isRaw(file))) onFiles(sorted.accepted);
     else void unwrap(sorted.accepted, sorted.notice);
   }
 
@@ -76,6 +76,15 @@ export function FilePicker({
         let percent = 0;
         const slow = setInterval(() => setUnwrapping({ doing: '正在讀取 TIFF…', percent }), 400);
         const opened = await openTiffs(ready, multiple, (now) => { percent = now; }).finally(() => clearInterval(slow));
+        ready = opened.files;
+        notes.push(...opened.notes);
+        failed.push(...opened.problems);
+      }
+      if (ready.some(isRaw)) {
+        const { openRaws } = await import('../lib/raw-files');
+        let percent = 0;
+        const slow = setInterval(() => setUnwrapping({ doing: '正在取出 RAW 裡的照片…', percent }), 400);
+        const opened = await openRaws(ready, (now) => { percent = now; }).finally(() => clearInterval(slow));
         ready = opened.files;
         notes.push(...opened.notes);
         failed.push(...opened.problems);
@@ -183,7 +192,7 @@ export function FilePicker({
           id={inputId}
           type="file"
           hidden
-          accept={accept}
+          accept={pickerAccept(accept)}
           multiple={multiple}
           disabled={disabled}
           onChange={(event) => {
