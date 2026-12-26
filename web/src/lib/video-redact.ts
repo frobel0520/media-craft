@@ -1,4 +1,5 @@
 import type { Box, Size } from './crop-box';
+import { adjustPath, pathArea, pathBox, type FollowPath } from './follow-path';
 import { mosaicCell, type RedactFill } from './redact';
 import type { Turn } from './turn';
 import type { VideoTransform } from './video-compress';
@@ -12,6 +13,8 @@ export interface VideoRedaction {
   startSec: number;
   /** 遮到最後時是 Infinity。 */
   endSec: number;
+  /** 自動跟著移動時每一格的位置；有的時候不看 `box`。 */
+  path?: FollowPath;
 }
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -31,6 +34,20 @@ export const hiddenDuring = ({ startSec, endSec }: VideoRedaction, fromSec: numb
  */
 export const shownAt = ({ startSec, endSec }: Pick<VideoRedaction, 'startSec' | 'endSec'>, atSec: number, frameEnd = atSec) =>
   startSec < Math.max(atSec + ROUNDING_SEC, frameEnd - ROUNDING_SEC) && endSec > atSec + ROUNDING_SEC;
+
+/** 這個時間方框在哪裡。 */
+export const boxAt = ({ box, path }: VideoRedaction, atSec: number): Box => (path ? pathBox(path, atSec) : box);
+
+/** 在這個時間把方框改到 `box`；會跟著移動的，從這一格起一起改。 */
+export const withBox = (item: VideoRedaction, atSec: number, box: Box): VideoRedaction =>
+  (item.path ? { ...item, path: adjustPath(item.path, atSec, pathBox(item.path, atSec), box) } : { ...item, box });
+
+/** 馬賽克每格多大。會變大變小的照最大的算，格子才不會忽大忽小。 */
+export function cellFor({ id, box, path, fill }: VideoRedaction): number {
+  if (fill.kind !== 'mosaic') return 0;
+  const largest = path ? path.points.reduce((most, point) => (point.box.width > most.width ? point.box : most), path.points[0]!.box) : box;
+  return mosaicCell({ id, fill, shape: 'box', box: largest }, fill.level);
+}
 
 const asCrop = (box: Box): VideoCrop => ({ id: 'free', box });
 
@@ -54,17 +71,22 @@ export function fromTurned(box: Box, source: Size, { rotation, flipH, flipV }: T
  * 把一塊畫面換成馬賽克。每次剛好縮小一半，每格才是真正的平均顏色；一次縮到底，有些瀏覽器只會取到幾個像素。
  * 全部用畫的，不讀回像素，每一格影片都做也夠快。
  */
-function mosaicPainter({ x, y, width, height }: Box, cell: number): (context: Context2D) => void {
-  const columns = Math.max(1, Math.floor(width / cell));
-  const rows = Math.max(1, Math.floor(height / cell));
-  const halvings = Math.max(0, Math.floor(Math.log2(Math.min(width / columns, height / rows))));
-  const steps = Array.from({ length: halvings + 1 }, (_, index) => {
-    const canvas = new OffscreenCanvas(columns << (halvings - index), rows << (halvings - index));
-    const context = canvas.getContext('2d')!;
-    context.imageSmoothingQuality = 'low';
-    return { canvas, context };
-  });
-  return (context) => {
+function mosaicPainter(cell: number): (context: Context2D, area: Box) => void {
+  let shape = '';
+  let steps: Array<{ canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D }> = [];
+  return (context, { x, y, width, height }) => {
+    const columns = Math.max(1, Math.floor(width / cell));
+    const rows = Math.max(1, Math.floor(height / cell));
+    const halvings = Math.max(0, Math.floor(Math.log2(Math.min(width / columns, height / rows))));
+    // 跟著移動時大小會慢慢變，格數變了才重做。
+    if (shape !== (shape = [columns, rows, halvings].join())) {
+      steps = Array.from({ length: halvings + 1 }, (_, index) => {
+        const canvas = new OffscreenCanvas(columns << (halvings - index), rows << (halvings - index));
+        const smaller = canvas.getContext('2d')!;
+        smaller.imageSmoothingQuality = 'low';
+        return { canvas, context: smaller };
+      });
+    }
     // GIF 會有透明的地方，每次都要先清掉上一格的內容。
     for (const { canvas, context: step } of steps) step.clearRect(0, 0, canvas.width, canvas.height);
     steps[0].context.drawImage(context.canvas, x, y, width, height, 0, 0, steps[0].canvas.width, steps[0].canvas.height);
@@ -93,10 +115,10 @@ export function coveredArea(box: Box, kept: Box, output: Size): Box | null {
 
 interface RedactSpot {
   item: VideoRedaction;
-  /** 遮住的範圍，單位是輸出的像素。 */
-  area: Box;
-  /** 遮住這一處；`context` 上要先畫好這一格。 */
-  draw: (context: Context2D) => void;
+  /** 這段時間遮住的範圍，單位是輸出的像素；移到畫面外時是 null。 */
+  areaDuring: (fromSec: number, toSec: number) => Box | null;
+  /** 遮住這個範圍；`context` 上要先畫好這一格。 */
+  draw: (context: Context2D, area: Box) => void;
 }
 
 /** 每一處在輸出的畫面上怎麼遮，完全被裁掉的不算。`source` 是原本畫面的大小，`output` 是輸出的大小。 */
@@ -105,16 +127,16 @@ export function redactSpots(items: readonly VideoRedaction[], source: Size, tran
   const kept = transform.crop ?? { x: 0, y: 0, ...frame };
   const [scaleX, scaleY] = [output.width / kept.width, output.height / kept.height];
   return items.flatMap((item) => {
-    const box = toTurned(item.box, source, transform);
-    const area = coveredArea(box, kept, output);
-    if (!area) return [];
-    const { fill } = item;
+    const { fill, path } = item;
+    const areaOf = (box: Box) => coveredArea(toTurned(box, source, transform), kept, output);
+    const fixed = path ? null : areaOf(item.box);
+    if (!path && !fixed) return [];
     const draw = fill.kind === 'mosaic'
-      ? mosaicPainter(area, mosaicCell({ id: item.id, fill, shape: 'box', box }, fill.level) * Math.min(scaleX, scaleY))
-      : (context: Context2D) => {
+      ? mosaicPainter(cellFor(item) * Math.min(scaleX, scaleY))
+      : (context: Context2D, area: Box) => {
         context.fillStyle = fill.color;
         context.fillRect(area.x, area.y, area.width, area.height);
       };
-    return [{ item, area, draw }];
+    return [{ item, areaDuring: (fromSec, toSec) => (path ? areaOf(pathArea(path, fromSec, toSec)) : fixed), draw }];
   });
 }

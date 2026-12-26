@@ -50,6 +50,20 @@ it('places the boxes on the cropped picture and leaves out what was cropped away
   expect(layers[1]).toEqual({ area: { x: 50, y: 40, width: 80, height: 40 }, first: 2, end: 3, cover: { columns: 8, rows: 4 } });
 });
 
+it('puts a moving box on every frame where it is at that moment', () => {
+  const at = (atSec: number, x: number) => ({ atSec, box: { x, y: 40, width: 20, height: 20 } });
+  const path = { points: [at(0, 60), at(0.1, 80), at(0.2, 100), at(0.3, 400)], unsure: [] };
+  const layers = gifLayers({ redactions: [item(path.points[0]!.box, { path, startSec: 0.1 })], mark: null, subtitles: null, source, turn: UPRIGHT, kept, frames });
+  // 最後一格已經移出裁切的範圍。
+  expect(layers.map(({ first, end }) => [first, end])).toEqual([[1, 2], [2, 3]]);
+  for (const [index, { area }] of layers.entries()) {
+    const x = path.points[index + 1]!.box.x - kept.x;
+    expect(area.x).toBeLessThan(x);
+    expect(area.x + area.width).toBeGreaterThan(x + 20);
+    expect(area.width).toBeLessThan(35);
+  }
+});
+
 it('gives every frame one set of sentences, even when a sentence changes in the middle of a frame', () => {
   const runs = (...cues: Array<[number, number, string]>) =>
     subtitleRuns({ style, cues: cues.map(([startSec, endSec, text]) => ({ startSec, endSec, text })) }, frames).map(({ text, first, end }) => [text, first, end]);

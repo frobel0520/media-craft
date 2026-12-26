@@ -32,14 +32,14 @@ describe('the covered place', () => {
   });
 
   it('grows outwards to whole pixels when the output is smaller', () => {
-    const [{ area }] = redactSpots([item({ x: 101, y: 51, width: 301, height: 200 })], source, straight, { width: 640, height: 360 });
-    expect(area).toEqual({ x: 33, y: 17, width: 101, height: 67 });
+    const [spot] = redactSpots([item({ x: 101, y: 51, width: 301, height: 200 })], source, straight, { width: 640, height: 360 });
+    expect(spot!.areaDuring(0, 0)).toEqual({ x: 33, y: 17, width: 101, height: 67 });
   });
 
   it('follows the cropped picture and leaves out what was cropped away', () => {
     const crop = { x: 200, y: 0, width: 1000, height: 1080 };
     const spots = redactSpots([item(plate), item({ x: 1300, y: 0, width: 100, height: 100 })], source, { ...straight, crop }, { width: 500, height: 540 });
-    expect(spots.map(({ area }) => area)).toEqual([{ x: 0, y: 25, width: 100, height: 100 }]);
+    expect(spots.map(({ areaDuring }) => areaDuring(0, 0))).toEqual([{ x: 0, y: 25, width: 100, height: 100 }]);
   });
 });
 
@@ -90,7 +90,11 @@ it('averages a mosaic by halving, down to a few cells', () => {
     constructor(public width: number, public height: number) { sizes.push([width, height]); }
     getContext() { return { drawImage: () => undefined, clearRect: () => undefined }; }
   });
-  redactSpots([item({ x: 0, y: 0, width: 400, height: 200 }, { fill: { kind: 'mosaic', level: 'medium' } })], source, straight, source);
+  const [spot] = redactSpots([item({ x: 0, y: 0, width: 400, height: 200 }, { fill: { kind: 'mosaic', level: 'medium' } })], source, straight, source);
+  const context = { canvas: {}, drawImage: vi.fn(), clearRect: vi.fn(), save: vi.fn(), restore: vi.fn() } as unknown as CanvasRenderingContext2D;
+  spot!.draw(context, spot!.areaDuring(0, 0)!);
+  // 同樣大小的下一格不必重新準備。
+  spot!.draw(context, spot!.areaDuring(1, 1)!);
   // 每格 50 像素：8 × 4 格，從 32 倍大開始一路減半。
   expect(sizes).toEqual([256, 128, 64, 32, 16, 8].map((width) => [width, width / 2]));
 });

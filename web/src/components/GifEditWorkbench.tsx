@@ -5,7 +5,7 @@ import { GIF_SPEEDS, GIF_VIDEO_FORMATS, type FrameRange, type GifEdit } from '..
 import type { GifImage, GifImageType } from '../lib/gif-frames';
 import { startGifJob, type GifJob } from '../lib/gif-job';
 import { gifLayers } from '../lib/gif-layers';
-import { loadGifPlayer, type GifPlayer } from '../lib/gif-player';
+import { gifFrames, loadGifPlayer, type GifPlayer } from '../lib/gif-player';
 import { describeGif, type GifInfo } from '../lib/gif-target';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
 import { saveFile } from '../lib/save-file';
@@ -407,7 +407,8 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
                 setRedactOpen(opened);
                 if (opened) void openPlayer();
               }}>
-                {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline} /> : waiting}
+                {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline}
+                  readFrames={(from, to) => gifFrames(player.frames, source.info, from, to)} /> : waiting}
               </Fold>,
               <Fold key="mark" title="文字或商標" changed={mark !== null} value={videoMark.summary} onToggle={(opened) => { if (opened) void openPlayer(); }}>
                 {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
@@ -447,7 +448,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
             : videoMark.missing || (waitsForFrames ? playerError || `正在讀取每一格 ${reading}%` : '') || (unchanged ? FIRST_STEPS[part ?? ''] ?? '先選要怎麼改，例如裁切、剪頭尾或變速' : describeGif(source.info))
         }>
           <button type="button" className={`btn ${result || images.length > 0 ? 'btn--secondary' : 'btn--primary'}`}
-            disabled={busy || zipping || unchanged || waitsForFrames || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
+            disabled={busy || zipping || unchanged || videoRedact.following !== null || waitsForFrames || !!videoMark.missing || !videoMark.ready || noVideo || (mode === 'video' && formats === null)} onClick={() => void build()}>
             {{ gif: '產生 GIF', video: '轉成影片', frames: '拆成圖片' }[mode]}
           </button>
           {busy && <button type="button" className="btn btn--secondary" onClick={restart}>取消</button>}

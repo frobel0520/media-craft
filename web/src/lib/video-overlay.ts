@@ -43,7 +43,10 @@ export function overlayPainter({ color, redactions, backdrop, mark, subtitles, .
   return {
     paint(context, timeSec, { fromSec, toSec } = { fromSec: timeSec, toSec: timeSec }) {
       if (color) colorize(context, color);
-      for (const { item, draw } of spots) if (hiddenDuring(item, fromSec, toSec)) draw(context);
+      for (const { item, areaDuring, draw } of spots) {
+        const area = hiddenDuring(item, fromSec, toSec) && areaDuring(fromSec, toSec);
+        if (area) draw(context, area);
+      }
       fill?.(context);
       for (const paint of painters) paint?.(context, timeSec);
     },
