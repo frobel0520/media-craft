@@ -2,9 +2,10 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_AUDIO_EFFECTS, createAudioClip, joinSpans, readRange, readWavPcm, type AudioClip, type AudioEffects } from '../lib/audio-clip';
 import { AUDIO_INPUT_ACCEPT, CLIP_FORMATS, estimateAudioBytes, fitBitrate, RINGTONE_KEEP_SEC, RINGTONE_MAX_SEC, suggestBitrate, suggestFormat, type ClipFormatId } from '../lib/audio-format';
 import { arrangeSides, onlySide, SOUND_SIDES, type SoundSides } from '../lib/audio-sides';
-import { AUDIO_SPEEDS, changeSound, MAX_SEMITONES, playPieces, reduceNoise, reduceVocals, soundPieces, stretchPieces } from '../lib/audio-speed';
+import { AUDIO_SPEEDS, changeSound, changeTone, MAX_SEMITONES, playPieces, reduceNoise, reduceVocals, soundPieces, stretchPieces } from '../lib/audio-speed';
 import { keptSpans, Timeline, type Span } from '../lib/cuts';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
+import { FLAT, isFlat, LiveTone, toneGains, TONES, type Tone } from '../lib/equalizer';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes } from '../lib/format';
 import { measureBuffer } from '../lib/silence';
@@ -19,6 +20,7 @@ import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
 import { Hero } from './Hero';
 import { SilenceFields } from './SilenceFields';
+import { ToneFields, toneText } from './ToneFields';
 import { CurrentEntry, ToolActive, useEntry, usePresets } from './ToolPane';
 import { WaveformSelector } from './WaveformSelector';
 
@@ -66,6 +68,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const active = useContext(ToolActive);
   const feature = useContext(CurrentEntry)?.feature;
   const player = useRef<AudioContext | null>(null);
+  const liveTone = useRef<LiveTone | null>(null);
   const [playing, setPlaying] = useState(false);
   const revision = useRef(0);
   const [source, setSource] = useState<AudioBuffer | null>(null);
@@ -81,6 +84,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const [sides, setSides] = useState<SoundSides>('keep');
   const [denoise, setDenoise] = useState<DenoiseLevel | null>(null);
   const [chosenVocals, setVocals] = useState<VocalLevel | null>(null);
+  const [tone, setTone] = useState<Tone>(FLAT);
   const [effects, setEffects] = useState<AudioEffects>(NO_AUDIO_EFFECTS);
   /** 還沒選時是 null，依檔案決定。 */
   const [chosenFormat, setFormatId] = useState<ClipFormatId | null>(null);
@@ -156,7 +160,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     try {
       const clipEnd = isWholeEnd(end, source.duration) ? String(source.duration) : end;
       // 取消或換檔後丟出錯誤，還沒做完的工作就會停下來。
-      const stages = 1 + Number(denoise !== null) + Number(vocals !== null) + Number(changed);
+      const stages = 1 + Number(denoise !== null) + Number(vocals !== null) + Number(changed) + Number(!isFlat(tone));
       let stage = 0;
       const report = (percent: number) => {
         if (revision.current !== current) throw new Error('已取消');
@@ -176,6 +180,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
       if (denoise) replace(await reduceNoise(source, sound, range.startSec, range.endSec, denoise, report));
       if (vocals) replace(await reduceVocals(sound, range.startSec, range.endSec, vocals, report));
       if (changed) replace(await changeSound(sound, range.startSec, range.endSec, { speed, semitones }, report));
+      if (!isFlat(tone)) replace(await changeTone(sound, range.startSec, range.endSec, tone, report));
       const clip = createAudioClip(sound, String(range.startSec), String(range.endSec), effects);
       const encoded = await encode(clip, report);
       if (revision.current === current) {
@@ -206,10 +211,11 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   function stopPlaying() {
     void player.current?.close();
     player.current = null;
+    liveTone.current = null;
     setPlaying(false);
   }
 
-  /** 剪之前先聽位置、速度、音高與去人聲的效果；其他的要產生後才聽得到。 */
+  /** 剪之前先聽位置、速度、音高、去人聲與低音高音的效果；其他的要產生後才聽得到。 */
   function play() {
     if (!source) return;
     let sound = source;
@@ -224,18 +230,20 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     }
     const context = new AudioContext();
     const ended = () => { if (player.current === context) stopPlaying(); };
+    const first = Math.round(from * sound.sampleRate);
+    const last = Math.min(sound.length, first + Math.round(keptSeconds * sound.sampleRate));
+    const live = new LiveTone(context, toneGains(sound, first, last), tone);
+    liveTone.current = live;
     if (!changed && !vocals) {
       const node = context.createBufferSource();
       node.buffer = sound;
-      node.connect(context.destination);
+      node.connect(live.input);
       node.onended = ended;
       node.start(0, from, keptSeconds);
     } else {
-      const first = Math.round(from * sound.sampleRate);
-      const last = Math.min(sound.length, first + Math.round(keptSeconds * sound.sampleRate));
       const filter = vocals ? new VocalReducer(sound.sampleRate, vocals) : undefined;
       const pieces = changed ? stretchPieces(sound, first, last, { speed, semitones }, filter) : soundPieces(sound, first, last, filter);
-      playPieces(context, pieces, sound.sampleRate, ended);
+      playPieces(context, pieces, sound.sampleRate, ended, live.input);
     }
     player.current = context;
     setPlaying(true);
@@ -256,6 +264,14 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
     setEffects((prev) => ({ ...prev, ...change }));
     clearResult();
   };
+
+  /** 播放時也能調，不必停下來。 */
+  function changeBands(next: Tone) {
+    setTone(next);
+    liveTone.current?.change(next);
+    setPreview(null);
+    setError(null);
+  }
 
   function arrange(sound: AudioBuffer, next: SoundSides) {
     try {
@@ -292,6 +308,7 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
   const applyPreset = usePresets({
     denoise: (on) => setDenoise(on ? 'normal' : null),
     karaoke: (on) => setVocals(on ? 'remove' : null),
+    bass: (on) => setTone(on ? TONES.find(({ id }) => id === 'bass')!.tone : FLAT),
     compress: (on) => {
       setFormatId(on ? 'm4a' : null);
       setBitrate(on ? 64_000 : null);
@@ -382,6 +399,9 @@ export function AudioWorkbench({ wasmReady, encodeWav }: AudioWorkbenchProps) {
                     </select>
                     <span className="field__hint">{vocalsProblem || '只能減弱放在正中間的主唱，效果依歌曲而定；和聲與回音會留著，中間的鼓和樂器也會變小。'}</span>
                   </label>
+                </Fold>,
+                <Fold key="tone" title="低音與高音（等化器）" value={toneText(tone)} changed={!isFlat(tone)}>
+                  <ToneFields tone={tone} disabled={busy} onChange={changeBands} />
                 </Fold>,
                 <Fold key="speed" title="播放速度" value={labelOf(AUDIO_SPEEDS, speed)} changed={speed !== 1}>
                   <label className="field">

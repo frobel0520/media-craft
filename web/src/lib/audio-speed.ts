@@ -1,5 +1,6 @@
 import { Resampler } from './audio-resample';
 import { Denoiser, NoiseMeter, type DenoiseLevel } from './denoise';
+import { Equalizer, toneGains, type Tone } from './equalizer';
 import { TimeStretcher } from './time-stretch';
 import { VocalReducer, type VocalLevel } from './vocals';
 
@@ -96,6 +97,15 @@ export async function reduceVocals(
   return gather(source, last - first, soundPieces(source, first, last, new VocalReducer(source.sampleRate, level)), '請縮短選取區間', onProgress);
 }
 
+/** 選取的片段調整低音與高音後的聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
+export async function changeTone(source: AudioBuffer, startSec: number, endSec: number, tone: Tone, onProgress: (percent: number) => void): Promise<AudioBuffer> {
+  const { sampleRate, numberOfChannels } = source;
+  const first = Math.round(startSec * sampleRate);
+  const last = Math.min(source.length, Math.round(endSec * sampleRate));
+  const filter = new Equalizer(tone, toneGains(source, first, last)(tone), sampleRate, numberOfChannels);
+  return gather(source, last - first, soundPieces(source, first, last, filter), '請縮短選取區間', onProgress);
+}
+
 /** 把一段一段算好的聲音接成一整段。 */
 async function gather(
   { numberOfChannels, sampleRate }: AudioBuffer, length: number, pieces: Iterable<Float32Array[]>, advice: string, onProgress: (percent: number) => void,
@@ -161,7 +171,7 @@ export async function reduceNoise(
 const PIECES_AHEAD = 3;
 
 /** 邊算邊播，不必等整段變速完。要停止時關掉 `context`。 */
-export function playPieces(context: AudioContext, pieces: Iterator<Float32Array[]>, sampleRate: number, onEnd: () => void): void {
+export function playPieces(context: AudioContext, pieces: Iterator<Float32Array[]>, sampleRate: number, onEnd: () => void, output: AudioNode = context.destination): void {
   let startsAt = 0;
   let waiting = 0;
   const schedule = () => {
@@ -177,7 +187,7 @@ export function playPieces(context: AudioContext, pieces: Iterator<Float32Array[
     piece.value.forEach((plane, channel) => buffer.getChannelData(channel).set(plane));
     const node = context.createBufferSource();
     node.buffer = buffer;
-    node.connect(context.destination);
+    node.connect(output);
     node.onended = () => {
       waiting--;
       if (context.state !== 'closed') schedule();

@@ -10,8 +10,8 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
 let duration: number;
 
-const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn(), reduceVocals: vi.fn() }));
-vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise, reduceVocals: speed.reduceVocals }));
+const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn(), reduceVocals: vi.fn(), changeTone: vi.fn() }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise, reduceVocals: speed.reduceVocals, changeTone: speed.changeTone }));
 
 beforeEach(() => {
   duration = 2;
@@ -194,6 +194,34 @@ it('turns the singer down before changing the key', async () => {
   await screen.findByRole('link', { name: /^下載/ });
   expect(speed.reduceVocals.mock.calls[0]!.slice(0, 4)).toEqual([stereo, 0, 2, 'remove']);
   expect(speed.change.mock.calls[0]![0]).toBe(backing);
+});
+
+it('adjusts the tone last, and keeps a mix made by hand while comparing', async () => {
+  await openFile();
+  const effect = () => screen.getByLabelText<HTMLSelectElement>('效果');
+  const bass = () => screen.getByLabelText<HTMLInputElement>('低音（100 Hz）');
+  expect(effect().value).toBe('flat');
+  fireEvent.change(effect(), { target: { value: 'bass' } });
+  expect(bass().value).toBe('6');
+  fireEvent.change(bass(), { target: { value: '9' } });
+  expect(effect().selectedOptions[0]!.text).toBe('自己調整');
+  expect(screen.getByText('低音 +9，中低音 +2')).toBeTruthy();
+  fireEvent.change(effect(), { target: { value: 'flat' } });
+  expect(bass().value).toBe('0');
+  fireEvent.change(effect(), { target: { value: 'own' } });
+  expect(bass().value).toBe('9');
+
+  const buffer = (length: number) => ({ length, sampleRate: 100, duration: length / 100, numberOfChannels: 1, getChannelData: () => new Float32Array(length) });
+  const fast = buffer(100);
+  speed.change.mockReset().mockResolvedValue(fast);
+  speed.changeTone.mockReset().mockResolvedValue(buffer(100));
+  fireEvent.change(screen.getByLabelText(/^速度/), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: /^產生/ }));
+  await screen.findByRole('link', { name: /^下載/ });
+  expect(speed.changeTone.mock.calls[0]!.slice(0, 4)).toEqual([fast, 0, 1, [9, 2, 0, 0, 0]]);
+  // 改了音色，做好的檔案就不算數。
+  fireEvent.change(bass(), { target: { value: '3' } });
+  expect(screen.queryByRole('link', { name: /^下載/ })).toBeNull();
 });
 
 it('explains why it cannot take the singer out of a mono recording', async () => {
