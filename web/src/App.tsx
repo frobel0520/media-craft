@@ -80,6 +80,7 @@ const InfoWorkbench = lazy(() => import('./components/InfoWorkbench'));
 const FrameWorkbench = lazy(() => import('./components/FrameWorkbench'));
 const StickerWorkbench = lazy(() => import('./components/StickerWorkbench'));
 const PhotoNotesWorkbench = lazy(() => import('./components/PhotoNotesWorkbench'));
+const LabelWorkbench = lazy(() => import('./components/LabelWorkbench'));
 const PhotoDuplicates = lazy(() => import('./components/PhotoDuplicates'));
 const RenameWorkbench = lazy(() => import('./components/RenameWorkbench'));
 const SongTagsWorkbench = lazy(() => import('./components/SongTagsWorkbench'));
@@ -820,6 +821,7 @@ export function App() {
     raw: <Suspense fallback={<p role="status">正在載入相機 RAW 工具…</p>}><RawWorkbench /></Suspense>,
     colors: <Suspense fallback={<p role="status">正在載入查色碼工具…</p>}><ColorsWorkbench /></Suspense>,
     'qr-code': <Suspense fallback={<p role="status">正在載入 QR Code 工具…</p>}><QrWorkbench /></Suspense>,
+    labels: <Suspense fallback={<p role="status">正在載入貼紙工具…</p>}><LabelWorkbench /></Suspense>,
     barcode: <Suspense fallback={<p role="status">正在載入條碼工具…</p>}><BarcodeWorkbench /></Suspense>,
     'code-reader': <Suspense fallback={<p role="status">正在載入讀取工具…</p>}><CodeReader /></Suspense>,
     gif: <GifWorkbench wasmReady={wasmReady} wasmUrl={WASM_URL} optimize={optimizeGif} />,
