@@ -30,8 +30,14 @@ describe('describeImage', () => {
   });
 
   it('counts the frames of an animation', () => {
-    const { rows } = describeImage({ ...REPORT, format: 'gif', hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, shot: EMPTY }, { width: 4032, height: 3024, frames: 24, durationMs: 1920 });
+    const { rows } = describeImage({ ...REPORT, format: 'gif', hasPrivacyRisk: false, cameraMake: null, cameraModel: null, dateTime: null, shot: EMPTY }, { gif: { width: 4032, height: 3024, frames: 24, durationMs: 1920 } });
     expect(rows.slice(2)).toEqual([{ label: '格數', value: '24 格' }, { label: '長度', value: '1.92 秒' }, { label: '每秒格數', value: '12.5' }]);
+  });
+
+  it('counts the pages of a scan', () => {
+    const rows = (pages: number) => describeImage({ ...REPORT, format: 'tiff' }, { pages }).rows;
+    expect(rows(3)).toContainEqual({ label: '頁數', value: '3 頁' });
+    expect(rows(1).some(({ label }) => label === '頁數')).toBe(false);
   });
 
   it('writes slow shutters in seconds', () => {

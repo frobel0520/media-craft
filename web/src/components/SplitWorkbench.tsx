@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Box } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import {
   cutRows, gridArea, gridParts, partName, rowParts, SPLIT_MAX_BYTES, SPLIT_MAX_PARTS, SPLIT_MAX_SIDE, type SplitGrid, type SplitLength,
@@ -174,7 +175,7 @@ export default function SplitWorkbench({ wasmReady, buildZip }: SplitWorkbenchPr
     <>
       <Hero tool="split" mode={mode}>把照片切成九宮格，或把長截圖切成好幾張。尺寸不縮小，格式和原圖一樣。</Hero>
       <ModeSwitch label="切法" modes={MODES} value={mode} disabled={busy !== null} onChange={changeMode} />
-      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS}
         limits="最大 50 MB、6,400 萬像素" maxBytes={SPLIT_MAX_BYTES} disabled={busy !== null} current={photo?.file.name}
         onFiles={([file]) => void open(file!)} />
       {photo && area && (

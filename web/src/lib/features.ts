@@ -1,5 +1,5 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
-import { matchesAccept } from './file-accept';
+import { matchesAccept, PHOTO_ACCEPT as PHOTO } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
@@ -24,7 +24,6 @@ export interface Feature extends Place {
   keywords: string;
 }
 
-const PHOTO = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/vnd.microsoft.icon`;
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
@@ -45,7 +44,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
-    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 lossless convert format jfif' },
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 tiff轉jpg tiff轉png tif 傳真檔 掃描檔 lossless convert format jfif' },
   { title: '調整圖片尺寸', slug: 'resize-image', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', preset: 'resize', part: 'size', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '在「輸出尺寸」選最長邊、寬、高或百分比。',
     keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize 臉書封面 facebook fb封面 封面照' },
@@ -364,7 +363,7 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入 PDF 後就會列出文字，被換行切斷的句子會自動接好。掃描檔的每一頁都是圖片，不能取出文字。',
     keywords: '文件 純文字 文字檔 記事本 轉檔 轉換 pdf轉txt pdf轉純文字 複製文字 複製pdf文字 擷取文字 提取文字 取出文字 抽出文字 文字擷取 匯出文字 轉成文字 換行 斷行 段落 表格 直書 pdf to text txt extract copy' },
   { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁，畫質不變', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: PICTURE,
-    keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf image to pdf' },
+    keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf tiff轉pdf tif 傳真 傳真檔 掃描檔 多頁 image to pdf' },
   { title: '取出 PDF 裡的圖片', slug: 'extract-pdf-images', desc: '拿到原本的照片與插圖，不是整頁截圖', tool: 'pdf', mode: 'pictures', about: ['PDF', '圖片'], accept: PDF,
     hint: '加入 PDF 後會列出所有圖片，勾選要的再下載。',
     keywords: '文件 抽出 擷取 提取 匯出 照片 相片 插圖 圖檔 素材 原圖 extract images export pictures' },

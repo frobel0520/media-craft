@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Size } from '../lib/crop-box';
 import { editedName } from '../lib/edited-name';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes, uniqueNames } from '../lib/format';
 import { saveFile, type Deliver } from '../lib/save-file';
 import { WHOLE_PHOTO, type Corners } from '../lib/scan-detect';
@@ -15,7 +16,6 @@ import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ListTools, SortableCards, sortByName } from './SortableCards';
 
-const PHOTOS = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 const PREVIEW_LONGEST = 1100;
 const CARD_LONGEST = 320;
 /** 長邊低於這個像素，印在 A4 上的小字就看不清楚。 */
@@ -169,7 +169,7 @@ export default function ScanWorkbench({ wasmReady, buildZip }: ScanWorkbenchProp
   return (
     <>
       <Hero tool="scan">把手機拍的文件拉正、去掉陰影，存成 PDF 或圖片。可以一次處理很多張。</Hero>
-      <FilePicker what="照片" accept={PHOTOS} formats="JPEG、PNG、WebP" multiple limits={`最多 ${SCAN_MAX_FILES} 張，單張最大 ${SCAN_MAX_BYTES / 1024 / 1024} MB`}
+      <FilePicker what="照片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS} multiple limits={`最多 ${SCAN_MAX_FILES} 張，單張最大 ${SCAN_MAX_BYTES / 1024 / 1024} MB`}
         maxBytes={SCAN_MAX_BYTES} disabled={locked} current={entries.length ? `已加入 ${entries.length} 張照片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel scan" aria-label="掃描設定" aria-busy={locked} hidden={!entries.length}>
         {current && <>

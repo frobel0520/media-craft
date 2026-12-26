@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes, uniqueNames } from '../lib/format';
-import { BATCH_IMAGE_ACCEPT, BATCH_MAX_FILES, decodeBatchImage, validateBatchImages } from '../lib/image-batch';
+import { BATCH_MAX_FILES, decodeBatchImage, validateBatchImages } from '../lib/image-batch';
 import { saveFile } from '../lib/save-file';
 import { zipBlobs } from '../lib/zip-blob';
 import { ActionBar } from './ActionBar';
@@ -149,7 +150,7 @@ export function ImageBatch<Options extends object>({
   return (
     <>
       {hero}
-      <FilePicker what="圖片" accept={BATCH_IMAGE_ACCEPT} formats="JPEG、PNG、WebP" multiple
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS} multiple
         limits={`最多 ${BATCH_MAX_FILES} 張、合計 200 MB；單張最多 5,000 萬像素`}
         disabled={busy} current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       {entries.length > 0 && (

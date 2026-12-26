@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FoundCode } from '../lib/code-read';
 import { kindName, readContent, type CodeContent } from '../lib/code-content';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { infoCsv } from '../lib/file-info';
 import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import { saveFile } from '../lib/save-file';
@@ -11,7 +12,6 @@ import { FilePicker } from './FilePicker';
 import { Hero } from './Hero';
 import { ListTools } from './SortableCards';
 
-const ACCEPT = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 const MAX_FILES = 50;
 const BROKEN = '記憶體不足，請重新整理頁面後再試';
 
@@ -114,7 +114,7 @@ export default function CodeReader() {
   return (
     <>
       <Hero tool="code-reader">從截圖或照片讀出 QR Code 與條碼的內容，可以複製或開啟網址。</Hero>
-      <FilePicker what="圖片" accept={ACCEPT} formats="JPEG、PNG、WebP" multiple maxBytes={PHOTO_MAX_BYTES} limits={`一次最多 ${MAX_FILES} 張，單張${PHOTO_LIMITS}`}
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS} multiple maxBytes={PHOTO_MAX_BYTES} limits={`一次最多 ${MAX_FILES} 張，單張${PHOTO_LIMITS}`}
         current={entries.length ? `已加入 ${entries.length} 張圖片` : undefined} onFiles={addFiles} />
       {entries.length > 0 ? (
         <>

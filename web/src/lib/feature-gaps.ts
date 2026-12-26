@@ -52,7 +52,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(去|去除|去掉|消除|移除)背景(音|聲)/, note: '不能把說話和背景音樂分開。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
 
   // 圖片
-  { match: /tiff?(轉|檔|$)|psd|photoshop|raw檔|raw轉|相機raw|cr[23]|\bnef\b|dng|illustrator/, note: '打不開 TIFF、PSD 與相機的 RAW 檔。可以先在原本的軟體另存成 JPEG 或 PNG。', instead: ['圖片轉檔'] },
+  { match: /psd|photoshop|raw檔|raw轉|相機raw|cr[23]|\bnef\b|dng|illustrator/, note: '打不開 PSD 與相機的 RAW 檔。可以先在原本的軟體另存成 JPEG、PNG 或 TIFF。', instead: ['圖片轉檔'] },
   { match: /美顏|美肌|磨皮|換臉|換髮色|卡通化|轉動漫|素描/, note: '不能美肌、換臉或把照片變成畫。', instead: ['移除雜物與修圖', '圖片調色'] },
   { match: /heic|heif|iphone.*(照片|相片|圖片).*(轉|jpg)/, note: 'HEIC 照片只能看拍攝資訊，不能轉檔或編輯。在 iPhone 的「設定」→「相機」→「格式」選「最相容」，之後拍的照片就會是 JPEG。', instead: ['看照片的拍攝資訊'] },
   { match: /(去|除|移除|去除|消除|刪除)(掉)?浮水印|(去|除)水印/, note: '沒有專門去除浮水印的功能。自己的圖片可以用筆刷塗掉不要的文字。', instead: ['移除雜物與修圖'] },

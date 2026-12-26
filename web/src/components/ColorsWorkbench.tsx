@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { COLOR_FORMATS, formatColor, hexOf, type ColorFormat, type Rgb } from '../lib/color';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { findPalette, type PaletteColor } from '../lib/palette';
 import { PHOTO_LIMITS, PHOTO_MAX_BYTES } from '../lib/photo-limits';
 import type { Point } from '../lib/retouch';
@@ -148,7 +149,7 @@ export default function ColorsWorkbench() {
   return (
     <>
       <Hero tool="colors">點一下圖片就知道是什麼顏色，也會自動找出主要顏色。</Hero>
-      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP"
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS}
         limits={PHOTO_LIMITS} maxBytes={PHOTO_MAX_BYTES}
         disabled={busy !== null} current={photo?.name} onFiles={([file]) => void load(file)} />
       <section className="panel retouch-panel" aria-label="圖片" hidden={!photo}>

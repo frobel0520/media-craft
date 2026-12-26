@@ -5,6 +5,7 @@ import {
 import { startCollageTask, type CollageTask } from '../lib/collage-job';
 import { drawPlacement, type CollageType, type LoadedImage } from '../lib/collage-render';
 import { errorMessage } from '../lib/error-message';
+import { PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
 import { saveFile, type Deliver } from '../lib/save-file';
@@ -165,7 +166,7 @@ export function CollageWorkbench() {
   return (
     <>
       <Hero tool="collage" mode={layout}>把多張圖片接成一張長圖、左右並排，或排成格子。聊天截圖重複的部分會自動接起來。</Hero>
-      <FilePicker what="圖片" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" formats="JPEG、PNG、WebP" multiple
+      <FilePicker what="圖片" accept={PHOTO_ACCEPT} formats={PHOTO_FORMATS} multiple
         limits={`最多 ${COLLAGE_MAX_FILES} 張、合計 200 MB`} disabled={busy}
         current={items.length ? `已加入 ${items.length} 張圖片` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="拼貼設定" aria-busy={busy} hidden={!items.length}>

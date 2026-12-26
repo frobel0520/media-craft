@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { STREAM_ACCEPT } from '../lib/file-accept';
+import { PHOTO_ACCEPT, PHOTO_FORMATS, STREAM_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { saveFile } from '../lib/save-file';
 import { countProblem, STICKER_TEXT_MAX } from '../lib/sticker';
@@ -29,7 +29,7 @@ type Entry = QueueEntry<MovingArt> & {
   clip: Clip;
 };
 
-const ACCEPT = `.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif,.mp4,.m4v,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime,${STREAM_ACCEPT}`;
+const ACCEPT = `${PHOTO_ACCEPT},.gif,image/gif,.mp4,.m4v,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime,${STREAM_ACCEPT}`;
 const MAX_BYTES = 200 * 1024 * 1024;
 const settingsOf = ({ wanted, clip }: Entry) => `${wanted} ${Object.values(clip).join(' ')}`;
 
@@ -110,7 +110,7 @@ export function MovingStickers() {
     <>
       <PlatformField platforms={MOVING_PLATFORMS} value={platform.id} disabled={busy} onChange={choosePlatform}
         hint={`${describeImage(platform.image.size, FORMATS[platform.image.format], platform.image.maxBytes)}；影片與 GIF 最長 ${platform.longest} 秒`} />
-      <FilePicker what="檔案" accept={ACCEPT} formats="JPEG、PNG、WebP、GIF 與影片" multiple maxBytes={MAX_BYTES} disabled={busy}
+      <FilePicker what="檔案" accept={ACCEPT} formats={`${PHOTO_FORMATS}、GIF 與影片`} multiple maxBytes={MAX_BYTES} disabled={busy}
         limits={`最多 ${platform.max} 個；照片與影片第一次去背會先下載約 20 MB 的工具`}
         current={entries.length ? `已加入 ${entries.length} 個檔案` : undefined} onFiles={addFiles} />
       <section className="panel sticker" aria-label="會動的貼圖設定" aria-busy={working || busy} hidden={!entries.length}>

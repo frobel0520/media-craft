@@ -2,8 +2,6 @@ import { decodeImage } from './decode-image';
 import { editedName } from './edited-name';
 import { checkPhotoSize } from './photo-limits';
 
-/** 一次替多張圖片套用同一組設定的工具，共用同樣的限制。 */
-export const BATCH_IMAGE_ACCEPT = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
 export const BATCH_MAX_FILES = 50;
 export const BATCH_MAX_BYTES = 200 * 1024 * 1024;
 const ACCEPTED = /\.(jpe?g|png|webp)$/i;

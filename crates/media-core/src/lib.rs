@@ -18,6 +18,7 @@ pub mod mp3;
 pub mod strip;
 pub mod svg;
 mod svg_numbers;
+pub mod tiff;
 pub mod webp;
 pub mod zip;
 
