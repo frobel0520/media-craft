@@ -2,7 +2,7 @@ import {
   PDFArray, PDFDict, PDFName,
   type PDFContext, type PDFDocument, type PDFObject, type PDFPage,
 } from 'pdf-lib';
-import { PdfProblem } from './pdf-files';
+import { PdfProblem } from './pdf-problem';
 import { keepKeys } from './pdf-resources';
 import { shownSize } from './pdf-page-box';
 import { editPdf, stampPage } from './pdf-stamp';

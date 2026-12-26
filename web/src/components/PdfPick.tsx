@@ -10,6 +10,7 @@ import { currentWasmUrl } from '../lib/wasm-url';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { FormNote } from './FormNote';
 import { PagePickGrid, PagePickTools, PageRangeField, usePagePick } from './PagePicker';
 
 const MAKING = '正在產生 PDF…';
@@ -82,12 +83,13 @@ export function PdfPick({ remove = false }: { remove?: boolean }) {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案與互動表單" maxBytes={PDF_MAX_BYTES}
+      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined} onFiles={([file]) => void openFile(file!)} />
       <section className="panel" aria-label={remove ? '刪除 PDF 頁面' : '擷取 PDF 頁面'} aria-busy={busy} hidden={!source}>
         {source && (
           <>
             <PageRangeField label={remove ? '要刪除的頁' : '要留下的頁'} pick={pick} disabled={busy} />
+            <FormNote files={[{ name: source.file.name, signed: source.preview.signed, hasForm: source.preview.hasForm }]} />
             <PagePickTools pick={pick} disabled={busy} />
             <PagePickGrid key={source.id} name={source.file.name} preview={source.preview} pick={pick} disabled={busy} removing={remove} />
           </>

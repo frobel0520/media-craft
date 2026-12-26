@@ -3,7 +3,8 @@ import {
   PDFStreamWriter, PDFString, PDFXRefStreamParser, type PDFContext, type PDFObject,
 } from 'pdf-lib';
 import { type Bytes, decryptAes, decryptBlocks, hashPassword, importKey, join, md5, NO_IV, rc4 } from './pdf-crypt';
-import { describePdfFailure, PdfProblem } from './pdf-files';
+import { describePdfFailure } from './pdf-files';
+import { PdfProblem } from './pdf-problem';
 import type { PdfLock } from './pdf-limits';
 
 type Method = 'none' | 'rc4' | 'aes128' | 'aes256';

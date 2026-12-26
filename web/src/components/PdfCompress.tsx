@@ -70,7 +70,7 @@ export function PdfCompress() {
     setError('');
     try {
       const { openPdfPreview } = await import('../lib/pdf-preview');
-      const preview = await openPdfPreview(file, true);
+      const preview = await openPdfPreview(file);
       open.current?.close();
       open.current = preview;
       setSource({ file, preview });

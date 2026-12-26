@@ -69,7 +69,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
     setError('');
     try {
       const { openPdfPreview } = await import('../lib/pdf-preview');
-      const preview = await openPdfPreview(file, true);
+      const preview = await openPdfPreview(file);
       open.current?.close();
       open.current = preview;
       setSource({ id: ++nextId.current, file, preview });

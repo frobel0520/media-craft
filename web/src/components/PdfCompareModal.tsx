@@ -23,7 +23,7 @@ export function PdfCompareModal({ file, before, output, onClose }: PdfCompareMod
     let closed = false;
     let opened: PdfPreview | null = null;
     import('../lib/pdf-preview')
-      .then(({ openPdfPreview }) => openPdfPreview(new File([output], file.name), true))
+      .then(({ openPdfPreview }) => openPdfPreview(new File([output], file.name)))
       .then((preview) => {
         opened = preview;
         if (closed) preview.close();

@@ -101,7 +101,7 @@ describe('bookmarks and links when pages are copied', () => {
     expect(await outline(mixed.buffer)).toEqual(['第二章 1', '  2.1 2', '另一份 3', '第一章 4', '  1.1 4']);
   });
 
-  it('keeps links to websites and to pages that are still there, and nothing else', async () => {
+  it('keeps links to websites and to pages that are still there, and never brings another page along', async () => {
     const file = await book([100, 110, 120], [], (document) => {
       const { context } = document;
       const [first, second, third] = document.getPages();
@@ -118,11 +118,11 @@ describe('bookmarks and links when pages are copied', () => {
     const output = await PDFDocument.load(buffer);
     const pages = output.getPages();
     const lists = pages.map(listAnnotations);
-    expect(lists.map((each) => each.length)).toEqual([2, 0, 2]);
-    // 同一頁放兩次，連結各有一份。
-    expect(new Set([...lists[0]!, ...lists[2]!].map(({ entry }) => entry)).size).toBe(4);
+    expect(lists.map((each) => each.length)).toEqual([3, 0, 3]);
+    // 同一頁放兩次，連結與註解各有一份。
+    expect(new Set([...lists[0]!, ...lists[2]!].map(({ entry }) => entry)).size).toBe(6);
     expect(lists[2]![0]!.dict.lookup(name('A'), PDFDict).lookup(name('URI'), PDFString).asString()).toBe('https://example.com/');
     expect(lists[2]![1]!.dict.lookup(name('Dest'), PDFArray).asArray().map(String)).toEqual([String(pages[1]!.ref), '/XYZ', '5', '6', '0']);
-    expect(output.context.enumerateIndirectObjects().map(([, object]) => String(object)).join('\n')).not.toMatch(/Secret|JavaScript|Launch|Highlight/);
+    expect(output.context.enumerateIndirectObjects().map(([, object]) => String(object)).join('\n')).not.toMatch(/Secret|JavaScript|Launch/);
   });
 });

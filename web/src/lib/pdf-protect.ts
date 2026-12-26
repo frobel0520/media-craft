@@ -3,7 +3,8 @@ import {
   PDFRawStream, PDFRef, PDFStream, PDFString, PDFTrailer, type PDFContext, type PDFObject,
 } from 'pdf-lib';
 import { type Bytes, encryptBlocks, hashPassword, importKey, join, NO_IV } from './pdf-crypt';
-import { describePdfFailure, PdfProblem } from './pdf-files';
+import { describePdfFailure } from './pdf-files';
+import { PdfProblem } from './pdf-problem';
 
 const OBJECTS_PER_STREAM = 100;
 const { subtle } = crypto;

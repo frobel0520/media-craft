@@ -11,10 +11,11 @@ import { currentWasmUrl } from '../lib/wasm-url';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { FormNote, type FormTraits } from './FormNote';
 import { LazyThumbnail, ListTools, SortableCards, sortByName } from './SortableCards';
 
 /** `pages` 是整份的頁數，`thumb` 是第一頁的縮圖；圖片用到時才產生縮圖。 */
-type Entry = PdfInput & { id: number; pages: number; thumb?: string };
+type Entry = PdfInput & { id: number; pages: number; thumb?: string; form?: FormTraits };
 type Work = { label: string; percent: number };
 
 const PICTURE_ACCEPT = `${PHOTO_ACCEPT},.avif,.bmp,image/avif,image/bmp`;
@@ -109,9 +110,9 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
           try {
             // 顯示頁面的元件較大，用到時才載入。
             const { readFirstPage } = await import('../lib/pdf-preview');
-            const { pageCount, url } = await readFirstPage(file, signal);
+            const { pageCount, url, signed, hasForm } = await readFirstPage(file, signal);
             thumbs.current.add(url);
-            added.push({ id: ++nextId.current, file, range: '', pages: pageCount, thumb: url });
+            added.push({ id: ++nextId.current, file, range: '', pages: pageCount, thumb: url, form: { name: file.name, signed, hasForm } });
           } catch (failure) {
             signal.throwIfAborted();
             failed.push(errorMessage(failure, `${file.name}：無法讀取 PDF`));
@@ -145,7 +146,7 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
         ? <FilePicker what="圖片" accept={PICTURE_ACCEPT} formats={`${PHOTO_FORMATS}、AVIF、BMP`} multiple limits={limits}
             disabled={busy} current={entries.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />
         : <FilePicker what="PDF 或圖片" accept={`${PDF_ACCEPT},${PICTURE_ACCEPT}`} formats={`PDF、${PHOTO_FORMATS}、AVIF、BMP`} multiple
-            limits={`${limits}，輸出最多 ${PDF_MERGE_MAX_PAGES.toLocaleString('en')} 頁；不支援加密檔案與互動表單`}
+            limits={`${limits}，輸出最多 ${PDF_MERGE_MAX_PAGES.toLocaleString('en')} 頁；不支援加密檔案`}
             disabled={busy} current={entries.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />}
       <section className="panel" aria-label={picturesOnly ? '圖片轉 PDF' : '合併 PDF'} aria-busy={busy} hidden={!entries.length}>
         {entries.length > 0 && (
@@ -179,6 +180,7 @@ export function PdfMerge({ pictures: picturesOnly = false }: { pictures?: boolea
                 每個檔案加上書籤，名稱是檔名；檔案裡原本的書籤放在下一層
               </label>
             )}
+            <FormNote files={entries.flatMap(({ form }) => form ?? [])} />
             <ListTools count={count} disabled={busy} onSort={entries.length > 1 ? () => change(sortByName(entries)) : undefined} onClear={() => change([])} />
             <SortableCards items={entries} label={hasPicture ? '檔案順序' : 'PDF 順序'} unit={unit!} disabled={busy} nameOf={({ file }) => file.name} onChange={change}
               renderThumbnail={({ file, thumb }) => (

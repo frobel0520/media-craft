@@ -1,7 +1,8 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString, StandardFonts, type PDFObject, type PDFPage } from 'pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { countAnnotations, flattenPdf, readStyle, type FieldPainter, type FieldText } from './pdf-flatten';
+import { readStyle, type FieldPainter, type FieldText } from './pdf-field';
+import { countAnnotations, flattenPdf } from './pdf-flatten';
 import { listAnnotations } from './pdf-widgets';
 
 const name = (value: string) => PDFName.of(value);
