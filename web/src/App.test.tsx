@@ -439,7 +439,7 @@ it('shows only the settings for the chosen feature, and keeps earlier ones while
   fireEvent.click(within(home()).getByRole('radio', { name: '圖片' }));
   fireEvent.click(within(home()).getByRole('link', { name: /^調整圖片尺寸/ }));
   addImages(container, 'a.jpg', 'b.jpg');
-  expect(groups()).toEqual(['輸出尺寸最長邊 1920 px', '其他調整壓縮、裁切與旋轉、調色、銳利度、素描、檔名', '輸出格式跟原檔一樣']);
+  expect(groups()).toEqual(['輸出尺寸最長邊 1920 px', '其他調整壓縮、裁切與旋轉、調色、去雜訊、銳利度、素描、檔名', '輸出格式跟原檔一樣']);
   pick('圖片轉檔');
   expect(groups()).toEqual(['輸出格式JPEG', '其他調整已改：輸出尺寸']);
   pick('壓縮圖片');
@@ -451,7 +451,7 @@ it('shows only the settings for the chosen feature, and keeps earlier ones while
   fireEvent.click(screen.getByRole('button', { name: '清空' }));
   pick('圖片調色');
   addImages(container, 'c.jpg');
-  expect(groups()).toEqual(['調色原色', '其他調整壓縮、尺寸、裁切與旋轉、銳利度、素描、檔名', '輸出格式跟原檔一樣']);
+  expect(groups()).toEqual(['調色原色', '其他調整壓縮、尺寸、裁切與旋轉、去雜訊、銳利度、素描、檔名', '輸出格式跟原檔一樣']);
 });
 
 it('opens the crop window right away when there is only one picture', () => {

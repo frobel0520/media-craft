@@ -30,12 +30,13 @@ const NO_TARGET_FORMATS: ReadonlyArray<ProcessOptions['outputFormat']> = ['image
 /** 指定大小只對能調整品質或尺寸的格式有效。 */
 export const supportsTarget = ({ outputFormat }: Pick<ProcessOptions, 'outputFormat'>): boolean => !NO_TARGET_FORMATS.includes(outputFormat);
 
-/** 選了這個功能，要替使用者先設好什麼。格式、尺寸、銳利度與素描已經自己選過的，照原本的。 */
-function presetFor({ preset }: Feature, { outputFormat, sizeMode, sharpen, sketch }: ProcessOptions): Partial<ProcessOptions> {
+/** 選了這個功能，要替使用者先設好什麼。格式、尺寸、去雜訊、銳利度與素描已經自己選過的，照原本的。 */
+function presetFor({ preset }: Feature, { outputFormat, sizeMode, denoise, sharpen, sketch }: ProcessOptions): Partial<ProcessOptions> {
   if (preset === 'compress') return COMPRESS;
   if (preset === 'png') return { outputFormat: 'image/png', ...COMPRESS };
   if (preset === 'convert' && outputFormat === 'same') return { outputFormat: 'image/jpeg' };
   if (preset === 'resize' && sizeMode === 'original') return { sizeMode: 'longest', sizeValue: 1920 };
+  if (preset === 'noise' && denoise === 0) return { denoise: 50 };
   if (preset === 'sharpen' && sharpen === 0) return { sharpen: 40 };
   if (preset === 'sketch' && sketch === 'none') return { sketch: 'pencil' };
   return {};

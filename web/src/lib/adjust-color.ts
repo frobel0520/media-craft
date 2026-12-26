@@ -75,7 +75,7 @@ export function adjustPixels(data: Uint8ClampedArray, value: ColorAdjustment): v
 /** 一次讀出的像素上限；大圖分段處理，才不會同時在記憶體裡放兩份。 */
 const STRIP_PIXELS = 2_000_000;
 
-type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /**
  * 一段一段改寫畫布。`margin` 是計算時要多看上下幾列；`edit` 拿到的像素包含這些列，但只有中間的會寫回去。
