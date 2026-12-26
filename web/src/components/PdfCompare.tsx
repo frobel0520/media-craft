@@ -86,7 +86,7 @@ export function PdfCompare() {
       const { openPdfPreview } = await import('../lib/pdf-preview');
       // 兩份一起選時，先修改的當作舊的版本。
       for (const file of [...files].sort((a, b) => a.lastModified - b.lastModified)) {
-        const preview = await openPdfPreview(file, true);
+        const preview = await openPdfPreview(file);
         opened.current.add(preview);
         added.push({ file, preview });
         if (preview.pageCount > PDF_COMPARE_MAX_PAGES) throw new Error(`${file.name}：超過 ${PDF_COMPARE_MAX_PAGES} 頁，請先拆成幾份再比較`);

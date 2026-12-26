@@ -15,6 +15,15 @@ export function listAnnotations(page: PDFPage): Array<{ entry: PDFObject; dict: 
   });
 }
 
+/** 使用者加在頁面上的註解。連結、附件與影片不在裡面。 */
+const MARKUPS = new Set([
+  'Text', 'FreeText', 'Line', 'Square', 'Circle', 'Polygon', 'PolyLine', 'Highlight', 'Underline', 'Squiggly', 'StrikeOut', 'Stamp', 'Caret', 'Ink', 'Redact',
+].map(name));
+
+export const kindOf = (annotation: PDFDict) => annotation.lookup(name('Subtype'));
+export const isMarkup = (annotation: PDFDict) => MARKUPS.has(kindOf(annotation) as PDFName);
+export const isWidget = (annotation: PDFDict) => kindOf(annotation) === name('Widget');
+
 /** 欄位的設定可以寫在自己身上、上層，或整份表單。 */
 export function inherited(field: PDFDict, key: string, form?: PDFDict): PDFObject | undefined {
   let at: PDFObject | undefined = field;
@@ -84,7 +93,7 @@ export function drawAnnotations(page: PDFPage) {
   if (!(annotations instanceof PDFArray)) return;
   for (const entry of annotations.asArray()) {
     const annotation = page.doc.context.lookup(entry);
-    if (!(annotation instanceof PDFDict) || annotation.lookup(name('Subtype')) === name('Popup')) continue;
+    if (!(annotation instanceof PDFDict) || kindOf(annotation) === name('Popup')) continue;
     const rect = shownRect(annotation);
     const look = rect && appearanceOf(annotation);
     if (look) drawAppearance(page, look, rect);
@@ -120,7 +129,7 @@ export function settleWidgets(document: PDFDocument, page: PDFPage, places: read
   const settled = new Set<PDFObject>();
   for (const entry of annotations.asArray()) {
     const widget = document.context.lookup(entry);
-    if (!(widget instanceof PDFDict) || widget.lookup(name('Subtype')) !== name('Widget')) continue;
+    if (!(widget instanceof PDFDict) || !isWidget(widget)) continue;
     const rect = shownRect(widget);
     if (!rect || !places.some((place) => overlap(place, rect) > 0.2)) continue;
     const look = appearanceOf(widget);

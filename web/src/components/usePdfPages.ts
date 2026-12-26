@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { PDF_MAX_BYTES, PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES } from '../lib/pdf-limits';
 import type { PdfPageItem } from '../lib/pdf-page-list';
 import type { PdfPreview } from '../lib/pdf-preview';
+import type { FormTraits } from './FormNote';
 
 const MAX_UNDO = 50;
 
 /** 逐頁調整的頁面清單、復原紀錄與縮圖。 */
 export function usePdfPages() {
   const [pages, setPages] = useState<PdfPageItem[]>([]);
+  /** 有簽章或表單欄位的檔案。 */
+  const [forms, setForms] = useState(new Map<File, FormTraits>());
   const [history, setHistory] = useState<PdfPageItem[][]>([]);
   const previews = useRef(new Map<File, PdfPreview>());
   const nextId = useRef(0);
@@ -20,6 +23,7 @@ export function usePdfPages() {
 
   return {
     pages,
+    forms: [...forms].flatMap(([file, traits]) => (pages.some((page) => page.file === file) ? [traits] : [])),
     canUndo: history.length > 0,
     change(next: PdfPageItem[]) {
       if (next === pages) return;
@@ -33,6 +37,7 @@ export function usePdfPages() {
     },
     clear() {
       clearPreviews();
+      setForms(new Map());
       setPages([]);
       setHistory([]);
     },
@@ -53,6 +58,7 @@ export function usePdfPages() {
           throw new Error(`最多 ${PDF_MAX_OUTPUT_PAGES} 頁，請先用「擷取 PDF 頁面」取出需要的頁`);
         }
         for (const [file, preview] of opened) previews.current.set(file, preview);
+        setForms(new Map([...forms, ...opened.map(([file, { signed, hasForm }]) => [file, { name: file.name, signed, hasForm }] as const)]));
         setPages([...pages, ...added]);
         // 加入檔案後，先前的紀錄不含新的頁面，不能再復原。
         setHistory([]);

@@ -102,7 +102,7 @@ it('explains why a file cannot be split and warns about form fields', async () =
   add('one1.pdf');
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('one1.pdf 只有一頁，不用拆開'));
   add('form3.pdf');
-  expect(await screen.findByText(/有表單或簽章欄位/)).toBeTruthy();
+  expect(await screen.findByText(/form3.pdf 有可以填寫的欄位/)).toBeTruthy();
   // 份數有上限，所以很長的文件每份至少要有幾頁。
   add('long1000.pdf');
   await waitFor(() => expect(status()).toBe('會拆成 334 份'));

@@ -6,10 +6,8 @@ import { carryBookmarks, copyPages, openSource } from './pdf-copy';
 import { PDF_MAX_OUTPUT_PAGES, PDF_MERGE_MAX_PAGES, PDF_SPLIT_MAX_OUTPUT_BYTES, type PdfImageSize, type PdfInput, type PdfPageEdit } from './pdf-limits';
 import { shownSize } from './pdf-page-box';
 import { addPicturePage, readPicture } from './pdf-picture';
+import { PdfProblem } from './pdf-problem';
 import { parsePdfPages, type PdfPart } from './pdf-range';
-
-/** 訊息可以直接顯示給使用者的問題。 */
-export class PdfProblem extends Error {}
 
 export function describePdfFailure(file: File, error: unknown): Error {
   // pdf-lib 的錯誤類別經過轉譯，instanceof 認不出來，只能看訊息。

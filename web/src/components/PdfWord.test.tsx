@@ -51,7 +51,7 @@ const preview = () => screen.getByRole('region', { name: 'Word 內容預覽' });
 it('shows the first page as it will look and saves the whole document', async () => {
   await openFile();
   // 看得出粗體與襯線要靠字型的名稱。
-  expect(openPdfPreview).toHaveBeenCalledWith(expect.any(File), true, true);
+  expect(openPdfPreview).toHaveBeenCalledWith(expect.any(File), true);
   expect([...preview().querySelectorAll('p')].map(({ textContent }) => textContent)).toEqual(['季度報告', '這一季的訂單比去年多', '', '圖片後面的說明']);
   expect(preview().querySelectorAll('img')).toHaveLength(1);
   expect(status()).toBe('共 2 頁，可以下載');

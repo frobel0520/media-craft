@@ -52,13 +52,13 @@ export interface PdfPreview {
   close: () => void;
 }
 
-/** 只要第一頁的縮圖與頁數，看完就關掉，不佔記憶體。縮圖網址用完要自行釋放。 */
-export async function readFirstPage(file: File, signal: AbortSignal): Promise<{ pageCount: number; url: string }> {
+/** 只要第一頁的縮圖、頁數與有沒有表單，看完就關掉，不佔記憶體。縮圖網址用完要自行釋放。 */
+export async function readFirstPage(file: File, signal: AbortSignal): Promise<{ pageCount: number; url: string; signed: boolean; hasForm: boolean }> {
   const preview = await openPdfPreview(file);
   try {
     const { width, height } = await preview.size(0);
     const { blob } = await preview.image(0, { type: 'image/png', quality: 1, dpi: (72 * THUMBNAIL_SIDE) / Math.max(width, height) }, signal);
-    return { pageCount: preview.pageCount, url: URL.createObjectURL(blob) };
+    return { pageCount: preview.pageCount, signed: preview.signed, hasForm: preview.hasForm, url: URL.createObjectURL(blob) };
   } finally {
     preview.close();
   }
@@ -105,8 +105,7 @@ let sharedWorker: PDFWorker | null = null;
 /** 一次只畫一頁，避免大型掃描檔同時解碼而用光記憶體。 */
 let queue: Promise<unknown> = Promise.resolve();
 
-/** `annotations`：要不要畫出註解與表單內容。輸出會移除它們時就不畫，看到的才會和結果一致。 */
-export async function openPdfPreview(file: File, annotations = false, /** 要知道字型的名稱，才分得出粗體與襯線。 */ fontNames = false): Promise<PdfPreview> {
+export async function openPdfPreview(file: File, /** 要知道字型的名稱，才分得出粗體與襯線。 */ fontNames = false): Promise<PdfPreview> {
   GlobalWorkerOptions.workerSrc = workerUrl;
   sharedWorker ??= new PDFWorker();
   const task = getDocument({
@@ -142,7 +141,7 @@ export async function openPdfPreview(file: File, annotations = false, /** 要知
       const size = { width: canvas.width, height: canvas.height };
       // 只給畫布時 PDF.js 會用不透明的畫布，透明的地方變成黑色。
       const target = clear ? { canvas: null, canvasContext: canvas.getContext('2d')!, background: 'rgba(0, 0, 0, 0)' } : { canvas };
-      const rendering = page.render({ ...target, viewport, annotationMode: annotations ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
+      const rendering = page.render({ ...target, viewport, annotationMode: AnnotationMode.ENABLE });
       const cancel = () => rendering.cancel();
       signal?.addEventListener('abort', cancel);
       try {

@@ -4,12 +4,12 @@ import {
 } from 'pdf-lib';
 import { bareJpeg } from './pdf-compress';
 import { describePdfFailure } from './pdf-files';
-import { countAnnotations, isMarkup } from './pdf-flatten';
+import { countAnnotations } from './pdf-flatten';
 import type { PdfInfo, PdfInfoField, PdfInfoTexts } from './pdf-limits';
 import { editPdf, loadPdf } from './pdf-stamp';
 import { textOf } from './pdf-strings';
 import { dropUnreachable } from './pdf-unused';
-import { listAnnotations } from './pdf-widgets';
+import { isMarkup, listAnnotations } from './pdf-widgets';
 
 const name = (value: string) => PDFName.of(value);
 

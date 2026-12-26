@@ -18,13 +18,14 @@ beforeEach(() => {
     if (file.name === 'locked.pdf') throw new Error('locked.pdf：不支援加密 PDF');
     return {
       pageCount: Number(/\d+/.exec(file.name)![0]),
+      signed: false, hasForm: file.name.startsWith('form'),
       thumbnail: async (page: number) => `blob:${file.name}-${page}`,
       close: () => closed.push(file.name),
     };
   });
   readFirstPage.mockImplementation(async (file: File) => {
     if (file.name === 'locked.pdf') throw new Error('locked.pdf：不支援加密 PDF');
-    return { pageCount: Number(/\d+/.exec(file.name)![0]), url: `blob:${file.name}` };
+    return { pageCount: Number(/\d+/.exec(file.name)![0]), url: `blob:${file.name}`, signed: false, hasForm: file.name.startsWith('form') };
   });
   vi.stubGlobal('Worker', class {
     onmessage?: (event: { data: unknown }) => void;
@@ -165,4 +166,11 @@ it('keeps the current pages when a new file cannot be added', async () => {
   add(container, 'many400.pdf');
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/最多 400 頁/));
   expect(closed).toEqual(['three3.pdf', 'many400.pdf']);
+});
+
+it('says that a filled form becomes part of the page, as long as one of its pages is there', async () => {
+  await openPages('form1.pdf', 'b2.pdf');
+  expect(screen.getByText(/^form1.pdf 有可以填寫的欄位/)).toBeTruthy();
+  click('刪除第 1 頁');
+  expect(screen.queryByText(/有可以填寫的欄位/)).toBeNull();
 });

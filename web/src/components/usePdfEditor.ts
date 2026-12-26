@@ -64,7 +64,7 @@ export function usePdfEditor({ fontNames = false }: { /** 要用字型的名稱�
       setError('');
       try {
         const { openPdfPreview } = await import('../lib/pdf-preview');
-        const preview = await openPdfPreview(file, true, fontNames);
+        const preview = await openPdfPreview(file, fontNames);
         open.current?.close();
         open.current = preview;
         setSource({ file, preview });

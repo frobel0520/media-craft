@@ -51,7 +51,7 @@ const status = () => screen.getByRole('status').textContent;
 it('keeps the typed pages and the checked thumbnails in step, and converts exactly those', async () => {
   await openFile('book12.pdf');
   // 開檔時要求畫出註解與表單內容。
-  expect(openPdfPreview).toHaveBeenCalledWith(expect.any(File), true);
+  expect(openPdfPreview).toHaveBeenCalledWith(expect.any(File));
   expect(range().value).toBe('1-12');
   fireEvent.change(range(), { target: { value: '11,2-3' } });
   fireEvent.click(screen.getByRole('checkbox', { name: '第 5 頁' }));

@@ -8,6 +8,7 @@ import { saveFile, type Deliver } from '../lib/save-file';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { FilePicker } from './FilePicker';
+import { FormNote } from './FormNote';
 import { PdfPageGrid } from './PdfPageGrid';
 import { ListTools } from './SortableCards';
 import { usePdfPages } from './usePdfPages';
@@ -70,7 +71,7 @@ export function PdfArrange() {
   return (
     <>
       <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" multiple
-        limits={`最多 ${PDF_MAX_FILES} 份、合計 100 MB、${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案與互動表單`}
+        limits={`最多 ${PDF_MAX_FILES} 份、合計 100 MB、${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案`}
         disabled={busy} current={pages.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="PDF 頁面" aria-busy={busy} hidden={!started}>
         {started && (
@@ -86,6 +87,7 @@ export function PdfArrange() {
             }}>復原</button>
           </ListTools>
         )}
+        <FormNote files={arranged.forms} />
         {pages.length > 1 && <p className="field__hint">拖曳縮圖可以調整順序，也可以直接輸入頁次。</p>}
         {pages.length > 0 && (
           <PdfPageGrid pages={pages} disabled={busy} full={pages.length >= PDF_MAX_OUTPUT_PAGES} loadThumbnail={arranged.thumbnail} onChange={change} />

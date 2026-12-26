@@ -14,6 +14,7 @@ import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { DownloadList } from './DownloadList';
 import { FilePicker } from './FilePicker';
+import { FormNote } from './FormNote';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import type { PdfToImagesProps } from './PdfToImages';
@@ -186,7 +187,7 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
   return (
     <>
       <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
-        limits={`最大 100 MB，最多拆成 ${PDF_SPLIT_MAX_PARTS} 份；不支援加密檔案，註解與表單不會保留`} maxBytes={PDF_SPLIT_MAX_BYTES}
+        limits={`最大 100 MB，最多拆成 ${PDF_SPLIT_MAX_PARTS} 份；不支援加密檔案`} maxBytes={PDF_SPLIT_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file)} />
       <section className="panel pdf-split" aria-label="PDF 拆成多份" aria-busy={busy} hidden={!source}>
@@ -226,7 +227,7 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
                 </label>
               )}
             </div>
-            {source.preview.hasForm && <p className="alert alert--note">這份 PDF 有表單或簽章欄位，拆開後欄位和填好的內容都不會保留。</p>}
+            <FormNote files={[{ name: source.file.name, signed: source.preview.signed, hasForm: source.preview.hasForm }]} />
             {left.length > 0 && <p className="alert alert--note">第 {formatPdfPages(left)} 頁不在任何一份裡，不會輸出。</p>}
             {files.length > 0 && (
               <DownloadList label="拆好的檔案" disabled={busy} files={files.map((file, index) => ({
