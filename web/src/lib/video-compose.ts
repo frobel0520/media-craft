@@ -26,6 +26,10 @@ export interface ComposeClip {
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** 這一刻的畫面；大小是轉正後的。 */
 export interface ComposeFrame extends Size {
+  /** 這一格在原本影片的第幾秒；圖片沒有。 */
+  seconds?: number;
+  /** 現在比這一格的時間晚幾秒；每格的間隔不一樣時，不會剛好是 0。會重複的影片沒有。 */
+  late?: number;
   draw: (context: Context, x: number, y: number, width: number, height: number) => void;
 }
 
@@ -158,8 +162,9 @@ export async function composeVideos(req: ComposeRequest): Promise<VideoRunResult
       for (let index = 0; index < count && !stopped; index++) {
         const at = index / fps;
         const samples = await Promise.all(readers.map((reader) => reader.at(at, 0.5 / fps)));
-        req.paint(context, samples.map((sample) => ({
-          width: sample.displayWidth, height: sample.displayHeight, draw: (target2d, x, y, wide, tall) => sample.draw(target2d, x, y, wide, tall),
+        req.paint(context, samples.map((sample, index) => ({
+          width: sample.displayWidth, height: sample.displayHeight, seconds: sample.timestamp,
+          late: wanted[index]!.loops ? undefined : clips[index]!.start + at - sample.timestamp, draw: (target2d, x, y, wide, tall) => sample.draw(target2d, x, y, wide, tall),
         })), at, lengths);
         const frame = new VideoSample(canvas, { timestamp: at, duration: 1 / fps });
         try {
