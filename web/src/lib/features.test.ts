@@ -671,7 +671,7 @@ describe('FEATURE_GAPS', () => {
 
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
-    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', 'PDF 轉文字', '取出 PDF 裡的圖片', '批次改檔名']);
+    expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', '比較 PDF', 'PDF 轉文字', '取出 PDF 裡的圖片', '批次改檔名']);
     expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 拆成圖片', 'GIF 轉 WebP', 'GIF 轉 APNG', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).toContain('圖片轉 PDF');
@@ -682,7 +682,8 @@ describe('featuresFor', () => {
   });
 
   it('leaves out features that take one file at a time when there are several', () => {
-    expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', 'PDF 解除密碼', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', '批次改檔名']);
+    expect(suggest('a.pdf', 'b.pdf')).toEqual(['合併 PDF', 'PDF 解除密碼', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', '比較 PDF', '批次改檔名']);
+    expect(suggest('a.pdf', 'b.pdf', 'c.pdf')).not.toContain('比較 PDF');
     expect(suggest('a.mts', 'b.ts')).toEqual(suggest('a.mp4', 'b.mov'));
     expect(suggest('a.mp4', 'b.mov')).toEqual(['批次處理影片', '合併影片', '影片加轉場', '影片並排', '子母畫面', '影片統一音量', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '批次改檔名', '照片依拍攝日期改名']);
     expect(suggest('a.mp3', 'b.m4a')).toEqual(['批次轉換音訊', '音訊轉 MP3', '統一音量', '合併音訊', '修改歌曲資訊與封面', '修正歌名亂碼', '看影片、GIF 與音訊規格', '批次改檔名']);

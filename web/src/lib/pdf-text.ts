@@ -10,6 +10,8 @@ export interface TextPiece {
   size: number;
   /** 書寫方向，順時針的角度；0 是由左往右，直書是 90。 */
   angle: number;
+  /** 畫面上用來代替的字型，量每個字的寬度時用。 */
+  family?: string;
 }
 
 /** 一行裡的一段。座標已經轉成橫排：`left` 沿著書寫方向，`top` 是換行的方向。 */
@@ -20,6 +22,8 @@ interface Segment {
   top: number;
   bottom: number;
   size: number;
+  /** 由哪幾段組成：在原本清單裡的位置，照順序。 */
+  from: number[];
 }
 
 /** 照閱讀順序排好的一行。 */
@@ -52,7 +56,7 @@ export interface TextOptions {
 const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[(values.length - 1) >> 1] ?? 0;
 
 /** 中文、日文、韓文與全形標點：字和字之間不加空白。 */
-const WIDE = /[\u2e80-\u303f\u3040-\u30ff\u3100-\u312f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\ud840-\ud87f][\udc00-\udfff]/;
+export const WIDE = /[\u2e80-\u303f\u3040-\u30ff\u3100-\u312f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\ud840-\ud87f][\udc00-\udfff]/;
 const lastOf = (text: string) => Array.from(text.slice(-2)).at(-1) ?? '';
 const firstOf = (text: string) => Array.from(text.slice(0, 2))[0] ?? '';
 
@@ -61,7 +65,7 @@ const RADICALS: Record<string, string> = {
   '⻁': '虎', '⻄': '西', '⻅': '见', '⻆': '角', '⻋': '车', '⻑': '長', '⻓': '长', '⻔': '门', '⻘': '青', '⻙': '韦', '⻚': '页', '⻛': '风',
   '⻜': '飞', '⻝': '食', '⻢': '马', '⻣': '骨', '⻤': '鬼', '⻥': '鱼', '⻦': '鸟', '⻨': '麦', '⻩': '黄', '⻬': '齐', '⻮': '齿', '⻰': '龙',
 };
-const clean = (text: string) => text
+export const clean = (text: string) => text
   .replace(/[\u2e80-\u2fdf\uf900-\ufaff\ufb00-\ufb06\ufe10-\ufe19\ufe30-\ufe4f]/g, (letter) => RADICALS[letter] ?? letter.normalize('NFKC'))
   .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\ufeff]/g, '').replace(/[\u00a0\u2000-\u200a\t\n]/g, ' ');
 
@@ -69,19 +73,21 @@ const clean = (text: string) => text
 const sameLine = (a: Segment, b: Segment) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.bottom - a.top, b.bottom - b.top) / 2;
 
 /** 兩段之間要不要補空白；字型或顏色不同時，同一個字也會分成好幾段。 */
-function spaceBetween(before: string, after: string, gap: number, size: number): string {
+export function spaceBetween(before: string, after: string, gap: number, size: number): string {
   if (/\s$/.test(before) || /^\s/.test(after)) return '';
   return gap > size * (WIDE.test(lastOf(before)) && WIDE.test(firstOf(after)) ? 0.6 : 0.15) ? ' ' : '';
 }
 
+type PlacedPiece = TextPiece & { index: number };
+
 /** 相鄰的碎片接成線段，隔得遠的（另一欄、表格的另一格）分開。 */
-function toSegments(pieces: readonly TextPiece[]): Segment[] {
+function toSegments(pieces: readonly PlacedPiece[]): Segment[] {
   const parts: Segment[] = [];
-  for (const { text, x, y, width, size, angle } of pieces) {
+  for (const { text, x, y, width, size, angle, index } of pieces) {
     const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
     const left = x * cos + y * sin;
     const base = y * cos - x * sin;
-    parts.push({ text, left, right: left + width, top: base - size * 0.88, bottom: base + size * 0.2, size });
+    parts.push({ text, left, right: left + width, top: base - size * 0.88, bottom: base + size * 0.2, size, from: [index] });
   }
   parts.sort((a, b) => a.left - b.left);
   const segments: Segment[] = [];
@@ -103,6 +109,7 @@ function toSegments(pieces: readonly TextPiece[]): Segment[] {
       continue;
     }
     near.text += spaceBetween(near.text, part.text, part.left - near.right, Math.min(near.size, part.size)) + part.text;
+    near.from.push(...part.from);
     // 上標與註解編號比較小，不影響這一行的位置。
     if (part.right - part.left > near.right - near.left && part.size > near.size) [near.top, near.bottom, near.size] = [part.top, part.bottom, part.size];
     near.right = Math.max(near.right, part.right);
@@ -217,7 +224,7 @@ function toLines({ segments: block, column }: Block): TextLine[] {
     // 文章裡字距被拉寬的一行，不是表格。
     const spread = prose && row.every((each, at) => at === 0 || each.left - row[at - 1]!.right < each.size * 2.5);
     return {
-      text: row.map(({ text }) => text).join(spread ? ' ' : '\t'), left: first.left, right: last.right, top: first.top, bottom: first.bottom, size: first.size,
+      text: row.map(({ text }) => text).join(spread ? ' ' : '\t'), left: first.left, right: last.right, top: first.top, bottom: first.bottom, size: first.size, from: row.flatMap(({ from }) => from),
       alone: row.length > 1 && !spread, apart: index === 0 || steps[index - 1]! > Math.max(usual * 1.45, first.size * 1.9), edge,
       flows: index > 0 || first.left > left + first.size * 0.8 ? null : column ? 'column' : 'page',
     };
@@ -264,17 +271,17 @@ function standUp(pieces: readonly TextPiece[]): readonly TextPiece[] {
 
 /** 依版面排好一頁的文字。 */
 export function readPage(pieces: readonly TextPiece[], { width, height }: { width: number; height: number }): PageText {
-  const groups = new Map<number | null, TextPiece[]>();
+  const groups = new Map<number | null, PlacedPiece[]>();
   const upright = pieces.filter(({ angle, text, size }) => directionOf(angle) === 0 && text.trim() && size > 0);
   const standing = new Map(standUp(upright).map((piece, index) => [upright[index]!, piece]));
-  for (const original of pieces) {
+  for (const [index, original] of pieces.entries()) {
     const piece = standing.get(original) ?? original;
     const text = clean(piece.text);
     if (!text.trim() || piece.size <= 0) continue;
     const direction = directionOf(piece.angle);
     const group = groups.get(direction) ?? [];
     groups.set(direction, group);
-    group.push({ ...piece, text, angle: direction ?? piece.angle });
+    group.push({ ...piece, text, angle: direction ?? piece.angle, index });
   }
   const amount = (list: readonly TextPiece[]) => list.reduce((sum, { text }) => sum + text.length, 0);
   // 字最多的方向先讀，斜的放最後。
@@ -313,15 +320,20 @@ function joinLines(before: string, after: string): string {
   return before + (WIDE.test(lastOf(before)) || WIDE.test(firstOf(after)) || /[A-Za-z]-$/.test(before) ? '' : ' ') + after;
 }
 
+/** 頁首或頁尾的一行，換頁時只有數字會變；一樣的行會得到一樣的結果，不在頁首頁尾時是 null。 */
+export function marginKey({ top, bottom, text }: TextLine, height: number): string | null {
+  if (bottom > height * 0.12 && top < height * 0.88) return null;
+  return `${top < height / 2 ? '上' : '下'}${text.replace(/\d+|[ivxlc]+(?=\W*$)/gi, '#').replace(/\s+/g, ' ')}`;
+}
+
 /** 每頁都在同樣的位置出現、只有數字不同的行。 */
 function repeated(pages: readonly PageText[]): Set<TextLine> {
   const seen = new Map<string, TextLine[]>();
   for (const { lines, height } of pages) {
     const found = new Set<string>();
     for (const line of lines) {
-      if (line.bottom > height * 0.12 && line.top < height * 0.88) continue;
-      const key = `${line.top < height / 2 ? '上' : '下'}${line.text.replace(/\d+|[ivxlc]+(?=\W*$)/gi, '#').replace(/\s+/g, ' ')}`;
-      if (found.has(key)) continue;
+      const key = marginKey(line, height);
+      if (key === null || found.has(key)) continue;
       found.add(key);
       seen.set(key, [...(seen.get(key) ?? []), line]);
     }
