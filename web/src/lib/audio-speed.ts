@@ -1,6 +1,7 @@
 import { Resampler } from './audio-resample';
 import { Denoiser, NoiseMeter, type DenoiseLevel } from './denoise';
 import { TimeStretcher } from './time-stretch';
+import { VocalReducer, type VocalLevel } from './vocals';
 
 export const AUDIO_SPEEDS = [
   { value: 0.5, label: '0.5x（慢速）' },
@@ -35,19 +36,33 @@ export function pitchFraction(semitones: number): { from: number; to: number } {
   return best;
 }
 
+/** 逐段處理聲音的工具，例如 `VocalReducer`。 */
+interface SoundFilter {
+  push: (planes: readonly Float32Array[]) => Float32Array[];
+  finish: () => Float32Array[];
+}
+
+/** 從第 `first` 格到第 `last` 格，每次讀大約半秒，有 `filter` 就先處理過。 */
+export function* soundPieces(source: AudioBuffer, first: number, last: number, filter?: SoundFilter): Generator<Float32Array[], void> {
+  const channels = Array.from({ length: source.numberOfChannels }, (_, channel) => source.getChannelData(channel));
+  const step = Math.max(1, Math.round(source.sampleRate / 2));
+  for (let from = first; from < last; from += step) {
+    const planes = channels.map((samples) => samples.subarray(from, Math.min(last, from + step)));
+    yield filter ? filter.push(planes) : planes;
+  }
+  if (filter) yield filter.finish();
+}
+
 /**
  * 從第 `first` 格到第 `last` 格改變速度與音高。一次只算大約半秒，畫面才不會停住，試聽也能邊算邊播。
  * 升高音高的做法是先把聲音拉長，再用較快的速度播回原本的長度。
  */
-export function* stretchPieces(source: AudioBuffer, first: number, last: number, { speed, semitones }: SoundChange): Generator<Float32Array[], void> {
-  const channels = Array.from({ length: source.numberOfChannels }, (_, channel) => source.getChannelData(channel));
+export function* stretchPieces(source: AudioBuffer, first: number, last: number, { speed, semitones }: SoundChange, filter?: SoundFilter): Generator<Float32Array[], void> {
+  const { numberOfChannels } = source;
   const { from: faster, to: slower } = pitchFraction(semitones);
-  const stretcher = new TimeStretcher((speed * slower) / faster, source.sampleRate, channels.length);
-  const resampler = new Resampler(faster, slower, channels.length);
-  const step = Math.max(1, Math.round(source.sampleRate / 2));
-  for (let from = first; from < last; from += step) {
-    yield resampler.push(stretcher.push(channels.map((samples) => samples.subarray(from, Math.min(last, from + step)))));
-  }
+  const stretcher = new TimeStretcher((speed * slower) / faster, source.sampleRate, numberOfChannels);
+  const resampler = new Resampler(faster, slower, numberOfChannels);
+  for (const planes of soundPieces(source, first, last, filter)) yield resampler.push(stretcher.push(planes));
   yield resampler.push(stretcher.finish());
   yield resampler.finish();
 }
@@ -69,15 +84,31 @@ export async function changeSound(
   const first = Math.round(startSec * source.sampleRate);
   const last = Math.min(source.length, Math.round(endSec * source.sampleRate));
   const length = Math.round((last - first) / change.speed);
+  return gather(source, length, stretchPieces(source, first, last, change), '請縮短選取區間，或選快一點的速度', onProgress);
+}
+
+/** 選取的片段把人聲變小聲後的聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
+export async function reduceVocals(
+  source: AudioBuffer, startSec: number, endSec: number, level: VocalLevel, onProgress: (percent: number) => void,
+): Promise<AudioBuffer> {
+  const first = Math.round(startSec * source.sampleRate);
+  const last = Math.min(source.length, Math.round(endSec * source.sampleRate));
+  return gather(source, last - first, soundPieces(source, first, last, new VocalReducer(source.sampleRate, level)), '請縮短選取區間', onProgress);
+}
+
+/** 把一段一段算好的聲音接成一整段。 */
+async function gather(
+  { numberOfChannels, sampleRate }: AudioBuffer, length: number, pieces: Iterable<Float32Array[]>, advice: string, onProgress: (percent: number) => void,
+): Promise<AudioBuffer> {
   if (length < 1) throw new Error('選取的區間太短');
   let result: AudioBuffer;
   try {
-    result = new AudioBuffer({ length, numberOfChannels: source.numberOfChannels, sampleRate: source.sampleRate });
+    result = new AudioBuffer({ length, numberOfChannels, sampleRate });
   } catch {
-    throw new Error('這段太長，裝置的記憶體不夠。請縮短選取區間，或選快一點的速度');
+    throw new Error(`這段太長，裝置的記憶體不夠。${advice}`);
   }
   let at = 0;
-  for (const planes of stretchPieces(source, first, last, change)) {
+  for (const planes of pieces) {
     // 換算取樣率時，總長可能因為四捨五入多出一格。
     planes.forEach((plane, channel) => result.getChannelData(channel).set(plane.subarray(0, length - at), at));
     at = Math.min(length, at + planes[0]!.length);

@@ -48,7 +48,8 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   // 音訊
   { match: new RegExp(`噪點|${both(IMAGE, '(降噪|雜訊)').source}`), note: '不能去除照片的噪點。', instead: [] },
   { match: /回音|殘響/, note: '不能去除回音。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
-  { match: /去人聲|去除人聲|人聲分離|(做|製作|取出|分離|留下|只要|轉)(成)?伴奏|去背景音|卡拉ok|karaoke/, note: '不能分離人聲和伴奏。可以升降 key。', instead: ['音訊升降 key'] },
+  { match: /人聲分離|(取出|分離|留下|只留|只要|提取|擷取|保留|單獨)人聲|清唱|a ?cappella|acapella/, note: '不能單獨取出人聲，只能把主唱變小聲，做成伴奏。', instead: ['去人聲做伴奏'] },
+  { match: /(去|去除|去掉|消除|移除)背景(音|聲)/, note: '不能把說話和背景音樂分開。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
 
   // 圖片
   { match: /tiff?(轉|檔|$)|psd|photoshop|raw檔|raw轉|相機raw|cr[23]|\bnef\b|dng|illustrator/, note: '打不開 TIFF、PSD 與相機的 RAW 檔。可以先在原本的軟體另存成 JPEG 或 PNG。', instead: ['圖片轉檔'] },

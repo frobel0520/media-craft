@@ -10,8 +10,8 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
 let duration: number;
 
-const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn() }));
-vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise }));
+const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn(), reduceVocals: vi.fn() }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise, reduceVocals: speed.reduceVocals }));
 
 beforeEach(() => {
   duration = 2;
@@ -176,6 +176,30 @@ it('removes noise measured on the whole file, before changing the speed', async 
   expect([whole.length, source.length, start, end, level]).toEqual([200, 200, 0, 1.5, 'normal']);
   expect(speed.change.mock.calls[0].slice(0, 4)).toEqual([quiet, 0, 1.5, { speed: 2, semitones: 0 }]);
   expect(encodeWav).toHaveBeenCalledOnce();
+});
+
+it('turns the singer down before changing the key', async () => {
+  const planes = [new Float32Array(200).fill(0.5), new Float32Array(200).fill(0.2)];
+  const stereo = { length: 200, sampleRate: 100, duration: 2, numberOfChannels: 2, getChannelData: (channel: number) => planes[channel]! };
+  vi.stubGlobal('AudioContext', class { decodeAudioData = async () => stereo; close = async () => undefined; });
+  await openFile();
+  const vocals = () => screen.getByLabelText<HTMLSelectElement>(/^人聲/);
+  expect(vocals().disabled).toBe(false);
+  fireEvent.change(vocals(), { target: { value: 'remove' } });
+  fireEvent.change(screen.getByLabelText(/^升降幾個半音/), { target: { value: '-3' } });
+  const backing = { ...stereo };
+  speed.reduceVocals.mockReset().mockResolvedValue(backing);
+  speed.change.mockReset().mockResolvedValue(stereo);
+  fireEvent.click(screen.getByRole('button', { name: /^產生/ }));
+  await screen.findByRole('link', { name: /^下載/ });
+  expect(speed.reduceVocals.mock.calls[0]!.slice(0, 4)).toEqual([stereo, 0, 2, 'remove']);
+  expect(speed.change.mock.calls[0]![0]).toBe(backing);
+});
+
+it('explains why it cannot take the singer out of a mono recording', async () => {
+  await openFile();
+  expect(screen.getByLabelText<HTMLSelectElement>(/^人聲/).disabled).toBe(true);
+  expect(screen.getByText('這段是單聲道，沒有左右的差別，分不出人聲')).toBeTruthy();
 });
 
 it('changes the pitch and uses the side that has sound', async () => {
