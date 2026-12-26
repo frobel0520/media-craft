@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { arrange, CATEGORIES, COMMON_FEATURES, featuresNamed, type Section } from '../lib/catalog';
 import { FEATURE_ACCEPT, featuresFor, searchFeatures, type Feature } from '../lib/features';
 import { addressOf } from '../lib/address';
+import { canDrag } from '../lib/file-accept';
 import { type CategoryTitle } from '../lib/modules';
 import { FilePicker } from './FilePicker';
 import { moveRadio } from './ModeSwitch';
@@ -83,7 +84,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
           value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
       </form>
       <FilePicker what="檔案" asIs accept={FEATURE_ACCEPT} formats="圖片、影片、GIF、音訊、PDF、SVG" multiple
-        prompt="先選檔案，看看能做什麼（也可以拖進來或貼上）" current={names}
+        prompt={`先選檔案，看看能做什麼${canDrag() ? '（也可以拖進來或貼上）' : ''}`} current={names}
         onFiles={(added) => setFiles((previous) => [...previous, ...added])} />
       {narrowed ? (
         <section aria-label="符合的功能">

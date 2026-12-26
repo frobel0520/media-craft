@@ -25,6 +25,9 @@ export const isStream = (file: FileInfo) => matchesAccept(file, STREAM_ACCEPT);
 /** 要打開看過才知道：MKV 的聲音常是 AC-3，瀏覽器播不出來。 */
 export const mayNeedMp4 = (file: FileInfo) => isStream(file) || matchesAccept(file, 'video/x-matroska,.mkv');
 
+/** 有滑鼠或觸控板才能把檔案拖進來；手機不要叫人拖曳。 */
+export const canDrag = () => window.matchMedia?.('(any-pointer: fine)').matches ?? true;
+
 export interface PickRules {
   accepts: (file: File) => boolean;
   /** 給使用者看的格式說明，例如「JPEG、PNG、WebP」。 */
