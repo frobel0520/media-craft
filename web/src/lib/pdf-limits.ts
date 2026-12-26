@@ -18,6 +18,9 @@ export const PDF_MERGE_MAX_BYTES = 200 * 1024 * 1024;
 export const PDF_MERGE_MAX_PAGES = 2000;
 /** 轉圖片只讀不改，可以開比較大的檔案。 */
 export const PDF_TO_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
+/** 只讀文字，不畫頁面，頁數可以比較多。 */
+export const PDF_TEXT_MAX_BYTES = 200 * 1024 * 1024;
+export const PDF_TEXT_MAX_PAGES = 2000;
 export const PDF_COMPRESS_MAX_BYTES = 100 * 1024 * 1024;
 export const PDF_STAMP_MAX_BYTES = 100 * 1024 * 1024;
 /** 帳單常常一次好幾個月。 */

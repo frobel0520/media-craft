@@ -5057,3 +5057,18 @@ fieldset.trim-fields {
   display: grid;
   gap: 4px;
 }
+
+/* PDF 轉文字 */
+.pdf-text {
+  min-height: 220px;
+  font-family: inherit;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  tab-size: 6;
+  resize: vertical;
+}
+
+.field:has(.pdf-text) ~ .field__hint,
+.field:has(.pdf-text) ~ .alert {
+  margin-top: 12px;
+}

@@ -4,6 +4,7 @@ import {
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import type { Size } from './crop-box';
 import { toRun, type TextRun } from './pdf-text-pick';
+import type { TextPiece } from './pdf-text';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
 
 /** 掃描檔的影像解碼器、沒有內嵌字型時的字元對照表，以及勾選與數學符號字型。缺了這些，頁面會空白或畫錯符號。 */
@@ -30,6 +31,8 @@ export interface PdfPreview {
   size: (page: number) => Promise<Size>;
   /** 頁面上橫排的文字在哪裡；掃描檔沒有文字，會是空的。 */
   text: (page: number) => Promise<TextRun[]>;
+  /** 頁面上所有的文字，照檔案裡的順序；包括直書與斜的。 */
+  pieces: (page: number) => Promise<TextPiece[]>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -146,6 +149,28 @@ export async function openPdfPreview(file: File, annotations = false): Promise<P
           const run = 'str' in item && !styles[item.fontName]?.vertical ? runOf(item, transform, styles[item.fontName]?.fontFamily ?? 'sans-serif') : null;
           return run ?? [];
         });
+      },
+      async pieces(index) {
+        const page = await pdf.getPage(index + 1);
+        const { transform } = page.getViewport({ scale: 1 });
+        const { items, styles } = await page.getTextContent();
+        page.cleanup();
+        const pieces: TextPiece[] = [];
+        for (const item of items) {
+          if (!('str' in item) || !item.str) continue;
+          // 單獨的空白接在前一段後面，位置不可靠。
+          if (!item.str.trim()) {
+            if (pieces.length) pieces.at(-1)!.text += ' ';
+            continue;
+          }
+          const [a, b, c, d, x, y] = Util.transform(transform, item.transform) as number[];
+          const vertical = styles[item.fontName]?.vertical === true;
+          pieces.push({
+            text: item.str, x: x!, y: y!, width: Math.abs(vertical ? item.height : item.width), size: Math.hypot(c!, d!),
+            angle: (Math.atan2(b!, a!) * 180) / Math.PI + (vertical ? 90 : 0),
+          });
+        }
+        return pieces;
       },
       thumbnail(page, isWanted) {
         return enqueue(async () => {
