@@ -6,14 +6,14 @@ export type GifImageType = 'image/png' | 'image/jpeg';
 
 export interface GifImage {
   file: File;
-  /** 這一格停留多久（1/100 秒）。 */
-  delay: number;
+  /** 這一格停留多久（毫秒）。 */
+  ms: number;
 }
 
 export interface GifImagesRequest {
   wasmUrl: string;
   buffer: ArrayBuffer;
-  /** 檔名去掉 .gif 的部分。 */
+  /** 檔名去掉副檔名的部分。 */
   baseName: string;
   edit: Pick<GifEdit, 'area' | 'turn' | 'frames' | 'layers'>;
   type: GifImageType;
@@ -36,10 +36,10 @@ export async function gifToImages({ wasmUrl, buffer, baseName, edit, type, backg
   const images: GifImage[] = [];
   let bytes = 0;
   let canvas: OffscreenCanvas | null = null;
-  for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit: { ...edit, order: 'forward', speed: 1 } }, signal)) {
+  for await (const { image, ms, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit: { ...edit, order: 'forward', speed: 1 } }, signal)) {
     canvas ??= new OffscreenCanvas(image.width, image.height);
     const context = canvas.getContext('2d')!;
-    // 直接放進像素，顏色和透明都和 GIF 一模一樣。
+    // 直接放進像素，顏色和透明都和原本一模一樣。
     context.putImageData(image, 0, 0);
     if (type === 'image/jpeg') {
       context.globalCompositeOperation = 'destination-over';
@@ -50,7 +50,7 @@ export async function gifToImages({ wasmUrl, buffer, baseName, edit, type, backg
     signal.throwIfAborted();
     bytes += blob.size;
     if (bytes > GIF_IMAGES_MAX_BYTES) throw new Error(`圖片合計超過 ${formatBytes(GIF_IMAGES_MAX_BYTES)}，請改選 JPEG，或裁切成較小的範圍`);
-    images.push({ file: new File([blob], gifImageName(baseName, images.length, count, type), { type }), delay });
+    images.push({ file: new File([blob], gifImageName(baseName, images.length, count, type), { type }), ms });
     onProgress(Math.min(99, Math.floor((images.length / count) * 100)));
   }
   return images;

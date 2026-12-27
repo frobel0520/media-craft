@@ -125,13 +125,15 @@ const GIF_WIDTH_PRESETS = [
   { label: '320 px（檔案小）', value: 320 },
   { label: '480 px（一般）', value: 480 },
   { label: '640 px（較清晰）', value: 640 },
+  { label: '800 px（最清晰）', value: 800 },
 ] as const;
 
 const GIF_FPS_PRESETS = [
   { label: '5 fps（檔案最小）', value: 5 },
   { label: '8 fps（一般）', value: 8 },
   { label: '10 fps（較流暢）', value: 10 },
-  { label: '12 fps（最流暢）', value: 12 },
+  { label: '12 fps（更流暢）', value: 12 },
+  { label: '15 fps（最流暢）', value: 15 },
 ] as const;
 
 const NONE: readonly OutputFormat[] = [];
@@ -200,6 +202,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const [gifMaxWidth, setGifMaxWidth] = useState<number>(480);
   const [gifFps, setGifFps] = useState<number>(8);
+  const [movingChoice, setMovingTarget] = useState<'gif' | 'webp'>('gif');
+  const noWebp = unsupported.includes('image/webp');
+  const movingTarget = noWebp ? 'gif' : movingChoice;
   const [snapshotChoice, setSnapshotFormat] = useState<SnapshotFormat>('image/webp');
   const snapshotFormat = unsupported.includes(snapshotChoice) ? 'image/jpeg' : snapshotChoice;
 
@@ -263,6 +268,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     reverse: (on) => setArrangement((previous) => ({ ...previous, order: on ? 'backward' : 'forward' })),
     repeat: (on) => setArrangement((previous) => ({ ...previous, times: on ? 2 : 1 })),
     fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
+    webp: (on) => setMovingTarget(on ? 'webp' : 'gif'),
     mute: (on) => videoSound.setKeep(!on),
     denoise: (on) => videoSound.setNoise(on ? 'normal' : null),
     mp3: (on) => {
@@ -473,7 +479,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 影片資訊還沒讀完就能開始處理；讀完後才知道的長度不算改設定。
   const whole = !meta || (cuts.length === 0 && trimStart === 0 && trimEnd === wholeEnd(meta.duration));
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -585,11 +591,13 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     }, '無法處理這部影片，請重試或改選其他輸出格式');
   };
 
+  const movingName = movingTarget === 'gif' ? 'GIF' : 'WebP';
   const handleToGif = () => {
     if (!file || !videoUrl) return;
     void run((job) => runVideoToGif({
       videoUrl,
       baseName,
+      target: movingTarget,
       maxWidth: gifMaxWidth,
       fps: gifFps,
       speed,
@@ -602,7 +610,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       subtitles,
       durationSec: meta?.duration ?? 0,
       ...job,
-    }), '無法轉成 GIF，請縮短片段再試');
+    }), `無法轉成 ${movingName}，請縮短片段再試`);
   };
 
   const handleExtractAudio = () => {
@@ -685,7 +693,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const action = {
     transcode: encodeAction,
     edit: encodeAction,
-    'to-gif': { label: '轉成 GIF', blocked: noPicture || !meta || markBlocked || cutProblem !== null, start: handleToGif },
+    'to-gif': { label: `轉成 ${movingName}`, blocked: noPicture || !meta || markBlocked || cutProblem !== null, start: handleToGif },
     'extract-audio': { label: `取出音訊（${audioFormat.name}）`, blocked: (audioFormat.id === 'wav' && !wasmReady) || cutProblem !== null, start: handleExtractAudio },
     snapshot: { label: '擷取目前畫面', blocked: noPicture || markBlocked, start: handleSnapshot },
   }[mode];
@@ -970,7 +978,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           }} />
         {mode === 'to-gif' && gifFrames > MAX_GIF_FRAMES && (
           <p className="field__hint">
-            GIF 最多 {MAX_GIF_FRAMES} 張影格，這段太長，動作會一頓一頓的。
+            最多 {MAX_GIF_FRAMES} 張影格，這段太長，動作會一頓一頓的。
             <button type="button" className="btn btn--ghost btn--compact" onClick={() => setTrimEnd(Number((trimRange.startSec + gifMaxSec).toFixed(2)))}>
               只用前 {gifMaxSec} 秒
             </button>
@@ -1129,11 +1137,19 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </Fold>
     ),
     meta && mode === 'to-gif' && !noPicture && (
-      <Fold key="output" title="GIF 尺寸與速度" value={`${gifMaxWidth} px · ${gifFps} fps · ${speedLabel}`}>
+      <Fold key="output" title="格式、尺寸與速度" value={`${movingName} · ${gifMaxWidth} px · ${gifFps} fps · ${speedLabel}`}>
         <div className="controls-grid">
+          <label className="field">
+            <span className="field__label">格式</span>
+            <select className="field__input" value={movingTarget} onChange={(event) => setMovingTarget(event.currentTarget.value as 'gif' | 'webp')}>
+              <option value="gif">GIF（到處都能播）</option>
+              <option value="webp" disabled={noWebp}>WebP（顏色完整，檔案較小）</option>
+            </select>
+            {noWebp && <span className="field__hint">這個瀏覽器不能存 WebP，請改用 Chrome、Edge 或 Firefox</span>}
+          </label>
           <div className="field">
             <label htmlFor="gif-max-width" className="field__label">
-              GIF 最大寬度
+              最大寬度
             </label>
             <select
               id="gif-max-width"
@@ -1150,7 +1166,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           </div>
           <div className="field">
             <label htmlFor="gif-fps" className="field__label">
-              GIF 影格率
+              影格率
             </label>
             <select
               id="gif-fps"
@@ -1290,11 +1306,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 <audio src={result.url} controls className="video-result__audio" />
               )}
               {result.mimeType.startsWith('image/') && (
-                <img
-                  src={result.url}
-                  alt={result.mimeType === 'image/gif' ? '轉換後的 GIF 動圖' : '擷取的影片畫面'}
-                  className="video-result__thumb"
-                />
+                <img src={result.url} alt="完成的圖片" className="video-result__thumb" />
               )}
             </div>
           )}

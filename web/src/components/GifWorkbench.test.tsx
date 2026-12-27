@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { GifWorkerRequest, GifWorkerResponse } from '../workers/gif.worker';
 import { GifWorkbench } from './GifWorkbench';
 
-const info = { width: 400, height: 300, frames: 12, durationMs: 1200 };
+const info = { kind: 'gif' as const, plays: 0, transparent: false, width: 400, height: 300, frames: 12, durationMs: 1200 };
 let workers: FakeWorker[] = [];
 
 class FakeWorker {

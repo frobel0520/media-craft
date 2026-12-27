@@ -21,7 +21,7 @@ export const previewScale = (width: number, height: number, frames: number) =>
   Math.min(1, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_PIXELS / (width * height * frames)));
 
 /**
- * 逐格播放 GIF。瀏覽器的 <img> 不能暫停，也不知道播到哪裡。
+ * 逐格播放動圖。瀏覽器的 <img> 不能暫停，也不知道播到哪裡。
  * 時間永遠停在某一格的開頭；換格、播放與暫停時送出和影片一樣的事件。
  */
 export class GifPlayer extends EventTarget implements Playhead {
@@ -113,13 +113,14 @@ export async function loadGifPlayer({ wasmUrl, buffer, onProgress }: GifPlayerRe
   let elapsed = 0;
   const edit = { area: null, turn: UPRIGHT, frames: null, order: 'forward', speed: 1, layers: [] } as const;
   try {
-    for await (const { image, delay, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal)) {
+    for await (const { image, ms, count } of startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal)) {
       const scale = previewScale(image.width, image.height, count);
       const size = { resizeWidth: Math.max(1, Math.round(image.width * scale)), resizeHeight: Math.max(1, Math.round(image.height * scale)) };
       const picture = await createImageBitmap(image, scale < 1 ? { ...size, resizeQuality: 'medium' } : {});
-      // 用整數的 1/100 秒累加，才會和欄位裡的秒數完全相同。
-      frames.push({ picture, startSec: elapsed / 100, endSec: (elapsed + delay) / 100 });
-      elapsed += delay;
+      // 取到 1/100 秒，才會和欄位裡的秒數完全相同。
+      const at = (time: number) => Math.round(time / 10) / 100;
+      frames.push({ picture, startSec: at(elapsed), endSec: at(elapsed + ms) });
+      elapsed += ms;
       signal.throwIfAborted();
       onProgress(Math.min(99, Math.floor((frames.length / count) * 100)));
     }

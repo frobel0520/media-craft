@@ -37,7 +37,7 @@ export function GifImageList({ images, picked, disabled, onPick }: GifImageListP
         )}
       </div>
       <ul className="pdf-pages gif-images">
-        {images.map(({ file, delay }, index) => (
+        {images.map(({ file, ms }, index) => (
           <li key={file.name} className={`pdf-page ${picked.has(index) ? 'pdf-page--picked' : ''}`}>
             <label className="pdf-page__pick">
               <span className="pdf-page__thumb">
@@ -49,7 +49,7 @@ export function GifImageList({ images, picked, disabled, onPick }: GifImageListP
               </span>
             </label>
             <span className="pdf-page__name">
-              <span>{formatBytes(file.size)} · {delay / 100} 秒</span>
+              <span>{formatBytes(file.size)} · {ms / 1000} 秒</span>
             </span>
             {images.length > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${index + 1} 格`} onClick={() => saveFile(file)}>下載</button>}
           </li>

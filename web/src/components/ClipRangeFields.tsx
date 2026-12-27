@@ -7,7 +7,7 @@ import { NumberField } from './NumberField';
 
 /** 影片與 GIF 的時間怎麼說、最短能選多長。 */
 export interface Timeline {
-  what: '影片' | 'GIF';
+  what: '影片' | '動圖';
   whole: string;
   shortestSec: number;
   /** 新加的一句字幕先給這麼久；說完再調整。 */
@@ -21,9 +21,9 @@ export const VIDEO_TIMELINE: Timeline = {
   what: '影片', whole: '整部影片', shortestSec: MIN_CLIP_SEC, cueSec: 3, format: formatTimestamp,
   cutAway: '不在「時間裁切」保留的片段裡，輸出的影片不會出現。',
 };
-/** GIF 知道每一格的時間，只選一格也可以。 */
+/** 動圖知道每一格的時間，只選一格也可以。 */
 export const GIF_TIMELINE: Timeline = {
-  what: 'GIF', whole: '整個 GIF', shortestSec: 0.01, cueSec: 1, format: (sec) => `${sec.toFixed(2)} 秒`,
+  what: '動圖', whole: '整張動圖', shortestSec: 0.01, cueSec: 1, format: (sec) => `${sec.toFixed(2)} 秒`,
   cutAway: '已經在「剪頭尾」剪掉，不會出現。',
 };
 

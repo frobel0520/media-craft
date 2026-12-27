@@ -48,9 +48,8 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
 
   // GIF
   { match: /(gif|動圖).*(聲音|音樂|配樂)/, note: 'GIF 沒有聲音。先轉成影片，再加上配樂。', instead: ['GIF 轉影片', '影片換配樂'] },
-  { match: /(影片|mp4|(?<![a-z])mov(?![a-z])).*(webp|apng)/, note: '影片不能直接轉成會動的 WebP 或 APNG。可以先做成 GIF，再轉一次。', instead: ['影片轉 GIF', 'GIF 轉 WebP'] },
-  { match: /(webp|apng).*(影片|mp4|(?<![a-z])mov(?![a-z])|webm)/, note: '會動的 WebP 與 APNG 要先轉成 GIF，再轉成影片。', instead: ['WebP 轉 GIF', 'GIF 轉影片'] },
-  { match: /(編輯|剪|裁|壓|加字|加文字|變速).*(動態|動畫|會動).*(webp|apng|png)/, note: '剪輯與壓縮動圖只收 GIF。先把 WebP 或 APNG 轉成 GIF 就可以了。', instead: ['WebP 轉 GIF'] },
+  { match: /(影片|mp4|(?<![a-z])mov(?![a-z])).*apng/, note: '影片不能直接轉成 APNG，檔案會非常大。可以轉成 WebP 或 GIF。', instead: ['影片轉 WebP', '影片轉 GIF'] },
+  { match: /壓.*(動態|動畫|會動).*(webp|a?png)|(動態|動畫|會動).*(webp|a?png).*(壓|變小)|壓縮apng/, note: '壓到指定的大小只收 GIF。會動的 WebP 與 APNG 可以縮小尺寸，或在「格式與尺寸」改存成檔案較小的 WebP。', instead: ['GIF 改尺寸'] },
 
   // 音訊
   { match: /(加|增加|加上|製造)(點)?(回音|殘響|混響)|(回音|殘響|混響)效果|midi|樂譜|bpm|節拍/, note: '目前沒有這個功能。', instead: [] },

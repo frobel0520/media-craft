@@ -35,13 +35,13 @@ export const GIF_SPEEDS = [
 
 export const GIF_VIDEO_FORMATS = VIDEO_OUTPUT_FORMATS.filter(({ id }) => id === 'mp4-h264' || id === 'webm-vp9');
 
-/** 一格停很久時拆成幾格一樣的畫面，每格不超過這麼久（1/100 秒）。影格率太低的影片，有些軟體和網站播不好。 */
-const LONGEST_FRAME = 4;
+/** 一格停很久時拆成幾格一樣的畫面，每格不超過這麼久（毫秒）。影格率太低的影片，有些軟體和網站播不好。 */
+const LONGEST_FRAME = 40;
 
-/** GIF 的一格在影片裡拆成幾格，每格的開始時間與長度（秒）。長度加起來和原本完全一樣。 */
-export function splitDelay(start: number, delay: number): { timestamp: number; duration: number }[] {
-  const parts = Math.ceil(delay / LONGEST_FRAME);
-  return Array.from({ length: parts }, (_, part) => ({ timestamp: (start + (delay * part) / parts) / 100, duration: delay / parts / 100 }));
+/** 動圖的一格在影片裡拆成幾格，每格的開始時間與長度（秒）；給的時間單位是毫秒。長度加起來和原本完全一樣。 */
+export function splitDelay(start: number, ms: number): { timestamp: number; duration: number }[] {
+  const parts = Math.ceil(ms / LONGEST_FRAME);
+  return Array.from({ length: parts }, (_, part) => ({ timestamp: (start + (ms * part) / parts) / 1000, duration: ms / parts / 1000 }));
 }
 
 /** 細點混色的畫面很難壓縮，給得比一般影片多。 */

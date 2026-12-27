@@ -17,6 +17,8 @@ export interface MovingInfo {
   plays: number;
   /** 可能有透明的地方。 */
   transparent: boolean;
+  /** 只有 WebP 才有：畫面是用會略降畫質的方式存的。 */
+  lossy?: boolean;
 }
 
 /** 檔案裡的一格：只有一部分的畫面，要疊在前面的畫面上。 */
@@ -73,15 +75,17 @@ function parseWebp(bytes: Uint8Array<ArrayBuffer>): Parsed {
     const picture = chunks.find(({ type }) => type === 'VP8 ' || type === 'VP8L')!;
     const { width, height, transparent } = stillWebpSize(picture.type, picture.data);
     return {
-      kind: 'webp', width, height, plays: 1, transparent: transparent || chunks.some(({ type }) => type === 'ALPH'),
+      kind: 'webp', width, height, plays: 1, transparent: transparent || chunks.some(({ type }) => type === 'ALPH'), lossy: picture.type === 'VP8 ',
       parts: [{ area: { x: 0, y: 0, width, height }, ms: 0, blends: false, after: 'keep', file: bytes }],
     };
   }
   const plays = chunks.find(({ type }) => type === 'ANIM')?.data;
+  let lossy = false;
   const parts = chunks.filter(({ type, data }) => type === 'ANMF' && data.length > 16).map(({ data }): Part => {
     const size = { width: three(data, 6) + 1, height: three(data, 9) + 1 };
     const picture = [...riffChunks(data, 16)].filter(({ type }) => ['ALPH', 'VP8 ', 'VP8L'].includes(type));
     const softEdges = picture.some(({ type }) => type === 'ALPH');
+    lossy ||= picture.some(({ type }) => type === 'VP8 ');
     return {
       area: { x: three(data, 0) * 2, y: three(data, 3) * 2, ...size }, ms: three(data, 12), blends: !(data[15]! & 2), after: data[15]! & 1 ? 'clear' : 'keep',
       file: webpFile([...(softEdges ? [webpHeader(0x10, size)] : []), ...picture.map(({ type, data: content }) => webpChunk(type, content))]),
@@ -89,7 +93,7 @@ function parseWebp(bytes: Uint8Array<ArrayBuffer>): Parsed {
   });
   return {
     kind: 'webp', width: three(header, 4) + 1, height: three(header, 7) + 1, plays: plays ? viewOf(plays).getUint16(4, true) : 0,
-    transparent: (header[0]! & 16) !== 0, parts,
+    transparent: (header[0]! & 16) !== 0, lossy, parts,
   };
 }
 
@@ -175,7 +179,7 @@ export function gifPlays(bytes: Uint8Array): number {
   return again === undefined ? 1 : again && again + 1;
 }
 
-const kindOf = (bytes: Uint8Array): MovingKind => {
+export const kindOf = (bytes: Uint8Array): MovingKind => {
   const kind = movingKind(bytes);
   if (!kind) throw new Error('只能處理 GIF、WebP 與 PNG');
   return kind;
@@ -185,7 +189,7 @@ export function inspectMoving(engine: MediaWasmEngine, bytes: Uint8Array<ArrayBu
   const kind = kindOf(bytes);
   if (kind === 'gif') {
     const { width, height, frames, durationMs, transparent = false } = engine.inspectGif(bytes);
-    return { kind, width, height, frames, durationMs: frames > 1 ? durationMs : 0, plays: gifPlays(bytes), transparent };
+    return { kind, width, height, frames, durationMs, plays: gifPlays(bytes), transparent };
   }
   const { parts, ...info } = parse(bytes, kind);
   return { ...info, frames: parts.length, durationMs: parts.length > 1 ? parts.reduce((sum, { ms }) => sum + showFor(ms), 0) : 0 };
@@ -236,26 +240,67 @@ const readPicture: ReadPicture = async (file, width, height) => {
   return sheet.getImageData(0, 0, width, height).data;
 };
 
+/** 讀到一半的樣子，之後可以從這裡接著讀。 */
+export interface Place {
+  next: number;
+  canvas: Uint8ClampedArray<ArrayBuffer>;
+}
+
+/** 依序讀出 WebP 或 APNG 每一格完整的畫面。每一格都疊在前面的畫面上，所以只能往後讀，或回到存下來的地方。 */
+export class MovingReader {
+  readonly width: number;
+  readonly height: number;
+  /** 每一格停留多久（毫秒）。 */
+  readonly times: readonly number[];
+  /** 下一次讀出第幾格。 */
+  next = 0;
+  readonly #kind: 'webp' | 'png';
+  readonly #parts: readonly Part[];
+  readonly #read: ReadPicture;
+  #canvas: Uint8ClampedArray<ArrayBuffer>;
+
+  constructor(bytes: Uint8Array<ArrayBuffer>, kind: 'webp' | 'png', read: ReadPicture = readPicture) {
+    const { width, height, parts } = parse(bytes, kind);
+    [this.width, this.height, this.#kind, this.#parts, this.#read] = [width, height, kind, parts, read];
+    this.times = parts.map(({ ms }) => showFor(ms));
+    this.#canvas = new Uint8ClampedArray(width * height * 4);
+  }
+
+  get place(): Place {
+    return { next: this.next, canvas: this.#canvas.slice() };
+  }
+
+  set place({ next, canvas }: Place) {
+    this.next = next;
+    this.#canvas = canvas.slice();
+  }
+
+  async read(): Promise<Uint8ClampedArray<ArrayBuffer>> {
+    const { area, blends, after, file } = this.#parts[this.next]!;
+    let pixels: Uint8ClampedArray;
+    try {
+      pixels = await this.#read(new Blob([file], { type: `image/${this.#kind}` }), area.width, area.height);
+    } catch {
+      throw new Error(this.#parts.length > 1 ? `第 ${this.next + 1} 格無法讀取，檔案可能損壞` : `無法讀取這個 ${NAMES[this.#kind]}，檔案可能損壞`);
+    }
+    this.next++;
+    const [canvas, width] = [this.#canvas, this.width];
+    const before = after === 'restore' ? canvas.slice() : null;
+    layOver(canvas, width, pixels, area, blends);
+    const picture = canvas.slice();
+    if (before) this.#canvas = before;
+    else if (after === 'clear') layOver(canvas, width, new Uint8ClampedArray(area.width * area.height * 4), area, false);
+    return picture;
+  }
+}
+
 /** 依序取出每一格完整的畫面。一次只留一格，格數多也不會用光記憶體。 */
-export async function* movingFrames(engine: MediaWasmEngine, bytes: Uint8Array<ArrayBuffer>, read: ReadPicture = readPicture): AsyncGenerator<MovingFrame, void> {
+export async function* movingFrames(engine: MediaWasmEngine, bytes: Uint8Array<ArrayBuffer>, read?: ReadPicture): AsyncGenerator<MovingFrame, void> {
   const kind = kindOf(bytes);
   if (kind === 'gif') {
     for (const { pixels, delay } of engine.gifFrames(bytes, WHOLE_GIF)) yield { pixels: new Uint8ClampedArray(pixels.buffer as ArrayBuffer), ms: delay * 10 };
     return;
   }
-  const { width, height, parts } = parse(bytes, kind);
-  const canvas = new Uint8ClampedArray(width * height * 4);
-  for (const [index, { area, ms, blends, after, file }] of parts.entries()) {
-    let pixels: Uint8ClampedArray;
-    try {
-      pixels = await read(new Blob([file], { type: `image/${kind}` }), area.width, area.height);
-    } catch {
-      throw new Error(parts.length > 1 ? `第 ${index + 1} 格無法讀取，檔案可能損壞` : `無法讀取這個 ${NAMES[kind]}，檔案可能損壞`);
-    }
-    const before = after === 'restore' ? canvas.slice() : null;
-    layOver(canvas, width, pixels, area, blends);
-    yield { pixels: canvas.slice(), ms: showFor(ms) };
-    if (before) canvas.set(before);
-    else if (after === 'clear') layOver(canvas, width, new Uint8ClampedArray(area.width * area.height * 4), area, false);
-  }
+  const reader = new MovingReader(bytes, kind, read);
+  for (const ms of reader.times) yield { pixels: await reader.read(), ms };
 }

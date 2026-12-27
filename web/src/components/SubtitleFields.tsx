@@ -187,7 +187,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
         </div>
       )}
       {message && <p role={message.failed ? 'alert' : 'status'} className={message.failed ? 'alert alert--error' : 'field__hint'}>{message.text}</p>}
-      {!current && !message && <p className="field__hint">可以用 SRT、VTT、ASS 等字幕檔，或邊播放邊逐句輸入。字幕會直接畫在{what === 'GIF' ? ' GIF ' : what}上。</p>}
+      {!current && !message && <p className="field__hint">可以用 SRT、VTT、ASS 等字幕檔，或邊播放邊逐句輸入。字幕會直接畫在{what}上。</p>}
 
       {(current || edits.canUndo || edits.canRedo) && (
         <div className="transform-toolbar">
@@ -240,7 +240,7 @@ export function SubtitleFields({ videoSubtitles, player, durationSec, kept, base
               <button type="button" className="btn btn--ghost btn--compact" disabled={disabled} onClick={remove}>移除這一句</button>
             </div>
           </div>
-          {late > 0 && <p className="alert alert--note" role="status">有 {late} 句不在{what === 'GIF' ? ' GIF ' : what}的時間內，不會出現。</p>}
+          {late > 0 && <p className="alert alert--note" role="status">有 {late} 句不在{what}的時間內，不會出現。</p>}
           {allCut && late < subtitles.cues.length && <p className="alert alert--note" role="status">字幕的時間都{cutAway}</p>}
 
           <div className="field-grid">
