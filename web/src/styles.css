@@ -5042,6 +5042,26 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
+.poster-tile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  outline: 1px solid rgba(26, 115, 232, 0.9);
+  outline-offset: -1px;
+  background: rgba(26, 115, 232, 0.06);
+  pointer-events: none;
+}
+
+.poster-tile b {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(23, 78, 166, 0.85);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .pdf-seam__strip {
   position: absolute;
   overflow: hidden;
