@@ -233,7 +233,7 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片切成好幾段', slug: 'split-video', desc: '依長度、段數、檔案大小或章節分段，畫質不變', tool: 'video-split', accept: VIDEO_INPUT_ACCEPT,
     keywords: '影片分割 影片切割 影片分段 切段 切開 拆成 拆分 分成 限時動態 一分鐘 60秒 30秒 長影片 太長 太大 寄信 章節 split cut divide parts segments chapters story' },
   { title: '照片做成影片', slug: 'photo-slideshow', desc: '配上音樂與淡入淡出', tool: 'photo-video', about: ['圖片'], accept: PHOTO,
-    keywords: '圖片做成影片 圖片轉影片 照片轉影片 相片 幻燈片 投影片 回憶 紀念 生日 婚禮 相簿 輪播 配樂 音樂 直式 reels slideshow photo to video montage' },
+    keywords: '圖片做成影片 圖片轉影片 照片轉影片 相片 幻燈片 回憶 紀念 生日 婚禮 相簿 輪播 配樂 音樂 直式 reels slideshow photo to video montage' },
   { title: '影片轉 GIF', slug: 'video-to-gif', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', part: 'trim', accept: VIDEO_INPUT_ACCEPT,
     hint: '先選要做成動圖的片段，短一點會比較順、檔案也比較小。',
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
@@ -435,6 +435,9 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 轉 Word', slug: 'pdf-to-word', desc: '文字、表格與圖片都能再修改', tool: 'pdf', mode: 'word', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後會自動排好版面，看過預覽再下載。掃描檔的每一頁都是圖片，轉過去也不能改字。',
     keywords: '文件 文書 轉檔 轉換 轉成可以編輯 編輯 修改 改字 改內容 可編輯 重新編輯 docx doc pdf轉word pdf轉docx pdf轉doc 履歷 合約 契約 報告 論文 google文件 google docs pages writer pdf to word convert editable' },
+  { title: 'PDF 轉 PowerPoint', slug: 'pdf-to-powerpoint', desc: '每頁一張投影片，文字可以直接改', tool: 'pdf', mode: 'slides', about: ['PDF'], accept: PDF,
+    hint: '加入 PDF 後會列出每一張投影片，看過預覽再下載。掃描檔的每一頁都是圖片，轉過去也不能改字。',
+    keywords: '文件 簡報 簡報檔 投影片 轉檔 轉換 編輯 修改 改字 可編輯 ppt pptx pdf轉ppt pdf轉pptx pdf轉簡報 pdf轉投影片 pdf變成簡報 google簡報 google slides keynote impress pdf to powerpoint pdf to ppt slides presentation' },
   { title: 'PDF 轉 Excel', slug: 'pdf-to-excel', desc: '找出表格，存成 XLSX 或 CSV', tool: 'pdf', mode: 'tables', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後會列出找到的表格，跨頁的自動接起來，數字可以直接加總。掃描檔的每一頁都是圖片，不能轉換。',
     keywords: '文件 表格 試算表 轉檔 轉換 excel xlsx xls csv pdf轉excel pdf轉xlsx pdf轉csv pdf表格 擷取表格 提取表格 取出表格 匯出表格 複製表格 對帳單 交易明細 帳單 報價單 明細 清單 google試算表 google sheets numbers pdf to excel table extract spreadsheet' },
@@ -519,10 +522,12 @@ export const titleFor = ({ title, accept }: Feature, files: readonly File[]): st
   accept === MOVING && files.length > 0 && !files.every((file) => matchesAccept(file, GIF)) ? title.replace(/ ?GIF ?/, '動圖') : title
 );
 
-const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+/** 「投影片」裡面也有「影片」，換一個說法才不會找到影片的功能。 */
+const plain = (text: string) => text.normalize('NFKC').toLowerCase().replaceAll('投影片', '簡報檔');
+const normalize = (text: string) => plain(text).replace(/\s+/g, '');
 
 /** 中文和英數分開，「pdf合併」與「合併 PDF」才會得到一樣的結果。 */
-const splitTerms = (query: string) => query.normalize('NFKC').toLowerCase().match(/[a-z0-9]+|[^\sa-z0-9]+/g) ?? [];
+const splitTerms = (query: string) => plain(query).match(/[a-z0-9]+|[^\sa-z0-9]+/g) ?? [];
 
 /** 找不到完全相符時，每兩個字一組比對，讓「照片去背景」也找得到「圖片去背」。 */
 const splitPairs = (term: string) => (
@@ -567,14 +572,14 @@ export function searchFeatures(query: string, features: readonly Feature[] = FEA
   if (gap) return { features: gap.instead.flatMap((title) => features.filter((feature) => feature.title === title)), note: gap.note };
 
   const indexed = features.map((feature) => ({
-    feature, title: normalize(feature.title), text: normalize(`${feature.title}|${feature.desc}|${feature.keywords}`),
+    feature, title: normalize(feature.title), text: normalize(`${feature.title}|${feature.desc}|${feature.keywords}`), words: plain(feature.keywords).split(/\s+/),
   }));
   const rank = (wanted: string[], least: number, among = indexed) => {
-    const scored = among.map(({ feature, title, text }) => {
+    const scored = among.map(({ feature, title, text, words }) => {
       const found = wanted.filter((term) => text.includes(term)).length / wanted.length;
       const inTitle = wanted.filter((term) => title.includes(term)).length / wanted.length;
-      // 整句相符的優先，才分得出「gif轉mp4」和「mp4轉gif」。
-      return { feature, found, score: found + inTitle + (text.includes(whole) ? 0.5 : 0) };
+      // 整句相符的優先，才分得出「gif轉mp4」和「mp4轉gif」；剛好是一個關鍵字的又比只是包含在裡面的好。
+      return { feature, found, score: found + inTitle + (text.includes(whole) ? 0.5 : 0) + (words.includes(whole) ? 0.1 : 0) };
     }).filter(({ found }) => found >= least);
     return scored.sort((a, b) => b.score - a.score);
   };

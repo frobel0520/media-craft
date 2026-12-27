@@ -5956,6 +5956,50 @@ fieldset.trim-fields {
   border-bottom: 1px solid var(--line);
 }
 
+.slide-page__frame {
+  container-type: inline-size;
+  width: min(100%, 60vh * var(--width) / var(--height));
+  margin: 0 auto 16px;
+}
+
+.slide-page {
+  --pt: calc(100cqw / var(--width));
+  position: relative;
+  box-sizing: border-box;
+  height: calc(var(--height) * var(--pt));
+  overflow: hidden;
+  outline: 1px solid var(--border);
+  background: #fff center / 100% 100% no-repeat;
+  color: #000;
+}
+
+.slide-page > img,
+.slide-page__box,
+.slide-page__box > p {
+  position: absolute;
+}
+
+.slide-page__box > p {
+  margin: 0;
+  tab-size: 4;
+}
+
+.slide-page__column {
+  position: absolute;
+  margin: 0;
+  white-space: pre;
+  transform: translateX(-50%);
+  writing-mode: vertical-rl;
+}
+
+.slide-page__mark {
+  position: absolute;
+}
+
+.slide-page__frame + .page-turner {
+  margin-bottom: 12px;
+}
+
 .found-tables {
   display: grid;
   gap: 24px;

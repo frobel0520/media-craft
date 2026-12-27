@@ -6,7 +6,7 @@ import type { Size } from './crop-box';
 import { toRun, type TextRun } from './pdf-text-pick';
 import type { TextPiece } from './pdf-text';
 import type { Pixels } from './page-look';
-import { fontsIn, isDrawn, readMarks, type PageContent, type PdfFont } from './page-marks';
+import { fontsIn, isDrawn, readMarks, type Area, type PageContent, type PdfFont } from './page-marks';
 import type { PageLink } from './pdf-blocks';
 import type { Figure } from './pdf-figures';
 import { pageImageScale, type PageImage, type PageImageOptions } from './pdf-page-image';
@@ -24,6 +24,11 @@ const urlByName = new Map(Object.entries(DATA_URLS).map(([path, url]) => [path.s
 
 /** 畫面上最大 160 px，高解析度螢幕要兩倍。 */
 const THUMBNAIL_SIDE = 320;
+
+/** 要畫頁面上的哪些東西；沒有指定範圍時是整頁。 */
+export interface PageLayer { area?: Area; /** 只畫這幾個指令，沒有畫到的地方是透明的。 */ only?: readonly number[]; /** 不畫這幾個指令。 */ except?: readonly number[]; /** 文字也畫。 */ text?: boolean; /** 一點有幾個像素。 */ density: number }
+/** 投影片的圖片不必更大。 */
+const LAYER_SIDE = 3000;
 
 export interface PdfPreview {
   pageCount: number;
@@ -43,6 +48,8 @@ export interface PdfPreview {
   links: (page: number) => Promise<PageLink[]>;
   /** 只畫頁面上的一張圖。 */
   figure: (page: number, figure: Figure, signal: AbortSignal) => Promise<Blob>;
+  /** 頁面的一部分，不含文字；整塊都是同一個顏色時不給圖片。 */
+  layer: (page: number, layer: PageLayer, signal: AbortSignal) => Promise<{ blob: Blob } | { color: string }>;
   /** 產生縮圖網址。輪到這一頁時如果已經捲走，就回傳 null 不畫。 */
   thumbnail: (page: number, isWanted: () => boolean) => Promise<string | null>;
   /** 以指定的解析度畫出整頁。 */
@@ -246,6 +253,40 @@ export async function openPdfPreview(file: File, /** 要知道字型的名稱，
           try {
             await rendering.promise;
             return (await encode(photo ? 'image/jpeg' : 'image/png', 0.92)(canvas)).blob;
+          } finally {
+            signal.removeEventListener('abort', cancel);
+            canvas.width = canvas.height = 0;
+            page.cleanup();
+          }
+        });
+      },
+      layer(index, { area, only, except, text = false, density }, signal) {
+        return enqueue(async () => {
+          signal.throwIfAborted();
+          const page = await pdf.getPage(index + 1);
+          const paper = page.getViewport({ scale: 1 });
+          const { left, top, right, bottom } = area ?? { left: 0, top: 0, right: paper.width, bottom: paper.height };
+          const [width, height] = [right - left, bottom - top];
+          const { scale } = pageImageScale(width, height, 72 * Math.min(LAYER_SIDE / Math.max(width, height), Math.max(1, density)));
+          const viewport = page.getViewport({ scale, offsetX: -left * scale, offsetY: -top * scale });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          const context = canvas.getContext('2d', { willReadFrequently: true })!;
+          const hidden = new Set(except);
+          const rendering = page.render({
+            canvas: null, canvasContext: context, viewport, annotationMode: AnnotationMode.DISABLE, background: only ? 'rgba(0, 0, 0, 0)' : '#ffffff',
+            operationsFilter: text ? undefined : (at, list) => isDrawn(list, at, only, hidden),
+          });
+          const cancel = () => rendering.cancel();
+          signal.addEventListener('abort', cancel);
+          try {
+            await rendering.promise;
+            const pixels = new Uint32Array(context.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+            if (!only && pixels.every((pixel) => pixel === pixels[0])) return { color: `#${[0, 8, 16].map((shift) => ((pixels[0]! >>> shift) & 255).toString(16).padStart(2, '0')).join('')}` };
+            const [png, jpeg] = [(await encode('image/png')(canvas)).blob, only && pixels.some((pixel) => pixel >>> 24 < 255) ? null : (await encode('image/jpeg', 0.92)(canvas)).blob];
+            // 色塊與線條存成 PNG 才乾淨，照片存成 JPEG 小得多。
+            return { blob: jpeg && jpeg.size * 2 < png.size ? jpeg : png };
           } finally {
             signal.removeEventListener('abort', cancel);
             canvas.width = canvas.height = 0;
