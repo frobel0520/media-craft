@@ -24,7 +24,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(excel|xlsx?|csv|試算表)(檔案?)?(轉|存|變|to|2)/, note: '不能讀取 Excel 檔案。要轉成 PDF，可以在 Excel 裡另存成 PDF。', instead: [] },
   { match: /(圖|照片|相片|截圖|jpg|png|掃描).*(word|docx?)/, note: '不能辨識圖片或掃描檔裡的字。PDF 裡的字如果可以選取，就能轉成 Word。', instead: ['PDF 轉 Word'] },
   { match: /((^|[^s]|ms)word|docx?(?!u))(檔案?|文件)?(轉|存|變|to|2)/, note: '不能讀取 Word 檔案。要轉成 PDF，可以在 Word 裡另存成 PDF。', instead: [] },
-  { match: /power?point|pptx?|簡報/, note: '不能和 PowerPoint 互轉。要轉成 PDF，可以在 PowerPoint 裡另存成 PDF。', instead: [] },
+  { match: /power?point|pptx?|簡報(?!錄影)/, note: '不能和 PowerPoint 互轉。要轉成 PDF，可以在 PowerPoint 裡另存成 PDF。', instead: [] },
   { match: /ocr|文字辨識|辨識(文字|圖片|掃描)|(掃描|圖片).*pdf.*(文字|txt)|pdf.*(掃描|圖片).*(文字|txt)/, note: '不能辨識圖片或掃描檔裡的字。PDF 裡的字如果可以選取，就能取出來。', instead: ['PDF 轉文字'] },
   { match: /^(?!.*pdf)(.*(圖|照片|相片|音|影片|錄音|jpg|png|mp[34]|word).*(轉(成)?(純)?文字|轉txt|(擷取|提取|取出|複製).*文字)|(擷取|提取|取出|複製).*(圖|照片|相片).*文字)/, note: '不能把圖片或聲音變成文字。', instead: [] },
   { match: /逐字稿|自動.*字幕|語音辨識|聽打/, note: '不能自動聽出內容。有字幕檔，或自己逐句輸入，就能放到影片上。', instead: ['影片上字幕'] },

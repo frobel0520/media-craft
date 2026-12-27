@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { formatBytes } from '../lib/format';
-import type { GifImage } from '../lib/gif-frames';
 import { saveFile } from '../lib/save-file';
 
-interface GifImageListProps {
-  images: readonly GifImage[];
+interface ImagePickListProps {
+  label: string;
+  images: ReadonlyArray<{ file: File; /** 顯示在大小後面，例如停留的秒數。 */ note: string }>;
+  /** 一張叫什麼：GIF 是「格」，截圖是「張」。 */
+  unit: string;
   picked: ReadonlySet<number>;
   disabled: boolean;
   onPick: (picked: ReadonlySet<number>) => void;
 }
 
-/** GIF 拆出來的每一格，勾選要下載的。 */
-export function GifImageList({ images, picked, disabled, onPick }: GifImageListProps) {
+/** 從影片或 GIF 拆出來的圖片，勾選要留下的。 */
+export function ImagePickList({ label, images, unit, picked, disabled, onPick }: ImagePickListProps) {
   const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => {
     const made = images.map(({ file }) => URL.createObjectURL(file));
@@ -27,7 +29,7 @@ export function GifImageList({ images, picked, disabled, onPick }: GifImageListP
   }
 
   return (
-    <section className="panel" aria-label="拆出來的圖片">
+    <section className="panel" aria-label={label}>
       <div className="list-tools">
         <strong>已選 {picked.size}／{images.length} 張</strong>
         {images.length > 1 && (
@@ -36,22 +38,22 @@ export function GifImageList({ images, picked, disabled, onPick }: GifImageListP
           </button>
         )}
       </div>
-      <ul className="pdf-pages gif-images">
-        {images.map(({ file, ms }, index) => (
+      <ul className="pdf-pages">
+        {images.map(({ file, note }, index) => (
           <li key={file.name} className={`pdf-page ${picked.has(index) ? 'pdf-page--picked' : ''}`}>
             <label className="pdf-page__pick">
               <span className="pdf-page__thumb">
                 <span className="pdf-page__sheet">{urls[index] && <img src={urls[index]} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
               </span>
               <span>
-                <input type="checkbox" aria-label={`第 ${index + 1} 格`} checked={picked.has(index)} disabled={disabled} onChange={() => toggle(index)} />
-                第 {index + 1} 格
+                <input type="checkbox" aria-label={`第 ${index + 1} ${unit}`} checked={picked.has(index)} disabled={disabled} onChange={() => toggle(index)} />
+                第 {index + 1} {unit}
               </span>
             </label>
             <span className="pdf-page__name">
-              <span>{formatBytes(file.size)} · {ms / 1000} 秒</span>
+              <span>{formatBytes(file.size)} · {note}</span>
             </span>
-            {images.length > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${index + 1} 格`} onClick={() => saveFile(file)}>下載</button>}
+            {images.length > 1 && <button type="button" className="btn btn--secondary" aria-label={`下載第 ${index + 1} ${unit}`} onClick={() => saveFile(file)}>下載</button>}
           </li>
         ))}
       </ul>

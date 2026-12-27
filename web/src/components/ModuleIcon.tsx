@@ -178,6 +178,16 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m10.8 10 3.2 2-3.2 2v-4ZM3 9.5c-1 1.7-1 3.3 0 5M21 9.5c1 1.7 1 3.3 0 5M9.5 4c1.7-1 3.3-1 5 0M9.5 20c1.7 1 3.3 1 5 0" />
         </svg>
       );
+    case 'video-shots':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="8" height="6.5" rx="1.5" />
+          <rect x="13" y="4" width="8" height="6.5" rx="1.5" />
+          <rect x="3" y="13.5" width="8" height="6.5" rx="1.5" />
+          <circle cx="17" cy="16.75" r="3.4" />
+          <path d="M17 15v1.75l1.2.8" />
+        </svg>
+      );
     case 'video-noise':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

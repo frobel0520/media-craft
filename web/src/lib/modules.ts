@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'id-copy' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'video-noise' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'labels' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-key' | 'video-steady' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'duplicates' | 'photo-notes';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'id-copy' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'video-noise' | 'video-shots' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'labels' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-key' | 'video-steady' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'duplicates' | 'photo-notes';
 
 export interface ToolModule {
   id: ModuleId;
@@ -45,6 +45,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'video-layout', label: '影片並排與子母畫面' },
       { id: 'video-steady', label: '影片防手震' },
       { id: 'video-noise', label: '影片去雜訊' },
+      { id: 'video-shots', label: '影片自動截圖' },
       { id: 'video-key', label: '影片綠幕去背' },
       { id: 'photo-video', label: '照片做成影片' },
       { id: 'video-batch', label: '批次處理影片' },
