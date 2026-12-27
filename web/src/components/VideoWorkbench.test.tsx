@@ -11,6 +11,8 @@ const { arrangeVideo, inspectVideo, runExtractAudio, runVideoToGif, transcodeVid
   arrangeVideo: vi.fn(), inspectVideo: vi.fn(), runExtractAudio: vi.fn(), runVideoToGif: vi.fn(), transcodeVideo: vi.fn(), transcodeWithSound: vi.fn(),
 }));
 vi.mock('../lib/video-fast', () => ({ inspectVideo }));
+const playChanged = vi.hoisted(() => vi.fn());
+vi.mock('../lib/voice-preview', () => ({ playChanged }));
 vi.mock('../lib/video-arrange', () => ({ arrangeVideo }));
 const followFrames = vi.hoisted(() => vi.fn());
 vi.mock('../lib/follow-path', async (original) => ({ ...(await original<object>()), followFrames }));
@@ -826,6 +828,33 @@ describe('VideoWorkbench', () => {
       expect(within(fold('去除雜音')).getByText('已經取消「保留聲音」')).toBeTruthy();
     });
 
+    it('changes the voice, adds an echo and lets the preview play the changed sound', async () => {
+      const container = openClip();
+      const video = container.querySelector('video')!;
+      const boost = { gain: { value: 1 }, connect: (next: unknown) => next, context: { resume: async () => undefined } };
+      vi.stubGlobal('AudioContext', class { createGain = () => boost; createMediaElementSource = () => ({ connect: (next: unknown) => next }); resume = async () => undefined; close = async () => undefined; });
+      vi.stubGlobal('DynamicsCompressorNode', class { connect = vi.fn(); });
+      transcodeWithSound.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      const stop = vi.fn();
+      playChanged.mockReturnValue(stop);
+      fireEvent.change(within(fold('變聲')).getByLabelText('變成'), { target: { value: 'robot' } });
+      expect(value('變聲')).toBe('機器人');
+      fireEvent.change(within(fold('回音與殘響')).getByLabelText('像在哪裡'), { target: { value: 'hall' } });
+      expect(value('回音與殘響')).toBe('音樂廳');
+      // 原本的聲音關掉，改放處理過的；播放器的音量不動。
+      expect([boost.gain.value, video.volume]).toEqual([0, 1]);
+      fireEvent(video, new Event('playing'));
+      await vi.waitFor(() => expect(playChanged).toHaveBeenCalledTimes(1));
+      expect(playChanged.mock.calls[0][3]).toMatchObject({ voice: { style: 'robot' }, space: { id: 'hall', amount: 35 } });
+      fireEvent.pause(video);
+      expect(stop).toHaveBeenCalledTimes(1);
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '輸出 MP4' })));
+      expect(transcodeWithSound.mock.calls[0][1]).toMatchObject({ originalVolume: 1, voice: { style: 'robot' }, space: { id: 'hall' } });
+      // 讀不到聲音時，改放原本的。
+      act(() => playChanged.mock.calls[0][5]());
+      expect(boost.gain.value).toBe(1);
+    });
+
     it('uses only the song when the original sound is off or missing', async () => {
       openClip();
       inspectVideo.mockResolvedValue({ codec: 'avc', decodable: true, hasAudio: false, width: 640, height: 360, durationSec: 10 });
@@ -1085,7 +1114,7 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
     const titles = () => [...container.querySelectorAll('details')].map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
-    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒數與進度條', '倒轉與重複', '淡入淡出', '音量', '去除雜音', '聲道', '配樂', '輸出格式與畫質']);
+    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒數與進度條', '倒轉與重複', '淡入淡出', '音量', '去除雜音', '聲道', '變聲', '回音與殘響', '配樂', '輸出格式與畫質']);
     openFeature('影片轉 GIF');
     expect(titles().filter((title) => title.startsWith('＊'))).toEqual(['＊時間裁切']);
     // GIF 沒有聲音。

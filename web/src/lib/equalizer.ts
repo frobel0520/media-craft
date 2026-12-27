@@ -1,6 +1,5 @@
-import type { Stereo } from './audio-join';
-import { STEPS_PER_SEC } from './loudness';
-import { Limiter } from './music-mix';
+import { Biquads, type Biquad } from './biquad';
+import { SoundLimiter, type SoundFilter } from './sound-filter';
 
 /**
  * 把低音、中音、高音分開調大或調小。
@@ -39,8 +38,6 @@ export const isFlat = (tone: Tone): boolean => same(tone, FLAT);
 /** 剛好是哪一組；自己調過的是 `undefined`。 */
 export const toneName = (tone: Tone) => TONES.find((each) => same(each.tone, tone));
 
-type Biquad = readonly [b0: number, b1: number, b2: number, a1: number, a2: number];
-
 export function bandFilter(band: number, db: number, sampleRate: number): Biquad {
   const { hz, type } = EQ_BANDS[band]!;
   const turn = Math.PI * Math.min(1, (hz * 2) / sampleRate);
@@ -65,36 +62,9 @@ export function bandFilter(band: number, db: number, sampleRate: number): Biquad
   ];
 }
 
-class Bands {
-  private readonly filters: Biquad[];
-  /** 每個聲道、每個濾波器記住前面的兩個值。 */
-  private readonly memory: Float64Array[];
-
-  constructor(tone: Tone, sampleRate: number, channels: number) {
-    this.filters = tone.flatMap((db, band) => (db ? [bandFilter(band, db, sampleRate)] : []));
-    this.memory = Array.from({ length: channels }, () => new Float64Array(this.filters.length * 2));
-  }
-
-  run(planes: readonly Float32Array[], gain = 1): Float32Array<ArrayBuffer>[] {
-    return planes.map((plane, channel) => {
-      const memory = this.memory[channel]!;
-      const result = Float64Array.from(plane);
-      this.filters.forEach(([b0, b1, b2, a1, a2], index) => {
-        let [one, two] = [memory[index * 2]!, memory[index * 2 + 1]!];
-        for (let at = 0; at < result.length; at++) {
-          const value = result[at]!;
-          const next = b0 * value + one;
-          one = b1 * value - a1 * next + two;
-          two = b2 * value - a2 * next;
-          result[at] = next;
-        }
-        memory[index * 2] = one;
-        memory[index * 2 + 1] = two;
-      });
-      return Float32Array.from(result, (value) => value * gain);
-    });
-  }
-}
+const bandFilters = (tone: Tone, sampleRate: number, channels: number) => (
+  new Biquads(tone.flatMap((db, band) => (db ? [bandFilter(band, db, sampleRate)] : [])), channels)
+);
 
 /** 挑最大聲的幾小段來量，長錄音也不必等。 */
 const PROBES = 24;
@@ -128,7 +98,7 @@ export function toneGains(source: AudioBuffer, first: number, last: number): (to
     for (const { from } of spots) {
       // 從前一小段開始算，濾波器才會穩定。
       const start = Math.max(first, from - size);
-      const planes = new Bands(tone, source.sampleRate, channels.length).run(channels.map((samples) => samples.subarray(start, Math.min(last, from + size))));
+      const planes = bandFilters(tone, source.sampleRate, channels.length).run(channels.map((samples) => samples.subarray(start, Math.min(last, from + size))));
       for (const plane of planes) for (const value of plane) peak = Math.max(peak, Math.abs(value));
     }
     return ceiling / peak;
@@ -136,41 +106,21 @@ export function toneGains(source: AudioBuffer, first: number, last: number): (to
 }
 
 /** 依序放進聲音，調整後交回。量的時候沒遇到的大聲瞬間再壓低，不會破音。 */
-export class Equalizer {
-  private readonly bands: Bands;
-  private readonly limiter = new Limiter();
-  private readonly step: number;
+export class Equalizer implements SoundFilter {
+  private readonly bands: Biquads;
+  private readonly limiter: SoundLimiter;
 
-  constructor(tone: Tone, private readonly gain: number, sampleRate: number, private readonly channels: number) {
-    this.bands = new Bands(tone, sampleRate, channels);
-    this.step = Math.max(1, Math.round(sampleRate / STEPS_PER_SEC));
+  constructor(tone: Tone, private readonly gain: number, sampleRate: number, channels: number) {
+    this.bands = bandFilters(tone, sampleRate, channels);
+    this.limiter = new SoundLimiter(sampleRate, channels);
   }
 
   push(planes: readonly Float32Array[]): Float32Array[] {
-    const changed = this.bands.run(planes, this.gain);
-    const done: Float32Array[][] = [];
-    for (let from = 0; from < changed[0]!.length; from += this.step) {
-      // 幾個聲道都一起壓低，左右的位置才不會跑掉。
-      done.push(...this.limiter.push(changed.map((plane) => plane.subarray(from, from + this.step)) as unknown as Stereo));
-    }
-    return this.join(done);
+    return this.limiter.push(this.bands.run(planes, this.gain));
   }
 
   finish(): Float32Array[] {
-    return this.join([...this.limiter.end()]);
-  }
-
-  private join(blocks: Float32Array[][]): Float32Array[] {
-    const length = blocks.reduce((sum, [plane]) => sum + plane!.length, 0);
-    return Array.from({ length: this.channels }, (_, channel) => {
-      const whole = new Float32Array(length);
-      let at = 0;
-      for (const block of blocks) {
-        whole.set(block[channel]!, at);
-        at += block[channel]!.length;
-      }
-      return whole;
-    });
+    return this.limiter.finish();
   }
 }
 
@@ -181,7 +131,7 @@ export class LiveTone {
   private readonly volume: GainNode;
   private waiting = 0;
 
-  constructor(private readonly context: AudioContext, private readonly gains: (tone: Tone) => number, tone: Tone) {
+  constructor(private readonly context: AudioContext, private readonly gains: (tone: Tone) => number, tone: Tone, output: AudioNode = context.destination) {
     this.bands = EQ_BANDS.map(({ hz, type }) => {
       const node = context.createBiquadFilter();
       node.type = type;
@@ -190,7 +140,7 @@ export class LiveTone {
       return node;
     });
     this.volume = context.createGain();
-    [...this.bands, this.volume].reduce<AudioNode>((from, to) => from.connect(to), this.input = context.createGain()).connect(context.destination);
+    [...this.bands, this.volume].reduce<AudioNode>((from, to) => from.connect(to), this.input = context.createGain()).connect(output);
     this.bands.forEach((node, band) => { node.gain.value = tone[band]!; });
     this.volume.gain.value = gains(tone);
   }

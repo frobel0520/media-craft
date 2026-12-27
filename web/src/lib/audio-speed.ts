@@ -1,8 +1,9 @@
-import { Resampler } from './audio-resample';
 import { Denoiser, NoiseMeter, type DenoiseLevel } from './denoise';
 import { Equalizer, toneGains, type Tone } from './equalizer';
-import { TimeStretcher } from './time-stretch';
+import { chainFilters, SoundLimiter, volumeFilter, type SoundFilter } from './sound-filter';
+import { spaceFilter, spaceGain, tailSeconds, type Space } from './space';
 import { VocalReducer, type VocalLevel } from './vocals';
+import { soundChanger, type SoundChange } from './voice';
 
 export const AUDIO_SPEEDS = [
   { value: 0.5, label: '0.5x（慢速）' },
@@ -19,30 +20,6 @@ export const AUDIO_SPEEDS = [
 /** 最多升降一個八度。 */
 export const MAX_SEMITONES = 12;
 
-/** 速度與音高分開調整。 */
-export interface SoundChange {
-  speed: number;
-  /** 升降幾個半音，負的是降。 */
-  semitones: number;
-}
-
-/** 升降幾個半音等於頻率變成幾分之幾。分母越大越準，但要準備的權重也越多；這樣的誤差聽不出來。 */
-export function pitchFraction(semitones: number): { from: number; to: number } {
-  const ratio = 2 ** (semitones / 12);
-  let best = { from: Math.round(ratio) || 1, to: 1 };
-  for (let to = 1; to <= 400; to++) {
-    const from = Math.round(ratio * to);
-    if (from > 0 && Math.abs(from / to - ratio) < Math.abs(best.from / best.to - ratio) - 1e-12) best = { from, to };
-  }
-  return best;
-}
-
-/** 逐段處理聲音的工具，例如 `VocalReducer`。 */
-interface SoundFilter {
-  push: (planes: readonly Float32Array[]) => Float32Array[];
-  finish: () => Float32Array[];
-}
-
 /** 從第 `first` 格到第 `last` 格，每次讀大約半秒，有 `filter` 就先處理過。 */
 export function* soundPieces(source: AudioBuffer, first: number, last: number, filter?: SoundFilter): Generator<Float32Array[], void> {
   const channels = Array.from({ length: source.numberOfChannels }, (_, channel) => source.getChannelData(channel));
@@ -54,18 +31,11 @@ export function* soundPieces(source: AudioBuffer, first: number, last: number, f
   if (filter) yield filter.finish();
 }
 
-/**
- * 從第 `first` 格到第 `last` 格改變速度與音高。一次只算大約半秒，畫面才不會停住，試聽也能邊算邊播。
- * 升高音高的做法是先把聲音拉長，再用較快的速度播回原本的長度。
- */
-export function* stretchPieces(source: AudioBuffer, first: number, last: number, { speed, semitones }: SoundChange, filter?: SoundFilter): Generator<Float32Array[], void> {
-  const { numberOfChannels } = source;
-  const { from: faster, to: slower } = pitchFraction(semitones);
-  const stretcher = new TimeStretcher((speed * slower) / faster, source.sampleRate, numberOfChannels);
-  const resampler = new Resampler(faster, slower, numberOfChannels);
-  for (const planes of soundPieces(source, first, last, filter)) yield resampler.push(stretcher.push(planes));
-  yield resampler.push(stretcher.finish());
-  yield resampler.finish();
+/** 從第 `first` 格到第 `last` 格改變速度、音高與嗓音。一次只算大約半秒，畫面才不會停住，試聽也能邊算邊播。 */
+export function* changePieces(source: AudioBuffer, first: number, last: number, change: SoundChange, filter?: SoundFilter): Generator<Float32Array[], void> {
+  const changer = soundChanger(change, source.sampleRate, source.numberOfChannels);
+  for (const planes of soundPieces(source, first, last, filter)) yield changer.push(planes);
+  yield changer.finish();
 }
 
 /** 讓瀏覽器先處理按鈕與畫面。用計時器的話，切到別的分頁會慢到每秒一次。 */
@@ -78,14 +48,14 @@ const breathe = () => new Promise<void>((resolve) => {
   port2.postMessage(null);
 });
 
-/** 選取的片段改變速度與音高後的整段聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
+/** 選取的片段改變速度、音高與嗓音後的整段聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
 export async function changeSound(
   source: AudioBuffer, startSec: number, endSec: number, change: SoundChange, onProgress: (percent: number) => void,
 ): Promise<AudioBuffer> {
   const first = Math.round(startSec * source.sampleRate);
   const last = Math.min(source.length, Math.round(endSec * source.sampleRate));
   const length = Math.round((last - first) / change.speed);
-  return gather(source, length, stretchPieces(source, first, last, change), '請縮短選取區間，或選快一點的速度', onProgress);
+  return gather(source, length, changePieces(source, first, last, change), '請縮短選取區間，或選快一點的速度', onProgress);
 }
 
 /** 選取的片段把人聲變小聲後的聲音。要中途停止時，在 `onProgress` 丟出錯誤。 */
@@ -104,6 +74,31 @@ export async function changeTone(source: AudioBuffer, startSec: number, endSec: 
   const last = Math.min(source.length, Math.round(endSec * sampleRate));
   const filter = new Equalizer(tone, toneGains(source, first, last)(tone), sampleRate, numberOfChannels);
   return gather(source, last - first, soundPieces(source, first, last, filter), '請縮短選取區間', onProgress);
+}
+
+/** 某一段最大的音量。 */
+export function peakOf(source: AudioBuffer, first: number, last: number): number {
+  let peak = 0;
+  for (let channel = 0; channel < source.numberOfChannels; channel++) {
+    const samples = source.getChannelData(channel);
+    for (let at = first; at < last; at++) peak = Math.max(peak, Math.abs(samples[at]!));
+  }
+  return peak;
+}
+
+/** 選取的片段加上回音或殘響，結尾會多出餘音。要中途停止時，在 `onProgress` 丟出錯誤。 */
+export async function addSpace(source: AudioBuffer, startSec: number, endSec: number, space: Space, onProgress: (percent: number) => void): Promise<AudioBuffer> {
+  const { sampleRate, numberOfChannels } = source;
+  const first = Math.round(startSec * sampleRate);
+  const last = Math.min(source.length, Math.round(endSec * sampleRate));
+  const gain = spaceGain(space, peakOf(source, first, last));
+  const filter = chainFilters([
+    volumeFilter(gain, numberOfChannels),
+    spaceFilter(space, sampleRate, numberOfChannels),
+    new SoundLimiter(sampleRate, numberOfChannels),
+  ], numberOfChannels);
+  const length = last - first + Math.round(tailSeconds(space) * sampleRate);
+  return gather(source, length, soundPieces(source, first, last, filter), '請縮短選取區間', onProgress);
 }
 
 /** 把一段一段算好的聲音接成一整段。 */

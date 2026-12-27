@@ -53,8 +53,8 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /壓.*(動態|動畫|會動).*(webp|a?png)|(動態|動畫|會動).*(webp|a?png).*(壓|變小)|壓縮apng/, note: '壓到指定的大小只收 GIF。會動的 WebP 與 APNG 可以縮小尺寸，或在「格式與尺寸」改存成檔案較小的 WebP。', instead: ['GIF 改尺寸'] },
 
   // 音訊
-  { match: /(加|增加|加上|製造)(點)?(回音|殘響|混響)|(回音|殘響|混響)效果|midi|樂譜|bpm|節拍/, note: '目前沒有這個功能。', instead: [] },
-  { match: /回音|殘響/, note: '不能去除回音。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
+  { match: /midi|樂譜|bpm|節拍/, note: '目前沒有這個功能。', instead: [] },
+  { match: /(去|除|去掉|消|減少|降低|移除|太多|太重|不要|沒有)(回音|迴音|回聲|殘響|混響)|(回音|迴音|回聲|殘響|混響)(太|去除|消除|很重|很大)/, note: '不能去除回音。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
   { match: /amr|wma/, note: '瀏覽器打不開 AMR 與 WMA。可以處理 MP3、M4A、WAV、OGG、AAC 與 FLAC。', instead: ['音訊轉檔'] },
   { match: /人聲分離|(取出|分離|留下|只留|只要|提取|擷取|保留|單獨)人聲|清唱|a ?cappella|acapella/, note: '不能單獨取出人聲，只能把主唱變小聲，做成伴奏。', instead: ['去人聲做伴奏'] },
   { match: /(去|去除|去掉|消除|移除)背景(音|聲)/, note: '不能把說話和背景音樂分開。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },

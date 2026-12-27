@@ -40,6 +40,7 @@ import {
   runVideoToGif,
   transcodeVideo,
 } from '../lib/video-runner';
+import { DEFAULT_ECHO } from '../lib/space';
 import { describeTurn, UPRIGHT } from '../lib/turn';
 import { ARRANGE_MAX_BYTES, ARRANGE_MAX_SEC, isArranged, lengthScale, type Arrangement } from '../lib/video-arrange-plan';
 import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play-order';
@@ -279,6 +280,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     webp: (on) => setMovingTarget(on ? 'webp' : 'gif'),
     mute: (on) => videoSound.setKeep(!on),
     denoise: (on) => videoSound.setNoise(on ? 'normal' : null),
+    echo: (on) => videoSound.setSpace(on ? DEFAULT_ECHO : null),
     mp3: (on) => {
       setAudioFormatId(on ? 'mp3' : null);
       setAudioBitrate(on ? 192_000 : 128_000);
@@ -424,7 +426,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const fade = encodesVideo && (fadeChoice.inSec > 0 || fadeChoice.outSec > 0) ? fadeChoice : null;
   /** 計時與進度條；擷取單一畫面時用不到。 */
   const gauge = problem !== null || !(encodesVideo || mode === 'to-gif') ? null : resolveGauge(videoGauge.choice, timeline, speed, encodesVideo && arrangement.order === 'backward');
-  useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, paced);
+  useSoundPreview(videoRef, file, encodesVideo ? videoSound.sound : null, paced);
   const wantsAudio = videoSound.wanted;
 
   const planInput = {
@@ -1132,6 +1134,16 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     meta && encodesVideo && !noPicture && (
       <Fold key="sides" title="聲道" {...videoSound.folds.sides}>
         <VideoVoiceField kind="sides" videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="voice" title="變聲" {...videoSound.folds.voice}>
+        <VideoVoiceField kind="voice" videoSound={videoSound} disabled={busy} />
+      </Fold>
+    ),
+    meta && encodesVideo && !noPicture && (
+      <Fold key="space" title="回音與殘響" {...videoSound.folds.space}>
+        <VideoVoiceField kind="space" videoSound={videoSound} disabled={busy} />
       </Fold>
     ),
     meta && encodesVideo && !noPicture && (

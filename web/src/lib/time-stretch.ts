@@ -39,7 +39,7 @@ export class TimeStretcher {
   }
 
   /** 放進一段聲音（每個聲道一份），取回目前算得出來的結果；可能是空的。 */
-  push(planes: Float32Array[]): Float32Array[] {
+  push(planes: readonly Float32Array[]): Float32Array[] {
     this.append(planes);
     return this.run(Infinity);
   }
@@ -55,7 +55,7 @@ export class TimeStretcher {
     return this.run(total);
   }
 
-  private append(planes: Float32Array[]): void {
+  private append(planes: readonly Float32Array[]): void {
     this.input = this.input.map((kept, channel) => {
       const added = planes[channel]!;
       const joined = new Float32Array(kept.length + added.length);
