@@ -15,6 +15,7 @@ import { findPictures } from '../lib/pdf-pictures';
 import { protectPdf } from '../lib/pdf-protect';
 import { redactPdf } from '../lib/pdf-redact';
 import { resizePdf } from '../lib/pdf-resize';
+import { seamPdf } from '../lib/pdf-seam';
 import { sideBySidePdf } from '../lib/pdf-side-by-side';
 import { stampPdf } from '../lib/pdf-stamp';
 import { readPdfLock, unlockPdf } from '../lib/pdf-unlock';
@@ -31,6 +32,7 @@ function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, t
     case 'arrange': return arrangePdf(data.files, data.pages);
     case 'unlock': return unlockPdf(data.file, data.password, onProgress);
     case 'stamp': return stampPdf(data.file, data.images, data.stamps);
+    case 'seam': return seamPdf(data.file, data.image, data.options);
     case 'mark': return markPdf(data.file, data.mark, onProgress);
     case 'redact': return redactPdf(data.file, data.pages);
     case 'protect': return protectPdf(data.file, data.password, onProgress);

@@ -1,18 +1,17 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { moveBox, reshapeBox, type Box, type Size } from '../lib/crop-box';
-import { errorMessage } from '../lib/error-message';
 import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import type { Deliver } from '../lib/save-file';
-import { drawnSignature, readSignature, type Signature, type SignatureImage } from '../lib/signature';
+import type { Signature, SignatureImage } from '../lib/signature';
 import { ActionBar } from './ActionBar';
 import { ContinueButton } from './ContinueButton';
 import { AdjustableBox, boxStyle, CORNERS } from './AdjustableBox';
 import { FilePicker } from './FilePicker';
 import { PdfPageStage } from './PdfPageStage';
-import { SignaturePad } from './SignaturePad';
 import { usePdfEditor, type PdfSource } from './usePdfEditor';
+import { useSignatureSource } from './useSignatureSource';
 
 /** 放在頁面上的一個簽名；`box` 的單位是頁面圖片的像素，`sheet` 是那張圖片的大小。 */
 interface Placed {
@@ -39,21 +38,13 @@ export function PdfSign() {
   const [selected, setSelected] = useState<number | null>(null);
   /** 剛放上去的簽名，要捲到看得見的地方。 */
   const [fresh, setFresh] = useState<number | null>(null);
-  const [writing, setWriting] = useState(false);
-  /** 正在讀取簽名圖。 */
-  const [reading, setReading] = useState(false);
-  const urls = useRef<string[]>([]);
-  const picker = useRef<HTMLInputElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
+  const input = useSignatureSource('簽名圖', { onAdd: add, onError: setError });
 
-  const busy = loading || saving || reading;
+  const busy = loading || saving || input.reading;
   const chosen = placed.find(({ id }) => id === selected);
   const chosenSignature = signatures.find(({ id }) => id === chosen?.signature);
-
-  useEffect(() => () => {
-    for (const url of urls.current) URL.revokeObjectURL(url);
-  }, []);
 
   useEffect(() => {
     const box = fresh === null ? null : stage.current?.querySelector('.redact-box--on');
@@ -99,33 +90,6 @@ export function PdfSign() {
     place(signature);
   }
 
-  async function finishWriting(strokes: Parameters<typeof drawnSignature>[0], color: string) {
-    setWriting(false);
-    try {
-      const image = await drawnSignature(strokes, color);
-      urls.current.push(image.url);
-      add('手寫簽名', image);
-    } catch (failure) {
-      setError(errorMessage(failure, '無法產生簽名，請重試'));
-    }
-  }
-
-  async function chooseImage(file: File | undefined) {
-    if (!file) return;
-    setReading(true);
-    setError('');
-    try {
-      const { original, ink } = await readSignature(file);
-      urls.current.push(original.url);
-      if (ink) urls.current.push(ink.url);
-      add(file.name, ink ?? original, ink ? { ink, original } : undefined);
-    } catch (failure) {
-      setError(errorMessage(failure, '無法讀取簽名圖，請換一張'));
-    } finally {
-      setReading(false);
-    }
-  }
-
   function setVersion(signature: Signature, image: SignatureImage) {
     setSignatures(signatures.map((item) => (item.id === signature.id ? { ...item, image } : item)));
     change(placed.map((item) => (item.signature === signature.id
@@ -161,15 +125,11 @@ export function PdfSign() {
         })} />
       {source && (
         <section className="panel pdf-editor" aria-label="簽名" aria-busy={busy}>
+          {input.dialogs}
           {source.preview.signed && <p className="alert alert--note">這份 PDF 已有數位簽章，再放上簽名會讓原本的簽章失效。</p>}
           <div className="transform-toolbar">
-            <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => setWriting(true)}>手寫簽名</button>
-            <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => picker.current?.click()}>選取簽名圖</button>
-            <input ref={picker} type="file" hidden accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="簽名圖檔案" onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              void chooseImage(file);
-            }} />
+            <button type="button" className="btn btn--secondary" disabled={busy} onClick={input.write}>手寫簽名</button>
+            <button type="button" className="btn btn--secondary" disabled={busy} onClick={input.choose}>選取簽名圖</button>
             {signatures.map((signature, index) => (
               <button key={signature.id} type="button" className="btn btn--secondary signature-chip" disabled={busy}
                 aria-label={`再放一次：第 ${index + 1} 個簽名（${signature.name}）`} title="再放一次" onClick={() => place(signature)}>
@@ -211,14 +171,13 @@ export function PdfSign() {
         </section>
       )}
       {source || busy ? (
-        <ActionBar error={error} status={loading ? '正在讀取 PDF…' : reading ? '正在讀取簽名圖…' : saving ? '正在放上簽名…'
+        <ActionBar error={error} status={loading ? '正在讀取 PDF…' : input.reading ? '正在讀取簽名圖…' : saving ? '正在放上簽名…'
           : status || (placed.length ? `已放上 ${placed.length} 個簽名` : '先放上簽名，再下載')}>
           {saving && <button type="button" className="btn btn--secondary" onClick={editor.cancel}>取消</button>}
           {source && placed.length > 0 && <ContinueButton disabled={busy} onUse={(deliver) => download(source, deliver)} />}
           {source && <button type="button" className="btn btn--primary" disabled={busy || !placed.length} onClick={() => download(source)}>下載 PDF</button>}
         </ActionBar>
       ) : error && <p role="alert" className="alert alert--error">{error}</p>}
-      {writing && <SignaturePad onDone={(strokes, color) => void finishWriting(strokes, color)} onClose={() => setWriting(false)} />}
     </>
   );
 }

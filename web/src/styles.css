@@ -5042,6 +5042,40 @@ input[type='range']::-moz-range-thumb {
   pointer-events: none;
 }
 
+.pdf-seam__strip {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pdf-seam__strip img {
+  position: absolute;
+  top: 0;
+  max-width: none;
+  height: 100%;
+}
+
+.pdf-seam__together {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.pdf-seam__fan {
+  width: 100%;
+  max-height: 180px;
+}
+
+.pdf-seam__fan rect {
+  fill: #ffffff;
+  stroke: #9aa0a6;
+  vector-effect: non-scaling-stroke;
+}
+
+.pdf-seam__note {
+  grid-column: 1 / -1;
+}
+
 /* 沒選取時只留淡淡的框，看得出簽名在文件上的樣子。 */
 .signature-box:not(.redact-box--on) {
   outline: 1px dashed rgba(26, 115, 232, 0.55);

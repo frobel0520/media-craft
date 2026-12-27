@@ -1,7 +1,7 @@
 import type { PDFImage } from 'pdf-lib';
 import type { Size } from './crop-box';
 import { parsePdfPages } from './pdf-range';
-import { shownSize } from './pdf-page-box';
+import { pageScale, shownSize } from './pdf-page-box';
 import { editPdf, stampPage, type Placement } from './pdf-stamp';
 import { layoutWatermark, type WatermarkOptions } from './watermark';
 
@@ -51,8 +51,6 @@ export interface PageMark {
 
 /** 頁碼離紙邊的距離，約 1 公分；印表機印得到，也不會壓到內文。 */
 const EDGE = 28;
-/** A3 的短邊。更大的頁面多半是照片轉成的，字要跟著放大才看得到。 */
-const LARGE_PAGE = 842;
 
 /** 這一頁的頁碼文字；不加頁碼的頁回傳 null。`page` 從 0 起算。 */
 export function pageNumberText({ format, from, first }: PageNumberOptions, page: number, pageCount: number): string | null {
@@ -70,7 +68,7 @@ export function pageNumberText({ format, from, first }: PageNumberOptions, page:
 }
 
 function numberMark(context: Context2D, sheet: Size, text: string, { position, size: points }: PageNumberOptions): PageMark {
-  const enlarge = Math.max(1, Math.min(sheet.width, sheet.height) / LARGE_PAGE);
+  const enlarge = pageScale(sheet);
   const size = points * enlarge;
   const edge = EDGE * enlarge;
   const font = `${size}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;

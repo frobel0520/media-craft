@@ -19,6 +19,12 @@ export function visibleArea(crop: Box, media: Box): Box {
 /** 頁面顯示的範圍，用還沒旋轉的 PDF 座標。 */
 export const areaOf = (page: PDFPage) => visibleArea(page.getCropBox(), page.getMediaBox());
 
+/** A3 的短邊。 */
+const LARGE_PAGE = 842;
+
+/** 比 A3 大的頁面多半是照片轉成的，加上去的字與章要跟著放大幾倍才看得到。 */
+export const pageScale = ({ width, height }: Size) => Math.max(1, Math.min(width, height) / LARGE_PAGE);
+
 /** 頁面在畫面上的大小，單位是點。 */
 export function shownSize(page: PDFPage): Size {
   const { width, height } = areaOf(page);
