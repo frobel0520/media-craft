@@ -34,6 +34,18 @@ export interface FadePainter {
   changes: number[];
 }
 
+/** 依序畫好幾種；全部都沒有時回傳 null。 */
+export function joinPainters(...painters: ReadonlyArray<FadePainter | null>): FadePainter | null {
+  const used = painters.filter((painter) => painter !== null);
+  if (used.length < 2) return used[0] ?? null;
+  return {
+    paint(context, atSec, untilSec) {
+      for (const { paint } of used) paint(context, atSec, untilSec);
+    },
+    changes: used.flatMap(({ changes }) => changes),
+  };
+}
+
 /** 沒有淡入也沒有淡出時回傳 null。 */
 export function fadePainter(fade: VideoFade | null | undefined, totalSec: number): FadePainter | null {
   if (!fade || !(fade.inSec > 0 || fade.outSec > 0)) return null;

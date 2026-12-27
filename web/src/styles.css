@@ -2169,6 +2169,7 @@ input[type='range']::-moz-range-thumb {
   height: 100%;
 }
 
+.video-gauge,
 .video-redact {
   display: grid;
   gap: 16px;

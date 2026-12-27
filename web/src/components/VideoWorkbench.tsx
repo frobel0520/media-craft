@@ -47,6 +47,7 @@ import { PLAY_ORDERS, PLAY_TIMES, timesLabel, type PlayOrder } from '../lib/play
 import { paddedArea, type VideoBackdrop } from '../lib/video-backdrop';
 import { chooseCrop, exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { FADE_SECONDS, type VideoFade } from '../lib/video-fade';
+import { resolveGauge } from '../lib/video-gauge';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { VideoRedaction } from '../lib/video-redact';
@@ -71,6 +72,7 @@ import { SilenceFields } from './SilenceFields';
 import { CurrentEntry, useEntryMode, usePresets } from './ToolPane';
 import { TurnFields } from './TurnFields';
 import { SubtitleFields, SubtitlePreview, useSubtitles } from './SubtitleFields';
+import { useVideoGauge, VideoGaugeFields, VideoGaugePreview } from './VideoGaugeFields';
 import { useVideoMark, VideoMarkFields, VideoMarkPreview } from './VideoMarkFields';
 import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './VideoRedactFields';
 import { VideoBackdropPreview } from './VideoBackdropPreview';
@@ -247,6 +249,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoMark = useVideoMark(videoRef);
+  const videoGauge = useVideoGauge(videoRef);
   const videoRedact = useVideoRedactions(videoRef);
   /** 展開「打碼」時才顯示方框，不會擋住裁切的操作。 */
   const [redactOpen, setRedactOpen] = useState(false);
@@ -268,6 +271,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     reverse: (on) => setArrangement((previous) => ({ ...previous, order: on ? 'backward' : 'forward' })),
     repeat: (on) => setArrangement((previous) => ({ ...previous, times: on ? 2 : 1 })),
     fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
+    countdown: (on) => videoGauge.chooseClock(on ? 'down' : null),
+    progress: (on) => videoGauge.chooseBar(on ? 'bottom' : null),
     webp: (on) => setMovingTarget(on ? 'webp' : 'gif'),
     mute: (on) => videoSound.setKeep(!on),
     denoise: (on) => videoSound.setNoise(on ? 'normal' : null),
@@ -403,6 +408,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   /** 輸出是影片的模式；聲音與播放順序的設定只用在這裡。 */
   const encodesVideo = mode === 'transcode' || mode === 'edit';
   const fade = encodesVideo && (fadeChoice.inSec > 0 || fadeChoice.outSec > 0) ? fadeChoice : null;
+  /** 計時與進度條；擷取單一畫面時用不到。 */
+  const gauge = problem !== null || !(encodesVideo || mode === 'to-gif') ? null : resolveGauge(videoGauge.choice, timeline, speed, encodesVideo && arrangement.order === 'backward');
   useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, spans);
   const wantsAudio = videoSound.wanted;
 
@@ -479,7 +486,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 影片資訊還沒讀完就能開始處理；讀完後才知道的長度不算改設定。
   const whole = !meta || (cuts.length === 0 && trimStart === 0 && trimEnd === wholeEnd(meta.duration));
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gauge, movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -555,6 +562,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       redactions,
       mark,
       subtitles,
+      gauge,
       fade,
       soundFade: fade,
       durationSec: meta?.duration ?? 0,
@@ -608,6 +616,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       redactions,
       mark,
       subtitles,
+      gauge,
       durationSec: meta?.duration ?? 0,
       ...job,
     }), `無法轉成 ${movingName}，請縮短片段再試`);
@@ -1059,6 +1068,11 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
           baseName={baseName} disabled={busy} />
       </Fold>
     ),
+    meta && meta.width > 0 && showsPicture && mode !== 'snapshot' && (
+      <Fold key="gauge" title="倒數與進度條" value={videoGauge.summary} changed={videoGauge.on}>
+        <VideoGaugeFields videoGauge={videoGauge} player={videoRef} durationSec={meta.duration} kept={spans} speed={speed} arranged={encodesVideo && arranged} disabled={busy} />
+      </Fold>
+    ),
     meta && encodesVideo && !noPicture && (
       <Fold key="order" title="倒轉與重複" value={arrangeSummary} changed={arranged}>
         <div className="controls-grid">
@@ -1263,10 +1277,10 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
             backdrop={showsPicture && meta && padded && backdrop && (
               <VideoBackdropPreview backdrop={backdrop} area={padded} color={color} redactions={redactions} source={meta} transform={transform} player={videoRef} />
             )}
-            room={showsPicture && (cropBox !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || showsFade || color !== null || videoMark.on || videoSubtitles.current !== undefined || redactions.length > 0)}
+            room={showsPicture && (cropBox !== null || (redactOpen && redactions.length > 0))} pinned={showsPicture && (colorOpen || showsFade || color !== null || videoMark.on || gauge !== null || videoSubtitles.current !== undefined || redactions.length > 0)}
             onLoad={(video) => void (video.videoWidth === 0 ? explainNoPicture(file) : applyPlayerMeta(file, video))}
             onError={() => void explainNoPicture(file)}>
-            {showsPicture && meta && (cropBox || color || showsFade || videoMark.on || videoSubtitles.current || redactions.length > 0) ? (
+            {showsPicture && meta && (cropBox || color || showsFade || videoMark.on || gauge || videoSubtitles.current || redactions.length > 0) ? (
               <>
                 {color && <VideoColorPreview color={color} source={meta} transform={transform} player={videoRef} />}
                 {cropBox && <CropShade frame={frame} crop={cropBox} />}
@@ -1274,6 +1288,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
                 {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {gauge && <VideoGaugePreview choice={videoGauge.choice} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} timeline={timeline} speed={speed} player={videoRef} />}
                 {showsFade && <VideoFadePreview fade={fade} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} timeline={timeline} speed={speed} player={videoRef} />}
               </>
             ) : null}

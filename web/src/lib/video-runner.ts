@@ -4,7 +4,8 @@ import { Timeline, type Span } from './cuts';
 import type { DenoiseLevel } from './denoise';
 import { openMovingSaver, type MovingSaver } from './gif-job';
 import { FINE_QUALITY } from './moving-write';
-import { fadeLevel, fadePainter, type FadeTimes, type VideoFade } from './video-fade';
+import { fadeLevel, fadePainter, joinPainters, type FadeTimes, type VideoFade } from './video-fade';
+import { gaugePainter, type VideoGauge } from './video-gauge';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
   MAX_GIF_FRAMES,
@@ -53,6 +54,8 @@ export interface TranscodeRequest extends PictureOptions {
   trimEndSec: number;
   /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
   kept?: readonly Span[];
+  /** 計時與進度條，時間以輸出的影片為準。 */
+  gauge?: VideoGauge | null;
   /** 畫面的淡入與淡出。 */
   fade?: VideoFade | null;
   /** 聲音的淡入與淡出；和畫面分開，配樂才能在畫面排好順序之後再加。 */
@@ -77,6 +80,8 @@ export interface GifConvertRequest extends PictureOptions {
   trimEndSec: number;
   /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
   kept?: readonly Span[];
+  /** 計時與進度條，時間以輸出為準。 */
+  gauge?: VideoGauge | null;
   /** 影片長度；播放器不知道長度時使用。 */
   durationSec: number;
   onProgress: (percent: number) => void;
@@ -247,13 +252,13 @@ export async function runVideoTranscode(req: TranscodeRequest): Promise<VideoRun
 
     const overlays = overlayPainter(req, sourceSize, canvas);
     const outputSec = trim.clipDurationSec / req.speed;
-    const fade = fadePainter(req.fade, outputSec);
+    const onTop = joinPainters(gaugePainter(req.gauge, outputSec, canvas), fadePainter(req.fade, outputSec));
     let volume: GainNode | null = null;
     const drawFrame = () => {
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
       overlays?.paint(ctx, hiddenVideo.currentTime);
       const at = (hiddenVideo.currentTime - trim.startSec) / req.speed;
-      fade?.paint(ctx, at, at);
+      onTop?.paint(ctx, at, at);
       if (volume && req.soundFade) volume.gain.value = fadeLevel(req.soundFade, at, outputSec);
     };
     // 開始錄之前先畫好第一格，影片開頭才不會是黑的。
@@ -414,6 +419,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
     const timeOf = (index: number) => Math.round((index * outputDuration * 1000) / frameCount);
 
     const overlays = overlayPainter(req, sourceSize, canvas);
+    const gauge = gaugePainter(req.gauge, outputDuration, canvas);
     saver = await openMovingSaver({ type: 'write', wasmUrl: currentWasmUrl(), output: { target: req.target, quality: FINE_QUALITY, size: { width, height }, plays: 0 } });
     for (let i = 0; i < frameCount; i++) {
       if (cancelled) return null;
@@ -424,6 +430,7 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
 
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
       overlays?.paint(ctx, sampleTime);
+      gauge?.paint(ctx, timeOf(i) / 1000, timeOf(i + 1) / 1000);
       await saver.add(ctx.getImageData(0, 0, width, height).data.buffer, timeOf(i + 1) - timeOf(i));
       req.onProgress(Math.min(99, Math.round(((i + 1) / frameCount) * 99)));
     }

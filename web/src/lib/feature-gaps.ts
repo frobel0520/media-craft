@@ -41,7 +41,7 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: both(VIDEO, '(去背|(換|改)背景(?!音))'), note: '要用綠幕或藍幕拍的影片才能去背、換背景，一般的背景還不行。', instead: ['影片綠幕去背'] },
   { match: both(VIDEO, '(?<!轉場)特效(?!轉場)'), note: '目前沒有這個功能。', instead: [] },
   { match: both(VIDEO, '((提高|提升|增強|加強|改善).*(解析度|畫質)|(解析度|畫質).*(提高|提升|增強|加強|改善)|變清楚|變清晰|去模糊)'), note: '不能提高影片的解析度，也救不回失焦的畫面。', instead: ['影片去雜訊', '影片調色'] },
-  { match: /補幀|(30|24|25)fps(轉|變)|進度條|計時器|倒數計時/, note: '目前沒有這個功能。', instead: [] },
+  { match: /補幀|(30|24|25)fps(轉|變)/, note: '目前沒有這個功能。', instead: [] },
   { match: /m3u8|(下載|抓|存).*(youtube|yt|影片|音樂|ig|臉書|網址)|(youtube|yt)(下載|轉)/, note: '只能處理已經在你裝置上的檔案，不能下載網路上的影片或音樂。', instead: [] },
   { match: /(?<![a-z])avi(?![a-z])|wmv|flv|rmvb|vob|mpeg2/, note: '瀏覽器打不開 AVI、WMV、FLV 這類舊格式，也不能轉成這些格式。可以處理 MP4、MOV、WebM、MKV、TS 與 MTS。', instead: ['影片轉檔'] },
   { match: /螢幕(錄影|錄製)|錄(螢幕|畫面)|錄影$|screenrecord/, note: '不能錄製螢幕，手機和電腦通常有內建的功能。', instead: [] },

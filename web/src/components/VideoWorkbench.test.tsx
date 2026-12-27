@@ -592,11 +592,61 @@ describe('VideoWorkbench', () => {
       expect(screen.queryByText('請輸入要加的文字，或選「不加」')).toBeNull();
       openFeature('剪影片與變速');
       type('文字', '片頭');
-      fireEvent.click(screen.getByRole('radio', { name: '不加' }));
+      fireEvent.click(within(fold('文字或商標')).getByRole('radio', { name: '不加' }));
       expect(summary()).toBe('文字或商標沒有加');
       transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
       await act(async () => fireEvent.click(start()));
       expect(transcodeVideo.mock.calls[0][0].mark).toBeNull();
+    });
+  });
+
+  describe('adding a timer', () => {
+    const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(重新)?輸出 MP4/ });
+    const inside = () => within(fold('倒數與進度條'));
+    const choose = (label: string | RegExp, value: string) => fireEvent.change(inside().getByLabelText(label), { target: { value } });
+    const done = { url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 };
+
+    it('counts in the time of the finished video, whichever way it plays', async () => {
+      vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+      vi.stubGlobal('AudioEncoder', class {});
+      vi.stubGlobal('VideoDecoder', class {});
+      vi.stubGlobal('VideoEncoder', { isConfigSupported: async () => ({ supported: true }) });
+      openClip('影片加倒數計時');
+      await act(async () => undefined);
+      choose('倒數多久', 'part');
+      expect(summary('倒數與進度條')).toBe('倒數 5 秒');
+      fireEvent.change(inside().getByLabelText('結束秒數'), { target: { value: '4' } });
+      fireEvent.click(inside().getByRole('radio', { name: '上方' }));
+      expect(summary('倒數與進度條')).toBe('倒數 4 秒，進度條在上方');
+      expect(inside().queryByText(/變速之後/)).toBeNull();
+      transcodeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.lastCall![0].gauge).toEqual({
+        clock: { kind: 'down', style: 'clock', color: '#ffffff', scale: 9, position: 'top-right', backing: true, span: { startSec: 0, endSec: 4 } },
+        bar: { edge: 'top', color: '#1a73e8', thickness: 1.5 },
+      });
+      choose('位置', 'center');
+      expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+
+      fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText('播放順序'), { target: { value: 'backward' } });
+      expect(inside().getByText(/變速之後.*倒著播/)).toBeTruthy();
+      arrangeVideo.mockResolvedValue(done);
+      await act(async () => fireEvent.click(start()));
+      expect(arrangeVideo.mock.lastCall![0].gauge.clock).toMatchObject({ position: 'center', span: { startSec: 3, endSec: 5 } });
+    });
+
+    it('also works for GIF, and not for a single picture', async () => {
+      openClip('影片加進度條');
+      openFeature('影片轉 GIF');
+      // 換功能時留著已經放上去的內容。
+      expect(summary('倒數與進度條')).toBe('進度條在下方');
+      fireEvent.click(inside().getByRole('radio', { name: '從 0 開始計時' }));
+      runVideoToGif.mockResolvedValue({ ...done, mimeType: 'image/gif' });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: '轉成 GIF' })));
+      expect(runVideoToGif.mock.lastCall![0].gauge).toMatchObject({ clock: { kind: 'up', span: { startSec: 0, endSec: Infinity } }, bar: { edge: 'bottom' } });
+      openFeature('擷取影片畫面');
+      expect(screen.queryByText('倒數與進度條', { selector: 'strong' })).toBeNull();
     });
   });
 
@@ -922,7 +972,7 @@ describe('VideoWorkbench', () => {
     pickVideo(container, 'clip.mp4');
     loadMetadata(container, 10);
     const titles = () => [...container.querySelectorAll('details')].map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`);
-    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒轉與重複', '淡入淡出', '音量', '去除雜音', '聲道', '配樂', '輸出格式與畫質']);
+    expect(titles()).toEqual(['＊文字或商標', '其他調整', '時間裁切', '自動剪掉停頓', '播放速度', '裁切與比例', '旋轉與翻轉', '調色', '打碼', '字幕', '倒數與進度條', '倒轉與重複', '淡入淡出', '音量', '去除雜音', '聲道', '配樂', '輸出格式與畫質']);
     openFeature('影片轉 GIF');
     expect(titles().filter((title) => title.startsWith('＊'))).toEqual(['＊時間裁切']);
     // GIF 沒有聲音。
@@ -936,6 +986,8 @@ describe('VideoWorkbench', () => {
       ['影片重複播放', '倒轉與重複', '播 2 次，共約 20.0 秒'],
       ['影片淡入淡出', '淡入淡出', '淡入 1 秒，淡出 1 秒'],
       ['影片靜音', '音量', '靜音'],
+      ['影片加倒數計時', '倒數與進度條', '倒數'],
+      ['影片加進度條', '倒數與進度條', '進度條在下方'],
       ['影片去除雜音', '去除雜音', '一般'],
       ['影片補成直式或方形', '裁切與比例', '9:16，四周補模糊的畫面'],
     ])('%s', (feature, title, expected) => {
