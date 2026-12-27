@@ -17,6 +17,7 @@ import { PdfMerge } from './PdfMerge';
 import { PdfPaper } from './PdfPaper';
 import { PdfPick } from './PdfPick';
 import { PdfPictures } from './PdfPictures';
+import { PdfPoster } from './PdfPoster';
 import { PdfProtect } from './PdfProtect';
 import { PdfRedact } from './PdfRedact';
 import { PdfSeam } from './PdfSeam';
@@ -32,7 +33,7 @@ import { PdfWord } from './PdfWord';
 import { CurrentEntry, ToolActive, ToolPane, useEntryMode } from './ToolPane';
 
 const MODES = ([
-  'pages', 'pick', 'remove', 'arrange', 'split', 'halve', 'crop', 'paper', 'sheets', 'gray', 'compress', 'fill', 'draw', 'sign', 'seam', 'redact', 'number',
+  'pages', 'pick', 'remove', 'arrange', 'split', 'halve', 'crop', 'paper', 'sheets', 'poster', 'gray', 'compress', 'fill', 'draw', 'sign', 'seam', 'redact', 'number',
   'watermark', 'bookmarks', 'flatten', 'info', 'protect', 'unlock', 'images', 'svg', 'export', 'long', 'text', 'tables', 'word', 'slides', 'pictures', 'compare',
 ] as const).map((id) => ({ id }));
 type Mode = (typeof MODES)[number]['id'];
@@ -65,6 +66,7 @@ export function PdfWorkbench(props: PdfToImagesProps) {
       <ToolPane active={toolActive && mode === 'crop'} entry={entry}><PdfCrop /></ToolPane>
       <ToolPane active={toolActive && mode === 'paper'} entry={entry}><PdfPaper /></ToolPane>
       <ToolPane active={toolActive && mode === 'sheets'} entry={entry}><PdfSheets /></ToolPane>
+      <ToolPane active={toolActive && mode === 'poster'} entry={entry}><PdfPoster /></ToolPane>
       <ToolPane active={toolActive && mode === 'gray'} entry={entry}><PdfGray /></ToolPane>
       <ToolPane active={toolActive && mode === 'compress'} entry={entry}><PdfCompress /></ToolPane>
       <ToolPane active={toolActive && mode === 'fill'} entry={entry}><PdfFill /></ToolPane>

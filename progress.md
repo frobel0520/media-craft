@@ -27,7 +27,8 @@
   - UX 整理第二十步：新增「檔案與隱私」頁（`/privacy/`），寫明檔案怎麼處理、瀏覽器裡存了什麼、Cloudflare 會收到什麼。見[驗收](docs/evidence/privacy-page-20261225.md)。
   - UX 整理第二十一步：排順序的縮圖卡片少一到兩列按鈕，移除改成右上角的 ✕。見[驗收](docs/evidence/compact-cards-20261225.md)。
   - 128 個功能在 375 px 重新用網址打開並放入檔案，沒有左右捲動或程式錯誤；修正壓縮 PNG 變大時叫人選「已經選了」的減少顏色。
-  - PDF 加騎縫章：一個章分給每一頁的紙邊，頁數多時平均分成好幾個，可以先看錯開排好的樣子。首頁共 181 個功能，見[驗收](docs/evidence/pdf-seam-stamp-20261227.md)。
+  - 大圖拆成 A4 列印：圖片或 PDF 放大成海報，分到好幾張紙，附裁切線與編號，拼起來對得齊。首頁共 182 個功能，見[驗收](docs/evidence/print-poster-20261227.md)。
+  - PDF 加騎縫章：一個章分給每一頁的紙邊，頁數多時平均分成好幾個，可以先看錯開排好的樣子。見[驗收](docs/evidence/pdf-seam-stamp-20261227.md)。
   - 變聲、回音與殘響：音訊與影片都能用，播放就能先聽；男女聲互換時共鳴跟著移，不只是升降 key。見[驗收](docs/evidence/voice-echo-20261227.md)。
   - 影片只有一段變慢或加快：最多 20 段，各有自己的速度，聲音維持音高；轉 GIF 也能用，預覽直接照速度播。見[驗收](docs/evidence/video-part-speed-20261227.md)。
   - 打開 PSD 與 AI 檔：收照片的工具都能直接選 Photoshop 的 PSD 與 PSB，PDF 工具都能直接選 Illustrator 的 AI 檔；CMYK 依描述檔換算，TIFF 也適用；PDF 轉 PNG 可選背景透明。見[驗收](docs/evidence/photoshop-files-20261227.md)。

@@ -18,6 +18,7 @@ import { resizePdf } from '../lib/pdf-resize';
 import { seamPdf } from '../lib/pdf-seam';
 import { sideBySidePdf } from '../lib/pdf-side-by-side';
 import { stampPdf } from '../lib/pdf-stamp';
+import { tilePdf } from '../lib/pdf-tiles';
 import { readPdfLock, unlockPdf } from '../lib/pdf-unlock';
 import { MediaWasmEngine } from '../lib/wasm-client';
 
@@ -37,6 +38,7 @@ function makePdf(data: PdfRequest | PdfEditRequest, onProgress: (done: number, t
     case 'redact': return redactPdf(data.file, data.pages);
     case 'protect': return protectPdf(data.file, data.password, onProgress);
     case 'sheets': return sheetPdf(data.file, data.plan, onProgress);
+    case 'poster': return tilePdf(data.file, data.posters, data.guides, onProgress);
     case 'crop': return cropPdf(data.file, data.boxes);
     case 'halve': return halvePdf(data.file, data.plan);
     case 'paper': return resizePdf(data.file, data.options);

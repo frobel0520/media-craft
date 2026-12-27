@@ -13,6 +13,7 @@ import type { PdfRedactedPage } from './pdf-redact';
 import type { SeamOptions } from './pdf-seam';
 import type { SheetPlan } from './pdf-sheets';
 import type { PdfStamp } from './pdf-stamp';
+import type { PosterPage } from './pdf-tiles';
 
 /** 逐頁調整：每一頁都要畫縮圖，所以頁數比合併少。 */
 export const PDF_MAX_FILES = 20;
@@ -105,7 +106,7 @@ export type PdfInfoRequest = { type: 'read-info'; file: File };
 export type PdfInfoResponse = { ok: true; info: PdfInfo } | { ok: false; error: string };
 /** 表單欄位要不要變成固定的內容，以及註解要固定、移除還是保留。 */
 export type PdfFlattenOptions = { fields: boolean; notes: 'fix' | 'remove' | 'keep' };
-/** 簽名：把 PNG 蓋到頁面上。騎縫章：把一張 PNG 分給每一頁的紙邊。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。書籤：換成清單上的，`show` 是打開檔案時顯示書籤欄。比較：`file` 是舊的、`other` 是新的，左右放在一起並標出不同。 */
+/** 簽名：把 PNG 蓋到頁面上。騎縫章：把一張 PNG 分給每一頁的紙邊。畫重點：存成註解，或固定在頁面上。頁碼與浮水印：依設定逐頁畫。塗黑：把頁面換成圖片。加密碼：整份加密。多頁合一：排到新的紙上。海報：一頁放大後分到好幾張紙。裁切：只留每一頁的一塊範圍，null 是不裁。紙張：每一頁改成同一種大小。文件資訊：改標題與作者，或全部清除。固定：表單與註解變成頁面的內容。灰階：去掉所有顏色。書籤：換成清單上的，`show` 是打開檔案時顯示書籤欄。比較：`file` 是舊的、`other` 是新的，左右放在一起並標出不同。 */
 export type PdfEditRequest =
   | { type: 'stamp'; file: File; images: ArrayBuffer[]; stamps: PdfStamp[] }
   | { type: 'seam'; file: File; image: ArrayBuffer; options: SeamOptions }
@@ -114,6 +115,7 @@ export type PdfEditRequest =
   | { type: 'redact'; file: File; pages: PdfRedactedPage[] }
   | { type: 'protect'; file: File; password: string }
   | { type: 'sheets'; file: File; plan: SheetPlan }
+  | { type: 'poster'; file: File; posters: PosterPage[]; guides: boolean }
   | { type: 'crop'; file: File; boxes: Array<Box | null> }
   | { type: 'halve'; file: File; plan: PdfFoldPlan }
   | { type: 'paper'; file: File; options: PaperOptions }
