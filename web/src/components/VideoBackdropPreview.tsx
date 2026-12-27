@@ -27,7 +27,7 @@ export function VideoBackdropPreview({ backdrop, area, color, redactions, source
   const { x, y, width: across, height: down } = area;
   const placed = useMemo(() => ({ rotation, flipH, flipV, crop: { x, y, width: across, height: down } }), [rotation, flipH, flipV, x, y, across, down]);
   const painter = useMemo(
-    () => overlayPainter({ ...placed, color, redactions, backdrop, mark: null, subtitles: null }, source, { width, height })!,
+    () => overlayPainter({ ...placed, color, redactions, backdrop, marks: [], subtitles: null }, source, { width, height })!,
     [placed, color, redactions, backdrop, source, width, height],
   );
   useVideoFrames(player, useCallback((video) => {

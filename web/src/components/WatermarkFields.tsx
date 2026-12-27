@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { normalizeWatermarkText, WATERMARK_MAX_TEXT, type WatermarkOptions, type WatermarkPosition } from '../lib/watermark';
+import { normalizeWatermarkText, WATERMARK_MAX_TEXT, type MarkOffset, type WatermarkOptions, type WatermarkPosition } from '../lib/watermark';
 import { ColorField } from './ColorField';
 import { Fold } from './Fold';
-import { LogoField, useLogo } from './LogoField';
+import { LogoField, useLogo, type Logo } from './LogoField';
 import { ModeSwitch } from './ModeSwitch';
 
 const POSITIONS: Array<{ id: WatermarkPosition; label: string }> = [
@@ -25,20 +25,23 @@ export type WatermarkSettings = {
   logoScale: number;
   opacity: number;
   position: WatermarkPosition;
+  /** 在預覽上拖曳過之後，離 `position` 多遠。 */
+  offset?: MarkOffset;
 };
+
+/** 還沒輸入文字或選圖片時回傳 null。`shadow`：文字要不要加陰影。 */
+export function watermarkOptions({ kind, text, color, textScale, logoScale, opacity, position, offset }: WatermarkSettings, logo: Logo | null, shadow: boolean): WatermarkOptions | null {
+  const place = { opacity, position, ...(offset && { offset }) };
+  if (kind === 'text') return normalizeWatermarkText(text) ? { mark: { kind, text, color, scale: textScale, shadow }, ...place } : null;
+  return logo && { mark: { kind, image: logo.bitmap, scale: logoScale }, ...place };
+}
 
 /** 浮水印的設定與商標；圖片、PDF 和影片共用。`shadow`：文字要不要加陰影，照片上才需要。 */
 export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onChange?: () => void) {
   const [settings, setSettings] = useState(defaults);
   const picked = useLogo(onChange);
   const { logo } = picked;
-  const options = useMemo<WatermarkOptions | null>(() => {
-    const { kind, text, color, textScale, logoScale, opacity, position } = settings;
-    if (kind === 'text') {
-      return normalizeWatermarkText(text) ? { mark: { kind, text, color, scale: textScale, shadow }, opacity, position } : null;
-    }
-    return logo ? { mark: { kind, image: logo.bitmap, scale: logoScale }, opacity, position } : null;
-  }, [settings, logo, shadow]);
+  const options = useMemo(() => watermarkOptions(settings, logo, shadow), [settings, logo, shadow]);
 
   return {
     settings, picked, logo, options,
@@ -53,7 +56,7 @@ export function useWatermark(defaults: WatermarkSettings, shadow: boolean, onCha
 }
 
 interface WatermarkFieldsProps {
-  watermark: ReturnType<typeof useWatermark>;
+  watermark: Pick<ReturnType<typeof useWatermark>, 'settings' | 'change' | 'picked'>;
   id: string;
   placeholder: string;
   textLabel?: string;
@@ -88,8 +91,9 @@ export function WatermarkFields({ watermark, id, placeholder, textLabel = '浮�
         )}
         <label className="field">
           <span className="field__label">位置</span>
-          <select className="field__input" value={settings.position} disabled={disabled}
-            onChange={(event) => change({ position: event.currentTarget.value as WatermarkPosition })}>
+          <select className="field__input" value={settings.offset ? 'dragged' : settings.position} disabled={disabled}
+            onChange={(event) => change({ position: event.currentTarget.value as WatermarkPosition, offset: undefined })}>
+            {settings.offset && <option value="dragged">拖曳的位置</option>}
             {POSITIONS.map((position) => <option key={position.id} value={position.id}>{position.label}</option>)}
           </select>
         </label>

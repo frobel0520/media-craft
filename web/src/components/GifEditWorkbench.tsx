@@ -122,11 +122,12 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const videoRedact = useVideoRedactions(playerRef, GIF_TIMELINE);
   const videoSubtitles = useSubtitles(GIF_TIMELINE, { scale: MARK_DEFAULTS.textScale });
   const [redactOpen, setRedactOpen] = useState(false);
-  const { mark } = videoMark;
+  const [markOpen, setMarkOpen] = useState(false);
+  const { marks } = videoMark;
   const { items: redactions } = videoRedact;
   const { subtitles } = videoSubtitles;
   /** 蓋在畫面上的內容；改過之後，先前的結果就不算數。 */
-  const covers = useMemo(() => ({ redactions, mark, subtitles }), [redactions, mark, subtitles]);
+  const covers = useMemo(() => ({ redactions, marks, subtitles }), [redactions, marks, subtitles]);
   const [madeWith, setMadeWith] = useState(covers);
   useEffect(() => { if (player) player.range = trim; }, [player, trim]);
   const active = useContext(ToolActive);
@@ -206,7 +207,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   async function open(file: File) {
     const current = restart();
     closePlayer();
-    videoMark.setRange(null);
+    videoMark.forgetTimes();
     videoRedact.reset();
     setSource(null);
     setCrop(null);
@@ -244,7 +245,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const frame = turnedSize(source?.info ?? { width: 0, height: 0 }, turn.rotation);
   const area = exactCrop(crop, frame);
   const kept = area ?? { x: 0, y: 0, ...frame };
-  const covered = redactions.length > 0 || mark !== null || subtitles !== null;
+  const covered = redactions.length > 0 || marks.length > 0 || subtitles !== null;
   /** 文字與字幕在換檔後會留著，要重新讀取每一格才放得上去。 */
   const waitsForFrames = source !== null && covered && !player;
   useEffect(() => { if (waitsForFrames) void openPlayer(); }, [waitsForFrames]);
@@ -375,7 +376,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
                   <VideoRedactPreview videoRedact={videoRedact} color={null} source={source.info} transform={{ ...turn, crop: null }} player={playerRef} editing={redactOpen && !busy} />
                 )}
                 {crop && <CropShade frame={frame} crop={crop} />}
-                {player && mark && <VideoMarkPreview mark={mark} area={kept} frame={frame} player={playerRef} />}
+                {player && videoMark.on && <VideoMarkPreview videoMark={videoMark} area={kept} frame={frame} player={playerRef} editing={markOpen && !busy} />}
                 {player && subtitles && <SubtitlePreview subtitles={subtitles} area={kept} frame={frame} player={playerRef} />}
                 {crop && !busy && <CropBox frame={frame} crop={crop} onChange={changeCrop} />}
               </div>
@@ -448,7 +449,10 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
                 {player ? <VideoRedactFields videoRedact={videoRedact} source={source.info} {...timeline}
                   readFrames={(from, to) => gifFrames(player.frames, source.info, from, to)} /> : waiting}
               </Fold>,
-              <Fold key="mark" title="文字或商標" changed={mark !== null} value={videoMark.summary} onToggle={(opened) => { if (opened) void openPlayer(); }}>
+              <Fold key="mark" title="文字或商標" changed={marks.length > 0} value={videoMark.summary} onToggle={(opened) => {
+                setMarkOpen(opened);
+                if (opened) void openPlayer();
+              }}>
                 {player ? <VideoMarkFields videoMark={videoMark} {...timeline} /> : waiting}
               </Fold>,
               <Fold key="subtitles" title="字幕" changed={subtitles !== null} value={videoSubtitles.summary} onToggle={(opened) => { if (opened) void openPlayer(); }}>

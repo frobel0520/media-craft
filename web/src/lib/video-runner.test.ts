@@ -132,7 +132,7 @@ it('waits for a picture before drawing the first GIF frame, even when the browse
   try {
     output = await runVideoToGif({
       videoUrl: 'blob:clip', baseName: 'clip', target: 'webp', maxWidth: 0, fps: 3, speed: 1, trimStartSec: 0, trimEndSec: 1, durationSec: 1,
-      rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], mark: null, subtitles: null, onProgress: vi.fn(), registerAbort: vi.fn(),
+      rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], marks: [], subtitles: null, onProgress: vi.fn(), registerAbort: vi.fn(),
     } satisfies GifConvertRequest);
   } finally {
     vi.unstubAllGlobals();

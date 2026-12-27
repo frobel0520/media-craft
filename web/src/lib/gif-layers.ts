@@ -89,8 +89,8 @@ export function subtitleRuns({ cues }: Subtitles, frames: readonly Times[]): Arr
 }
 
 /** 先遮再放文字，文字才不會被蓋住。`source` 是原本畫面的大小，`kept` 是轉好方向之後留下的範圍，`frames` 是原本每一格的時間。 */
-export function gifLayers({ redactions, mark, subtitles, source, turn, kept, frames }: {
-  redactions: readonly VideoRedaction[]; mark: VideoMark | null; subtitles: Subtitles | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
+export function gifLayers({ redactions, marks, subtitles, source, turn, kept, frames }: {
+  redactions: readonly VideoRedaction[]; marks: readonly VideoMark[]; subtitles: Subtitles | null; source: Size; turn: Turn; kept: Box; frames: readonly Times[];
 }): GifLayer[] {
   const layers = redactions.flatMap((item) => {
     const { path } = item;
@@ -102,7 +102,9 @@ export function gifLayers({ redactions, mark, subtitles, source, turn, kept, fra
       return { ...redactionLayer(item, toTurned(pathArea(path, middle, middle), source, turn), kept), first: first + index, end: first + index + 1 };
     });
   });
-  if (mark) layers.push({ ...pictureLayer(kept, (context) => drawWatermark(context, kept.width, kept.height, mark.options)), ...framesDuring(frames, mark) });
+  for (const mark of marks) {
+    layers.push({ ...pictureLayer(kept, (context) => drawWatermark(context, kept.width, kept.height, mark.options)), ...framesDuring(frames, mark) });
+  }
   for (const { text, first, end } of subtitles ? subtitleRuns(subtitles, frames) : []) {
     layers.push({ ...pictureLayer(kept, (context) => drawSubtitle(context, kept.width, kept.height, text, subtitles!.style)), first, end });
   }

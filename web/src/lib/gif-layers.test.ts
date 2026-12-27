@@ -41,7 +41,7 @@ it('places the boxes on the cropped picture and leaves out what was cropped away
       item({ x: 100, y: 40, width: 80, height: 40 }, { fill: { kind: 'mosaic', level: 'medium' }, startSec: 0.2, endSec: 0.3 }),
       item({ x: 100, y: 40, width: 80, height: 40 }, { startSec: 5 }),
     ],
-    mark: null, subtitles: null, source, turn: UPRIGHT, kept, frames,
+    marks: [], subtitles: null, source, turn: UPRIGHT, kept, frames,
   });
   expect(layers).toHaveLength(2);
   expect(layers[0]).toMatchObject({ area: { x: 0, y: 10, width: 11, height: 2 }, first: 0, end: 4 });
@@ -53,7 +53,7 @@ it('places the boxes on the cropped picture and leaves out what was cropped away
 it('puts a moving box on every frame where it is at that moment', () => {
   const at = (atSec: number, x: number) => ({ atSec, box: { x, y: 40, width: 20, height: 20 } });
   const path = { points: [at(0, 60), at(0.1, 80), at(0.2, 100), at(0.3, 400)], unsure: [] };
-  const layers = gifLayers({ redactions: [item(path.points[0]!.box, { path, startSec: 0.1 })], mark: null, subtitles: null, source, turn: UPRIGHT, kept, frames });
+  const layers = gifLayers({ redactions: [item(path.points[0]!.box, { path, startSec: 0.1 })], marks: [], subtitles: null, source, turn: UPRIGHT, kept, frames });
   // 最後一格已經移出裁切的範圍。
   expect(layers.map(({ first, end }) => [first, end])).toEqual([[1, 2], [2, 3]]);
   for (const [index, { area }] of layers.entries()) {
@@ -76,7 +76,7 @@ it('gives every frame one set of sentences, even when a sentence changes in the 
 it('moves the boxes along when the picture is turned', () => {
   const layers = gifLayers({
     redactions: [item({ x: 10, y: 20, width: 30, height: 40 })],
-    mark: null, subtitles: null, source, turn: { rotation: 90, flipH: false, flipV: false }, kept: { x: 0, y: 0, width: 100, height: 400 }, frames,
+    marks: [], subtitles: null, source, turn: { rotation: 90, flipH: false, flipV: false }, kept: { x: 0, y: 0, width: 100, height: 400 }, frames,
   });
   expect(layers.map(({ area }) => area)).toEqual([{ x: 40, y: 10, width: 40, height: 30 }]);
 });
@@ -97,7 +97,7 @@ it('puts the text on top of the boxes, at its place inside the cropped picture',
   });
   const mark = { options: { mark: { kind: 'text', text: '早安', color: '#ffffff', scale: 6 }, opacity: 100, position: 'bottom' }, startSec: 0.1, endSec: 0.2 } as const;
   const subtitles = { style, cues: [{ startSec: 0, endSec: 0.2, text: '一' }, { startSec: 0.3, endSec: 0.4, text: '二' }] };
-  const layers = gifLayers({ source, turn: UPRIGHT, redactions: [item({ x: 60, y: 0, width: 10, height: 10 })], mark, subtitles, kept, frames });
+  const layers = gifLayers({ source, turn: UPRIGHT, redactions: [item({ x: 60, y: 0, width: 10, height: 10 })], marks: [mark], subtitles, kept, frames });
   expect(sizes).toEqual([[200, 100], [200, 100], [200, 100]]);
   expect(layers[1]).toMatchObject({ area: { x: 20, y: 30, width: 1, height: 1 }, first: 1, end: 2 });
   expect(layers.slice(2).map(({ first, end }) => [first, end])).toEqual([[0, 2], [3, 4]]);

@@ -18,6 +18,13 @@ export interface WatermarkOptions {
   /** 0–100 */
   opacity: number;
   position: WatermarkPosition;
+  /** 從 `position` 再移開多少，以畫面的寬與高為 1；平鋪時不使用。 */
+  offset?: MarkOffset;
+}
+
+export interface MarkOffset {
+  x: number;
+  y: number;
 }
 
 /** Size of one copy, the space between tiled copies and the distance from the edges, in photo pixels. */
@@ -111,13 +118,14 @@ export function drawWatermark(context: Context2D, width: number, height: number,
 }
 
 /** Where every copy goes, and how to paint one copy centred on the origin. `context` is only used to measure text. */
-export function layoutWatermark(context: Context2D, width: number, height: number, { mark, opacity, position }: WatermarkOptions) {
+export function layoutWatermark(context: Context2D, width: number, height: number, { mark, opacity, position, offset = { x: 0, y: 0 } }: WatermarkOptions) {
   const { box, draw } = mark.kind === 'text'
     ? prepareText(context, watermarkFontSize(width, height, mark.scale), mark)
     : prepareLogo(logoBox({ width, height }, mark.image, mark.scale), mark.image);
   return {
     box,
-    anchors: watermarkAnchors(width, height, box, position),
+    anchors: position === 'tile' ? watermarkAnchors(width, height, box, position)
+      : watermarkAnchors(width, height, box, position).map(({ x, y }) => ({ x: x + offset.x * width, y: y + offset.y * height })),
     angle: position === 'tile' ? WATERMARK_TILE_ANGLE : 0,
     draw(target: Context2D) {
       target.save();
