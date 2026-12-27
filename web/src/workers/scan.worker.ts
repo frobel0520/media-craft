@@ -2,6 +2,8 @@
 
 import type { Size } from '../lib/crop-box';
 import { errorMessage } from '../lib/error-message';
+import type { CopyLook } from '../lib/id-copy';
+import { exportCopy, type CopyCard, type CopyOutput } from '../lib/id-copy-render';
 import { readPixels } from '../lib/photo-pixels';
 import { detectPaper, type Corners, type Pixels } from '../lib/scan-detect';
 import type { ScanLook } from '../lib/scan-flatten';
@@ -11,7 +13,8 @@ export type ScanRequest =
   | { type: 'open'; photo: number; file: File; wasmUrl: string }
   | { type: 'preview'; photo: number; corners: Corners; look: ScanLook; longest: number }
   | { type: 'forget'; photos: number[] }
-  | { type: 'export'; pages: ScanPage[]; look: ScanLook; as: 'pdf' | 'jpeg'; wasmUrl: string };
+  | { type: 'export'; pages: ScanPage[]; look: ScanLook; as: 'pdf' | 'jpeg'; wasmUrl: string }
+  | { type: 'copy'; cards: CopyCard[]; look: CopyLook; as: CopyOutput; wasmUrl: string };
 
 export type OpenedScan = Size & { corners: Corners | null };
 /** `ticket` 是要求的編號；`forget` 不回覆。 */
@@ -39,10 +42,12 @@ ctx.onmessage = async ({ data: { ticket, ...request } }: MessageEvent<ScanReques
       post({ ticket, done: page }, [page.data.buffer]);
     } else if (request.type === 'forget') {
       for (const id of request.photos) photos.delete(id);
+    } else if (request.type === 'copy') {
+      post({ ticket, done: await exportCopy(request.cards, request.look, request.as, request.wasmUrl, (count) => post({ ticket, count })) });
     } else {
       post({ ticket, done: await exportScans(request.pages, request.look, request.as, request.wasmUrl, (count) => post({ ticket, count })) });
     }
   } catch (failure) {
-    post({ ticket, error: errorMessage(failure, request.type === 'open' ? '無法讀取這張圖片' : '無法產生掃描檔，請重試') });
+    post({ ticket, error: errorMessage(failure, request.type === 'open' ? '無法讀取這張圖片' : request.type === 'copy' ? '無法產生證件影本，請重試' : '無法產生掃描檔，請重試') });
   }
 };

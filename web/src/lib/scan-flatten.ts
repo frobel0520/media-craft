@@ -1,3 +1,4 @@
+import { brightenCard } from './card-light';
 import type { Size } from './crop-box';
 import type { Point } from './retouch';
 import { isConvex, type Corners, type Pixels } from './scan-detect';
@@ -8,15 +9,15 @@ export const SCAN_MAX_BYTES = 50 * 1024 * 1024;
 export const SCAN_LONGEST = 3508;
 
 /** 紙張的比例；自動判斷時依四個角推算。 */
-export type PaperId = 'auto' | 'a4' | 'card';
-/** 去陰影、黑白、原本的顏色。 */
-export type ScanEffect = 'clean' | 'mono' | 'none';
+export type PaperId = 'auto' | 'a4' | 'card' | 'passport';
+/** 去陰影、黑白、原本的顏色；後兩種給有底色與照片的證件用，只調亮。 */
+export type ScanEffect = 'clean' | 'mono' | 'none' | 'bright' | 'gray';
 export type ScanLook = { paper: PaperId; effect: ScanEffect };
 
 const A4 = Math.SQRT2;
 /** 身分證、健保卡與信用卡的大小，單位是公釐。 */
 const CARD = { width: 85.6, height: 53.98 };
-const RATIOS: Record<Exclude<PaperId, 'auto'>, number> = { a4: A4, card: CARD.width / CARD.height };
+const RATIOS: Record<Exclude<PaperId, 'auto'>, number> = { a4: A4, card: CARD.width / CARD.height, passport: 125 / 88 };
 /** 手機主鏡頭的焦距約為照片長邊的 0.75 倍，角度太正、推算不出來時使用。 */
 const USUAL_FOCAL = 0.75;
 
@@ -177,6 +178,7 @@ const MONO = levels(0.48, 0.84);
 /** 去掉陰影與泛黃，直接修改 `page`。每個點除以附近紙張的亮度，紙就會變成均勻的白色。 */
 export function cleanPage(page: Pixels, effect: ScanEffect): Pixels {
   if (effect === 'none') return page;
+  if (effect === 'bright' || effect === 'gray') return brightenCard(page, effect === 'gray');
   const { data, width, height } = page;
   const cell = Math.max(4, Math.round(Math.max(width, height) / 144));
   const lights = [0, 1, 2].map((channel) => paperLight(page, cell, channel));

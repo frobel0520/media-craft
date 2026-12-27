@@ -371,7 +371,7 @@ export const FEATURES: readonly Feature[] = [
   { title: 'PDF 加頁碼', slug: 'number-pdf', desc: '選格式與位置，可以跳過封面', tool: 'pdf', mode: 'number', about: ['PDF'], accept: PDF,
     keywords: '文件 頁碼 頁數 頁次 編號 頁尾 頁首 報告 page number numbering footer 流水號' },
   { title: 'PDF 加浮水印', slug: 'watermark-pdf', desc: '標示用途，或放上商標', tool: 'pdf', mode: 'watermark', about: ['PDF'], accept: PDF,
-    keywords: '加圖片 放圖片 插入圖片 文件 水印 僅供使用 影本 身分證影本 草稿 機密 商標 logo watermark draft confidential' },
+    keywords: '加圖片 放圖片 插入圖片 文件 水印 僅供使用 影本 草稿 機密 商標 logo watermark draft confidential' },
   { title: 'PDF 加書籤', slug: 'pdf-bookmarks', desc: '自動找標題或貼上目錄，點一下就跳到那一頁', tool: 'pdf', mode: 'bookmarks', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後按「自動找標題」，或直接點頁面上的文字加書籤。',
     keywords: '文件 書簽 目錄 目次 大綱 章節 索引 導覽 導覽窗格 側邊欄 快速跳頁 跳到 修改書籤 編輯書籤 刪除書籤 論文 電子書 掃描書 pdf目錄 pdf書籤 做目錄 加目錄 產生目錄 bookmark bookmarks outline table of contents toc navigation' },
@@ -444,7 +444,10 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入 PDF 後會列出所有圖片，勾選要的再下載。',
     keywords: '文件 抽出 擷取 提取 匯出 照片 相片 插圖 圖檔 素材 原圖 extract images export pictures' },
   { title: '拍照轉掃描檔', slug: 'scan-to-pdf', desc: '拉正斜拍的文件、去掉陰影，存成 PDF', tool: 'scan', about: ['PDF', '圖片'], accept: PHOTO,
-    keywords: '照片 相片 手機 拍文件 文件掃描 身分證掃描 掃描器 掃描機 掃描成pdf 去除陰影 照片去陰影 拉直 透視 梯形 校正 歪斜 歪掉 影子 收據 發票 筆記 白板 合約 考卷 影本 證件 scan scanner document deskew perspective shadow' },
+    keywords: '照片 相片 手機 拍文件 文件掃描 身分證掃描 掃描器 掃描機 掃描成pdf 去除陰影 照片去陰影 拉直 透視 梯形 校正 歪斜 歪掉 影子 收據 發票 筆記 白板 合約 考卷 影本 scan scanner document deskew perspective shadow' },
+  { title: '製作證件影本', slug: 'id-card-copy', desc: '正反面排成一張 A4，蓋上「僅供…使用」', tool: 'id-copy', about: ['圖片', 'PDF'], accept: PHOTO,
+    hint: '正面和反面的照片一起選。印出來是證件的實際大小，寫上用途的字和證件合成同一張圖，不能單獨刪掉。',
+    keywords: '證件正反面 身分證正反面 身分證影本 身份證影本 身分證影印 健保卡影本 駕照影本 行照影本 護照影本 存摺影本 存摺封面 印章證明 居留證影本 學生證影本 僅供使用 僅供申辦 證件加浮水印 身分證加浮水印 證件浮水印 防盜用 影印 列印 a4 實際大小 正反面合併 id card copy photocopy front back' },
   { title: '圖片合成 GIF', slug: 'images-to-gif', desc: '多張圖片做成動圖', tool: 'gif-maker', about: ['圖片'], accept: PHOTO,
     keywords: '照片 動畫 幻燈片 連拍 製作 貼圖 圖片轉gif 圖片做成gif 照片做成gif 圖片變gif make animation slideshow 定格動畫 stop motion' },
   { title: '合併 GIF', slug: 'merge-gif', desc: '好幾個 GIF 接成一個，也能插入圖片', tool: 'gif-maker', accept: `${GIF},${PHOTO}`,
@@ -498,7 +501,7 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 }
 
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
-const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|svg|arrange|unlock|compare)$/;
+const BATCH = /^(image|sticker|scan|id-copy|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|svg|arrange|unlock|compare)$/;
 
 /** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。`moving` 是會動的 WebP 與 PNG，不會動的不能當成動圖。 */
 export function featuresFor(files: readonly File[], moving: readonly File[] = []): readonly Feature[] {

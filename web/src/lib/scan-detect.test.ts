@@ -43,6 +43,13 @@ describe('detectPaper', () => {
     expect(Math.abs(found![2].x * 800 - PAPER[2].x)).toBeLessThan(8);
   });
 
+  it('finds a coloured card that is as dark as the table in its weakest colour', () => {
+    const { data, ...size } = photo(800, 600, () => 150);
+    for (let y = 0; y < 600; y++) for (let x = 0; x < 800; x++) if (inside(PAPER, x, y)) data.set([152, 208, 176], (y * 800 + x) * 4);
+    const found = detectPaper({ data, ...size });
+    found!.forEach(({ x, y }, index) => expect(Math.hypot(x * 800 - PAPER[index].x, y * 600 - PAPER[index].y)).toBeLessThan(8));
+  });
+
   it('gives up when there is no page, or only a printed frame', () => {
     expect(detectPaper(photo(600, 400, () => 128))).toBeNull();
     expect(detectPaper(photo(600, 400, (x, y) => {

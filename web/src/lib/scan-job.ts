@@ -1,4 +1,6 @@
 import type { OpenedScan, ScanRequest, ScanResponse } from '../workers/scan.worker';
+import type { CopyLook } from './id-copy';
+import type { CopyCard, CopyOutput } from './id-copy-render';
 import type { Corners, Pixels } from './scan-detect';
 import type { ScanLook } from './scan-flatten';
 import type { ScanPage } from './scan-render';
@@ -59,6 +61,11 @@ export class ScanWorker {
 
   export(pages: ScanPage[], look: ScanLook, as: 'pdf' | 'jpeg', onCount: (count: number) => void): Promise<Blob[]> {
     return this.ask({ type: 'export', pages, look, as, wasmUrl: currentWasmUrl() }, onCount);
+  }
+
+  /** 證件影本。 */
+  copy(cards: CopyCard[], look: CopyLook, as: CopyOutput, onCount: (count: number) => void): Promise<Blob[]> {
+    return this.ask({ type: 'copy', cards, look, as, wasmUrl: currentWasmUrl() }, onCount);
   }
 
   close(): void {

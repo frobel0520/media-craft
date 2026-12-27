@@ -24,8 +24,10 @@ type Edges = { dx: Float32Array; dy: Float32Array; strength: Float32Array; stron
 
 export const WHOLE_PHOTO: Corners = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
 
-/** 每點取三個顏色裡最小的：白紙三色都高，木桌、布料與皮膚至少有一色低，比亮度更分得開。 */
-function whiteness({ data, width, height }: Pixels, side: number): Plane {
+type Pick = (...values: number[]) => number;
+
+/** 每點取三個顏色裡最小的：白紙三色都高，木桌、布料與皮膚至少有一色低，比亮度更分得開。取最大的則適合有顏色的卡片。 */
+function shrink({ data, width, height }: Pixels, side: number, pick: Pick): Plane {
   const step = Math.max(1, Math.ceil(Math.max(width, height) / side));
   const small = { width: Math.floor(width / step), height: Math.floor(height / step) };
   const plane = new Float32Array(small.width * small.height);
@@ -34,7 +36,7 @@ function whiteness({ data, width, height }: Pixels, side: number): Plane {
       let sum = 0;
       for (let v = 0; v < step; v++) {
         let at = ((y * step + v) * width + x * step) * 4;
-        for (let u = 0; u < step; u++, at += 4) sum += Math.min(data[at], data[at + 1], data[at + 2]);
+        for (let u = 0; u < step; u++, at += 4) sum += pick(data[at], data[at + 1], data[at + 2]);
       }
       plane[y * small.width + x] = sum / (step * step);
     }
@@ -239,9 +241,11 @@ function refine(corners: Point[], plane: Plane, reach: number): Point[] {
   });
 }
 
-/** 找出照片裡的紙張；沒有把握時回傳 null，由使用者自己拉。 */
-export function detectPaper(photo: Pixels): Corners | null {
-  const small = blur(blur(whiteness(photo, SEARCH_SIDE), 1), 1);
+/** 找出照片裡的紙張或卡片；沒有把握時回傳 null，由使用者自己拉。 */
+export const detectPaper = (photo: Pixels): Corners | null => findPaper(photo, Math.min) ?? findPaper(photo, Math.max);
+
+function findPaper(photo: Pixels, pick: Pick): Corners | null {
+  const small = blur(blur(shrink(photo, SEARCH_SIDE, pick), 1), 1);
   const { width, height } = small;
   const edges = findEdges(small);
   const lines = findLines(edges);
@@ -280,7 +284,7 @@ export function detectPaper(photo: Pixels): Corners | null {
   }
   if (!best) return null;
   // 小圖只能準到幾個像素，再用大圖對準。
-  const large = blur(whiteness(photo, 1280), 1);
+  const large = blur(shrink(photo, 1280, pick), 1);
   const zoom = { x: large.width / width, y: large.height / height };
   const corners = refine(best.corners.map(({ x, y }) => ({ x: (x + 0.5) * zoom.x - 0.5, y: (y + 0.5) * zoom.y - 0.5 })), large, Math.ceil(zoom.x * 3));
   const centre = { x: corners.reduce((sum, { x }) => sum + x, 0) / 4, y: corners.reduce((sum, { y }) => sum + y, 0) / 4 };

@@ -126,7 +126,7 @@ export function PdfMarks({ kind }: { kind: PdfMark['kind'] }) {
                       touch();
                     }} />
                 </label>
-                <p className="field__hint">用編輯軟體仍可能移除浮水印。證件影本可以先轉成圖片，再加上 <a href="#watermark">圖片加浮水印</a>。</p>
+                <p className="field__hint">用編輯軟體仍可能移除浮水印。要交證件影本，改用 <a href="#id-copy">製作證件影本</a>，字會和證件合成同一張圖。</p>
               </>
             )}
           </div>
