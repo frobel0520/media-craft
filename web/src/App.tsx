@@ -68,6 +68,7 @@ const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
 const ScanWorkbench = lazy(() => import('./components/ScanWorkbench'));
+const IdCopyWorkbench = lazy(() => import('./components/IdCopyWorkbench'));
 const AudioBatch = lazy(() => import('./components/AudioBatch'));
 const MediaSplit = lazy(() => import('./components/MediaSplit'));
 const VideoBatch = lazy(() => import('./components/VideoBatch'));
@@ -850,6 +851,7 @@ export function App() {
     audio: <AudioWorkbench wasmReady={wasmReady} encodeWav={encodeWavViaWorker} />,
     pdf: <PdfWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} />,
     scan: <Suspense fallback={<p role="status">正在載入掃描工具…</p>}><ScanWorkbench wasmReady={wasmReady} buildZip={zipViaWorker} /></Suspense>,
+    'id-copy': <Suspense fallback={<p role="status">正在載入證件影本…</p>}><IdCopyWorkbench /></Suspense>,
     cutout: <Suspense fallback={<p role="status">正在載入去背工具…</p>}><CutoutWorkbench /></Suspense>,
     retouch: <Suspense fallback={<p role="status">正在載入修圖工具…</p>}><RetouchWorkbench /></Suspense>,
     'id-photo': <Suspense fallback={<p role="status">正在載入證件照…</p>}><IdPhotoWorkbench /></Suspense>,

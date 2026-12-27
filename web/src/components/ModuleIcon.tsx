@@ -46,6 +46,14 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="M8 7.5h8l1 9H7ZM3 12h18" />
         </svg>
       );
+    case 'id-copy':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4" y="2.5" width="16" height="19" rx="2.5" />
+          <rect x="7" y="5.5" width="10" height="5.5" rx="1.2" />
+          <rect x="7" y="13" width="10" height="5.5" rx="1.2" />
+        </svg>
+      );
     case 'annotate':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

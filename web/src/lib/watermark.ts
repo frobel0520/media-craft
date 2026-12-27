@@ -9,7 +9,7 @@ export type WatermarkPosition =
 
 export type WatermarkMark =
   /** `scale` is the font size as a percentage of the photo's shorter side. */
-  | { kind: 'text'; text: string; color: string; scale: number; /** 照片深淺不一，加陰影才看得清楚；預設要加。 */ shadow?: boolean }
+  | { kind: 'text'; text: string; color: string; scale: number; /** 照片深淺不一，加陰影才看得清楚；預設要加。 */ shadow?: boolean; /** 外圍描一圈白邊，深色的地方也看得到。 */ halo?: boolean }
   /** `scale` is the longer side of the logo as a percentage of the photo's shorter side. */
   | { kind: 'image'; image: ImageBitmap; scale: number };
 
@@ -140,7 +140,7 @@ export function layoutWatermark(context: Context2D, width: number, height: numbe
 type Prepared = { box: MarkBox; draw: (target: Context2D) => void };
 
 function prepareText(
-  context: Context2D, fontSize: number, { text, color, shadow = true }: { text: string; color: string; shadow?: boolean },
+  context: Context2D, fontSize: number, { text, color, shadow = true, halo = false }: { text: string; color: string; shadow?: boolean; halo?: boolean },
 ): Prepared {
   const content = normalizeWatermarkText(text);
   const font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif`;
@@ -154,6 +154,12 @@ function prepareText(
       target.font = font;
       target.textAlign = 'center';
       target.textBaseline = 'middle';
+      if (halo) {
+        target.strokeStyle = '#ffffff';
+        target.lineWidth = fontSize * 0.14;
+        target.lineJoin = 'round';
+        target.strokeText(content, 0, 0);
+      }
       target.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
       if (shadow) {
         target.shadowColor = 'rgba(0, 0, 0, 0.35)';

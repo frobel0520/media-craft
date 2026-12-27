@@ -1,4 +1,4 @@
-export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'video-noise' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'labels' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-key' | 'video-steady' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'duplicates' | 'photo-notes';
+export type ModuleId = 'image' | 'cutout' | 'id-photo' | 'id-copy' | 'sticker' | 'retouch' | 'redact' | 'annotate' | 'video' | 'video-noise' | 'svg' | 'favicon' | 'qr-code' | 'barcode' | 'labels' | 'code-reader' | 'colors' | 'vector' | 'raw' | 'video-batch' | 'video-merge' | 'video-layout' | 'video-key' | 'video-steady' | 'video-split' | 'subtitle' | 'gif' | 'gif-edit' | 'gif-maker' | 'gif-convert' | 'photo-video' | 'audio-video' | 'audio' | 'audio-batch' | 'audio-merge' | 'audio-mix' | 'audio-split' | 'audio-tags' | 'pdf' | 'watermark' | 'collage' | 'split' | 'frame' | 'scan' | 'info' | 'rename' | 'duplicates' | 'photo-notes';
 
 export interface ToolModule {
   id: ModuleId;
@@ -20,6 +20,7 @@ export const MODULE_GROUPS: ReadonlyArray<{ title: CategoryTitle; modules: reado
       { id: 'image', label: '圖片壓縮與轉檔' },
       { id: 'cutout', label: '圖片去背' },
       { id: 'id-photo', label: '製作證件照' },
+      { id: 'id-copy', label: '製作證件影本' },
       { id: 'retouch', label: '移除雜物與修圖' },
       { id: 'annotate', label: '圖片加文字與標註' },
       { id: 'watermark', label: '圖片加浮水印' },

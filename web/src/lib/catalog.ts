@@ -14,7 +14,7 @@ export interface Section {
 const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...features: string[]]>> = {
   圖片: [
     ['壓縮與轉檔', '壓縮圖片', '圖片轉檔', '調整圖片尺寸', '壓縮 PNG', '圖片轉 SVG', '相機 RAW 轉 JPG'],
-    ['去背與證件照', '圖片去背', '照片換背景', '背景變模糊', '製作證件照'],
+    ['去背與證件照', '圖片去背', '照片換背景', '背景變模糊', '製作證件照', '製作證件影本'],
     ['裁切與修圖', '裁切與旋轉圖片', '照片轉正', '圖片調色', '照片去雜訊', '加強照片銳利度', '照片轉素描', '移除雜物與修圖'],
     ['文字與標註', '圖片加文字', '截圖標註', '圖片加浮水印', '照片加上拍攝日期'],
     ['保護隱私', '圖片打碼', '清除照片隱私資訊', '看照片的拍攝資訊'],
@@ -51,7 +51,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
   ],
   PDF: [
     ['整理頁面', '合併 PDF', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁'],
-    ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', 'SVG 轉 PDF', '拍照轉掃描檔', 'PDF 轉圖片', 'PDF 轉長圖'],
+    ['壓縮與轉檔', '壓縮 PDF', '圖片轉 PDF', 'SVG 轉 PDF', '拍照轉掃描檔', '製作證件影本', 'PDF 轉圖片', 'PDF 轉長圖'],
     ['取出內容', 'PDF 轉 Word', 'PDF 轉 Excel', 'PDF 轉文字', '取出 PDF 裡的圖片'],
     ['填寫、標註與比較', '在 PDF 上填寫文字', '在 PDF 上簽名', 'PDF 畫重點', 'PDF 手寫與標註', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加書籤', '比較 PDF'],
     ['保護與清除', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 塗黑個資', '查看與清除 PDF 資訊', 'PDF 固定表單與註解', '移除 PDF 註解'],
