@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/media-core",
+    "crates/media-video",
     "crates/media-wasm",
 ]
 resolver = "2"

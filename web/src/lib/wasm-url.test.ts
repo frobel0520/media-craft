@@ -11,6 +11,10 @@ describe('buildWasmUrl', () => {
     expect(after).not.toBe(before);
   });
 
+  it('gives the video file its own address', () => {
+    expect(buildWasmUrl('/', 'https://example.com/', 'abc', 'media_video.wasm')).toBe('https://example.com/wasm/media_video.wasm?v=abc');
+  });
+
   it('keeps relative base paths next to the current page', () => {
     expect(buildWasmUrl('./', 'https://example.com/tools/index.html', 'abc'))
       .toBe('https://example.com/tools/wasm/media_wasm.wasm?v=abc');
@@ -20,7 +24,7 @@ describe('buildWasmUrl', () => {
     const src = join(import.meta.dirname, '..');
     const offenders = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith('vite-env.d.ts'))
-      .filter((file) => readFileSync(join(src, file), 'utf8').includes('media_wasm.wasm'));
+      .filter((file) => readFileSync(join(src, file), 'utf8').match(/media_(wasm|video)\.wasm/));
     expect(offenders).toEqual([join('lib', 'wasm-url.ts')]);
   });
 });
