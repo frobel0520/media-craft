@@ -1,3 +1,9 @@
+/** 速度中途會變時，輸出與原檔的位置怎麼對應；單位是取樣。 */
+export interface Pace {
+  toInput: (outputFrame: number) => number;
+  toOutput: (inputFrame: number) => number;
+}
+
 /**
  * 改變聲音的長度、不改變音高（WSOLA）。
  *
@@ -21,11 +27,10 @@ export class TimeStretcher {
   /** 上一段取自哪裡；下一段要接得上的是它的後半。 */
   private previous = 0;
 
-  constructor(
-    private readonly speed: number,
-    sampleRate: number,
-    channels: number,
-  ) {
+  private readonly pace: Pace;
+
+  constructor(speed: number | Pace, sampleRate: number, channels: number) {
+    this.pace = typeof speed === 'number' ? { toInput: (frame) => frame * speed, toOutput: (frame) => frame / speed } : speed;
     this.hop = Math.round(sampleRate * 0.02);
     this.reach = Math.round(sampleRate * 0.012);
     this.stride = Math.max(1, Math.round(sampleRate / 12_000));
@@ -41,9 +46,10 @@ export class TimeStretcher {
 
   /** 沒有更多聲音了：補完最後一段，總長度剛好是原長除以速度。 */
   finish(): Float32Array[] {
-    const total = Math.round(this.received / this.speed);
     const { received } = this;
-    const silence = new Float32Array(this.reach + 3 * this.hop + Math.ceil(this.hop * this.speed));
+    const total = Math.round(this.pace.toOutput(received));
+    const lastStep = this.pace.toInput(total + this.hop) - received;
+    const silence = new Float32Array(this.reach + 3 * this.hop + Math.max(0, Math.ceil(lastStep)));
     this.append(this.input.map(() => silence));
     this.received = received;
     return this.run(total);
@@ -65,7 +71,7 @@ export class TimeStretcher {
     const available = this.base + this.input[0]!.length;
     const pieces: Float32Array[][] = this.input.map(() => []);
     while (this.emitted < total) {
-      const target = Math.round(this.step * hop * this.speed);
+      const target = Math.round(this.pace.toInput(this.step * hop));
       if (target + reach + 2 * hop > available) break;
       const start = this.step === 0 ? 0 : this.align(target);
       const length = Math.min(hop, total - this.emitted);
@@ -87,7 +93,7 @@ export class TimeStretcher {
     }
 
     // 前一段的後半與下一段的搜尋範圍都還要用，其餘可以丟掉。
-    const next = Math.round(this.step * hop * this.speed) - reach;
+    const next = Math.round(this.pace.toInput(this.step * hop)) - reach;
     const drop = Math.min(Math.max(0, Math.min(next, this.previous + hop) - this.base), this.input[0]!.length);
     this.input = this.input.map((samples) => samples.slice(drop));
     this.base += drop;

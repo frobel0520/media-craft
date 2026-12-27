@@ -485,7 +485,7 @@ it('searches by what the user wants to do and opens the first match', () => {
 it('asks for the video first', () => {
   vi.stubGlobal('Worker', IdleWorker);
   render(<App />);
-  fireEvent.click(within(home()).getByRole('link', { name: /^剪影片與變速/ }));
+  fireEvent.click(within(home()).getByRole('link', { name: /^剪影片/ }));
   expect(window.location.pathname).toBe('/trim-video');
   expect(screen.queryByRole('region', { name: '影片處理設定' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: /回到首頁/ }));

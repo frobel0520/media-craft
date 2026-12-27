@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCut, joinGain, keptSpans, Timeline, toSampleSpans, type Span } from './cuts';
+import { addCut, joinGain, keptSpans, paceSpans, splitPace, Timeline, toSampleSpans, type Span } from './cuts';
 
 const span = (startSec: number, endSec: number): Span => ({ startSec, endSec });
 
@@ -59,5 +59,35 @@ describe('sample spans', () => {
     const [before, after] = toSampleSpans([span(0, 1), span(2, 3)], 1000);
     expect([0, 500, 994, 997, 999].map((at) => joinGain(before!, at, 1000))).toEqual([1, 1, 1, 0.4, 0]);
     expect([2000, 2002, 2005, 2999].map((at) => joinGain(after!, at, 1000))).toEqual([0, 0.4, 1, 1]);
+  });
+});
+
+describe('parts with their own speed', () => {
+  const at = (startSec: number, endSec: number, speed: number) => ({ startSec, endSec, speed });
+
+  it('converts times through slow and fast parts', () => {
+    // 2 秒原速、2 秒放慢一半、剪掉 4 秒、4 秒加快 4 倍。
+    const timeline = new Timeline([at(0, 2, 1), at(2, 4, 0.5), at(8, 12, 4)]);
+    expect(timeline.length).toBe(7);
+    expect([1, 3, 4, 6, 10, 12].map((sec) => timeline.toOutput(sec))).toEqual([1, 4, 6, 6, 6.5, 7]);
+    expect([1, 4, 6, 6.5].map((sec) => timeline.toSource(sec))).toEqual([1, 3, 8, 10]);
+    expect([0, 2, 5.9, 6].map((sec) => timeline.speedAt(sec))).toEqual([1, 0.5, 0.5, 4]);
+    expect(timeline.isPaced).toBe(true);
+    expect(new Timeline([span(0, 2)]).isPaced).toBe(false);
+  });
+
+  it('gives each kept span its speeds, and lets the later part win where two overlap', () => {
+    expect(paceSpans([span(0, 10)], [at(2, 5, 0.5), at(4, 6, 2)], 1)).toEqual([at(0, 2, 1), at(2, 4, 0.5), at(4, 6, 2), at(6, 10, 1)]);
+    // 跨過剪掉的地方、超出範圍、和其他部分一樣快。
+    expect(paceSpans([span(1, 3), span(6, 9)], [at(2, 7, 0.25)], 4)).toEqual([at(1, 2, 4), at(2, 3, 0.25), at(6, 7, 0.25), at(7, 9, 4)]);
+    expect(paceSpans([span(1, 3)], [at(5, 8, 0.25)], 1)).toEqual([at(1, 3, 1)]);
+    expect(paceSpans([span(1, 3)], [at(1, 2, 1)], 1)).toEqual([at(1, 3, 1)]);
+  });
+
+  it('splits into cutting and pacing', () => {
+    const { cuts, pace } = splitPace(new Timeline([at(1, 2, 1), at(2, 4, 0.5), at(8, 12, 4)]));
+    expect(cuts.pieces.map(({ startSec, endSec, speed }) => [startSec, endSec, speed])).toEqual([[1, 4, 1], [8, 12, 1]]);
+    expect(pace.pieces.map(({ startSec, endSec, speed }) => [startSec, endSec, speed])).toEqual([[0, 1, 1], [1, 3, 0.5], [3, 7, 4]]);
+    expect(pace.length).toBe(6);
   });
 });

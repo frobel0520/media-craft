@@ -1,5 +1,5 @@
 import type { Box, Size } from './crop-box';
-import { Timeline, type Span } from './cuts';
+import { totalLength, type Span } from './cuts';
 import { STREAM_ACCEPT } from './file-accept';
 
 export type VideoOutputFormatId =
@@ -261,11 +261,11 @@ export function normalizeTrimRange(
   };
 }
 
-/** 留下的各段加起來多長；沒有剪掉中間時就是開始到結束。 */
+/** 留下的各段原本加起來多長，不管速度；沒有剪掉中間時就是開始到結束。 */
 export function clipLength({ trimStartSec, trimEndSec, durationSec, kept }: {
   trimStartSec: number; trimEndSec: number; durationSec: number; kept?: readonly Span[];
 }): number {
-  return kept ? new Timeline(kept).length : normalizeTrimRange(trimStartSec, trimEndSec, durationSec).clipDurationSec;
+  return kept ? totalLength(kept) : normalizeTrimRange(trimStartSec, trimEndSec, durationSec).clipDurationSec;
 }
 
 export interface CompressionPlanInput {
