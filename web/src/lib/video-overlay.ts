@@ -16,8 +16,8 @@ export interface VideoOverlays {
   redactions: readonly VideoRedaction[];
   /** 補成指定比例時，畫面以外的地方放什麼；這時 `crop` 比整個畫面大。 */
   backdrop?: VideoBackdrop | null;
-  /** 文字或商標。 */
-  mark: VideoMark | null;
+  /** 文字或商標，後面的蓋在前面的上面。 */
+  marks: readonly VideoMark[];
   subtitles: Subtitles | null;
 }
 
@@ -34,12 +34,12 @@ export interface OverlayPainter {
  * 沒有要做的事時回傳 null。時間以原本的影片為準；先調色、再遮、再補滿畫面以外的地方、再放文字，字幕在最上面。
  * `source` 是原本畫面的大小，`output` 是輸出的大小。
  */
-export function overlayPainter({ color, redactions, backdrop, mark, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
-  if (!color && !redactions.length && !backdrop && !mark && !subtitles) return null;
+export function overlayPainter({ color, redactions, backdrop, marks, subtitles, ...transform }: VideoOverlays & VideoTransform, source: Size, output: Size): OverlayPainter | null {
+  if (!color && !redactions.length && !backdrop && !marks.length && !subtitles) return null;
   const { width, height } = output;
   const spots = redactSpots(redactions, source, transform, output);
   const fill = backdrop && backdropPainter(backdrop, wholeFrame(turnedSize(source, transform.rotation), transform.crop, output), output);
-  const painters = [markPainter(mark, width, height), subtitles && subtitlePainter(subtitles, width, height)];
+  const painters = [...marks.map((mark) => markPainter(mark, width, height)), subtitles && subtitlePainter(subtitles, width, height)];
   return {
     paint(context, timeSec, { fromSec, toSec } = { fromSec: timeSec, toSec: timeSec }) {
       if (color) colorize(context, color);
@@ -51,7 +51,7 @@ export function overlayPainter({ color, redactions, backdrop, mark, subtitles, .
       for (const paint of painters) paint?.(context, timeSec);
     },
     changes: [
-      ...(mark ? [mark.startSec, mark.endSec] : []),
+      ...marks.flatMap(({ startSec, endSec }) => [startSec, endSec]),
       ...(subtitles?.cues.flatMap(({ startSec, endSec }) => [startSec, endSec]) ?? []),
     ],
   };

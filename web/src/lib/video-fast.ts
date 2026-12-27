@@ -182,7 +182,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
     // 從中間開始就不行：畫面要從前一個完整影格解起，直接複製會把剪掉的內容留在檔案裡。
     // 編碼不同的畫面本來就要重新壓縮。
-    if (req.keepQuality && (await track.getCodec()) === CODECS[req.formatId] && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.mark && !req.subtitles && !req.gauge && !req.fade && !(req.keepAudio && req.soundFade)) {
+    if (req.keepQuality && (await track.getCodec()) === CODECS[req.formatId] && !req.kept && req.speed === 1 && trim.startSec === 0 && req.maxWidth === 0 && req.fps === 0 && !req.rotation && !req.flipH && !req.flipV && !req.crop && !req.color && !req.redactions.length && !req.marks.length && !req.subtitles && !req.gauge && !req.fade && !(req.keepAudio && req.soundFade)) {
       const sound = req.keepAudio
         ? await soundForCopy(input, spec.extension, output.format.getSupportedAudioCodecs(), req.audioBitsPerSecond)
         : { audio: { discard: true }, copy: { mode: 'forced' as const } };

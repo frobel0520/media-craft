@@ -32,7 +32,7 @@ export async function splitExactly({ file, info, startSec, parts, formatId, fast
       const result = await transcodeVideo({
         file, videoUrl, baseName: 'part', ...clip, formatId, maxWidth: 0, fps: 0, speed: 1, keepQuality: true, keepAudio,
         videoBitsPerSecond: rates.videoBitsPerSecond, audioBitsPerSecond: rates.audioBitsPerSecond,
-        rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], mark: null, subtitles: null,
+        rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], marks: [], subtitles: null,
         onProgress: (percent) => onProgress(Math.min(99, Math.floor(((part.startSec + ((part.endSec - part.startSec) * percent) / 100) / total) * 100))),
         registerAbort: (next) => { abort = next; },
       }, fastFormats).finally(() => signal.removeEventListener('abort', stop));

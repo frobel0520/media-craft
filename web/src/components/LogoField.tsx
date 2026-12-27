@@ -8,6 +8,24 @@ export type Logo = { id: number; name: string; detail: string; bitmap: ImageBitm
 
 let logoCount = 0;
 
+/** 從選取的檔案裡挑出一張能用的圖片；沒有時 `file` 是 undefined。 */
+export function sortLogo(files: File[]): { file: File | undefined; notice: string } {
+  const { accepted: [file], notice } = sortFiles(files, {
+    accepts: (candidate) => matchesAccept(candidate, LOGO_ACCEPT), formats: 'PNG、SVG、JPEG、WebP', multiple: false, maxBytes: LOGO_MAX_BYTES,
+  });
+  return { file, notice };
+}
+
+/** 讀不到時丟出可以直接顯示的說明。用完要關掉 `bitmap`。 */
+export async function readLogo(file: File): Promise<Logo> {
+  try {
+    const bitmap = await decodeLogo(file);
+    return { id: ++logoCount, name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap };
+  } catch (failure) {
+    throw new Error(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
+  }
+}
+
 /** 選一張圖片或商標。`onChange`：換了一張時。 */
 export function useLogo(onChange?: () => void) {
   const [logo, setLogo] = useState<Logo | null>(null);
@@ -19,18 +37,15 @@ export function useLogo(onChange?: () => void) {
   return {
     logo, loading, error,
     async choose(files: File[]) {
-      const { accepted: [file], notice } = sortFiles(files, {
-        accepts: (candidate) => matchesAccept(candidate, LOGO_ACCEPT), formats: 'PNG、SVG、JPEG、WebP', multiple: false, maxBytes: LOGO_MAX_BYTES,
-      });
+      const { file, notice } = sortLogo(files);
       setError(notice);
       if (!file) return;
       setLoading(true);
       try {
-        const bitmap = await decodeLogo(file);
-        setLogo({ id: ++logoCount, name: file.name, detail: isSvgFile(file) ? '向量圖，放大也清晰' : `${bitmap.width} × ${bitmap.height}`, bitmap });
+        setLogo(await readLogo(file));
         onChange?.();
       } catch (failure) {
-        setError(`${file.name}：${errorMessage(failure, '無法讀取圖片')}`);
+        setError((failure as Error).message);
       } finally {
         setLoading(false);
       }

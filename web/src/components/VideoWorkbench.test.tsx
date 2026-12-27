@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FEATURES } from '../lib/features';
+import type { VideoMark } from '../lib/video-mark';
 import { CurrentEntry, entryFor, OpenFeature, ToolPane } from './ToolPane';
 import { VideoWorkbench } from './VideoWorkbench';
 
@@ -550,10 +551,85 @@ describe('VideoWorkbench', () => {
 
       transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
       await act(async () => fireEvent.click(start()));
-      expect(transcodeVideo.mock.calls[0][0].mark).toMatchObject({ startSec: 1, endSec: 3, options: { mark: { kind: 'text', text: ' 片頭 ' } } });
+      expect(transcodeVideo.mock.calls[0][0].marks).toMatchObject([{ startSec: 1, endSec: 3, options: { mark: { kind: 'text', text: ' 片頭 ' } } }]);
       expect(screen.getByText('完成')).toBeTruthy();
       fireEvent.change(field(/^不透明度/), { target: { value: '50' } });
       expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
+    });
+
+    it('holds several texts, each with its own place and time', async () => {
+      const container = openClip();
+      const inside = () => within(fold('文字或商標'));
+      const press = (name: string) => fireEvent.click(inside().getByRole('button', { name }));
+      const rows = () => inside().queryByRole('group', { name: '放上去的文字與圖片' })?.textContent;
+      const position = () => field('位置').value;
+      fireEvent.click(inside().getByRole('radio', { name: '文字' }));
+      // 還沒寫好第一個之前，不能再放。
+      expect(inside().getByRole<HTMLButtonElement>('button', { name: '再放一個' }).disabled).toBe(true);
+      type('文字', '第一章');
+      expect(rows()).toBeUndefined();
+      fireEvent.change(field(/^文字大小/), { target: { value: '12' } });
+      fireEvent.change(field(/出現時間/), { target: { value: 'part' } });
+
+      // 前一個只出現一段時間，新的接在後面，樣子和位置一樣。
+      press('再放一個');
+      expect(screen.getByText('第 2 個還沒輸入文字，請補上或刪除')).toBeTruthy();
+      expect(start().disabled).toBe(true);
+      type('文字', '第二章的標題比較長一點');
+      expect(rows()).toBe('「第一章」（0:00.0 – 0:05.0）「第二章的標題比…」（0:05.0 – 0:10.0）');
+      expect([position(), field(/^文字大小/).value]).toEqual(['bottom-right', '12']);
+      expect(container.querySelector('video')!.currentTime).toBe(5);
+
+      // 整部都在的不要疊在一起。
+      fireEvent.change(field(/出現時間/), { target: { value: 'whole' } });
+      press('再放一個');
+      type('文字', '來源');
+      expect(position()).toBe('top');
+      expect(summary()).toBe('文字或商標放了 3 個');
+      expect(inside().queryByRole('radio', { name: '不加' })).toBeNull();
+
+      press('刪除這個');
+      expect(summary()).toBe('文字或商標放了 2 個');
+      press('復原');
+      expect(summary()).toBe('文字或商標放了 3 個');
+      fireEvent.click(inside().getByRole('button', { name: /^「第一章」/ }));
+      fireEvent.change(field('位置'), { target: { value: 'left' } });
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0].marks.map(({ options, startSec, endSec }: VideoMark) => [options.mark.kind === 'text' && options.mark.text, options.position, startSec, endSec])).toEqual([
+        ['第一章', 'left', 0, 5], ['第二章的標題比較長一點', 'bottom-right', 0, Infinity], ['來源', 'top', 0, Infinity],
+      ]);
+
+      pickVideo(container, 'other.mp4');
+      loadMetadata(container, 8);
+      expect(rows()).toBe('「第一章」（整部影片）「第二章的標題比…」（整部影片）「來源」（整部影片）');
+    });
+
+    it('moves the text on the preview', async () => {
+      openClip();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => new Proxy({}, {
+        get: (_, name) => (name === 'measureText' ? () => ({ width: 100 }) : () => undefined), set: () => true,
+      }) as never);
+      const details = fold('文字或商標');
+      details.open = true;
+      fireEvent(details, new Event('toggle'));
+      fireEvent.click(within(details).getByRole('radio', { name: '文字' }));
+      type('文字', '片頭');
+      const box = () => screen.getByRole('group', { name: '「片頭」，可用方向鍵移動，按 Delete 刪除' });
+      const [left, top] = [parseFloat(box().style.left), parseFloat(box().style.top)];
+      fireEvent.keyDown(box(), { key: 'ArrowLeft', shiftKey: true });
+      fireEvent.keyDown(box(), { key: 'ArrowUp' });
+      expect(parseFloat(box().style.left)).toBeCloseTo(left - 10, 1);
+      expect(parseFloat(box().style.top)).toBeLessThan(top);
+      expect(field('位置').value).toBe('dragged');
+      transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
+      await act(async () => fireEvent.click(start()));
+      expect(transcodeVideo.mock.calls[0][0].marks[0].options.offset.x).toBeCloseTo(-0.1, 2);
+      fireEvent.change(field('位置'), { target: { value: 'top' } });
+      expect(parseFloat(box().style.top)).toBeLessThan(20);
+      expect(within(details).queryByRole('option', { name: '拖曳的位置' })).toBeNull();
+      fireEvent.keyDown(box(), { key: 'Delete' });
+      expect(summary()).toBe('文字或商標沒有加');
     });
 
     it('warns when the text would never be seen, and forgets the time with a new video', () => {
@@ -596,7 +672,7 @@ describe('VideoWorkbench', () => {
       expect(summary()).toBe('文字或商標沒有加');
       transcodeVideo.mockResolvedValue({ url: 'blob:out', fileName: 'clip-craft.mp4', byteLength: 1, mimeType: 'video/mp4', durationMs: 1 });
       await act(async () => fireEvent.click(start()));
-      expect(transcodeVideo.mock.calls[0][0].mark).toBeNull();
+      expect(transcodeVideo.mock.calls[0][0].marks).toEqual([]);
     });
   });
 

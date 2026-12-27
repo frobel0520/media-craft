@@ -48,6 +48,7 @@ import { paddedArea, type VideoBackdrop } from '../lib/video-backdrop';
 import { chooseCrop, exactCrop, turnedSize, type VideoCrop } from '../lib/video-crop';
 import { FADE_SECONDS, type VideoFade } from '../lib/video-fade';
 import { resolveGauge } from '../lib/video-gauge';
+import type { VideoMark } from '../lib/video-mark';
 import { formatName } from '../lib/image-encoders';
 import { describeVideoProblem, type VideoProblem } from '../lib/video-problem';
 import type { VideoRedaction } from '../lib/video-redact';
@@ -141,6 +142,7 @@ const GIF_FPS_PRESETS = [
 const NONE: readonly OutputFormat[] = [];
 const NO_CUTS: readonly Span[] = [];
 const NO_REDACTIONS: readonly VideoRedaction[] = [];
+const NO_MARKS: readonly VideoMark[] = [];
 /** 用到時才載入讀影格的元件。 */
 async function* framesOf(file: File, size: Size, fromSec: number, toSec: number) {
   yield* (await import('../lib/follow-video')).videoFrames(file, size, fromSec, toSec);
@@ -253,6 +255,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const videoRedact = useVideoRedactions(videoRef);
   /** 展開「打碼」時才顯示方框，不會擋住裁切的操作。 */
   const [redactOpen, setRedactOpen] = useState(false);
+  const [markOpen, setMarkOpen] = useState(false);
   const videoSubtitles = useSubtitles();
   const videoSound = useVideoSound(silent, speed > MAX_SOUND_SPEED);
 
@@ -320,7 +323,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setCrop(null);
     setFilling('cut');
     setColorChoice(NO_ADJUSTMENT);
-    videoMark.setRange(null);
+    videoMark.forgetTimes();
     videoRedact.reset();
     fileRef.current = selected;
     setFile(selected);
@@ -399,7 +402,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const transform: VideoTransform = { ...turn, crop };
   const color = problem || !hasAdjustment(colorChoice) ? null : colorChoice;
   const redactions = problem ? NO_REDACTIONS : videoRedact.items;
-  const mark = problem ? null : videoMark.mark;
+  const marks = problem ? NO_MARKS : videoMark.marks;
   const subtitles = problem ? null : videoSubtitles.subtitles;
   const showsPicture = problem === null && mode !== 'extract-audio';
   /** 留下的畫面在原檔裡占多大；裁掉的部分不該算進輸出的大小。 */
@@ -486,7 +489,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 影片資訊還沒讀完就能開始處理；讀完後才知道的長度不算改設定。
   const whole = !meta || (cuts.length === 0 && trimStart === 0 && trimEnd === wholeEnd(meta.duration));
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gauge, movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, mark && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
+    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gauge, movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, marks.length > 0 && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -560,7 +563,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       backdrop,
       color,
       redactions,
-      mark,
+      marks,
       subtitles,
       gauge,
       fade,
@@ -614,7 +617,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       backdrop,
       color,
       redactions,
-      mark,
+      marks,
       subtitles,
       gauge,
       durationSec: meta?.duration ?? 0,
@@ -649,7 +652,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       backdrop,
       color,
       redactions,
-      mark,
+      marks,
       subtitles,
     }), '無法擷取畫面，請重試');
   };
@@ -1058,7 +1061,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </Fold>
     ),
     meta && meta.width > 0 && showsPicture && (
-      <Fold key="mark" title="文字或商標" value={videoMark.summary} changed={videoMark.on}>
+      <Fold key="mark" title="文字或商標" value={videoMark.summary} changed={videoMark.on} onToggle={setMarkOpen}>
         <VideoMarkFields videoMark={videoMark} player={videoRef} durationSec={meta.duration} kept={mode === 'snapshot' ? null : spans} disabled={busy} />
       </Fold>
     ),
@@ -1286,7 +1289,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
                 {cropBox && <CropShade frame={frame} crop={cropBox} />}
                 {cropBox && <CropBox frame={frame} crop={cropBox} onChange={setCrop} />}
                 {redactions.length > 0 && <VideoRedactPreview videoRedact={videoRedact} color={color} source={meta} transform={transform} player={videoRef} editing={redactOpen} />}
-                {mark && <VideoMarkPreview mark={mark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
+                {videoMark.on && <VideoMarkPreview videoMark={videoMark} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} editing={markOpen && !busy} />}
                 {subtitles && <SubtitlePreview subtitles={subtitles} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} player={videoRef} />}
                 {gauge && <VideoGaugePreview choice={videoGauge.choice} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} timeline={timeline} speed={speed} player={videoRef} />}
                 {showsFade && <VideoFadePreview fade={fade} area={crop ?? { x: 0, y: 0, ...frame }} frame={frame} timeline={timeline} speed={speed} player={videoRef} />}

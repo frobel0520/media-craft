@@ -116,7 +116,7 @@ export async function processBatchVideo(file: File, info: VideoInfo, settings: B
       formatId: settings.formatId, maxWidth: settings.maxWidth, fps: settings.fps, speed: settings.speed,
       keepQuality: settings.compression === 'source',
       videoBitsPerSecond: rates.videoBitsPerSecond, audioBitsPerSecond: rates.audioBitsPerSecond, keepAudio: hasAudio,
-      rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], mark: null, subtitles: null,
+      rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], marks: [], subtitles: null,
       onProgress, registerAbort,
     } satisfies TranscodeRequest;
     const convert = (next: TranscodeRequest) => transcodeVideo(next, job.fastFormats);
