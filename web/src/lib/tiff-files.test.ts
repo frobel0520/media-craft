@@ -38,7 +38,7 @@ it('makes one picture per page and keeps the order', async () => {
   expect(files.map(({ name }) => name)).toEqual(['a.png', 'photo.jpg', ...Array.from({ length: 10 }, (_, index) => `scan-${String(index + 1).padStart(2, '0')}.png`), 'b.jpg']);
   expect(files[1]).toBe(photo);
   expect([files[0]!.type, files[0]!.lastModified]).toEqual(['image/png', 5]);
-  expect(notes).toEqual(['已把「a.tif」、「b.tif」換成網頁能處理的圖片。', '「scan.TIFF」有 10 頁，一頁換成一張圖片。', '「scan.TIFF」是印刷用的 CMYK，顏色和印出來的會有些不同。']);
+  expect(notes).toEqual(['已把「a.tif」、「b.tif」換成網頁能處理的圖片。', '「scan.TIFF」有 10 頁，一頁換成一張圖片。', '「scan.TIFF」是印刷用的 CMYK，已換成螢幕的顏色。']);
   expect(problems).toEqual([]);
   expect(seen).toEqual([33, 66, 100]);
   expect(open).toBe(0);

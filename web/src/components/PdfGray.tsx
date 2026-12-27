@@ -1,3 +1,4 @@
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import type { Deliver } from '../lib/save-file';
@@ -32,7 +33,7 @@ export function PdfGray() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${source.preview.pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void editor.openFile(file)} />
       {source && (

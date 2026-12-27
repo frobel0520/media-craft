@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import type { SourcePage } from '../lib/pdf-blocks';
 import { findParts } from '../lib/pdf-figures';
 import { PDF_WORD_MAX_BYTES, PDF_WORD_MAX_PAGES } from '../lib/pdf-limits';
@@ -138,7 +139,7 @@ export function PdfSlides() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 100 MB、${PDF_WORD_MAX_PAGES} 頁；掃描檔會變成圖片，不能改字`} maxBytes={PDF_WORD_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${count} 頁）` : undefined}
         onFiles={([file]) => void openFile(file, (preview) => {

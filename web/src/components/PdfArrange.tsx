@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { runPdf } from '../lib/pdf-job';
 import { PDF_MAX_FILES, PDF_MAX_OUTPUT_PAGES } from '../lib/pdf-limits';
@@ -70,7 +71,7 @@ export function PdfArrange() {
   const started = pages.length > 0 || canUndo;
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" multiple
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" multiple
         limits={`最多 ${PDF_MAX_FILES} 份、合計 100 MB、${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案`}
         disabled={busy} current={pages.length ? `已加入 ${count}` : undefined} onFiles={(files) => void addFiles(files)} />
       <section className="panel" aria-label="PDF 頁面" aria-busy={busy} hidden={!started}>

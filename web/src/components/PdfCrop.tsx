@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import type { Box, Size } from '../lib/crop-box';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
@@ -120,7 +121,7 @@ export function PdfCrop() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
         disabled={loading || saving} current={source ? `${source.file.name}（${pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void editor.openFile(file, () => {
           setRange('');

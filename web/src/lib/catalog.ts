@@ -1,6 +1,6 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { FEATURES, type Feature } from './features';
-import { isRaw, matchesAccept, RAW_ACCEPT } from './file-accept';
+import { isRaw, matchesAccept, PDF_ACCEPT, RAW_ACCEPT } from './file-accept';
 import { CATEGORY_TITLES, type CategoryTitle } from './modules';
 import { SUBTITLE_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
@@ -83,7 +83,7 @@ export const CATEGORIES: ReadonlyArray<{ title: CategoryTitle; sections: readonl
 }));
 
 const FILE_KINDS: ReadonlyArray<readonly [CategoryTitle, accept: string]> = [
-  ['GIF', '.gif,image/gif'], ['PDF', '.pdf,application/pdf'], ['其他', '.svg,image/svg+xml'], ['影片', `${VIDEO_INPUT_ACCEPT},${SUBTITLE_ACCEPT}`], ['音訊', AUDIO_INPUT_ACCEPT],
+  ['GIF', '.gif,image/gif'], ['PDF', PDF_ACCEPT], ['其他', '.svg,image/svg+xml'], ['影片', `${VIDEO_INPUT_ACCEPT},${SUBTITLE_ACCEPT}`], ['音訊', AUDIO_INPUT_ACCEPT],
 ];
 
 /** 把這些檔案能用的功能照分類排好，檔案自己那一類在最前面，只剩一個功能的小標題併成「其他」；每個功能只出現一次。 */

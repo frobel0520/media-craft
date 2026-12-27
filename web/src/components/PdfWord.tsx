@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import type { Block, PdfDocument, Picture, SourcePage, TextRun } from '../lib/pdf-blocks';
 import { buildDocx, DOCX_TYPE, picturesOf } from '../lib/docx';
 import { readDocument } from '../lib/pdf-document';
@@ -245,7 +246,7 @@ export function PdfWord() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 100 MB、${PDF_WORD_MAX_PAGES} 頁；掃描檔會變成圖片，不能改字`} maxBytes={PDF_WORD_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${count} 頁）` : undefined}
         onFiles={([file]) => void openFile(file, (preview) => {

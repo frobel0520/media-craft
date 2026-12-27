@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
 import { PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_BYTES, type PdfPicturesRequest, type PdfPicturesResponse } from '../lib/pdf-limits';
@@ -156,7 +157,7 @@ export function PdfPictures({ wasmReady, buildZip }: PdfToImagesProps) {
   const size = chosen.reduce((sum, { file }) => sum + file.size, 0);
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_TO_IMAGE_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_TO_IMAGE_MAX_BYTES}
         disabled={busy} current={taken ? `${taken.source.name}（${pictures.length} 張圖片）` : undefined}
         onFiles={([file]) => void openFile(file)} />
       {taken && (

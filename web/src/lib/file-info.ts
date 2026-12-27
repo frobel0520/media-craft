@@ -69,7 +69,7 @@ function describeLens({ lens, focalLength, focalLength35mm }: InspectReport['sho
   return [lens, length && (focalLength35mm ? `${length}（等效 ${focalLength35mm} mm）` : length)].filter(Boolean).join(' · ');
 }
 
-const CLEANUP: Partial<Record<InspectReport['format'], FileInfo['cleanup']>> = { jpeg: 'strip', png: 'strip', webp: 'strip', avif: 'convert-image', tiff: 'convert-image' };
+const CLEANUP: Partial<Record<InspectReport['format'], FileInfo['cleanup']>> = { jpeg: 'strip', png: 'strip', webp: 'strip', avif: 'convert-image', tiff: 'convert-image', psd: 'convert-image' };
 const FORMAT_NAMES: Partial<Record<InspectReport['format'], string>> = { jpeg: 'JPEG', webp: 'WebP' };
 
 export function describeImage(report: InspectReport, { gif, pages = 1 }: { gif?: GifInfo; pages?: number } = {}): FileInfo {

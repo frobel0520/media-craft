@@ -60,7 +60,8 @@ export const FEATURE_GAPS: readonly FeatureGap[] = [
   { match: /(去|去除|去掉|消除|移除)背景(音|聲)/, note: '不能把說話和背景音樂分開。風扇、冷氣這類一直都在的聲音可以去除。', instead: ['去除雜音'] },
 
   // 圖片
-  { match: /psd|photoshop|illustrator/, note: '打不開 PSD 與 AI 檔。可以先在原本的軟體另存成 JPEG、PNG 或 TIFF。', instead: ['圖片轉檔'] },
+  { match: /(?<![a-z])ai檔?(轉|to)svg/, note: '不能把 AI 檔轉成 SVG。可以先轉成圖片。', instead: ['PDF 轉圖片'] },
+  { match: /(?<![a-z])ai檔?(轉|to)pdf/, note: 'AI 檔裡面就是 PDF，把檔名最後的 .ai 改成 .pdf 就能打開。直接放進 PDF 工具也可以。', instead: ['PDF 轉圖片', '擷取 PDF 頁面', '壓縮 PDF'] },
   { match: /lightroom|raw(檔|照片)?(顯影|沖洗|調整|調色|編輯|修圖)|(顯影|編輯|調整|修)(相機)?raw|camera ?raw/, note: '不能像 Lightroom 那樣調整 RAW 的原始資料。可以取出相機存好的照片，再調整顏色。', instead: ['相機 RAW 轉 JPG', '圖片調色'] },
   { match: /(修改|更改|編輯|改|加上|加入|補上)(照片|圖片)?的?(gps|定位|座標|拍攝地點|地點|相機型號|相機)/, note: '不能修改照片裡的地點與相機，只能查看或清除。拍攝日期與 DPI 可以改。', instead: ['修改照片拍攝日期', '清除照片隱私資訊', '看照片的拍攝資訊'] },
   { match: /base64/, note: '目前沒有這個功能。', instead: [] },

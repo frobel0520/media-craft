@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { drawAnnotations, type LineStyle } from '../lib/annotate';
 import type { Size } from '../lib/crop-box';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { isSheer, straighten, type PdfDrawing } from '../lib/pdf-drawing';
 import { enlargeFor } from '../lib/pdf-fill';
@@ -177,7 +178,7 @@ export function PdfDraw() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_STAMP_MAX_BYTES}
         disabled={locked} current={source ? `${source.file.name}（${source.preview.pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void editor.openFile(file, () => {
           edits.reset();

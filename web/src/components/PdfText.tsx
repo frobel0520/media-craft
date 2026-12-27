@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { PDF_TEXT_MAX_BYTES, PDF_TEXT_MAX_PAGES } from '../lib/pdf-limits';
 import { formatPdfPages } from '../lib/pdf-range';
 import { looksGarbled, readPage, textName, toText, type PageText, type TextOptions } from '../lib/pdf-text';
@@ -87,7 +88,7 @@ export function PdfText() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 200 MB、${PDF_TEXT_MAX_PAGES.toLocaleString()} 頁；掃描檔沒有文字，不能取出`} maxBytes={PDF_TEXT_MAX_BYTES}
         disabled={loading} current={source ? `${source.file.name}（${source.preview.pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file, (preview) => {

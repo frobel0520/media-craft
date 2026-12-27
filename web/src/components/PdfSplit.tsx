@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { partName } from '../lib/media-split-plan';
 import { splitByBookmarks } from '../lib/pdf-bookmark-list';
@@ -186,7 +187,7 @@ export function PdfSplit({ wasmReady, buildZip }: PdfToImagesProps) {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 100 MB，最多拆成 ${PDF_SPLIT_MAX_PARTS} 份；不支援加密檔案`} maxBytes={PDF_SPLIT_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file)} />

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import type { Difference, PageMark } from '../lib/pdf-compare';
 import type { CompareResult } from '../lib/pdf-compare-run';
 import { countKinds, KINDS, listText, placeText, plainText, sheetsOf } from '../lib/pdf-difference-text';
@@ -158,7 +159,7 @@ export function PdfCompare() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" multiple
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" multiple
         limits={`選兩份來比較，每份最大 100 MB、${PDF_COMPARE_MAX_PAGES} 頁；不支援加密檔案`} maxBytes={PDF_COMPARE_MAX_BYTES} disabled={busy}
         current={both ? '再加入一份，會換掉新的版本' : slots.old || slots.new ? '還差一份，選好就會開始比較' : undefined} onFiles={(files) => void addFiles(files)} />
       {(slots.old || slots.new) && (

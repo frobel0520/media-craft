@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { PDF_STAMP_MAX_BYTES } from '../lib/pdf-limits';
 import { isWeakPassword, passwordProblem } from '../lib/pdf-password';
@@ -34,7 +35,7 @@ export function PdfProtect() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；已經加密的檔案不能再加" maxBytes={PDF_STAMP_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；已經加密的檔案不能再加" maxBytes={PDF_STAMP_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${source.preview.pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void editor.openFile(file)} />
       {source && (

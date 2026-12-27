@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
 import { PDF_MAX_OUTPUT_PAGES, PDF_TO_IMAGE_MAX_BYTES } from '../lib/pdf-limits';
@@ -151,7 +152,7 @@ export function PdfLongImage({ wasmReady, buildZip }: PdfToImagesProps) {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 100 MB，一次最多接 ${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案`} maxBytes={PDF_TO_IMAGE_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${source.preview.pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file, ({ pageCount }) => {

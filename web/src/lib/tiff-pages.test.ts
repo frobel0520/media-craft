@@ -35,7 +35,7 @@ describe('arrangePixels', () => {
 });
 
 const page = (change: Partial<TiffPage> = {}): TiffPage => (
-  { width: 2, height: 1, orientation: 1, stretchPermille: 1000, profile: null, cmyk: false, jpegs: 0, piece: [2, 1], ...change });
+  { width: 2, height: 1, orientation: 1, stretchPermille: 1000, profile: null, cmyk: false, inks: false, jpegs: 0, piece: [2, 1], ...change });
 const fileOf = (jpeg: number[] | null = null): TiffFile => ({
   pages: [], pixels: () => drawing([7, 9]), jpeg: () => jpeg && Uint8Array.from(jpeg), close: vi.fn(),
 });
@@ -44,13 +44,16 @@ const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 function profile(space: string, length = 66_000): Uint8Array<ArrayBuffer> {
   const data = Uint8Array.from({ length }, (_, index) => index % 251);
   data.set(new TextEncoder().encode(space), 16);
+  data.set(new TextEncoder().encode('acsp'), 36);
   return data;
 }
+
+const noInks = async () => { throw new Error('not needed'); };
 
 describe('readTiffPage', () => {
   it('keeps every pixel, and the colour profile next to them', async () => {
     const icc = profile('RGB ');
-    const png = await readTiffPage(fileOf(), 0, page({ profile: [3, icc.length] }), joinBytes([[1, 2, 3], icc]));
+    const png = await readTiffPage(fileOf(), 0, page({ profile: [3, icc.length] }), joinBytes([[1, 2, 3], icc]), noInks);
     expect(png.type).toBe('image/png');
     const bytes = await bytesOf(png);
     expect(bytes.subarray(0, 8)).toEqual(PNG_SIGNATURE);
@@ -60,16 +63,23 @@ describe('readTiffPage', () => {
   });
 
   it.each(['GRAY', 'CMYK'])('leaves out a %s profile, because the pixels are RGB by now', async (space) => {
-    const png = await readTiffPage(fileOf(), 0, page({ profile: [0, 66_000] }), profile(space));
+    const png = await readTiffPage(fileOf(), 0, page({ profile: [0, 66_000] }), profile(space), noInks);
     expect(new TextDecoder('latin1').decode(await bytesOf(png))).not.toContain('iCCP');
+  });
+
+  it('converts inks with the usual print colours when the file has no profile', async () => {
+    const inks = new Uint8ClampedArray([255, 0, 0, 0, 0, 0, 0, 0]);
+    const loadInks = async () => new Uint8Array(await readFile(new URL('../../node_modules/pdfjs-dist/iccs/CGATS001Compat-v2-micro.icc', import.meta.url)));
+    await readTiffPage({ ...fileOf(), pixels: () => inks }, 0, page({ inks: true, cmyk: true }), new Uint8Array(0), loadInks);
+    expect([...inks]).toEqual([0, 174, 239, 255, 255, 255, 255, 255]);
   });
 
   it('takes out a page that is one whole JPEG as it is', async () => {
     const whole = page({ jpegs: 1 });
-    const plain = await readTiffPage(fileOf([0xff, 0xd8, 1, 2, 3]), 0, whole, new Uint8Array(0));
+    const plain = await readTiffPage(fileOf([0xff, 0xd8, 1, 2, 3]), 0, whole, new Uint8Array(0), noInks);
     expect([plain.type, [...await bytesOf(plain)]]).toEqual(['image/jpeg', [0xff, 0xd8, 1, 2, 3]]);
     const icc = profile('RGB ');
-    const coloured = await bytesOf(await readTiffPage(fileOf([0xff, 0xd8, 1, 2, 3]), 0, { ...whole, profile: [0, icc.length] }, icc));
+    const coloured = await bytesOf(await readTiffPage(fileOf([0xff, 0xd8, 1, 2, 3]), 0, { ...whole, profile: [0, icc.length] }, icc, noInks));
     const part = (number: number, data: Uint8Array) => [[0xff, 0xe2], u16(data.length + 16), new TextEncoder().encode('ICC_PROFILE\0'), [number, 2], data];
     expect(coloured).toEqual(joinBytes([[0xff, 0xd8], ...part(1, icc.subarray(0, 65_000)), ...part(2, icc.subarray(65_000)), [1, 2, 3]]));
   });

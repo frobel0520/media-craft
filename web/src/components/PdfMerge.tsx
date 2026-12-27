@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { matchesAccept, PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
+import { matchesAccept, PDF_ACCEPT, PHOTO_ACCEPT, PHOTO_FORMATS } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { createThumbnail } from '../lib/image-thumbnail';
 import { runPdf } from '../lib/pdf-job';
@@ -22,7 +22,6 @@ type Work = { label: string; percent: number };
 
 const PICTURE_ACCEPT = `${PHOTO_ACCEPT},.avif,.bmp,image/avif,image/bmp`;
 const SVG_ACCEPT = '.svg,image/svg+xml';
-const PDF_ACCEPT = '.pdf,application/pdf';
 const SIZES: ReadonlyArray<{ id: PdfImageSize; label: string }> = [
   { id: 'a4', label: 'A4，橫的圖片用橫頁' }, { id: 'a4-portrait', label: 'A4，全部直式' }, { id: 'original', label: '和圖片一樣大' },
 ];
