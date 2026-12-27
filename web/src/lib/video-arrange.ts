@@ -7,8 +7,9 @@ import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import { batchSize, isQuickToReverse, reverseBatches, soundPieces, type Arrangement } from './video-arrange-plan';
 import { getVideoFormatSpec } from './video-compress';
-import { fadePainter, fadePlanes } from './video-fade';
+import { fadePainter, fadePlanes, joinPainters } from './video-fade';
 import { CODECS, createFormat, openVideo } from './video-fast';
+import { gaugePainter } from './video-gauge';
 import { splitFrame } from './video-overlay';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 
@@ -70,7 +71,7 @@ async function encodeOrder(track: InputVideoTrack, times: readonly number[], end
   const context = canvas.getContext('2d', { alpha: false })!;
   const sink = new VideoSampleSink(track);
   const total = order === 'both' ? times.length * 2 - 2 : times.length;
-  const fade = fadePainter(req.fade, roundSec);
+  const onTop = joinPainters(gaugePainter(req.gauge, roundSec, { width, height }), fadePainter(req.fade, roundSec));
   let done = 0;
   const encode = async (image: OffscreenCanvas | ImageBitmap, timestamp: number, duration: number) => {
     const sample = new VideoSample(image, { timestamp, duration });
@@ -81,13 +82,13 @@ async function encodeOrder(track: InputVideoTrack, times: readonly number[], end
     }
   };
   const add = async (image: OffscreenCanvas | ImageBitmap, timestamp: number, duration: number) => {
-    if (fade) {
+    if (onTop) {
       const clean = image === canvas ? canvas.transferToImageBitmap() : image;
-      const starts = splitFrame(timestamp, duration, fade.changes);
+      const starts = splitFrame(timestamp, duration, onTop.changes);
       for (const [index, start] of starts.entries()) {
         const until = starts[index + 1] ?? timestamp + duration;
         context.drawImage(clean, 0, 0);
-        fade.paint(context, start, until);
+        onTop.paint(context, start, until);
         await encode(canvas, start, until - start);
       }
       if (clean !== image) (clean as ImageBitmap).close();
@@ -173,7 +174,7 @@ async function readSound(track: InputAudioTrack, start: number, length: number, 
 /**
  * 倒著播、來回播或重複播放：先照原本的流程轉好一段，再排成要的順序。取消時回傳 null。
  * 只重複播放時直接複製畫面，不再壓縮一次；倒轉時每一輪只編碼一次，其餘用複製的。
- * 淡入淡出每一輪都有；倒轉時等排好順序再做，開頭與結尾才不會顛倒。
+ * 計時、進度條與淡入淡出每一輪都有；倒轉時等排好順序再做，開頭與結尾才不會顛倒。
  */
 export async function arrangeVideo(
   req: TranscodeRequest, { order, times: rounds }: Arrangement, convert: (request: TranscodeRequest) => Promise<VideoRunResult | null>,
@@ -203,6 +204,7 @@ export async function arrangeVideo(
       keepQuality: req.speed === 1 ? await canReverseSource(req.file).catch(() => false) : req.keepQuality,
       videoBitsPerSecond: Math.round(req.videoBitsPerSecond * FIRST_VIDEO_SCALE),
       keyFrameInterval: KEY_FRAME_SEC,
+      gauge: null,
       fade: null,
       soundFade: null,
     }),
