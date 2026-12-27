@@ -104,3 +104,14 @@ export class Resampler {
     return output;
   }
 }
+
+/** 升降幾個半音等於頻率變成幾分之幾。分母越大越準，但要準備的權重也越多；這樣的誤差聽不出來。 */
+export function pitchFraction(semitones: number): { from: number; to: number } {
+  const ratio = 2 ** (semitones / 12);
+  let best = { from: Math.round(ratio) || 1, to: 1 };
+  for (let to = 1; to <= 400; to++) {
+    const from = Math.round(ratio * to);
+    if (from > 0 && Math.abs(from / to - ratio) < Math.abs(best.from / best.to - ratio) - 1e-12) best = { from, to };
+  }
+  return best;
+}

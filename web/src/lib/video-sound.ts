@@ -10,13 +10,16 @@ import { splitPace, Timeline, type PacedSpan } from './cuts';
 import { LoudnessMeter } from './loudness';
 import { addMusic, Limiter, scaleSound } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
-import { measureNoise, removeNoise } from './sound-noise';
+import { chainFilters, volumeFilter } from './sound-filter';
+import { filterSound, measureNoise, removeNoise } from './sound-noise';
+import { spaceFilter, spaceGain } from './space';
 import { getVideoFormatSpec } from './video-compress';
 import { chain } from './video-cut';
 import { fadePlanes } from './video-fade';
 import { createFormat, openVideo } from './video-fast';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
 import { paceSound, stretchAudio } from './video-speed';
+import { soundChanger } from './voice';
 
 /** 影片原本的聲音，時間從輸出的開頭算起。 */
 async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, sides: SoundSides, kept?: readonly PacedSpan[]) {
@@ -56,7 +59,7 @@ type SoundRequest = Pick<TranscodeRequest, 'file' | 'formatId' | 'audioBitsPerSe
  */
 export async function transcodeWithSound<T extends SoundRequest>(
   req: T,
-  { originalVolume: chosenVolume, loudness = null, denoise = null, sides = 'keep', music }: VideoSound,
+  { originalVolume: chosenVolume, loudness = null, denoise = null, sides = 'keep', voice, space, music }: VideoSound,
   transcode: (request: T) => Promise<VideoRunResult | null>,
 ): Promise<VideoRunResult | null> {
   const startTime = performance.now();
@@ -132,7 +135,8 @@ export async function transcodeWithSound<T extends SoundRequest>(
     const unpaced = req.kept && splitPace(new Timeline(req.kept)).cuts.pieces.map(({ startSec, endSec }) => ({ startSec, endSec }));
     const read = (track: InputAudioTrack, speed: number, kept = req.kept) => {
       const pieces = readOriginal(track, start, end, speed, sides, kept);
-      return noise ? removeNoise(pieces, noise) : pieces;
+      const clean = noise ? removeNoise(pieces, noise) : pieces;
+      return voice ? filterSound(clean, (sampleRate, channels) => soundChanger({ speed: 1, semitones: 0, voice }, sampleRate, channels)) : clean;
     };
     let originalVolume = chosenVolume;
     if (sound && loudness !== null) {
@@ -149,6 +153,9 @@ export async function transcodeWithSound<T extends SoundRequest>(
     // 每次剛好送一段壓縮的長度，WebKit 才會記對每段的時間。
     const blocks = new FixedBlocks(packetFrames(codec, MUSIC_RATE));
     const limiter = new Limiter();
+    // 還不知道最大的音量，先當作接近滿的；太大聲的瞬間由 `limiter` 壓低。
+    const room = space && chainFilters([volumeFilter(spaceGain(space, 0.9), 2), spaceFilter(space, MUSIC_RATE, 2)], 2);
+    let placed = 0;
     let mixed = 0;
     let written = 0;
     const encode = async (pieces: Iterable<Stereo>) => {
@@ -172,7 +179,11 @@ export async function transcodeWithSound<T extends SoundRequest>(
       await encode(limiter.push(loud));
     };
     const addSound = async (pieces: Iterable<Stereo>) => {
-      for (const piece of pieces) for (const block of blocks.push(piece)) await mixBlock(block);
+      for (const piece of pieces) {
+        const sound = room ? room.push(piece) as Stereo : piece;
+        placed += sound[0].length;
+        for (const block of blocks.push(sound)) await mixBlock(block);
+      }
     };
     const mixAudio = async () => {
       joiner.begin(seconds);
@@ -183,6 +194,9 @@ export async function transcodeWithSound<T extends SoundRequest>(
         }
       }
       await addSound(joiner.end());
+      // 影片結束時，餘音也跟著停。
+      const rest = room?.finish().map((plane) => plane.subarray(0, Math.max(0, totalFrames - placed))) as Stereo | undefined;
+      if (rest?.[0].length) for (const block of blocks.push(rest)) await mixBlock(block);
       for (const block of blocks.end()) await mixBlock(block);
       await encode(limiter.end());
       audioSource.close();

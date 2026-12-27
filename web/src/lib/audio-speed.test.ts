@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeSound, pitchFraction, playPieces, stretchPieces } from './audio-speed';
+import { pitchFraction } from './audio-resample';
+import { changePieces, changeSound, playPieces } from './audio-speed';
 
 const RATE = 8000;
 class FakeBuffer {
@@ -80,7 +81,7 @@ it('plays the pieces back to back, a few ahead, and reports the end once', () =>
     },
   } as unknown as AudioContext;
   const onEnd = vi.fn();
-  playPieces(context, stretchPieces(tone(4), 0, 4 * RATE, { speed: 2, semitones: 0 }), RATE, onEnd);
+  playPieces(context, changePieces(tone(4), 0, 4 * RATE, { speed: 2, semitones: 0 }), RATE, onEnd);
   expect(nodes).toHaveLength(3);
   for (let index = 0; index < nodes.length; index++) {
     expect(onEnd).not.toHaveBeenCalled();

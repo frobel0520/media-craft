@@ -10,8 +10,8 @@ vi.mock('../lib/audio-encode', () => ({ encodeCompressedAudio }));
 
 let duration: number;
 
-const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn(), reduceVocals: vi.fn(), changeTone: vi.fn() }));
-vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise, reduceVocals: speed.reduceVocals, changeTone: speed.changeTone }));
+const speed = vi.hoisted(() => ({ change: vi.fn(), reduceNoise: vi.fn(), reduceVocals: vi.fn(), changeTone: vi.fn(), addSpace: vi.fn() }));
+vi.mock('../lib/audio-speed', async (original) => ({ ...await original<object>(), changeSound: speed.change, reduceNoise: speed.reduceNoise, reduceVocals: speed.reduceVocals, changeTone: speed.changeTone, addSpace: speed.addSpace }));
 
 beforeEach(() => {
   duration = 2;
@@ -369,3 +369,34 @@ it('turns on noise removal and both sides, and keeps them for the same file', as
   openNext('音訊變速');
   expect(container.querySelectorAll('.fold-list > details')[1].querySelector('summary')!.textContent).toBe('其他調整已改：去除雜音、聲道');
   });
+
+it('changes the voice, then adds the echo last and counts the time it keeps ringing', async () => {
+  await openFile();
+  fireEvent.change(screen.getByLabelText('變成'), { target: { value: 'monster' } });
+  expect(screen.getByLabelText<HTMLInputElement>(/^聲音高低/).value).toBe('-10');
+  // 自己調過以後，換成別的再換回來還在。
+  fireEvent.change(screen.getByLabelText(/^嗓音粗細/), { target: { value: '-4' } });
+  expect(screen.getByText('高低 −10，粗細 −4')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('變成'), { target: { value: 'robot' } });
+  expect(screen.queryByLabelText(/^聲音高低/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('變成'), { target: { value: 'own' } });
+  fireEvent.change(screen.getByLabelText('像在哪裡'), { target: { value: 'echo' } });
+  fireEvent.change(screen.getByLabelText(/^大小聲/), { target: { value: '50' } });
+  fireEvent.change(screen.getByLabelText(/^間隔/), { target: { value: '0.5' } });
+  expect(screen.getByText('選取 2.0 秒，加上餘音共 7.0 秒')).toBeTruthy();
+  speed.change.mockReset().mockImplementation(async (source) => source);
+  speed.addSpace.mockReset().mockImplementation(async (source) => source);
+  fireEvent.click(screen.getByRole('button', { name: '產生 WAV' }));
+  await screen.findByRole('link', { name: '下載 WAV' });
+  expect(speed.change.mock.calls[0][3]).toEqual({ speed: 1, semitones: 0, voice: { style: 'plain', pitch: -10, throat: -4 } });
+  expect(speed.addSpace.mock.calls[0][3]).toEqual({ id: 'echo', amount: 50, gapSec: 0.5 });
+  expect(speed.change.mock.invocationCallOrder[0]).toBeLessThan(speed.addSpace.mock.invocationCallOrder[0]!);
+});
+
+it('starts with an echo when that is what was asked for', async () => {
+  const encodeWav = vi.fn(async () => new ArrayBuffer(8));
+  render(<CurrentEntry value={entryFor(FEATURES.find(({ slug }) => slug === 'add-echo')!)}><AudioWorkbench wasmReady encodeWav={encodeWav} /></CurrentEntry>);
+  const file = Object.assign(new File(['x'], 'talk.wav', { type: 'audio/wav' }), { arrayBuffer: async () => new ArrayBuffer(1) });
+  fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+  expect((await screen.findByLabelText<HTMLSelectElement>('像在哪裡')).value).toBe('echo');
+});

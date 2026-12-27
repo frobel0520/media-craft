@@ -1,5 +1,7 @@
 import type { SoundSides } from './audio-sides';
 import type { DenoiseLevel } from './denoise';
+import type { Space } from './space';
+import type { Voice } from './voice';
 
 /** 加在影片上的配樂。 */
 export interface VideoMusic {
@@ -24,6 +26,10 @@ export interface VideoSound {
   denoise?: DenoiseLevel | null;
   /** 原本聲音的左右聲道怎麼安排；沒有就維持原本。 */
   sides?: SoundSides;
+  /** 原本的聲音變成誰的聲音；沒有就維持原本。 */
+  voice?: Voice;
+  /** 原本的聲音加上回音或殘響；沒有就不加。 */
+  space?: Space;
   music: VideoMusic | null;
 }
 
