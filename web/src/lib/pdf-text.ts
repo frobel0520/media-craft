@@ -67,8 +67,11 @@ const RADICALS: Record<string, string> = {
   '⻁': '虎', '⻄': '西', '⻅': '见', '⻆': '角', '⻋': '车', '⻑': '長', '⻓': '长', '⻔': '门', '⻘': '青', '⻙': '韦', '⻚': '页', '⻛': '风',
   '⻜': '飞', '⻝': '食', '⻢': '马', '⻣': '骨', '⻤': '鬼', '⻥': '鱼', '⻦': '鸟', '⻨': '麦', '⻩': '黄', '⻬': '齐', '⻮': '齿', '⻰': '龙',
 };
+/** 舊的 TeX 檔案沒有附對照表，引號與連在一起的字母會讀成控制字元。 */
+const TEX: Record<string, string> = { '\u0010': '“', '\u0011': '”', '\u001b': 'ff', '\u001c': 'fi', '\u001d': 'fl', '\u001e': 'ffi', '\u001f': 'ffl' };
 export const clean = (text: string) => text
   .replace(/[\u2e80-\u2fdf\uf900-\ufaff\ufb00-\ufb06\ufe10-\ufe19\ufe30-\ufe4f]/g, (letter) => RADICALS[letter] ?? letter.normalize('NFKC'))
+  .replace(/[\u0010\u0011\u001b-\u001f]/g, (letter) => TEX[letter]!)
   .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\ufeff]/g, '').replace(/[\u00a0\u2000-\u200a\t\n]/g, ' ');
 
 /** 兩段文字上下重疊超過一半，就是同一行。 */

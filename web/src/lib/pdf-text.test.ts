@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksGarbled, readPage, textName, toText, type TextOptions, type TextPiece } from './pdf-text';
+import { clean, looksGarbled, readPage, textName, toText, type TextOptions, type TextPiece } from './pdf-text';
 
 const A4 = { width: 595, height: 842 };
 const JOIN: TextOptions = { join: true, mark: false, trim: false };
@@ -124,4 +124,8 @@ it('tells symbols from text, numbers and dotted lines', () => {
 
 it('names the text file after the PDF', () => {
   expect([textName('報告.PDF'), textName('報告')]).toEqual(['報告.txt', '報告.txt']);
+});
+
+it('reads the joined letters of old TeX files', () => {
+  expect(clean('signi\u001cer, su\u001ece, \u0010call\u0011')).toBe('signifier, suffice, “call”');
 });

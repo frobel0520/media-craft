@@ -25,9 +25,10 @@ const IMAGES = new Set([
   OPS.paintImageMaskXObjectGroup, OPS.paintInlineImageXObjectGroup,
 ]);
 /** 不畫文字；指定 `only` 時，其他圖形也不畫。設定位置與裁切範圍的指令都要留著。 */
-export function isDrawn({ fnArray, argsArray }: { fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }, index: number, only?: readonly number[]): boolean {
+export function isDrawn({ fnArray, argsArray }: { fnArray: ArrayLike<number>; argsArray: ArrayLike<unknown> }, index: number, only?: readonly number[], except?: ReadonlySet<number>): boolean {
   const operation = fnArray[index]!;
   if (operation === OPS.showText) return false;
+  if (except?.has(index)) return false;
   if (!only || only.includes(index)) return true;
   const paint = operation === OPS.constructPath ? (argsArray[index] as [number])[0] : null;
   return !IMAGES.has(operation) && (paint === null || !(FILLS.has(paint) || STROKES.has(paint)));

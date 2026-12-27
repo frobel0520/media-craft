@@ -15,7 +15,7 @@ type HeldPiece = StyledPiece & { block?: PdfTable | Figure };
 const HOLDER = '\ufffc';
 
 /** `line.text` 已經排好空白與定位點，把每個字的樣子對回去。 */
-function styleLine(line: TextLine, pieces: readonly HeldPiece[], dots: readonly Shape[], page: number): Pick<StyledLine, 'runs' | 'starts' | 'item' | 'inline'> {
+export function styleLine(line: TextLine, pieces: readonly HeldPiece[], dots: readonly Shape[], page: number): Pick<StyledLine, 'runs' | 'starts' | 'item' | 'inline'> {
   const runs: TextRun[] = [];
   const parts = line.from.map((at) => pieces[at]!);
   const letters = parts.flatMap((piece) => Array.from(piece.text.replace(/\s/g, ''), () => piece));
@@ -64,7 +64,7 @@ function itemOf(line: TextLine, parts: readonly StyledPiece[], dots: readonly Sh
   return BULLET.test(mark) ? { mark, left, text: left + size * 1.2, drawn: false } : null;
 }
 /** 可能是項目符號的小圖形。 */
-const isDot = (each: Shape) => {
+export const isDot = (each: Shape) => {
   const [width, height] = [each.right - each.left, each.bottom - each.top];
   return each.kind !== 'image' && width > 1.2 && width < 9 && Math.abs(width - height) < width * 0.3;
 };
@@ -196,7 +196,7 @@ function readSource({ content, size, links }: SourcePage, page: number, { tables
 }
 
 /** 字型沒有文字對照表的頁面，讀出來都是符號，不如放整頁的圖。同一個字型只有幾頁看得出來，其他頁也一樣讀不懂。 */
-function garbledPages(sources: readonly SourcePage[]): number[] {
+export function garbledPages(sources: readonly SourcePage[]): number[] {
   const fonts = sources.map(({ content }) => {
     const counts = new Map<string, string>();
     for (const { text, look } of content.letters) if (text.trim()) counts.set(look?.font.name ?? '', (counts.get(look?.font.name ?? '') ?? '') + text);

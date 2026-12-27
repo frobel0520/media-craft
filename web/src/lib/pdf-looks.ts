@@ -15,6 +15,9 @@ export interface TextLook {
   font: FontKind;
   raised: 'super' | 'sub' | null;
   link: string | null;
+  /** 原本的字型名稱與是不是直書；轉成 PowerPoint 時才記。 */
+  face?: string;
+  vertical?: boolean;
 }
 export const PLAIN: TextLook = { size: 11, bold: false, italic: false, underline: false, strike: false, color: '#000000', font: 'sans', raised: null, link: null };
 export const sameLook = (a: TextLook, b: TextLook) => (Object.keys(a) as Array<keyof TextLook>).every((key) => a[key] === b[key]);
@@ -67,14 +70,14 @@ export interface StyledPiece extends TextPiece { look: TextLook }
 const under = (at: number, { y, size }: Pick<Letter, 'y' | 'size'>) => at > y + size * 0.02 && at < y + size * 0.25;
 
 /** 一頁的字接成一段一段；字型、顏色、大小或底線不同就分開。 */
-export function toPieces({ across }: Pick<PageContent, 'across'>, links: ReadonlyArray<Area & { url: string }>, letters: readonly Letter[], fills: readonly Shape[], /** 文字後面的照片；不知道是什麼顏色，文字照原本的顏色。 */ photos: readonly Area[] = []): StyledPiece[] {
-  const looks = new Map<LetterLook | undefined, Pick<TextLook, 'bold' | 'italic' | 'color' | 'font'>>();
+export function toPieces({ across }: Pick<PageContent, 'across'>, links: ReadonlyArray<Area & { url: string }>, letters: readonly Letter[], fills: readonly Shape[], /** 文字後面的照片；不知道是什麼顏色，文字照原本的顏色。 */ photos: readonly Area[] = [], faces = false): StyledPiece[] {
+  const looks = new Map<LetterLook | undefined, Pick<TextLook, 'bold' | 'italic' | 'color' | 'font' | 'face' | 'vertical'>>();
   const baseLook = (look: LetterLook | undefined) => {
     let known = looks.get(look);
     if (!known) {
       const font = look?.font ?? {};
       const name = font.name ?? '';
-      known = { bold: Boolean(font.bold || font.black || look?.outlined || HEAVY.test(name)), italic: Boolean(font.italic || SLANTED.test(name)), color: look?.color ?? '#000000', font: fontKind(font) };
+      known = { bold: Boolean(font.bold || font.black || look?.outlined || HEAVY.test(name)), italic: Boolean(font.italic || SLANTED.test(name)), color: look?.color ?? '#000000', font: fontKind(font), ...(faces && { face: name, vertical: Boolean(font.vertical) }) };
       looks.set(look, known);
     }
     return known;
