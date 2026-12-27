@@ -38,8 +38,8 @@ export interface ComposeRequest {
   size: Size;
   /** 依每部的長度決定整部多長。 */
   secondsOf: (lengths: readonly number[]) => number;
-  /** 畫出第 `at` 秒的畫面。 */
-  paint: (context: Context, frames: readonly ComposeFrame[], at: number, lengths: readonly number[]) => void;
+  /** 畫出第 `at` 秒的畫面；依時間順序，一次一格。 */
+  paint: (context: Context, frames: readonly ComposeFrame[], at: number, lengths: readonly number[]) => void | Promise<void>;
   /** 保留透明的地方；只有 WebM 可以。 */
   transparent?: boolean;
   /** 檔名結尾，例如「-combined」。 */
@@ -162,10 +162,11 @@ export async function composeVideos(req: ComposeRequest): Promise<VideoRunResult
       for (let index = 0; index < count && !stopped; index++) {
         const at = index / fps;
         const samples = await Promise.all(readers.map((reader) => reader.at(at, 0.5 / fps)));
-        req.paint(context, samples.map((sample, index) => ({
+        await req.paint(context, samples.map((sample, index) => ({
           width: sample.displayWidth, height: sample.displayHeight, seconds: sample.timestamp,
           late: wanted[index]!.loops ? undefined : clips[index]!.start + at - sample.timestamp, draw: (target2d, x, y, wide, tall) => sample.draw(target2d, x, y, wide, tall),
         })), at, lengths);
+        if (stopped) break;
         const frame = new VideoSample(canvas, { timestamp: at, duration: 1 / fps });
         try {
           await videoSource.add(frame);

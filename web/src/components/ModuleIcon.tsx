@@ -170,6 +170,13 @@ export function ModuleIcon({ id }: { id: ModuleId }) {
           <path d="m10.8 10 3.2 2-3.2 2v-4ZM3 9.5c-1 1.7-1 3.3 0 5M21 9.5c1 1.7 1 3.3 0 5M9.5 4c1.7-1 3.3-1 5 0M9.5 20c1.7 1 3.3 1 5 0" />
         </svg>
       );
+    case 'video-noise':
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <path d="M12 5v14M5.8 8.5h.01M8.8 10.5h.01M6.2 12.5h.01M9 14.8h.01M6 16h.01M15.2 10.2l3 1.8-3 1.8v-3.6Z" />
+        </svg>
+      );
     case 'video-key':
       return (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

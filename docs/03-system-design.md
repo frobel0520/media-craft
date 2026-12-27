@@ -80,6 +80,8 @@
       - 介面顯示 gzip 後大小，並以 `<img>` 疊放原始檔與清理後版本供切換比對；圖片情境不會執行腳本或載入外部資源。
 - **`crates/media-wasm`**（`cdylib`，目標 `wasm32-unknown-unknown`）
   - 提供極簡線性記憶體 ABI（`alloc`、`dealloc`、`inspect_image_json`、`strip_metadata_wasm`、`build_zip_wasm`、`clean_svg_wasm`／`svg_last_report`／`svg_last_error`、`gif_begin`／`gif_add_frame`／`gif_finish`、`edit_gif_wasm`、`gif_frames_begin`／`gif_frames_next`／`gif_frames_end`、`encode_webp_wasm`、`ac3_open`／`ac3_decode`／`ac3_close`、`mp3_begin`／`mp3_add`／`mp3_finish`、`last_output_ptr`、`last_output_len`），免除龐大 JS glue code，體積約 380 KiB（gzip 約 164 KB），無需外部工具即可直接以 `WebAssembly.instantiate` 載入。
+- **`crates/media-video`**（`cdylib`，用 `-C target-feature=+simd128` 編）
+  - 影片去雜訊專用（`begin`、`pixels`、`noise`、`noise_len`、`look`、`clean`），約 64 KB。離線快取會和核心一起先存好。
 
 ### 圖片輸入與輸出大小
 
@@ -517,7 +519,7 @@
 
 ## 首頁與功能分類
 
-- 使用者想的是「要做什麼」，不是「哪個工具」。46 個工具能做 169 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
+- 使用者想的是「要做什麼」，不是「哪個工具」。47 個工具能做 170 件事，其中不少藏在工具的模式裡，所以首頁直接列出功能，側欄列工具（`modules.ts`）。兩邊用同一套分類、同一個順序：圖片、影片、GIF、音訊、PDF、其他。
 - 首頁一次只看一類。預設是「常用」：最近用過的 6 個，加上 12 個各類型的代表功能；其他分類依「想做的事」再分小標題，每段 2 到 8 個。先放檔案時，結果也用同樣的小標題分段。側欄只展開目前工具的那一類。
 - 先選檔案時，`arrange`（`catalog.ts`）把檔案自己那一類排最前面，再把最近用過、這個檔案也能用的功能放到最上面；只有一個功能的小標題併成「其他」。
 - 首頁最下方是常見問題（`HomeHelp.tsx`），回答會不會上傳、要不要錢、離線與格式；搜尋或選了檔案時不顯示。只寫做得到、查證過的內容，行為改變時一起改。
@@ -817,6 +819,18 @@
 - 移動之後放大到四個角都蓋住（`zoomFor`），整個場景用同一個倍率。換場景時前後分開算。少數幾格看不出怎麼動時用前後的動作補上。
 - 預覽要照真正顯示的那一格來畫，差一格就會抖：`ClipPlayer` 的 `byFrame` 用 `requestVideoFrameCallback` 取得那一格的時間。輸出時再依「現在比那一格晚多久」多移一點，每格間隔不一樣的手機影片才不會一頓一頓。
 - [驗收](evidence/steady-video-20261227.md)
+
+## 影片去雜訊
+
+- 算法是自己寫的（`crates/media-core/src/video_clean.rs`），沒有使用其他專案的程式。每一格先和前一格處理好的結果對準，再切成互相重疊的 8 × 8 小塊換成頻率來比：差得和雜訊差不多就平均，差得多就是真的在動，用這一格自己的。平均不到的地方，再把和雜訊差不多大的頻率拿掉。
+- 對準時每 16 × 16 一塊，先在一半大小找，再到原尺寸對到四分之一像素。亮度用原尺寸，色彩用一半；手機影片的色彩本來就只有一半。
+- 雜訊大小從影片自己量，不必使用者指定：前後兩格的差，依亮度分 16 段、依頻率分開記。會動的地方差很多，所以只取差比較小的一半。換場景時不能一下變大，每格最多增加一成。
+- 輸出時加上固定花樣的進位門檻，平滑的暗處才不會變成一圈一圈的色帶。
+- 開頭先倒著看後面 5 格（`framesNear`），第一格就有東西可以平均。預覽也用同一個方法，所以預覽和輸出一樣。
+- 畫面橫切成最多 4 段，各給一個 Worker（`frame-cleaner.ts`、`noise.worker.ts`），上下多看 32 列。每一格分兩步：各段先量雜訊，加起來再分給每一段，接縫才看不出來。
+- 核心另外編成 `media_video.wasm`（`crates/media-video`），使用 SIMD，比沒有 SIMD 快約 3 倍。能製作影片的瀏覽器都支援 SIMD；其他工具用的 `media_wasm.wasm` 不使用，瀏覽器的門檻不變。`lanes.rs` 讓同一份程式在兩種情況都能編。
+- 同一格重複出現時（輸出的每秒格數比原本多）直接沿用，不能當成新的一格來平均。
+- [驗收](evidence/video-noise-20261227.md)
 
 ## 字幕檔轉檔與調整
 

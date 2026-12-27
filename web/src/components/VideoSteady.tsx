@@ -5,10 +5,10 @@ import { framesWithin, moveAt, planSteady, STEADY_LEVELS, type ShakeFrame, type 
 import { STILL } from '../lib/shake-motion';
 import { drawSteady } from '../lib/steady-draw';
 import {
-  computeOutputDimensions, detectFastFormats, formatDuration, formatTimestamp, VIDEO_INPUT_ACCEPT, VIDEO_RES_PRESETS, type VideoOutputFormatId,
+  computeOutputDimensions, detectFastFormats, formatDuration, formatTimestamp, VIDEO_INPUT_ACCEPT, type VideoOutputFormatId,
 } from '../lib/video-compress';
 import { layoutBitrates } from '../lib/video-layout-plan';
-import { clipSeconds, MERGE_FORMATS, MERGE_MAX_OUTPUT_BYTES, MERGE_QUALITIES, type ClipTrim, type MergeQuality } from '../lib/video-merge-plan';
+import { clipSeconds, MERGE_FORMATS, MERGE_MAX_OUTPUT_BYTES, type ClipTrim, type MergeQuality } from '../lib/video-merge-plan';
 import { codecProblem, type VideoInfo } from '../lib/video-problem';
 import type { VideoRunResult } from '../lib/video-runner';
 import { ActionBar } from './ActionBar';
@@ -19,6 +19,7 @@ import { Fold } from './Fold';
 import { Hero } from './Hero';
 import { ModeSwitch } from './ModeSwitch';
 import { TrimDialog } from './TrimDialog';
+import { VideoOutputFold } from './VideoOutputFold';
 
 interface Shot {
   id: number;
@@ -188,29 +189,8 @@ export default function VideoSteady() {
           <Fold title="只處理其中一段" value={shot.trim ? `${formatTimestamp(shot.trim.startSec)} – ${formatTimestamp(shot.trim.endSec)}` : '整部'}>
             <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => setTrimming(true)}>剪頭尾</button>
           </Fold>
-          <Fold title="輸出格式與畫質" value={`${MERGE_FORMATS.find(({ id }) => id === formatId)?.shortLabel} · ${MERGE_QUALITIES.find(({ id }) => id === quality)!.label.replace(/（.*/, '')} · ${size.width} × ${size.height}`}>
-            <fieldset className="field-grid" disabled={busy}>
-              <label className="field">
-                <span className="field__label">影片尺寸</span>
-                <select className="field__input" value={maxWidth} onChange={(event) => pick(setMaxWidth)(Number(event.currentTarget.value))}>
-                  {VIDEO_RES_PRESETS.map(({ value, label }) => <option key={value} value={value} disabled={value >= shot.info.width}>{label}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">畫質</span>
-                <select className="field__input" value={quality} onChange={(event) => pick(setQuality)(event.currentTarget.value as MergeQuality)}>
-                  {MERGE_QUALITIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-                </select>
-                <span className="field__hint">預估約 {formatBytes(estimated)}</span>
-              </label>
-              <label className="field">
-                <span className="field__label">輸出格式</span>
-                <select className="field__input" value={formatId} onChange={(event) => pick(setFormatId)(event.currentTarget.value as VideoOutputFormatId)}>
-                  {MERGE_FORMATS.map(({ id, label }) => <option key={id} value={id} disabled={formats !== null && !formats.has(id)}>{label}</option>)}
-                </select>
-              </label>
-            </fieldset>
-          </Fold>
+          <VideoOutputFold sourceWidth={shot.info.width} size={size} maxWidth={maxWidth} quality={quality} formatId={formatId} formats={formats} estimatedBytes={estimated}
+            disabled={busy} onMaxWidth={pick(setMaxWidth)} onQuality={pick(setQuality)} onFormat={pick(setFormatId)} />
         </>}
       </section>
       {shot || busy ? (

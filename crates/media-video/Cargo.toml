@@ -1,0 +1,13 @@
+[package]
+name = "media-video"
+version = "0.1.0"
+edition = "2024"
+description = "WebAssembly SIMD bindings for the video cleaner in media-core."
+license-file = "../../LICENSE"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+media-core = { path = "../media-core" }

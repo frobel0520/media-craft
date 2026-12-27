@@ -29,8 +29,8 @@ function listFiles(root: string, folder = ''): string[] {
   });
 }
 
-/** 依實際輸出檔產生清單；任何檔案內容、安全標頭或 worker 本身改變，版本都會跟著變。 */
-export function buildOfflineManifest(outDir: string, workerSource: string, wasmVersion: string): OfflineManifest {
+/** 依實際輸出檔產生清單；任何檔案內容、安全標頭或 worker 本身改變，版本都會跟著變。`versions` 是網址要帶版本的檔案。 */
+export function buildOfflineManifest(outDir: string, workerSource: string, versions: Readonly<Record<string, string>>): OfflineManifest {
   const hash = createHash('sha256').update(workerSource);
   const manifest: OfflineManifest = { version: '', pages: [], precache: ['./'], onDemand: [] };
   for (const path of listFiles(outDir).sort()) {
@@ -44,14 +44,14 @@ export function buildOfflineManifest(outDir: string, workerSource: string, wasmV
       continue;
     }
     // 主程式以帶版本的網址讀取核心，快取要用同一個網址才對得到。
-    const url = path === 'wasm/media_wasm.wasm' ? `${path}?v=${wasmVersion}` : path;
+    const url = versions[path] ? `${path}?v=${versions[path]}` : path;
     (content.byteLength > LARGE_FILE_BYTES || RARELY_USED.test(path) ? manifest.onDemand : manifest.precache).push(url);
   }
   manifest.version = hash.digest('hex').slice(0, 12);
   return manifest;
 }
 
-export function offlinePlugin(wasmVersion: string): Plugin {
+export function offlinePlugin(versions: Readonly<Record<string, string>>): Plugin {
   let outDir = '';
   return {
     name: 'media-craft-offline',
@@ -61,7 +61,7 @@ export function offlinePlugin(wasmVersion: string): Plugin {
     },
     closeBundle() {
       const source = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
-      const manifest = buildOfflineManifest(outDir, source, wasmVersion);
+      const manifest = buildOfflineManifest(outDir, source, versions);
       writeFileSync(join(outDir, 'sw.js'), source.replace('self.__MEDIA_CRAFT_MANIFEST__', JSON.stringify(manifest, null, 2)));
     },
   };

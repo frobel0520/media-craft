@@ -6,6 +6,7 @@ import { buildOfflineManifest } from './plugin';
 
 const SCOPE = 'https://example.com/';
 const source = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
+const VERSIONS = { 'wasm/media_wasm.wasm': 'abc', 'wasm/media_video.wasm': 'def' };
 
 describe('buildOfflineManifest', () => {
   let dir: string;
@@ -22,22 +23,23 @@ describe('buildOfflineManifest', () => {
     put('assets/model-a.onnx', Buffer.alloc(3 * 1024 * 1024));
     put('assets/UniCNS-a.bcmap', 'characters');
     put('wasm/media_wasm.wasm', 'core');
+    put('wasm/media_video.wasm', 'video');
     put('licenses/index.html', 'license');
     put('privacy/index.html', 'privacy');
     put('crop-image.html', '<html>');
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('separates large files and uses the versioned address of the core', () => {
-    const manifest = buildOfflineManifest(dir, 'worker', 'abc');
-    expect(manifest.precache).toEqual(['./', 'assets/index-a.js', 'wasm/media_wasm.wasm?v=abc']);
+  it('separates large files and uses the versioned addresses of the WASM files', () => {
+    const manifest = buildOfflineManifest(dir, 'worker', VERSIONS);
+    expect(manifest.precache).toEqual(['./', 'assets/index-a.js', 'wasm/media_video.wasm?v=def', 'wasm/media_wasm.wasm?v=abc']);
     expect(manifest.onDemand).toEqual(['assets/UniCNS-a.bcmap', 'assets/model-a.onnx']);
     // 功能頁不另外存，離線時用首頁代替。
     expect(manifest.pages).toEqual(['crop-image']);
   });
 
   it('changes version with any file or the worker, and only then', () => {
-    const version = (worker = 'worker') => buildOfflineManifest(dir, worker, 'abc').version;
+    const version = (worker = 'worker') => buildOfflineManifest(dir, worker, VERSIONS).version;
     const first = version();
     put('sw.js', 'previous output');
     expect(version()).toBe(first);

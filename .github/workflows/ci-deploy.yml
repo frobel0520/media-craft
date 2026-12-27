@@ -42,7 +42,10 @@ jobs:
           cargo build -p media-wasm --target wasm32-unknown-unknown --release
           mkdir -p web/public/wasm
           cp target/wasm32-unknown-unknown/release/media_wasm.wasm web/public/wasm/media_wasm.wasm
-          ls -lh web/public/wasm/media_wasm.wasm
+          # 影片去雜訊用 SIMD，另外編一份，其他工具不必跟著提高瀏覽器門檻。
+          RUSTFLAGS='-C target-feature=+simd128' cargo build -p media-video --target wasm32-unknown-unknown --release --target-dir target/simd
+          cp target/simd/wasm32-unknown-unknown/release/media_video.wasm web/public/wasm/media_video.wasm
+          ls -lh web/public/wasm
 
       - uses: actions/setup-node@v6
         with:
@@ -71,10 +74,14 @@ jobs:
         run: |
           test -f web/dist/_headers
           test -f web/dist/wasm/media_wasm.wasm
+          test -f web/dist/wasm/media_video.wasm
           version=$(sha256sum web/dist/wasm/media_wasm.wasm | cut -c1-12)
           grep -rqF "$version" web/dist/assets --include='index-*.js'
-          test -f web/dist/licenses/npm-packages.txt
           grep -qF "media_wasm.wasm?v=$version" web/dist/sw.js
+          version=$(sha256sum web/dist/wasm/media_video.wasm | cut -c1-12)
+          grep -rqF "$version" web/dist/assets --include='*.js'
+          grep -qF "media_video.wasm?v=$version" web/dist/sw.js
+          test -f web/dist/licenses/npm-packages.txt
 
       - name: Upload dist artifact
         if: github.event_name != 'pull_request'

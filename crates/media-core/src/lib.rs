@@ -14,12 +14,14 @@ pub mod gif_edit;
 mod heif;
 mod imdct;
 pub mod json;
+mod lanes;
 pub mod mp3;
 pub mod photo_edit;
 pub mod strip;
 pub mod svg;
 mod svg_numbers;
 pub mod tiff;
+pub mod video_clean;
 pub mod webp;
 pub mod zip;
 
