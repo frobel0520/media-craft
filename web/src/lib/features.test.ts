@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURE_ACCEPT, featureAt, FEATURES, featuresFor, searchFeatures, type Feature } from './features';
+import { FEATURE_ACCEPT, featureAt, FEATURES, featuresFor, searchFeatures, titleFor, type Feature } from './features';
 import { FEATURE_GAPS } from './feature-gaps';
 import { MODULES } from './modules';
 
@@ -529,6 +529,26 @@ describe('searchFeatures', () => {
     ['影片快轉', '剪影片與變速'],
     ['影片加速', '剪影片與變速'],
     ['gif轉webp', 'GIF 轉 WebP'],
+    ['影片轉webp', '影片轉 WebP'],
+    ['mp4轉webp', '影片轉 WebP'],
+    ['mov轉webp', '影片轉 WebP'],
+    ['影片轉動態webp', '影片轉 WebP'],
+    ['影片做成會動的webp', '影片轉 WebP'],
+    ['webp轉mp4', 'GIF 轉影片'],
+    ['apng轉mp4', 'GIF 轉影片'],
+    ['動態webp轉影片', 'GIF 轉影片'],
+    ['剪會動的webp', '剪短 GIF'],
+    ['動態webp裁切', '裁切 GIF'],
+    ['裁切動態png', '裁切 GIF'],
+    ['apng加文字', 'GIF 加文字'],
+    ['webp動圖加文字', 'GIF 加文字'],
+    ['apng變速', 'GIF 變速與倒轉'],
+    ['動態webp打碼', 'GIF 打碼'],
+    ['apng拆成圖片', 'GIF 拆成圖片'],
+    ['gif縮小尺寸', 'GIF 改尺寸'],
+    ['gif改尺寸', 'GIF 改尺寸'],
+    ['動圖縮小', 'GIF 改尺寸'],
+    ['resize gif', 'GIF 改尺寸'],
     ['動圖轉webp', 'GIF 轉 WebP'],
     ['gif轉apng', 'GIF 轉 APNG'],
     ['webp轉gif', 'WebP 轉 GIF'],
@@ -673,10 +693,10 @@ describe('searchFeatures', () => {
     ['下載ig影片', '不能下載網路上的影片', []],
     ['影片畫質提升', '不能提高影片的解析度', ['影片調色']],
     ['圖片去模糊', '救不回失焦或晃動的照片', ['加強照片銳利度']],
-    ['影片轉webp', '影片不能直接轉成會動的 WebP', ['影片轉 GIF', 'GIF 轉 WebP']],
-    ['webp轉mp4', '要先轉成 GIF', ['WebP 轉 GIF', 'GIF 轉影片']],
-    ['剪會動的webp', '剪輯與壓縮動圖只收 GIF', ['WebP 轉 GIF']],
-    ['mov轉webp', '影片不能直接轉成會動的 WebP', ['影片轉 GIF', 'GIF 轉 WebP']],
+    ['影片轉apng', '檔案會非常大', ['影片轉 WebP', '影片轉 GIF']],
+    ['壓縮動態webp', '只收 GIF', ['GIF 改尺寸']],
+    ['壓縮apng', '只收 GIF', ['GIF 改尺寸']],
+    ['會動的webp太大 變小', '只收 GIF', ['GIF 改尺寸']],
     ['gif加聲音', 'GIF 沒有聲音', ['GIF 轉影片', '影片換配樂']],
     ['iphone照片轉jpg', 'HEIC 照片只能看拍攝資訊', ['看照片的拍攝資訊']],
     ['raw調色', '不能像 Lightroom 那樣調整 RAW', ['相機 RAW 轉 JPG', '圖片調色']],
@@ -740,13 +760,24 @@ describe('FEATURE_GAPS', () => {
 describe('featuresFor', () => {
   it('offers only what every chosen file can do', () => {
     expect(suggest('a.pdf')).toEqual(['合併 PDF', '壓縮 PDF', '在 PDF 上填寫文字', 'PDF 畫重點', 'PDF 手寫與標註', '在 PDF 上簽名', 'PDF 塗黑個資', 'PDF 加頁碼', 'PDF 加浮水印', 'PDF 加書籤', 'PDF 固定表單與註解', '移除 PDF 註解', '查看與清除 PDF 資訊', 'PDF 加密碼', 'PDF 解除密碼', 'PDF 拆成多份', 'PDF 一頁拆成兩頁', 'PDF 裁白邊', 'PDF 統一紙張大小', 'PDF 多頁合一', 'PDF 做成小冊子', 'PDF 轉灰階', '擷取 PDF 頁面', '刪除 PDF 頁面', '旋轉與排序 PDF 頁面', 'PDF 插入空白頁', 'PDF 轉圖片', 'PDF 轉長圖', '比較 PDF', 'PDF 轉文字', 'PDF 轉 Word', 'PDF 轉 Excel', '取出 PDF 裡的圖片', '批次改檔名']);
-    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 拆成圖片', 'GIF 轉 WebP', 'GIF 轉 APNG', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
+    expect(suggest('a.gif')).toEqual(['圖片轉檔', '壓縮 GIF', 'GIF 轉影片', '裁切 GIF', 'GIF 改尺寸', 'GIF 旋轉與翻轉', '剪短 GIF', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 拆成圖片', 'GIF 轉 WebP', 'GIF 轉 APNG', '合併 GIF', '製作會動的 LINE 貼圖', '製作會動的 Telegram 或 WhatsApp 貼圖', '看影片、GIF 與音訊規格', '產生網站圖示', '批次改檔名']);
     expect(suggest('a.webp', 'b.JPG')).toContain('截圖接成長圖');
     expect(suggest('a.webp', 'b.jpg')).toContain('圖片轉 PDF');
     expect(suggest('a.mp3', 'b.m4a')).toContain('合併音訊');
     expect(suggest('a.jpg', 'b.pdf')).toEqual(['合併 PDF', '批次改檔名']);
     expect(suggest('a.mp3', 'b.pdf')).toEqual(['批次改檔名']);
     for (const extension of FEATURE_ACCEPT.split(',').filter((each) => each.startsWith('.'))) expect([extension, suggest(`a${extension}`)]).toEqual([extension, expect.arrayContaining(['批次改檔名'])]);
+  });
+
+  it('treats a WebP or PNG as an animation only when it moves', () => {
+    const webp = file('a.webp', 'image/webp');
+    expect(suggest('a.webp')).not.toContain('裁切 GIF');
+    const moving = featuresFor([webp], [webp]);
+    const titles = moving.map(({ title }) => title);
+    expect(titles).toEqual(expect.arrayContaining(['裁切 GIF', 'GIF 轉影片', 'GIF 重播次數', 'WebP 轉 GIF']));
+    expect(titles).not.toContain('壓縮 GIF');
+    expect(moving.map((feature) => titleFor(feature, [webp]))).toEqual(expect.arrayContaining(['裁切動圖', '動圖轉影片', '動圖加文字', '動圖重播次數', 'WebP 轉 GIF']));
+    expect(titleFor(moving.find(({ title }) => title === '裁切 GIF')!, [file('a.gif')])).toBe('裁切 GIF');
   });
 
   it('leaves out features that take one file at a time when there are several', () => {

@@ -87,7 +87,7 @@ it('joins GIFs and pictures, keeping the size and times of the GIF', async () =>
   expect(screen.getByText('正在讀取 GIF…')).toBeTruthy();
   await vi.waitFor(() => expect(workers).toHaveLength(1));
   expect(latest().request.type).toBe('inspect');
-  const gif = { width: 800, height: 600, frames: 12, durationMs: 1200 };
+  const gif = { kind: 'gif', plays: 0, transparent: false, width: 800, height: 600, frames: 12, durationMs: 1200 } as const;
   latest().reply({ type: 'inspected', info: gif });
   expect(await screen.findByText('12 格 · 1.2 秒')).toBeTruthy();
   expect(screen.getByLabelText<HTMLInputElement>('每張圖片停留（秒）').value).toBe('1');

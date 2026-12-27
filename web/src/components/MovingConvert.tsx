@@ -3,6 +3,7 @@ import { canWriteWebp } from '../lib/image-encoders';
 import type { MovingSettings } from '../lib/moving-convert';
 import type { MovingInfo, MovingKind } from '../lib/moving-image';
 import { startMovingJob } from '../lib/moving-job';
+import { MOVING_ACCEPT, movingName } from '../lib/moving-kinds';
 import { describePlays, withPlays } from '../lib/moving-repeat';
 import { ColorField } from './ColorField';
 import { FilePicker } from './FilePicker';
@@ -28,15 +29,14 @@ const TARGETS: ReadonlyArray<{ id: MovingKind; title: string; desc: string }> = 
 ];
 const SAME = { id: 'same', title: '格式不變', desc: '只改重播次數，畫面完全不動' } as const;
 type Target = MovingKind | 'same';
-const nameOf = (kind: MovingKind) => TARGETS.find(({ id }) => id === kind)!.title;
 /** 重播：`null` 是還沒選；`times` 是自己填次數。 */
 type Repeat = 'keep' | 'forever' | 'once' | 'times' | null;
 const MAX_TIMES = 100;
 
 function describe({ kind, width, height, frames, durationMs, plays }: Info): string {
   const size = `${width} × ${height}`;
-  if (frames === 1) return `${kind === 'png' ? 'PNG' : nameOf(kind)} · ${size} · 不會動`;
-  return `${nameOf(kind)} · ${size} · ${frames} 張影格 · ${Number((durationMs / 1000).toFixed(1)) || 0.1} 秒 · ${describePlays(plays)}`;
+  if (frames === 1) return `${kind === 'png' ? 'PNG' : movingName(kind)} · ${size} · 不會動`;
+  return `${movingName(kind)} · ${size} · ${frames} 張影格 · ${Number((durationMs / 1000).toFixed(1)) || 0.1} 秒 · ${describePlays(plays)}`;
 }
 
 /** GIF、會動的 WebP 與 APNG 互相轉換，可以一次很多張。 */
@@ -71,7 +71,7 @@ export default function MovingConvert({ wasmReady, wasmUrl }: { wasmReady: boole
     unreadable: '無法讀取，檔案可能損壞',
     problemOf: (_, { kind, width, height, frames, plays: before }) => {
       if (same) return frames === 1 ? '這張不會動，沒有重播次數' : before === plays ? `原本就${describePlays(before)}，不必修改` : '';
-      if (kind === target) return `已經是 ${nameOf(kind)}，不必轉換${frames > 1 ? '。只要改重播次數，請選「格式不變」' : ''}`;
+      if (kind === target) return `已經是 ${movingName(kind)}，不必轉換${frames > 1 ? '。只要改重播次數，請選「格式不變」' : ''}`;
       return target === 'gif' && width * height > GIF_MAX_PIXELS ? '畫面太大，GIF 放不下，請改選 WebP 或 APNG' : '';
     },
     process: async (file, { kind }, job) => {
@@ -121,7 +121,7 @@ export default function MovingConvert({ wasmReady, wasmUrl }: { wasmReady: boole
     <>
       <Hero tool="gif-convert">GIF、會動的 WebP 與 APNG 互相轉換，速度、重播次數和透明都會保留。可以一次轉很多張，檔案不會離開你的裝置。</Hero>
       <ModeSwitch label="轉成" modes={[...TARGETS, SAME]} value={target} disabled={busy} onChange={(next) => change({ target: next })} />
-      <FilePicker what="動圖" accept=".gif,.webp,.png,.apng,image/gif,image/webp,image/png,image/apng" formats="GIF、WebP、APNG" multiple
+      <FilePicker what="動圖" accept={MOVING_ACCEPT} formats="GIF、WebP、APNG" multiple
         limits={`每張最大 32 MB，最多 ${BATCH_MAX_FILES} 張`} maxBytes={MAX_FILE_BYTES} disabled={busy} loading={!wasmReady}
         current={entries.length ? `已加入 ${entries.length} 張動圖` : undefined} onFiles={(files) => void batch.addFiles(files)} />
       {entries.length > 0 && (

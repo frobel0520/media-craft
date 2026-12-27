@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodePng } from '../test/decode-png';
 import { animatedPng, packArea } from './apng';
-import { convertMoving, encodeWebpFrames, gifDelays, type MovingSettings } from './moving-convert';
+import { convertMoving, encodeWebpFrames, type MovingSettings } from './moving-convert';
 import { gifPlays, gifTableBytes, inspectMoving, movingFrames, movingKind, type MovingKind, type ReadPicture } from './moving-image';
 import { withPlays } from './moving-repeat';
+import { gifDelays } from './moving-write';
 import { joinBytes } from './png';
 import { MediaWasmEngine } from './wasm-client';
 import { animatedWebp, webpChunk, webpFile, webpHeader } from './webp-anim';
@@ -71,7 +72,7 @@ describe('convertMoving', () => {
 
   it('writes an animated WebP with the same size, times and number of plays', async () => {
     const { bytes, info } = await convert(source(), 'webp');
-    expect(info).toEqual({ kind: 'webp', ...SIZE, frames: 3, durationMs: 620, plays: 3, transparent: true });
+    expect(info).toEqual({ kind: 'webp', lossy: false, ...SIZE, frames: 3, durationMs: 620, plays: 3, transparent: true });
     expect(inspectMoving(engine, bytes)).toEqual(info);
     expect((await convert(source(), 'webp', { plays: 0 })).info.plays).toBe(0);
   });
@@ -82,7 +83,7 @@ describe('convertMoving', () => {
     expect(decodePng(png.bytes).chunks.some(({ type }) => type === 'acTL')).toBe(false);
     expect(decodePng(png.bytes).frames).toEqual([pictures[0]]);
     const webp = await convert(still, 'webp');
-    expect(webp.info).toEqual({ kind: 'webp', ...SIZE, frames: 1, durationMs: 0, plays: 1, transparent: true });
+    expect(webp.info).toEqual({ kind: 'webp', lossy: false, ...SIZE, frames: 1, durationMs: 0, plays: 1, transparent: true });
     expect(new TextDecoder().decode(webp.bytes.subarray(12, 16))).toBe('VP8L');
   });
 
@@ -169,7 +170,7 @@ describe('movingFrames', () => {
 
   it('knows each kind of file and says when one is broken', async () => {
     const still = webpFile([webpHeader(0x10, size), webpChunk('ALPH', [1]), webpChunk('VP8 ', [0, 0, 0, 0x9d, 1, 0x2a, 4, 0, 2, 0])]);
-    expect(inspectMoving(engine, still)).toEqual({ kind: 'webp', ...size, frames: 1, durationMs: 0, plays: 1, transparent: true });
+    expect(inspectMoving(engine, still)).toEqual({ kind: 'webp', lossy: true, ...size, frames: 1, durationMs: 0, plays: 1, transparent: true });
     expect(['GIF89a', 'RIFF1234WEBP', 'RIFF1234WAVE', 'JFIF'].map((text) => movingKind(new TextEncoder().encode(text)))).toEqual(['gif', 'webp', null, null]);
     expect(() => inspectMoving(engine, new TextEncoder().encode('RIFF1234WEBPVP8X') as Uint8Array<ArrayBuffer>)).toThrow('無法讀取這個 WebP，檔案可能損壞');
     expect(() => inspectMoving(engine, new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]))).toThrow('無法讀取這個 PNG，檔案可能損壞');

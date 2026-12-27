@@ -2,6 +2,7 @@ import { AUDIO_INPUT_ACCEPT } from './audio-format';
 import { matchesAccept, PHOTO_ACCEPT as PHOTO, RAW_ACCEPT } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
+import { MOVING_ACCEPT as MOVING } from './moving-kinds';
 import { SUBTITLE_ACCEPT, SUBTITLED_VIDEO_ACCEPT } from './subtitle-file';
 import { VIDEO_INPUT_ACCEPT } from './video-compress';
 
@@ -227,35 +228,40 @@ export const FEATURES: readonly Feature[] = [
   { title: '影片轉 GIF', slug: 'video-to-gif', desc: '把一段影片做成動圖', tool: 'video', mode: 'to-gif', part: 'trim', accept: VIDEO_INPUT_ACCEPT,
     hint: '先選要做成動圖的片段，短一點會比較順、檔案也比較小。',
     keywords: '動圖 動畫 貼圖 mp4轉gif video to gif' },
+  { title: '影片轉 WebP', slug: 'video-to-webp', desc: '做成動圖，顏色完整、檔案比 GIF 小', tool: 'video', mode: 'to-gif', preset: 'webp', part: 'trim', accept: VIDEO_INPUT_ACCEPT,
+    hint: '先選要做成動圖的片段，短一點檔案比較小。',
+    keywords: '動圖 動畫 動態webp 會動的webp mp4轉webp mov轉webp 影片轉動態webp 影片做成會動的webp video to animated webp' },
   { title: '擷取影片畫面', slug: 'video-screenshot', desc: '把某一格存成圖片', tool: 'video', mode: 'snapshot', part: 'frame', accept: VIDEO_INPUT_ACCEPT,
     hint: '播放或拖曳到想要的畫面，再按「擷取目前畫面」。',
     keywords: '影片縮圖 影片封面 截圖 封面 縮圖 影格 影片轉圖片 snapshot thumbnail frame 影片拆幀 抽幀 影片存成照片' },
   { title: '壓縮 GIF', slug: 'compress-gif', desc: '縮小動圖，可指定大小', tool: 'gif', accept: GIF,
     keywords: '動畫 變小 太大 瘦身 最佳化 貼圖 compress optimize gif壓到 指定大小 上限 kb mb' },
-  { title: 'GIF 轉影片', slug: 'gif-to-video', desc: '轉成 MP4，可重複播幾次', tool: 'gif-edit', mode: 'video', part: 'format', accept: GIF,
-    keywords: '動圖轉影片 動圖 動畫 轉檔 轉換 gif轉mp4 webm 限時動態 instagram reels line convert gif to video' },
-  { title: '裁切 GIF', slug: 'crop-gif', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', part: 'crop', accept: GIF,
+  { title: 'GIF 轉影片', slug: 'gif-to-video', desc: '轉成 MP4，可重複播幾次', tool: 'gif-edit', mode: 'video', part: 'format', accept: MOVING,
+    keywords: '動圖轉影片 動圖 動畫 轉檔 轉換 gif轉mp4 webp轉mp4 webp轉影片 apng轉mp4 apng轉影片 webm 限時動態 instagram reels line convert gif to video' },
+  { title: '裁切 GIF', slug: 'crop-gif', desc: '只留下要的畫面', tool: 'gif-edit', mode: 'gif', part: 'crop', accept: MOVING,
     hint: '加入後選比例，再拖曳方框。',
     keywords: '動圖 動畫 剪裁 裁剪 正方形 直式 crop' },
-  { title: 'GIF 旋轉與翻轉', slug: 'rotate-gif', desc: '轉正、轉成直的，或左右對調', tool: 'gif-edit', mode: 'gif', part: 'turn', accept: GIF,
+  { title: 'GIF 改尺寸', slug: 'resize-gif', desc: '縮小寬度，比例不變', tool: 'gif-edit', mode: 'gif', part: 'format', accept: MOVING,
+    keywords: '動圖縮小 動圖改尺寸 縮小尺寸 調整大小 改大小 解析度 寬度 像素 resize scale 縮圖' },
+  { title: 'GIF 旋轉與翻轉', slug: 'rotate-gif', desc: '轉正、轉成直的，或左右對調', tool: 'gif-edit', mode: 'gif', part: 'turn', accept: MOVING,
     keywords: '動圖旋轉 動圖翻轉 轉正 轉向 歪掉 上下顛倒 左右相反 鏡像 鏡射 水平翻轉 垂直翻轉 90度 180度 rotate flip mirror' },
-  { title: '剪短 GIF', slug: 'trim-gif', desc: '剪掉開頭或結尾', tool: 'gif-edit', mode: 'gif', part: 'trim', accept: GIF,
+  { title: '剪短 GIF', slug: 'trim-gif', desc: '剪掉開頭或結尾', tool: 'gif-edit', mode: 'gif', part: 'trim', accept: MOVING,
     keywords: '動圖剪輯 動圖剪短 gif剪輯 gif剪頭尾 剪頭去尾 剪掉開頭 剪掉結尾 擷取片段 留一段 縮短 太長 刪除影格 刪掉幾格 trim cut shorten' },
-  { title: 'GIF 加文字', slug: 'add-text-to-gif', desc: '加標題或商標，也能只出現一段時間', tool: 'gif-edit', mode: 'gif', part: 'mark', accept: GIF,
+  { title: 'GIF 加文字', slug: 'add-text-to-gif', desc: '加標題或商標，也能只出現一段時間', tool: 'gif-edit', mode: 'gif', part: 'mark', accept: MOVING,
     hint: '加入後在「文字或商標」輸入文字或選圖片，位置與大小會直接顯示在預覽上。',
     keywords: '動圖加文字 動圖加字 gif加字 gif上字 打字 標題 對白 台詞 迷因 梗圖 梗 浮水印 logo 標誌 商標 圖案 caption text meme watermark' },
-  { title: 'GIF 逐句字幕', slug: 'gif-subtitles', desc: '一句一句出現，或用 SRT 字幕檔', tool: 'gif-edit', mode: 'gif', part: 'subtitles', accept: GIF,
+  { title: 'GIF 逐句字幕', slug: 'gif-subtitles', desc: '一句一句出現，或用 SRT 字幕檔', tool: 'gif-edit', mode: 'gif', part: 'subtitles', accept: MOVING,
     hint: '加入後在「字幕」停在要出現的畫面，按「在目前畫面加一句」；也可以用字幕檔。',
     keywords: '動圖字幕 動圖上字幕 gif字幕 gif上字幕 gif加字幕 逐句 歌詞 台詞 對白 字幕檔 srt vtt subtitle' },
-  { title: 'GIF 打碼', slug: 'redact-gif', desc: '遮住臉、名字或帳號', tool: 'gif-edit', mode: 'gif', part: 'redact', accept: GIF,
+  { title: 'GIF 打碼', slug: 'redact-gif', desc: '遮住臉、名字或帳號', tool: 'gif-edit', mode: 'gif', part: 'redact', accept: MOVING,
     hint: '加入後在「打碼」加入方框，拖到要遮的地方。東西會動時，按「自動跟著移動」。',
     keywords: '動圖打碼 動圖馬賽克 gif馬賽克 遮住 遮蓋 遮臉 人臉 跟著移動 隱藏 個資 色塊 模糊 塗黑 遮浮水印 mosaic blur censor redact pixelate hide' },
-  { title: 'GIF 變速與倒轉', slug: 'gif-speed', desc: '加快、放慢、倒著播或來回播', tool: 'gif-edit', mode: 'gif', part: 'speed', accept: GIF,
+  { title: 'GIF 變速與倒轉', slug: 'gif-speed', desc: '加快、放慢、倒著播或來回播', tool: 'gif-edit', mode: 'gif', part: 'speed', accept: MOVING,
     keywords: '調速 動圖 動畫 速度 快轉 加速 慢動作 反轉 倒帶 迴力鏡 boomerang reverse speed' },
 
-  { title: 'GIF 重播次數', slug: 'gif-repeat', desc: '改成一直重播、只播一次或播幾次，畫面不變', tool: 'gif-convert', preset: 'repeat', accept: GIF,
+  { title: 'GIF 重播次數', slug: 'gif-repeat', desc: '改成一直重播、只播一次或播幾次，畫面不變', tool: 'gif-convert', preset: 'repeat', accept: MOVING,
     keywords: '動圖 動畫 循環 無限循環 一直播 重複播放 播一次 播完停止 停在最後 不要重播 不重播 不會動了 迴圈 loop once forever infinite' },
-  { title: 'GIF 拆成圖片', slug: 'gif-to-images', desc: '取出每一格，存成 PNG 或 JPEG', tool: 'gif-edit', mode: 'frames', part: 'format', about: ['圖片'], accept: GIF,
+  { title: 'GIF 拆成圖片', slug: 'gif-to-images', desc: '取出每一格，存成 PNG 或 JPEG', tool: 'gif-edit', mode: 'frames', part: 'format', about: ['圖片'], accept: MOVING,
     keywords: '拆解 分解 分割 拆開 逐格 每一格 單格 某一格 抽出 擷取畫面 影格 gif轉圖片 gif轉png gif轉jpg gif轉照片 動圖轉圖片 動圖變照片 split extract frames' },
   { title: 'GIF 轉 WebP', slug: 'gif-to-webp', desc: '畫面不變，檔案通常小很多', tool: 'gif-convert', preset: 'webp', accept: GIF,
     keywords: '動圖轉webp 動圖 動畫 動態webp 會動的webp 轉檔 轉換 變小 convert gif to animated webp' },
@@ -485,12 +491,18 @@ export function featureAt({ tool, mode }: Place): Feature | undefined {
 /** 一次能處理多個檔案的地方；PDF 工具只有這幾個模式可以。 */
 const BATCH = /^(image|sticker|scan|watermark|frame|collage|photo-video|gif-maker|gif-convert|video-batch|video-merge|video-layout|audio-batch|audio-merge|audio-tags|svg|info|rename|duplicates|photo-notes|code-reader|raw)\b|^pdf\/(pages|images|svg|arrange|unlock|compare)$/;
 
-/** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。 */
-export function featuresFor(files: readonly File[]): readonly Feature[] {
+/** 能同時處理這些檔案的功能；檔案種類不同時可能一個都沒有。`moving` 是會動的 WebP 與 PNG，不會動的不能當成動圖。 */
+export function featuresFor(files: readonly File[], moving: readonly File[] = []): readonly Feature[] {
   return FEATURES.filter(({ accept, tool, mode }) => (
-    (files.length < 2 || BATCH.test(`${tool}/${mode ?? ''}`)) && (files.length < 3 || mode !== 'compare') && files.every((file) => matchesAccept(file, accept))
+    (files.length < 2 || BATCH.test(`${tool}/${mode ?? ''}`)) && (files.length < 3 || mode !== 'compare')
+    && files.every((file) => matchesAccept(file, accept === MOVING && !moving.includes(file) ? GIF : accept))
   ));
 }
+
+/** 拿會動的 WebP 來時，「裁切 GIF」看起來像做不到，所以改說「裁切動圖」。 */
+export const titleFor = ({ title, accept }: Feature, files: readonly File[]): string => (
+  accept === MOVING && files.length > 0 && !files.every((file) => matchesAccept(file, GIF)) ? title.replace(/ ?GIF ?/, '動圖') : title
+);
 
 const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
@@ -514,6 +526,11 @@ const KINDS: ReadonlyArray<{ name: string; words: RegExp; includes: (feature: Fe
   { name: '圖片', words: /圖片|照片|相片|image|photo|jpe?g|png|webp|avif/g, includes: ({ about }) => !!about?.includes('圖片') },
 ];
 
+/** 編輯會動的 WebP 與 APNG 和編輯 GIF 是同一個地方。 */
+const MOVING_WORDS = /(動態|動畫|會動)的?(webp|a?png)(動圖|動畫)?|webp(動圖|動畫)|apng/;
+/** 說的是要轉成哪一種，不能換掉。 */
+const TO_MOVING = /(轉|變|存|做|2|to)成?(動態|動畫|會動)?的?(webp|a?png)|gif|壓縮|變小|^(動態|動畫|會動)?的?(webp|a?png)(動圖|動畫)?$|webp.*a?png|a?png.*webp/;
+
 const SOUND = /音樂|聲音|歌/;
 /** 不影響意思的字，留著會比對到不相干的功能。 */
 const FILLER = /怎麼|如何|可以|幫我|想要?|製作|把|[做變轉改弄]成|轉(?=\s|$)|的|嗎/g;
@@ -526,6 +543,7 @@ export interface SearchResult {
 
 /** 沒有輸入時回傳全部；標題相符的排在前面。 */
 export function searchFeatures(query: string, features: readonly Feature[] = FEATURES): SearchResult {
+  if (MOVING_WORDS.test(normalize(query)) && !TO_MOVING.test(normalize(query))) return searchFeatures(normalize(query).replace(MOVING_WORDS, 'gif'), features);
   const whole = normalize(query);
   const terms = splitTerms(query);
   if (terms.length === 0) return { features };

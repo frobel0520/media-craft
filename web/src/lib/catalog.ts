@@ -26,7 +26,7 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['整理、日期與顏色', '找出重複的照片', '修改照片拍攝日期', '修改圖片 DPI', '照片依拍攝日期改名', '批次改檔名', '查圖片色碼'],
   ],
   影片: [
-    ['壓縮與轉檔', '壓縮影片', '影片轉檔', '批次處理影片', '影片轉 GIF', '影片轉 MP3', '取出影片的聲音', '擷取影片畫面'],
+    ['壓縮與轉檔', '壓縮影片', '影片轉檔', '批次處理影片', '影片轉 GIF', '影片轉 WebP', '影片轉 MP3', '取出影片的聲音', '擷取影片畫面'],
     ['剪輯', '剪影片與變速', '剪掉影片中間', '影片自動剪掉停頓', '合併影片', '影片加轉場', '影片切成好幾段', '影片淡入淡出'],
     ['畫面', '裁切影片畫面', '影片補成直式或方形', '影片防手震', '影片調色', '影片打碼', '影片並排', '子母畫面', '影片綠幕去背'],
     ['文字與字幕', '影片上字幕', '影片加文字或商標', '取出影片的字幕', '字幕檔轉檔', '調整字幕時間', '修正字幕亂碼'],
@@ -35,8 +35,8 @@ const LAYOUT: Record<CategoryTitle, ReadonlyArray<readonly [section: string, ...
     ['資訊與檔名', '看影片、GIF 與音訊規格', '批次改檔名'],
   ],
   GIF: [
-    ['做成 GIF', '影片轉 GIF', '圖片合成 GIF', '合併 GIF', 'WebP 轉 GIF'],
-    ['編輯', '壓縮 GIF', '剪短 GIF', '裁切 GIF', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 旋轉與翻轉'],
+    ['做成動圖', '影片轉 GIF', '影片轉 WebP', '圖片合成 GIF', '合併 GIF', 'WebP 轉 GIF'],
+    ['編輯', '壓縮 GIF', '剪短 GIF', '裁切 GIF', 'GIF 改尺寸', 'GIF 變速與倒轉', 'GIF 重播次數', 'GIF 旋轉與翻轉'],
     ['文字與打碼', 'GIF 加文字', 'GIF 逐句字幕', 'GIF 打碼'],
     ['轉成其他檔案', 'GIF 轉影片', 'GIF 轉 WebP', 'GIF 轉 APNG', 'GIF 拆成圖片'],
     ['會動的貼圖', '製作會動的 LINE 貼圖', '製作會動的 LINE 表情貼', '製作會動的 Telegram 或 WhatsApp 貼圖'],
@@ -86,9 +86,9 @@ const FILE_KINDS: ReadonlyArray<readonly [CategoryTitle, accept: string]> = [
 ];
 
 /** 把這些檔案能用的功能照分類排好，檔案自己那一類在最前面，只剩一個功能的小標題併成「其他」；每個功能只出現一次。 */
-export function arrange(features: readonly Feature[], files: readonly File[]): Section[] {
+export function arrange(features: readonly Feature[], files: readonly File[], moving: readonly File[] = []): Section[] {
   const left = new Set(features);
-  const kind = FILE_KINDS.find(([, accept]) => files.every((file) => matchesAccept(file, accept)))?.[0] ?? '圖片';
+  const kind = files.length > 0 && files.every((file) => moving.includes(file)) ? 'GIF' : FILE_KINDS.find(([, accept]) => files.every((file) => matchesAccept(file, accept)))?.[0] ?? '圖片';
   const own = CATEGORIES.filter(({ title }) => title === kind);
   const sections = [...own, ...CATEGORIES.filter((category) => !own.includes(category))].flatMap(({ sections }) => sections).flatMap(({ title, features: all }) => {
     const some = all.filter((feature) => left.delete(feature));

@@ -111,20 +111,40 @@ it('waits for a picture before drawing the first GIF frame, even when the browse
   const drawn: boolean[] = [];
   const context = new Proxy({} as Record<string, unknown>, {
     get: (target, name) => target[name as string] ?? (name === 'drawImage' ? () => drawn.push(hasPicture)
-      : name === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4 * 2 * 4).fill(255) }) : () => undefined),
+      : name === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4 * 2 * 4).fill(drawn.length) }) : () => undefined),
   });
   const canvas = { width: 0, height: 0, getContext: () => Object.assign(context, { canvas }) };
   vi.stubGlobal('HTMLMediaElement', { HAVE_CURRENT_DATA: 2 });
   vi.stubGlobal('document', { createElement: (name: string) => (name === 'video' ? video : canvas) });
+  const sent: unknown[] = [];
+  const terminate = vi.fn();
+  vi.stubGlobal('window', { location: { href: 'https://example.com/' } });
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:moving' }));
+  vi.stubGlobal('Worker', class {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    terminate = terminate;
+    postMessage(message: { pixels: ArrayBuffer; ms: number } | { output: object } | null) {
+      sent.push(message && ('ms' in message ? [new Uint8Array(message.pixels)[0], message.ms, at] : message.output));
+      queueMicrotask(() => this.onmessage?.({ data: message ? { type: 'progress', count: 1 } : { type: 'edited', buffer: new ArrayBuffer(7), info: {} } }));
+    }
+  });
+  let output: VideoRunResult | null = null;
   try {
-    await runVideoToGif({
-      videoUrl: 'blob:clip', baseName: 'clip', maxWidth: 0, fps: 2, speed: 1, trimStartSec: 0, trimEndSec: 1, durationSec: 1,
+    output = await runVideoToGif({
+      videoUrl: 'blob:clip', baseName: 'clip', target: 'webp', maxWidth: 0, fps: 3, speed: 1, trimStartSec: 0, trimEndSec: 1, durationSec: 1,
       rotation: 0, flipH: false, flipV: false, crop: null, color: null, redactions: [], mark: null, subtitles: null, onProgress: vi.fn(), registerAbort: vi.fn(),
     } satisfies GifConvertRequest);
   } finally {
     vi.unstubAllGlobals();
   }
-  expect(drawn).toEqual([true, true]);
+  expect(drawn).toEqual([true, true, true]);
+  // 每一格取中間的畫面，時間加起來和片段一樣長；存好一格才畫下一格。
+  expect(sent).toEqual([
+    { target: 'webp', quality: 0.85, size: { width: 4, height: 2 }, plays: 0 },
+    [1, 333, expect.closeTo(1 / 6)], [2, 334, 0.5], [3, 333, expect.closeTo(5 / 6)], null,
+  ]);
+  expect(output).toMatchObject({ fileName: 'clip-craft.webp', mimeType: 'image/webp', byteLength: 7 });
+  expect(terminate).toHaveBeenCalled();
 });
 
 it('keeps every channel when saving surround sound, so voices in the middle are not lost', async () => {

@@ -2,7 +2,8 @@ import { createAudioClip, joinSpans, NO_AUDIO_EFFECTS, type AudioEffects } from 
 import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
 import { Timeline, type Span } from './cuts';
 import type { DenoiseLevel } from './denoise';
-import { encodeAnimatedGif, type GifFrameInput } from './gif-encode';
+import { openMovingSaver, type MovingSaver } from './gif-job';
+import { FINE_QUALITY } from './moving-write';
 import { fadeLevel, fadePainter, type FadeTimes, type VideoFade } from './video-fade';
 import { overlayPainter, type VideoOverlays } from './video-overlay';
 import {
@@ -16,6 +17,7 @@ import {
   normalizeTrimRange,
   pickVideoFormatMime,
 } from './video-compress';
+import { currentWasmUrl } from './wasm-url';
 
 export interface VideoRunResult {
   /** 檔案內容，給後續步驟與其他工具用；網站的安全設定不允許從網址讀回來。 */
@@ -66,6 +68,8 @@ export interface TranscodeRequest extends PictureOptions {
 export interface GifConvertRequest extends PictureOptions {
   videoUrl: string;
   baseName: string;
+  /** 會動的圖片存成哪一種。 */
+  target: 'gif' | 'webp';
   maxWidth: number;
   fps: number;
   speed: number;
@@ -366,9 +370,11 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
   hiddenVideo.crossOrigin = 'anonymous';
 
   let cancelled = false;
+  let saver: MovingSaver | null = null;
   const cleanup = () => {
     hiddenVideo.pause();
     hiddenVideo.src = '';
+    saver?.close();
   };
 
   req.registerAbort(() => {
@@ -403,49 +409,44 @@ export async function runVideoToGif(req: GifConvertRequest): Promise<VideoRunRes
 
     const timeline = new Timeline(req.kept ?? [trim]);
     const outputDuration = Math.max(0.2, timeline.length / req.speed);
-    const desiredFrames = Math.max(1, Math.round(outputDuration * req.fps));
-    const frameCount = Math.min(MAX_GIF_FRAMES, desiredFrames);
-    const delayCs = Math.max(2, Math.round((outputDuration / frameCount) * 100));
+    const frameCount = Math.min(MAX_GIF_FRAMES, Math.max(1, Math.round(outputDuration * req.fps)));
+    /** 每一格都結束在最接近的時間，誤差才不會累積。 */
+    const timeOf = (index: number) => Math.round((index * outputDuration * 1000) / frameCount);
 
     const overlays = overlayPainter(req, sourceSize, canvas);
-    const frames: GifFrameInput[] = [];
+    saver = await openMovingSaver({ type: 'write', wasmUrl: currentWasmUrl(), output: { target: req.target, quality: FINE_QUALITY, size: { width, height }, plays: 0 } });
     for (let i = 0; i < frameCount; i++) {
       if (cancelled) return null;
-      const ratio = frameCount === 1 ? 0 : i / (frameCount - 1);
-      const sampleTime = Math.min(
-        Math.max(0, duration - 0.02),
-        timeline.toSource(ratio * timeline.length),
-      );
+      // 取每一格中間的畫面。剛好落在兩格交界時，播放器有時給前一格，有時給後一格。
+      const sampleTime = Math.min(Math.max(0, duration - 0.02), timeline.toSource(((i + 0.5) / frameCount) * timeline.length));
       await seekVideo(hiddenVideo, sampleTime);
       if (cancelled) return null;
 
       drawTransformedFrame(ctx, hiddenVideo, sourceSize, req);
       overlays?.paint(ctx, sampleTime);
-      const imageData = ctx.getImageData(0, 0, width, height);
-      frames.push({ rgba: imageData.data, delayCs });
-      req.onProgress(Math.min(90, Math.round(((i + 1) / frameCount) * 90)));
+      await saver.add(ctx.getImageData(0, 0, width, height).data.buffer, timeOf(i + 1) - timeOf(i));
+      req.onProgress(Math.min(99, Math.round(((i + 1) / frameCount) * 99)));
     }
 
     if (cancelled) return null;
-    req.onProgress(95);
-    const gifBytes = encodeAnimatedGif(width, height, frames);
-    const gifBuffer = gifBytes.buffer.slice(
-      gifBytes.byteOffset,
-      gifBytes.byteOffset + gifBytes.byteLength,
-    ) as ArrayBuffer;
-    const blob = new Blob([gifBuffer], { type: 'image/gif' });
+    const { buffer } = await saver.finish();
+    const mimeType = `image/${req.target}`;
+    const blob = new Blob([buffer], { type: mimeType });
     req.onProgress(100);
 
     return {
       blob,
       url: URL.createObjectURL(blob),
-      fileName: `${req.baseName}-craft.gif`,
+      fileName: `${req.baseName}-craft.${req.target}`,
       byteLength: blob.size,
-      mimeType: 'image/gif',
+      mimeType,
       durationMs: Math.max(1, Math.round(performance.now() - startTime)),
       outputWidth: width,
       outputHeight: height,
     };
+  } catch (failure) {
+    if (cancelled) return null;
+    throw failure;
   } finally {
     cleanup();
   }

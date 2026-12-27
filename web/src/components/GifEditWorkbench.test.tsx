@@ -4,13 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GifPlayer } from '../lib/gif-player';
 import type { GifImagesRequest } from '../lib/gif-frames';
 import type { GifVideoRequest } from '../lib/gif-video';
+import { canWriteWebp } from '../lib/image-encoders';
+import type { MovingInfo } from '../lib/moving-image';
 import type { GifWorkerRequest, GifWorkerResponse } from '../workers/gif.worker';
 import { FEATURES } from '../lib/features';
 import GifEditWorkbench from './GifEditWorkbench';
 import { CurrentEntry, entryFor } from './ToolPane';
 
-const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), openPlayer: vi.fn(), info: { width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } }));
+const mocks = vi.hoisted(() => ({ toVideo: vi.fn(), toImages: vi.fn(), openPlayer: vi.fn(), info: { kind: 'gif', plays: 0, width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false } as MovingInfo }));
 vi.mock('../lib/gif-video', () => ({ gifToVideo: mocks.toVideo }));
+vi.mock('../lib/image-encoders', () => ({ canWriteWebp: vi.fn(async () => true) }));
 vi.mock('../lib/gif-frames', () => ({ gifToImages: mocks.toImages }));
 vi.mock('../lib/gif-player', async (original) => ({ ...await original<object>(), loadGifPlayer: mocks.openPlayer }));
 vi.mock('../lib/video-compress', async (original) => ({ ...await original<object>(), detectFastFormats: async () => new Set(['mp4-h264']) }));
@@ -37,7 +40,7 @@ class FakeWorker {
 
 beforeEach(() => {
   workers = [];
-  mocks.info.transparent = false;
+  mocks.info = { kind: 'gif', plays: 0, width: 400, height: 300, frames: 12, durationMs: 1200, transparent: false };
   mocks.toVideo.mockReset().mockResolvedValue({ blob: new Blob([new Uint8Array(1024)]), width: 400, height: 300, durationMs: 2400 });
   vi.stubGlobal('Worker', FakeWorker);
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }));
@@ -47,10 +50,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openGif(title?: string) {
+async function openGif(title?: string, name = 'cat.gif') {
   const feature = FEATURES.find((each) => each.title === title);
   render(<CurrentEntry value={feature && entryFor(feature)}><GifEditWorkbench wasmReady wasmUrl="https://example.com/core.wasm" /></CurrentEntry>);
-  const file = Object.assign(new File([new Uint8Array(5000)], 'cat.gif', { type: 'image/gif' }), { arrayBuffer: async () => new ArrayBuffer(5000) });
+  const file = Object.assign(new File([new Uint8Array(5000)], name, { type: 'image/gif' }), { arrayBuffer: async () => new ArrayBuffer(5000) });
   await act(async () => void fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } }));
   await screen.findAllByText('400 × 300 · 12 張影格 · 1.2 秒');
 }
@@ -68,7 +71,7 @@ it.each([
   expect(folds.map((each) => `${each.open ? '＊' : ''}${each.querySelector('strong')!.textContent}`)).toEqual(expected);
   expect(document.querySelector('.action-bar')!.textContent).toContain(status);
   if (title === '裁切 GIF') {
-    expect(folds[1]!.querySelector('summary')!.textContent).toBe('其他調整旋轉、剪短、文字');
+    expect(folds[1]!.querySelector('summary')!.textContent).toBe('其他調整旋轉、剪短、文字、格式與尺寸');
     set(/^播放速度/, '2');
     expect(folds[1]!.querySelector('summary')!.textContent).toBe('其他調整已改：播放速度與順序');
   }
@@ -84,11 +87,64 @@ it('crops, changes the speed and plays backwards in one go', async () => {
   set(/^播放順序/, 'backward');
   await act(async () => void fireEvent.click(button('產生 GIF')));
   await vi.waitFor(() => expect(editing()?.request).toMatchObject({ edit: { area: { x: 50, y: 0, width: 300, height: 300 }, speed: 2, order: 'backward' } }));
-  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 300, height: 300, frames: 12, durationMs: 600 } }));
+  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, width: 300, height: 300, frames: 12, durationMs: 600 } }));
   expect(screen.getByRole('link', { name: '下載 GIF' }).getAttribute('download')).toBe('cat-edited.gif');
   expect(screen.getByText('300 × 300 · 12 張影格 · 0.6 秒')).toBeTruthy();
   set(/^播放速度/, '3');
   expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
+});
+
+it('saves an animated WebP the way it came, or as another kind', async () => {
+  mocks.info = { ...mocks.info, kind: 'webp', lossy: true, transparent: true };
+  await openGif('剪短 GIF', 'cat.WEBP');
+  expect(button('產生 WebP').disabled).toBe(true);
+  set(/^播放速度/, '2');
+  await act(async () => void fireEvent.click(button('產生 WebP')));
+  await vi.waitFor(() => expect(editing()?.request).toMatchObject({ edit: { speed: 2 }, save: { target: 'webp', quality: 'small', resave: false, width: null } }));
+  await act(async () => editing()!.reply({ type: 'progress', count: 40 }));
+  expect(screen.getByText('處理中 40%')).toBeTruthy();
+  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, durationMs: 600 } }));
+  expect(screen.getByRole('link', { name: '下載 WebP' }).getAttribute('download')).toBe('cat-edited.WEBP');
+
+  workers = [];
+  set(/^播放速度/, '1');
+  expect(button('產生 WebP').disabled).toBe(true);
+  set(/^存成/, 'gif');
+  expect(screen.getByText('GIF 沒有半透明，柔和的邊緣會變得比較明顯')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('寬度（px）'), { target: { value: '200' } });
+  expect(screen.getByText('GIF · 200 × 150')).toBeTruthy();
+  await act(async () => void fireEvent.click(button('產生 GIF')));
+  await vi.waitFor(() => expect(editing()?.request).toMatchObject({ save: { target: 'gif', width: 200 } }));
+  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, kind: 'gif' } }));
+  expect(screen.getByRole('link', { name: '下載 GIF' }).getAttribute('download')).toBe('cat-edited.gif');
+});
+
+it('saves without loss when the browser cannot write a smaller WebP', async () => {
+  vi.mocked(canWriteWebp).mockResolvedValue(false);
+  mocks.info = { ...mocks.info, kind: 'webp', lossy: true };
+  await openGif('裁切 GIF', 'cat.webp');
+  expect(screen.getByText('這個瀏覽器只能存成無損的 WebP')).toBeTruthy();
+  expect(button('產生 WebP').disabled).toBe(true);
+  vi.mocked(canWriteWebp).mockResolvedValue(true);
+});
+
+it('refuses what a GIF cannot hold, and pictures that do not move', async () => {
+  mocks.info = { ...mocks.info, kind: 'png', width: 4000, height: 3000 };
+  render(<GifEditWorkbench wasmReady wasmUrl="https://example.com/core.wasm" />);
+  const pick = async (name: string) => act(async () => void fireEvent.change(document.querySelector('input[type=file]')!, {
+    target: { files: [Object.assign(new File([new Uint8Array(9)], name), { arrayBuffer: async () => new ArrayBuffer(9) })] },
+  }));
+  await pick('big.apng');
+  await screen.findByRole('button', { name: '產生 APNG' });
+  set(/^存成/, 'gif');
+  expect(screen.getByRole('alert').textContent).toContain('GIF 放不下');
+  expect(button('產生 GIF').disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('寬度（px）'), { target: { value: '800' } });
+  expect(button('產生 GIF').disabled).toBe(false);
+
+  mocks.info = { ...mocks.info, frames: 1 };
+  await pick('photo.png');
+  expect((await screen.findByRole('alert')).textContent).toContain('這張 PNG 不會動');
 });
 
 it('turns the picture, and the crop goes along', async () => {
@@ -104,7 +160,7 @@ it('turns the picture, and the crop goes along', async () => {
   await vi.waitFor(() => expect(editing()?.request).toMatchObject({
     edit: { area: { x: 0, width: 400, height: 226 }, turn: { rotation: 90, flipH: false, flipV: true } },
   }));
-  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 226, height: 400, frames: 12, durationMs: 1200 } }));
+  await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, width: 226, height: 400, frames: 12, durationMs: 1200 } }));
   fireEvent.click(button('重設方向'));
   expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
 });
@@ -143,7 +199,7 @@ it('stops when cancelled and explains a failure', async () => {
 it('saves the chosen frames as pictures', async () => {
   mocks.info.transparent = true;
   mocks.toImages.mockReset().mockImplementation(async ({ type }: GifImagesRequest) =>
-    [1, 2, 3].map((number) => ({ file: new File([new Uint8Array(1024)], `cat-${number}.png`, { type }), delay: 10 })));
+    [1, 2, 3].map((number) => ({ file: new File([new Uint8Array(1024)], `cat-${number}.png`, { type }), ms: 100 })));
   const saved: string[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(this: HTMLAnchorElement) { saved.push(this.download); });
   await openGif();
@@ -200,7 +256,7 @@ describe('逐格預覽', () => {
     await vi.waitFor(() => expect(editing()).toBeTruthy());
     const { edit } = editing()!.request as Extract<GifWorkerRequest, { type: 'edit' }>;
     expect(edit.layers.map(({ area, first, end }) => [area.x, first, end])).toEqual([[155, 0, 4], [195, 4, 7]]);
-    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 400, height: 300, frames: 12, durationMs: 1200 } }));
+    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, width: 400, height: 300, frames: 12, durationMs: 1200 } }));
     expect(screen.getByRole('link', { name: '下載 GIF' })).toBeTruthy();
     // 改過方框之後，先前的結果就不算數。
     fireEvent.click(button('刪除方框'));
@@ -225,7 +281,7 @@ describe('逐格預覽', () => {
     expect(player.range).toEqual({ first: 4, end: 8 });
     await act(async () => void fireEvent.click(button('產生 GIF')));
     await vi.waitFor(() => expect(editing()?.request).toMatchObject({ edit: { frames: { first: 4, end: 8 } } }));
-    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { width: 400, height: 300, frames: 4, durationMs: 400 } }));
+    await act(async () => editing()!.reply({ type: 'edited', buffer: new ArrayBuffer(2048), info: { ...mocks.info, width: 400, height: 300, frames: 4, durationMs: 400 } }));
     fireEvent.click(button('保留全部'));
     expect(screen.queryByRole('link', { name: '下載 GIF' })).toBeNull();
     expect(button('產生 GIF').disabled).toBe(true);
@@ -260,7 +316,7 @@ describe('逐格預覽', () => {
       target: { files: [Object.assign(new File([new Uint8Array(9)], 'dog.gif', { type: 'image/gif' }), { arrayBuffer: async () => new ArrayBuffer(9) })] },
     }));
     expect(close).toHaveBeenCalled();
-    expect(await screen.findByText('「早安」，整個 GIF')).toBeTruthy();
+    expect(await screen.findByText('「早安」，整張動圖')).toBeTruthy();
     // 文字還在，所以要再讀一次每一格，不然輸出會沒有字。
     expect(mocks.openPlayer).toHaveBeenCalledTimes(2);
     expect(button('產生 GIF').disabled).toBe(false);

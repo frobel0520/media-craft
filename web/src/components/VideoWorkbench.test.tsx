@@ -91,16 +91,16 @@ describe('VideoWorkbench', () => {
   });
 
   it('switches between video-to-GIF, sound and snapshot', () => {
-    openClip('影片轉 GIF');
+    loadMetadata(openClip('影片轉 GIF'), 12);
     expect(fold('時間裁切').open).toBe(true);
-    expect(summary('GIF 尺寸與速度')).toBe('480 px · 8 fps · 原速');
+    expect(summary('格式、尺寸與速度')).toBe('GIF · 480 px · 8 fps · 原速');
     expect(screen.queryByText(/一頓一頓/)).toBeNull();
-    fireEvent.change(screen.getByLabelText('GIF 影格率'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('影格率'), { target: { value: '15' } });
     fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '0.5' } });
-    // 10 秒慢動作要 240 格，放不下。
+    // 12 秒慢動作要 360 格，放不下。
     expect(screen.getByText(/一頓一頓/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '只用前 6 秒' }));
-    expect(summary('時間裁切')).toMatch(/共 6\.0 秒/);
+    fireEvent.click(screen.getByRole('button', { name: '只用前 10 秒' }));
+    expect(summary('時間裁切')).toMatch(/共 10\.0 秒/);
     expect(screen.queryByText(/一頓一頓/)).toBeNull();
 
     openFeature('擷取影片畫面');
@@ -256,6 +256,20 @@ describe('VideoWorkbench', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
     await act(async () => jobs[1].finish({ url: 'blob:late', fileName: 'late.gif', byteLength: 1, mimeType: 'image/gif', durationMs: 1 }));
     expect(screen.queryByText(/late\.gif/)).toBeNull();
+  });
+
+  it('makes an animated WebP for those who came for one', async () => {
+    runVideoToGif.mockReset().mockResolvedValue({ url: 'blob:moving', fileName: 'clip-craft.webp', byteLength: 900, mimeType: 'image/webp', durationMs: 1 });
+    const { container } = render(<Video />);
+    pickVideo(container, 'clip.mp4');
+    loadMetadata(container, 5);
+    openFeature('影片轉 WebP');
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: '轉成 WebP' })));
+    expect(runVideoToGif.mock.calls[0]![0]).toMatchObject({ target: 'webp', maxWidth: 480, fps: 8 });
+    expect(screen.getByAltText('完成的圖片')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('格式'), { target: { value: 'gif' } });
+    expect(screen.getByRole('button', { name: '轉成 GIF' })).toBeTruthy();
+    expect(screen.getByText('設定已改，下載的是先前的結果')).toBeTruthy();
   });
 
   describe('cropping the picture', () => {

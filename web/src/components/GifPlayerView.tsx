@@ -27,7 +27,7 @@ export function GifCanvas({ player, covered, style }: { player: GifPlayer; cover
     context.clearRect(0, 0, width, height);
     context.drawImage(picture, 0, 0);
   }, [player, index]);
-  return <canvas ref={canvas} role="img" aria-label="原始 GIF" style={{ ...style, opacity: covered ? 0 : 1 }} />;
+  return <canvas ref={canvas} role="img" aria-label="原始動圖" style={{ ...style, opacity: covered ? 0 : 1 }} />;
 }
 
 /** 播放、暫停與選擇某一格。 */

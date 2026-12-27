@@ -62,9 +62,9 @@ it('shares the time when the sentence before already runs to the end', () => {
   expect(times()).toEqual([[8, 9, '最後'], [9, 10, '再一句']]);
 });
 
-it('gives sentences on a GIF less time, and names the GIF', () => {
+it('gives sentences on a moving picture less time, and names it', () => {
   open(GIF_TIMELINE);
-  expect(screen.getByText(/字幕會直接畫在 GIF 上/)).toBeTruthy();
+  expect(screen.getByText(/字幕會直接畫在動圖上/)).toBeTruthy();
   addAt(1, '早安');
   expect(times()).toEqual([[1, 2, '早安']]);
   expect(screen.getByRole('button', { name: /早安$/ }).textContent).toBe('1.00 秒早安');

@@ -37,7 +37,7 @@ async function loadGif(file: File, clip: Clip, signal: AbortSignal): Promise<Loa
   const frames = () => startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal);
   // 每一格的時間可能不同，先看過一遍，才知道要取多密。
   const delays: number[] = [];
-  for await (const { delay } of frames()) delays.push(Math.max(1, delay) / 100);
+  for await (const { ms } of frames()) delays.push(ms / 1000);
   if (delays.length < 2) throw new Error('這個 GIF 只有一格，請改用 PNG 或 JPEG 圖片');
   const duration = delays.reduce((sum, delay) => sum + delay, 0);
   const { from, length } = clipOf(clip, duration);

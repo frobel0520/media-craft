@@ -23,7 +23,7 @@ export interface GifVideoResult {
   durationMs: number;
 }
 
-/** 逐格取出 GIF 的畫面並編碼成影片。`signal` 中止時丟出錯誤。 */
+/** 逐格取出動圖的畫面並編碼成影片。`signal` 中止時丟出錯誤。 */
 export async function gifToVideo({ wasmUrl, buffer, edit, formatId, times, background, onProgress }: GifVideoRequest, signal: AbortSignal): Promise<GifVideoResult> {
   const spec = getVideoFormatSpec(formatId);
   const target = new BufferTarget();
@@ -35,7 +35,7 @@ export async function gifToVideo({ wasmUrl, buffer, edit, formatId, times, backg
     for (let round = 0; round < times; round++) {
       const frames = startGifFrames({ type: 'frames', wasmUrl, buffer, edit }, signal);
       let done = 0;
-      for await (const { image, delay, count } of frames) {
+      for await (const { image, ms, count } of frames) {
         // 影片編碼的寬高要是偶數，奇數時少一排。
         const [width, height] = [image.width & ~1, image.height & ~1];
         if (!canvas || !source) {
@@ -55,7 +55,7 @@ export async function gifToVideo({ wasmUrl, buffer, edit, formatId, times, backg
         const bitmap = await createImageBitmap(image);
         context.drawImage(bitmap, 0, 0);
         bitmap.close();
-        for (const time of splitDelay(elapsed, delay)) {
+        for (const time of splitDelay(elapsed, ms)) {
           signal.throwIfAborted();
           const sample = new VideoSample(canvas, time);
           try {
@@ -64,7 +64,7 @@ export async function gifToVideo({ wasmUrl, buffer, edit, formatId, times, backg
             sample.close();
           }
         }
-        elapsed += delay;
+        elapsed += ms;
         onProgress(Math.min(99, Math.floor(((round + ++done / count) / times) * 100)));
       }
     }
@@ -74,5 +74,5 @@ export async function gifToVideo({ wasmUrl, buffer, edit, formatId, times, backg
     if (output.state !== 'finalized') await output.cancel().catch(() => undefined);
     throw failure;
   }
-  return { blob: new Blob([target.buffer!], { type: spec.blobMime }), width: canvas!.width, height: canvas!.height, durationMs: elapsed * 10 };
+  return { blob: new Blob([target.buffer!], { type: spec.blobMime }), width: canvas!.width, height: canvas!.height, durationMs: elapsed };
 }

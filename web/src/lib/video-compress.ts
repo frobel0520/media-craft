@@ -165,7 +165,7 @@ export const MAX_VIDEO_BPS = 20_000_000;
 export const MAX_SOURCE_VIDEO_BPS = 80_000_000;
 export const MIN_TARGET_PERCENT = 10;
 export const MAX_TARGET_PERCENT = 95;
-export const MAX_GIF_FRAMES = 150;
+export const MAX_GIF_FRAMES = 300;
 
 export function getVideoFormatSpec(id: VideoOutputFormatId): VideoOutputFormatSpec {
   const found = VIDEO_OUTPUT_FORMATS.find((item) => item.id === id);

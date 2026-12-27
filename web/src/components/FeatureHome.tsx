@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { arrange, CATEGORIES, COMMON_FEATURES, featuresNamed, type Section } from '../lib/catalog';
-import { FEATURE_ACCEPT, featuresFor, searchFeatures, type Feature } from '../lib/features';
+import { FEATURE_ACCEPT, featuresFor, searchFeatures, titleFor, type Feature } from '../lib/features';
+import { moves } from '../lib/moving-kinds';
 import { addressOf } from '../lib/address';
 import { canDrag } from '../lib/file-accept';
 import { type CategoryTitle } from '../lib/modules';
@@ -30,7 +31,13 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
     setFiles(given ?? []);
     setQuery('');
   }
-  const possible = featuresFor(files);
+  const [moving, setMoving] = useState<readonly File[]>([]);
+  useEffect(() => {
+    let current = true;
+    void Promise.all(files.map(moves)).then((each) => { if (current) setMoving(files.filter((_, at) => each[at])); });
+    return () => { current = false; };
+  }, [files]);
+  const possible = featuresFor(files, moving);
   const { features: found, note } = searchFeatures(query, possible);
   const used = featuresNamed(recent);
   const usedHere = used.filter((feature) => possible.includes(feature));
@@ -59,7 +66,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
           }}>
             <span className="feature__icon"><ModuleIcon id={feature.tool} /></span>
             <span className="feature__text">
-              <strong>{feature.title}</strong>
+              <strong>{titleFor(feature, files)}</strong>
               <span>{feature.desc}</span>
             </span>
           </a>
@@ -102,7 +109,7 @@ export function FeatureHome({ given, recent, onOpen, onForget }: {
             <div className="feature-sections">
               {listSections([
                 ...(usedHere.length ? [{ title: '最近用過', features: usedHere }] : []),
-                ...arrange(found, files),
+                ...arrange(found, files, moving),
               ])}
             </div>
           ) : list(found)}
