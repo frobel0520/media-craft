@@ -64,6 +64,7 @@ const VideoLayout = lazy(() => import('./components/VideoLayout'));
 const VideoKey = lazy(() => import('./components/VideoKey'));
 const VideoSteady = lazy(() => import('./components/VideoSteady'));
 const VideoNoise = lazy(() => import('./components/VideoNoise'));
+const VideoShots = lazy(() => import('./components/VideoShots'));
 const CutoutWorkbench = lazy(() => import('./components/CutoutWorkbench'));
 const IdPhotoWorkbench = lazy(() => import('./components/IdPhotoWorkbench'));
 const RedactWorkbench = lazy(() => import('./components/RedactWorkbench'));
@@ -840,6 +841,7 @@ export function App() {
     'video-layout': <Suspense fallback={<p role="status">正在載入影片並排…</p>}><VideoLayout /></Suspense>,
     'video-key': <Suspense fallback={<p role="status">正在載入影片綠幕去背…</p>}><VideoKey /></Suspense>,
     'video-noise': <Suspense fallback={<p role="status">正在載入影片去雜訊…</p>}><VideoNoise /></Suspense>,
+    'video-shots': <Suspense fallback={<p role="status">正在載入影片自動截圖…</p>}><VideoShots /></Suspense>,
     'video-steady': <Suspense fallback={<p role="status">正在載入影片防手震…</p>}><VideoSteady /></Suspense>,
     'audio-merge': <AudioMerge />,
     'audio-mix': <Suspense fallback={<p role="status">正在載入錄音加配樂…</p>}><AudioMix /></Suspense>,

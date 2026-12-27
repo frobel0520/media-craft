@@ -27,10 +27,10 @@ import { CropBox, CropChoices, CropShade } from './CropFields';
 import { FilePicker } from './FilePicker';
 import { Fold } from './Fold';
 import { FoldStack } from './FoldStack';
-import { GifImageList } from './GifImageList';
 import { GifCanvas, GifSeek } from './GifPlayerView';
 import { GifTrimFields } from './GifTrimFields';
 import { Hero } from './Hero';
+import { ImagePickList } from './ImagePickList';
 import { ModeSwitch } from './ModeSwitch';
 import { NumberField } from './NumberField';
 import { CurrentEntry, ToolActive, useEntryMode } from './ToolPane';
@@ -331,6 +331,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
   const waiting = playerError ? <p role="alert" className="alert alert--error">{playerError}</p>
     : <p role="status" className="field__hint">正在讀取每一格 {reading}%</p>;
 
+  const frameNotes = useMemo(() => images.map(({ file, ms }) => ({ file, note: `${ms / 1000} 秒` })), [images]);
   const chosen = images.filter((_, index) => picked.has(index)).map(({ file }) => file);
   const chosenBytes = chosen.reduce((sum, { size }) => sum + size, 0);
 
@@ -507,7 +508,7 @@ export default function GifEditWorkbench({ wasmReady, wasmUrl }: { wasmReady: bo
         </section>
       )}
 
-      {images.length > 0 && <GifImageList images={images} picked={picked} disabled={zipping} onPick={setPicked} />}
+      {images.length > 0 && <ImagePickList label="拆出來的圖片" images={frameNotes} unit="格" picked={picked} disabled={zipping} onPick={setPicked} />}
 
       {source ? (
         <ActionBar error={error || (tooLarge ? '畫面太大，GIF 放不下，請裁切，或在「格式與尺寸」改選 WebP 或 APNG' : '')} progress={progress} status={
