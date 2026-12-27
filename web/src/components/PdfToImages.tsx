@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes } from '../lib/format';
 import { formatName } from '../lib/image-encoders';
 import { PDF_MAX_OUTPUT_PAGES, PDF_TO_IMAGE_MAX_BYTES, PDF_TO_IMAGE_MAX_OUTPUT_BYTES } from '../lib/pdf-limits';
@@ -96,7 +97,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
       setProgress(Math.round((index / selected.length) * 100));
       setStatus(`正在轉換 ${index + 1}／${selected.length} 頁，切到別的分頁會暫停`);
       try {
-        const image = await preview.image(page, options, controller.signal);
+        const image = await preview.image(page, { ...options, clear: options.clear && options.type === 'image/png' }, controller.signal);
         done.set(page, { ...image, name: pageImageName(file.name, page, pageCount, options.type) });
         setOutputs(new Map(done));
         bytes += image.blob.size;
@@ -142,7 +143,7 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF、AI"
         limits={`最大 100 MB，一次最多轉 ${PDF_MAX_OUTPUT_PAGES} 頁；不支援加密檔案`} maxBytes={PDF_TO_IMAGE_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file)} />
@@ -166,11 +167,20 @@ export function PdfToImages({ wasmReady, buildZip }: PdfToImagesProps) {
                 </select>
                 <span className="field__hint">A4 約 {resolution.a4} px</span>
               </label>
-              {options.type === 'image/jpeg' && (
+              {options.type === 'image/jpeg' ? (
                 <label className="field">
                   <span className="field__label">品質：{Math.round(options.quality * 100)}%</span>
                   <input type="range" min={50} max={100} step={5} value={Math.round(options.quality * 100)} disabled={busy}
                     onChange={(event) => change({ quality: Number(event.currentTarget.value) / 100 })} />
+                </label>
+              ) : (
+                <label className="field">
+                  <span className="field__label">背景</span>
+                  <select className="field__input" value={options.clear ? 'clear' : 'white'} disabled={busy}
+                    onChange={(event) => change({ clear: event.currentTarget.value === 'clear' })}>
+                    <option value="white">白色</option>
+                    <option value="clear">透明（適合商標）</option>
+                  </select>
                 </label>
               )}
               <PageRangeField label="要轉的頁碼" pick={pick} disabled={busy} />

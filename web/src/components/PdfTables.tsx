@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isNumericCell, toCellValue } from '../lib/cell-value';
 import { csvFile } from '../lib/csv';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { PDF_TEXT_MAX_BYTES, PDF_TEXT_MAX_PAGES } from '../lib/pdf-limits';
 import { findTables, joinTables, type PdfTable } from '../lib/pdf-table';
 import { looksGarbled } from '../lib/pdf-text';
@@ -154,7 +155,7 @@ export function PdfTables() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF"
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF"
         limits={`最大 200 MB、${PDF_TEXT_MAX_PAGES.toLocaleString()} 頁；掃描檔沒有文字，不能轉換`} maxBytes={PDF_TEXT_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${source.preview.pageCount} 頁）` : undefined}
         onFiles={([file]) => void openFile(file, (preview) => {

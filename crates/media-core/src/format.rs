@@ -15,6 +15,8 @@ pub enum ImageFormat {
     Svg,
     Ico,
     Tiff,
+    /// Photoshop, both the usual kind and the one for large files.
+    Psd,
     Unknown,
 }
 
@@ -31,6 +33,7 @@ impl ImageFormat {
             Self::Svg => "svg",
             Self::Ico => "ico",
             Self::Tiff => "tiff",
+            Self::Psd => "psd",
             Self::Unknown => "unknown",
         }
     }
@@ -47,6 +50,7 @@ impl ImageFormat {
             Self::Svg => "image/svg+xml",
             Self::Ico => "image/x-icon",
             Self::Tiff => "image/tiff",
+            Self::Psd => "image/vnd.adobe.photoshop",
             Self::Unknown => "application/octet-stream",
         }
     }
@@ -86,6 +90,9 @@ pub fn detect_format(data: &[u8]) -> ImageFormat {
     if tiff::is_tiff(data) {
         return ImageFormat::Tiff;
     }
+    if data.starts_with(b"8BPS\0\x01") || data.starts_with(b"8BPS\0\x02") {
+        return ImageFormat::Psd;
+    }
     if is_svg(data) {
         return ImageFormat::Svg;
     }
@@ -103,8 +110,14 @@ pub fn parse_dimensions(data: &[u8], format: ImageFormat) -> Option<(u32, u32)> 
         ImageFormat::Ico => parse_ico_dimensions(data),
         ImageFormat::Svg => parse_svg_dimensions(data),
         ImageFormat::Tiff => tiff::read_size(data),
+        ImageFormat::Psd => parse_psd_dimensions(data),
         ImageFormat::Unknown => None,
     }
+}
+
+fn parse_psd_dimensions(data: &[u8]) -> Option<(u32, u32)> {
+    let number = |at: usize| Some(u32::from_be_bytes(data.get(at..at + 4)?.try_into().ok()?));
+    Some((number(18)?, number(14)?))
 }
 
 fn parse_png_dimensions(data: &[u8]) -> Option<(u32, u32)> {

@@ -72,6 +72,6 @@ export async function openTiffs(files: readonly File[], multiple: boolean, onPro
     done++;
   }
   if (single.length) notes.unshift(`已把${listNames(single)}換成網頁能處理的圖片。`);
-  if (printed.length) notes.push(`${listNames(printed)}是印刷用的 CMYK，顏色和印出來的會有些不同。`);
+  if (printed.length) notes.push(`${listNames(printed)}是印刷用的 CMYK，已換成螢幕的顏色。`);
   return { files: ready, notes, problems };
 }

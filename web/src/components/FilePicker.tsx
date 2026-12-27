@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { canDrag, isRaw, isTiff, listNames, matchesAccept, mayNeedMp4, pickerAccept, sortFiles } from '../lib/file-accept';
+import { canDrag, isAi, isPsd, isRaw, isTiff, listNames, matchesAccept, mayNeedMp4, pickerAccept, sortFiles } from '../lib/file-accept';
 import { CurrentEntry, ToolActive } from './ToolPane';
 
 interface FilePickerProps {
@@ -61,7 +61,7 @@ export function FilePicker({
     setNotice(sorted.notice);
     setUnwrapped('');
     if (sorted.accepted.length === 0) return;
-    if (asIs || !sorted.accepted.some((file) => mayNeedMp4(file) || isTiff(file) || isRaw(file))) onFiles(sorted.accepted);
+    if (asIs || !sorted.accepted.some((file) => mayNeedMp4(file) || isAi(file) || isTiff(file) || isPsd(file) || isRaw(file))) onFiles(sorted.accepted);
     else void unwrap(sorted.accepted, sorted.notice);
   }
 
@@ -71,11 +71,26 @@ export function FilePicker({
     const notes: string[] = [];
     const failed: string[] = [];
     try {
+      if (ready.some(isAi)) {
+        const { openAis } = await import('../lib/ai-files');
+        const opened = await openAis(ready);
+        ready = opened.files;
+        failed.push(...opened.problems);
+      }
       if (ready.some(isTiff)) {
         const { openTiffs } = await import('../lib/tiff-files');
         let percent = 0;
         const slow = setInterval(() => setUnwrapping({ doing: '正在讀取 TIFF…', percent }), 400);
         const opened = await openTiffs(ready, multiple, (now) => { percent = now; }).finally(() => clearInterval(slow));
+        ready = opened.files;
+        notes.push(...opened.notes);
+        failed.push(...opened.problems);
+      }
+      if (ready.some(isPsd)) {
+        const { openPsds } = await import('../lib/psd-files');
+        let percent = 0;
+        const slow = setInterval(() => setUnwrapping({ doing: '正在讀取 PSD…', percent }), 400);
+        const opened = await openPsds(ready, (now) => { percent = now; }).finally(() => clearInterval(slow));
         ready = opened.files;
         notes.push(...opened.notes);
         failed.push(...opened.problems);

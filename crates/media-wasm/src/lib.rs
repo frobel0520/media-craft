@@ -625,12 +625,13 @@ fn describe_page(page: &Result<Page, Problem>) -> String {
             let (piece_width, piece_height) = page.piece_size();
             let profile = page.profile.map_or("null".to_string(), |(at, length)| format!("[{at},{length}]"));
             format!(
-                r#"{{"width":{},"height":{},"orientation":{},"stretchPermille":{},"profile":{profile},"cmyk":{},"jpegs":{},"piece":[{piece_width},{piece_height}]}}"#,
+                r#"{{"width":{},"height":{},"orientation":{},"stretchPermille":{},"profile":{profile},"cmyk":{},"inks":{},"jpegs":{},"piece":[{piece_width},{piece_height}]}}"#,
                 page.width,
                 page.height,
                 page.orientation,
                 (page.stretch * 1000.0).round() as u32,
                 page.is_cmyk(),
+                page.gives_inks(),
                 page.jpeg_count(),
             )
         }
@@ -646,7 +647,7 @@ fn describe_page(page: &Result<Page, Problem>) -> String {
     }
 }
 
-/// Puts the RGBA pixels of a page in the output buffer, or nothing if it is made of JPEG files.
+/// Puts the pixels of a page in the output buffer, or nothing if it is made of JPEG files.
 ///
 /// # Safety
 /// `ptr` and `len` must be the same as for the last call to `tiff_pages`, with the same content.
@@ -654,7 +655,7 @@ fn describe_page(page: &Result<Page, Problem>) -> String {
 pub unsafe extern "C" fn tiff_page(ptr: *const u8, len: usize, page: usize) -> usize {
     let data = unsafe { core::slice::from_raw_parts(ptr, len) };
     let pixels = TIFF_PAGES.with(|cell| match cell.borrow().get(page) {
-        Some(Ok(page)) if page.jpeg_count() == 0 => page.rgba(data),
+        Some(Ok(page)) if page.jpeg_count() == 0 => page.pixels(data),
         _ => Vec::new(),
     });
     set_output(pixels)

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes, uniqueNames } from '../lib/format';
 import { readLock, runPdf } from '../lib/pdf-job';
 import { PDF_STAMP_MAX_BYTES, PDF_UNLOCK_MAX_FILES, type PdfLock } from '../lib/pdf-limits';
@@ -132,7 +133,7 @@ export function PdfUnlock() {
   const count = `${entries.length} 份 PDF，共 ${formatBytes(entries.reduce((sum, { file }) => sum + file.size, 0))}`;
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits={`每份最大 100 MB，一次最多 ${PDF_UNLOCK_MAX_FILES} 份`} maxBytes={PDF_STAMP_MAX_BYTES} multiple
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits={`每份最大 100 MB，一次最多 ${PDF_UNLOCK_MAX_FILES} 份`} maxBytes={PDF_STAMP_MAX_BYTES} multiple
         disabled={busy} current={entries.length ? count : undefined} onFiles={(files) => void addFiles(files)} />
       {asks && (
         <section className="panel" aria-label="密碼">

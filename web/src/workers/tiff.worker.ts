@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { errorMessage } from '../lib/error-message';
+import { loadInks } from '../lib/print-inks';
 import { readTiffPage } from '../lib/tiff-pages';
 import { MediaWasmEngine, type TiffProblem } from '../lib/wasm-client';
 
@@ -27,7 +28,7 @@ async function read({ file, firstOnly, wasmUrl }: TiffRequest): Promise<TiffResu
   const chosen = firstOnly ? tiff.pages.slice(0, 1) : tiff.pages;
   const pages: TiffResult['pages'] = [];
   for (const [index, page] of chosen.entries()) {
-    pages.push('problem' in page ? page.problem : await readTiffPage(tiff, index, page, bytes).catch(() => 'damaged' as const));
+    pages.push('problem' in page ? page.problem : await readTiffPage(tiff, index, page, bytes, loadInks).catch(() => 'damaged' as const));
     ctx.postMessage({ progress: (index + 1) / chosen.length } satisfies TiffResponse);
   }
   return { pages, pageCount: tiff.pages.length, cmyk: chosen.some((page) => 'cmyk' in page && page.cmyk) };

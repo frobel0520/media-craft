@@ -15,17 +15,27 @@ export function matchesAccept(file: FileInfo, accept: string): boolean {
 const TIFF_ACCEPT = '.tif,.tiff,image/tiff';
 export const isTiff = (file: FileInfo) => matchesAccept(file, TIFF_ACCEPT);
 
+/** Photoshop 的檔案，PSB 是大檔案用的。只讀合併後的畫面，見 `psd-files.ts`。 */
+const PSB_ACCEPT = '.psb,application/x-photoshop';
+export const PSD_ACCEPT = `.psd,image/vnd.adobe.photoshop,image/x-photoshop,${PSB_ACCEPT}`;
+export const isPsd = (file: FileInfo) => matchesAccept(file, PSD_ACCEPT);
+export const PSD_MAX_BYTES = 4 * 1024 ** 3;
+
 /** 相機的 RAW，每個廠牌的副檔名不同。選檔時先取出相機存在裡面的 JPEG，見 `raw-files.ts`。 */
 export const RAW_ACCEPT = '.cr2,.cr3,.crw,.nef,.nrw,.arw,.sr2,.raf,.orf,.rw2,.rwl,.pef,.dng,.srw,.x3f,.3fr,.iiq';
 export const isRaw = (file: FileInfo) => matchesAccept(file, RAW_ACCEPT);
 export const RAW_MAX_BYTES = 400 * 1024 * 1024;
 
-/** 大部分圖片工具能讀的格式。 */
-export const PHOTO_ACCEPT = `.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,${TIFF_ACCEPT},${RAW_ACCEPT}`;
-export const PHOTO_FORMATS = 'JPEG、PNG、WebP、TIFF、相機 RAW';
+/** Illustrator 的 AI 檔裡面就是 PDF，選檔時換成 PDF，見 `ai-files.ts`。 */
+export const PDF_ACCEPT = '.pdf,.ai,application/pdf,application/illustrator';
+export const isAi = (file: FileInfo) => matchesAccept(file, '.ai,application/illustrator');
 
-/** 手機的相簿只認得常見的格式，列出 RAW 會變成只能從「檔案」選。專門處理 RAW 的工具不受影響。 */
-export const pickerAccept = (accept: string) => (canDrag() ? accept : accept.replace(`,${RAW_ACCEPT}`, ''));
+/** 大部分圖片工具能讀的格式。 */
+export const PHOTO_ACCEPT = `.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,${TIFF_ACCEPT},${PSD_ACCEPT},${RAW_ACCEPT}`;
+export const PHOTO_FORMATS = 'JPEG、PNG、WebP、TIFF、PSD、相機 RAW';
+
+/** 手機的相簿只認得常見的格式，列出 RAW 與 PSB 會變成只能從「檔案」選。專門處理 RAW 的工具不受影響。 */
+export const pickerAccept = (accept: string) => (canDrag() ? accept : accept.replace(`,${RAW_ACCEPT}`, '').replace(`,${PSB_ACCEPT}`, ''));
 
 /** 攝影機、電視錄影與串流用的格式。瀏覽器打不開，選檔時先換成 MP4，見 `transport-stream.ts`。 */
 export const STREAM_ACCEPT = 'video/mp2t,.ts,.mts,.m2ts,.m2t';
@@ -55,8 +65,8 @@ export function sortFiles(files: File[], rules: PickRules): { accepted: File[]; 
   const known = files.filter((file) => rules.accepts(file));
   const empty = known.filter((file) => file.size === 0);
   const maxBytes = rules.maxBytes ?? Infinity;
-  // RAW 只取出裡面的照片，比檔案小得多。
-  const mostFor = (file: File) => (isRaw(file) ? Math.max(maxBytes, RAW_MAX_BYTES) : maxBytes);
+  // RAW 只取出裡面的照片，PSD 只讀合併後的畫面，都比檔案小得多。
+  const mostFor = (file: File) => Math.max(maxBytes, isRaw(file) ? RAW_MAX_BYTES : isPsd(file) ? PSD_MAX_BYTES : 0);
   const tooLarge = known.filter((file) => file.size > mostFor(file));
   const usable = known.filter((file) => file.size > 0 && file.size <= mostFor(file));
   const accepted = rules.multiple ? usable : usable.slice(0, 1);
@@ -66,7 +76,10 @@ export function sortFiles(files: File[], rules: PickRules): { accepted: File[]; 
     notes.push(`無法加入${listNames(wrongType)}，這裡支援 ${rules.formats}。`);
     if (wrongType.some(({ name }) => /\.hei[cf]$/i.test(name))) notes.push('HEIC 照片請先轉成 JPEG。');
   }
-  if (tooLarge.length > 0) notes.push(`${listNames(tooLarge)}超過 ${Math.round(mostFor(tooLarge[0]!) / 1024 / 1024)} MB，無法加入。`);
+  if (tooLarge.length > 0) {
+    const most = mostFor(tooLarge[0]!) / 1024 ** 2;
+    notes.push(`${listNames(tooLarge)}超過 ${most >= 1024 ? `${Math.round(most / 1024)} GB` : `${Math.round(most)} MB`}，無法加入。`);
+  }
   if (empty.length > 0) notes.push(`${listNames(empty)}沒有內容，無法加入。`);
   if (usable.length > accepted.length) notes.push(`一次處理一個檔案，已使用${listNames(accepted)}。`);
   return { accepted, notice: notes.join('') };

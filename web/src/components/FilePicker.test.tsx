@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FilePicker } from './FilePicker';
 import { ToolActive } from './ToolPane';
 
-const { openRaws, openTiffs, unwrapStreams } = vi.hoisted(() => ({ openRaws: vi.fn(), openTiffs: vi.fn(), unwrapStreams: vi.fn() }));
+const { openPsds, openRaws, openTiffs, unwrapStreams } = vi.hoisted(() => ({ openPsds: vi.fn(), openRaws: vi.fn(), openTiffs: vi.fn(), unwrapStreams: vi.fn() }));
 vi.mock('../lib/transport-stream', () => ({ unwrapStreams }));
 vi.mock('../lib/tiff-files', () => ({ openTiffs }));
 vi.mock('../lib/raw-files', () => ({ openRaws }));
+vi.mock('../lib/psd-files', () => ({ openPsds }));
 
 afterEach(() => {
   cleanup();
@@ -166,6 +167,20 @@ describe('files the browser cannot open as they are', () => {
     await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith([page]));
     expect((await screen.findByRole('status')).textContent).toBe('「scan.tif」有 3 頁，這裡只用第 1 頁。');
     expect(unwrapStreams).not.toHaveBeenCalledWith([page], expect.anything());
+  });
+
+  it('turns Photoshop files into pictures, whatever else comes with them', async () => {
+    let finish!: (value: unknown) => void;
+    openPsds.mockImplementationOnce((_files, onProgress) => new Promise((resolve) => { onProgress(30); finish = resolve; }));
+    const onFiles = setup({ accept: 'image/png,.psd', multiple: true });
+    const [poster, other] = [new File(['x'], 'poster.psd'), png('b.png')];
+    fireEvent.drop(document.body, transfer(poster, other));
+    expect((await screen.findByRole('status')).textContent).toBe('正在讀取 PSD… 30%');
+    expect(openPsds).toHaveBeenCalledWith([poster, other], expect.any(Function));
+    const ready = [png('poster.png'), other];
+    finish({ files: ready, notes: ['已把「poster.psd」換成圖片。'], problems: [] });
+    await vi.waitFor(() => expect(onFiles).toHaveBeenCalledWith(ready));
+    expect((await screen.findByRole('status')).textContent).toBe('已把「poster.psd」換成圖片。');
   });
 
   it('takes the photo out of a RAW file, next to pictures that need nothing', async () => {

@@ -1,4 +1,5 @@
 import type { Size } from './crop-box';
+import { grayShades, inkColours, inksToRgb, profileKind } from './icc';
 import { deflate, encodeLosslessPng, joinBytes, pngChunk, u16 } from './png';
 import type { TiffFile, TiffPage } from './wasm-client';
 
@@ -24,12 +25,6 @@ export function arrangePixels(pixels: Pixels, { width, height }: Size, orientati
   return { width: turned ? tall : wide, height: turned ? wide : tall, pixels: new Uint8ClampedArray(to.buffer) };
 }
 
-/** RGB 的描述檔才能放進我們存的圖片。 */
-function profileOf({ profile }: TiffPage, bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> | null {
-  if (!profile) return null;
-  const data = bytes.subarray(profile[0], profile[0] + profile[1]);
-  return data.length > 128 && String.fromCharCode(...data.subarray(16, 20)) === 'RGB ' ? data : null;
-}
 
 /** 一段最多 65,535 個位元組，放不下就分成幾段。 */
 const JPEG_PROFILE_PART = 65_000;
@@ -44,7 +39,7 @@ function addJpegProfile(jpeg: Uint8Array<ArrayBuffer>, profile: Uint8Array): Uin
 }
 
 /** 圖片的檔頭固定是 33 個位元組，描述檔要接在後面。 */
-async function addPngProfile(png: Uint8Array<ArrayBuffer>, profile: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+export async function addPngProfile(png: Uint8Array<ArrayBuffer>, profile: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const chunk = pngChunk('iCCP', joinBytes([new TextEncoder().encode('ICC\0\0'), await deflate(profile.slice())]));
   return joinBytes([png.subarray(0, 33), chunk, png.subarray(33)]);
 }
@@ -71,13 +66,20 @@ async function joinJpegs(tiff: TiffFile, index: number, { width, height, jpegs, 
 }
 
 /** 做成瀏覽器打得開的圖片。整頁本來就是一個 JPEG 時直接拿出來，其他存成每個像素都不變的 PNG。 */
-export async function readTiffPage(tiff: TiffFile, index: number, page: TiffPage, bytes: Uint8Array<ArrayBuffer>): Promise<Blob> {
-  const profile = profileOf(page, bytes);
+export async function readTiffPage(tiff: TiffFile, index: number, page: TiffPage, bytes: Uint8Array<ArrayBuffer>, /** 沒有附描述檔的 CMYK 用這一份。 */ loadInks: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob> {
+  const attached = page.profile && bytes.subarray(page.profile[0], page.profile[0] + page.profile[1]);
+  // RGB 的描述檔才能放進我們存的圖片，其他的先換成 sRGB。
+  const profile = attached && profileKind(attached) === 'RGB ' ? attached : null;
   if (page.jpegs === 1 && page.orientation === 1 && page.stretchPermille === 1000 && page.piece[0] === page.width && page.piece[1] === page.height) {
     const jpeg = tiff.jpeg(index, 0);
     if (jpeg) return new Blob([profile ? addJpegProfile(jpeg, profile) : jpeg], { type: 'image/jpeg' });
   }
   const pixels = page.jpegs ? await joinJpegs(tiff, index, page) : tiff.pixels(index);
+  if (page.inks) inksToRgb(pixels, (attached && inkColours(attached)) ?? inkColours(await loadInks())!);
+  else {
+    const shades = attached && !page.jpegs && grayShades(attached);
+    if (shades) for (let at = 0; at < pixels.length; at += 4) pixels[at] = pixels[at + 1] = pixels[at + 2] = shades[pixels[at]!]!;
+  }
   const shown = arrangePixels(pixels, page, page.orientation, page.stretchPermille);
   const png = await encodeLosslessPng(shown.pixels, shown);
   return new Blob([profile ? await addPngProfile(png, profile) : png], { type: 'image/png' });

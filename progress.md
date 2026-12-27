@@ -27,6 +27,7 @@
   - UX 整理第二十步：新增「檔案與隱私」頁（`/privacy/`），寫明檔案怎麼處理、瀏覽器裡存了什麼、Cloudflare 會收到什麼。見[驗收](docs/evidence/privacy-page-20261225.md)。
   - UX 整理第二十一步：排順序的縮圖卡片少一到兩列按鈕，移除改成右上角的 ✕。見[驗收](docs/evidence/compact-cards-20261225.md)。
   - 128 個功能在 375 px 重新用網址打開並放入檔案，沒有左右捲動或程式錯誤；修正壓縮 PNG 變大時叫人選「已經選了」的減少顏色。
+  - 打開 PSD 與 AI 檔：收照片的工具都能直接選 Photoshop 的 PSD 與 PSB，PDF 工具都能直接選 Illustrator 的 AI 檔；CMYK 依描述檔換算，TIFF 也適用；PDF 轉 PNG 可選背景透明。見[驗收](docs/evidence/photoshop-files-20261227.md)。
   - PDF 轉 PowerPoint：每頁一張投影片，文字、清單與連結可以直接改，照片可以單獨移動，版面和原本的位置一樣。首頁共 175 個功能，見[驗收](docs/evidence/pdf-to-powerpoint-20261227.md)。
   - 影片自動截圖：每隔幾秒或平均截幾張，可跳過重複的畫面，存成 ZIP 或拼成一張總覽。見[驗收](docs/evidence/video-shots-20261227.md)。
   - 製作證件影本：正反面自動拉正，照實際大小排成一張 A4，蓋上「僅供…使用」與日期，字和證件合成同一張圖。見[驗收](docs/evidence/id-copy-20261227.md)。

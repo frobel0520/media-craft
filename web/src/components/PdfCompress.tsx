@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
+import { PDF_ACCEPT } from '../lib/file-accept';
 import { formatBytes, formatSavings } from '../lib/format';
 import { PDF_COMPRESS_MAX_BYTES, type PdfCompressLevel, type PdfCompressRequest, type PdfCompressResponse, type PdfFit } from '../lib/pdf-limits';
 import type { PdfPreview } from '../lib/pdf-preview';
@@ -124,7 +125,7 @@ export function PdfCompress() {
 
   return (
     <>
-      <FilePicker what="PDF" accept=".pdf,application/pdf" formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_COMPRESS_MAX_BYTES}
+      <FilePicker what="PDF" accept={PDF_ACCEPT} formats="PDF" limits="最大 100 MB；不支援加密檔案" maxBytes={PDF_COMPRESS_MAX_BYTES}
         disabled={busy} current={source ? `${source.file.name}（${source.preview.pageCount} 頁，${formatBytes(source.file.size)}）` : undefined}
         onFiles={([file]) => void openFile(file)} />
       {source && (

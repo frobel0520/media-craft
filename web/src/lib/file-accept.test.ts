@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isRaw, isTiff, matchesAccept, PHOTO_ACCEPT, pickerAccept, RAW_ACCEPT, RAW_MAX_BYTES, sortFiles } from './file-accept';
+import { isPsd, isRaw, isTiff, matchesAccept, PHOTO_ACCEPT, pickerAccept, PSD_MAX_BYTES, RAW_ACCEPT, RAW_MAX_BYTES, sortFiles } from './file-accept';
 
 const file = (name: string, type = '', size = 10) => new File([new Uint8Array(size)], name, { type });
 const rules = {
@@ -26,6 +26,10 @@ it.each([['scan.TIF', ''], ['fax.tiff', ''], ['scan', 'image/tiff']])('takes %s 
   expect([isTiff({ name, type }), matchesAccept({ name, type }, PHOTO_ACCEPT)]).toEqual([true, true]);
 });
 
+it.each([['poster.PSD', ''], ['huge.psb', ''], ['poster', 'image/vnd.adobe.photoshop']])('takes %s (%s) as a Photoshop file', (name, type) => {
+  expect([isPsd({ name, type }), matchesAccept({ name, type }, PHOTO_ACCEPT)]).toEqual([true, true]);
+});
+
 describe('RAW files', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -40,7 +44,7 @@ describe('RAW files', () => {
     expect(pickerAccept(PHOTO_ACCEPT)).toContain('.nef');
     device(false);
     expect(pickerAccept(PHOTO_ACCEPT)).not.toContain('.nef');
-    expect(pickerAccept(PHOTO_ACCEPT)).toMatch(/image\/tiff$/);
+    expect(pickerAccept(PHOTO_ACCEPT)).toMatch(/image\/tiff,\.psd,image\/vnd\.adobe\.photoshop,image\/x-photoshop$/);
     expect(pickerAccept(RAW_ACCEPT)).toBe(RAW_ACCEPT);
   });
 
@@ -49,6 +53,8 @@ describe('RAW files', () => {
     const raw = { ...rules, accepts: () => true };
     expect(sortFiles([sized('a.nef', 60 * 1024 * 1024)], raw).notice).toBe('');
     expect(sortFiles([sized('a.nef', RAW_MAX_BYTES + 1)], raw).notice).toBe('「a.nef」超過 400 MB，無法加入。');
+    expect(sortFiles([sized('poster.PSB', 2_000_000_000)], raw).notice).toBe('');
+    expect(sortFiles([sized('poster.psb', PSD_MAX_BYTES + 1)], raw).notice).toBe('「poster.psb」超過 4 GB，無法加入。');
   });
 });
 

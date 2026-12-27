@@ -310,6 +310,11 @@ impl Page {
         self.colours == Colours::Cmyk
     }
 
+    /// The four bytes of a pixel are cyan, magenta, yellow and black, for the caller to convert with a colour profile.
+    pub fn gives_inks(&self) -> bool {
+        self.is_cmyk() && self.alpha == Alpha::None
+    }
+
     fn corner(&self, index: usize) -> (usize, usize) {
         let across = self.width.div_ceil(self.pieces.width);
         (index % across * self.pieces.width, index / across * self.pieces.height)
@@ -333,8 +338,8 @@ impl Page {
         Some(file)
     }
 
-    /// Four bytes per pixel: red, green, blue and how opaque it is.
-    pub fn rgba(&self, data: &[u8]) -> Vec<u8> {
+    /// Four bytes per pixel: red, green, blue and how opaque it is, or the inks; see `gives_inks`.
+    pub fn pixels(&self, data: &[u8]) -> Vec<u8> {
         let mut output = vec![0u8; self.width * self.height * 4];
         let count = self.pieces.places.len() / if self.planar { self.samples } else { 1 };
         for index in 0..count {
@@ -440,6 +445,10 @@ impl Page {
         let shift = if self.palette.iter().any(|&value| value > 255) { 8 } else { 0 };
         let entries = 1usize << self.bits.min(8);
         for (pixel, output) in line.chunks_exact(self.samples).zip(target.as_chunks_mut::<4>().0) {
+            if self.gives_inks() {
+                output.copy_from_slice(&pixel[..4]);
+                continue;
+            }
             let colour = match self.colours {
                 Colours::Inverted => [255 - pixel[0]; 3],
                 Colours::Gray => [pixel[0]; 3],
@@ -536,7 +545,7 @@ mod tests {
     }
 
     fn gray(data: &[u8]) -> Vec<u8> {
-        only(data).rgba(data).chunks(4).map(|pixel| pixel[0]).collect()
+        only(data).pixels(data).chunks(4).map(|pixel| pixel[0]).collect()
     }
 
     #[test]
@@ -557,7 +566,7 @@ mod tests {
         let small = packed(&[10, 20, 30, 1, 2, 255]);
         let page = with(tags(2, 1, 8, 8, 2, 3, small.len() as u32), &[(317, 3, &[2])]);
         let data = file(true, &small, &[page]);
-        assert_eq!(only(&data).rgba(&data), [10, 20, 30, 255, 11, 22, 29, 255]);
+        assert_eq!(only(&data).pixels(&data), [10, 20, 30, 255, 11, 22, 29, 255]);
         // The low byte carries into the high one.
         for little in [true, false] {
             let values: Vec<u8> = [0x01ffu16, 0x0001].iter().flat_map(|value| if little { value.to_le_bytes() } else { value.to_be_bytes() }).collect();
@@ -569,13 +578,19 @@ mod tests {
 
     #[test]
     fn converts_colours() {
-        let rgba = |data: &[u8]| only(data).rgba(data);
+        let rgba = |data: &[u8]| only(data).pixels(data);
         let palette = |scale: u32| [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110].map(|value| value * scale);
         for scale in [257, 1] {
             let data = file(true, &[0b0110_0000], &[with(tags(2, 1, 2, 1, 3, 1, 1), &[(320, 3, &palette(scale))])]);
             assert_eq!(rgba(&data), [10, 50, 90, 255, 20, 60, 100, 255]);
         }
-        assert_eq!(rgba(&file(true, &[0, 255, 0, 0, 0, 0, 0, 128], &[tags(2, 1, 8, 1, 5, 4, 8)])), [255, 0, 255, 255, 127, 127, 127, 255]);
+        // Inks stay as they are, unless a pixel can be see-through.
+        let inks = file(true, &[0, 255, 0, 0, 0, 0, 0, 128], &[tags(2, 1, 8, 1, 5, 4, 8)]);
+        assert!(only(&inks).gives_inks());
+        assert_eq!(rgba(&inks), [0, 255, 0, 0, 0, 0, 0, 128]);
+        let clear_inks = file(true, &[0, 255, 0, 0, 200, 0, 0, 0, 128, 7], &[with(tags(2, 1, 8, 1, 5, 5, 10), &[(338, 3, &[2])])]);
+        assert!(!only(&clear_inks).gives_inks());
+        assert_eq!(rgba(&clear_inks), [255, 0, 255, 200, 127, 127, 127, 7]);
         let clear = |kind: u32| file(true, &[100, 50, 0, 128, 9, 9, 9, 0], &[with(tags(2, 1, 8, 1, 2, 4, 8), &[(338, 3, &[kind])])]);
         assert_eq!(rgba(&clear(2)), [100, 50, 0, 128, 9, 9, 9, 0]);
         assert_eq!(rgba(&clear(1)), [199, 100, 0, 128, 9, 9, 9, 0]);
@@ -592,7 +607,7 @@ mod tests {
         let places = [0x8000_0000, 0x8000_0002, 0x8000_0004];
         let planes = with(tags(2, 1, 8, 1, 2, 3, 0), &[(284, 3, &[2]), (273, 4, &places), (279, 4, &[2, 2, 2])]);
         let data = file(true, &[1, 4, 2, 5, 3, 6], &[planes]);
-        assert_eq!(only(&data).rgba(&data), [1, 2, 3, 255, 4, 5, 6, 255]);
+        assert_eq!(only(&data).pixels(&data), [1, 2, 3, 255, 4, 5, 6, 255]);
     }
 
     #[test]

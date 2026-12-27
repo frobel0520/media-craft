@@ -70,6 +70,21 @@ it('keeps the typed pages and the checked thumbnails in step, and converts exact
   expect(screen.queryByRole('button', { name: /下載/ })).toBeNull();
 });
 
+it('leaves the background out of a PNG when asked, but never of a JPEG', async () => {
+  await openFile('logo1.pdf');
+  drawn.length = 0;
+  const pickType = (value: string) => fireEvent.change(screen.getByRole('combobox', { name: /輸出格式/ }), { target: { value } });
+  pickType('image/png');
+  fireEvent.change(screen.getByRole('combobox', { name: '背景' }), { target: { value: 'clear' } });
+  convert();
+  await waitFor(() => expect(drawn).toEqual([[0, { type: 'image/png', dpi: 150, quality: 0.9, clear: true }]]));
+  await waitFor(() => expect(status()).toMatch(/^完成 1 頁/));
+  pickType('image/jpeg');
+  expect(screen.queryByRole('combobox', { name: '背景' })).toBeNull();
+  convert();
+  await waitFor(() => expect(drawn[1]).toEqual([0, { type: 'image/jpeg', dpi: 150, quality: 0.9, clear: false }]));
+});
+
 it('explains an unfinished page range instead of converting the wrong pages', async () => {
   await openFile('book3.pdf');
   fireEvent.change(range(), { target: { value: '1-9' } });

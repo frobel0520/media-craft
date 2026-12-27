@@ -1,5 +1,5 @@
 import { AUDIO_INPUT_ACCEPT } from './audio-format';
-import { matchesAccept, PHOTO_ACCEPT as PHOTO, RAW_ACCEPT } from './file-accept';
+import { matchesAccept, PDF_ACCEPT as PDF, PHOTO_ACCEPT as PHOTO, RAW_ACCEPT } from './file-accept';
 import { FEATURE_GAPS } from './feature-gaps';
 import type { Place } from './modules';
 import { MOVING_ACCEPT as MOVING } from './moving-kinds';
@@ -29,7 +29,6 @@ export interface Feature extends Place {
 const STILL = `${PHOTO},.avif,.bmp,.ico,image/avif,image/bmp,image/x-icon,image/vnd.microsoft.icon`;
 const SVG = '.svg,image/svg+xml';
 const GIF = '.gif,image/gif';
-const PDF = '.pdf,application/pdf';
 /** 可以放進 PDF 的圖片。 */
 const PICTURE = `${PHOTO},.avif,.bmp,image/avif,image/bmp`;
 /** 首頁能選的檔案都能改檔名。 */
@@ -48,7 +47,7 @@ export const FEATURES: readonly Feature[] = [
     keywords: '圖片 透明 截圖 縮小 變小 太大 瘦身 壓縮png png壓縮 png變小 png太大 減色 索引色 調色盤 色盤 png8 256色 compress palette' },
   { title: '圖片轉檔', slug: 'convert-image', desc: '轉成 JPEG、PNG、WebP、AVIF 等', tool: 'image', mode: 'compress', preset: 'convert', part: 'output', about: ['圖片'], accept: `${STILL},${SVG},${GIF}`,
     hint: '在「輸出格式」選要轉成的格式。',
-    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 tiff轉jpg tiff轉png tif raw轉png raw轉webp 傳真檔 掃描檔 lossless convert format jfif' },
+    keywords: '照片 轉換 格式 轉成 jpg bmp ico svg轉png webp轉jpg webp轉png png轉webp 無損webp webp無損 不失真 tiff轉jpg tiff轉png tif psd轉jpg psd轉png psd轉圖片 開啟psd 打開psd檔 psb photoshop raw轉png raw轉webp 傳真檔 掃描檔 lossless convert format jfif' },
   { title: '調整圖片尺寸', slug: 'resize-image', desc: '指定最長邊、寬、高或百分比', tool: 'image', mode: 'compress', preset: 'resize', part: 'size', about: ['圖片'], accept: `${STILL},${SVG}`,
     hint: '在「輸出尺寸」選最長邊、寬、高或百分比。',
     keywords: 'ig尺寸 youtube縮圖 照片 縮圖 縮小 放大 大小 解析度 像素 改尺寸 寬度 高度 resize 臉書封面 facebook fb封面 封面照' },
@@ -422,7 +421,7 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入 PDF 後，按任一頁的「加空白」。要讓每份檔案都從正面開始印，可以在「合併 PDF」勾選補空白頁。',
     keywords: '文件 白紙 加頁 新增頁面 增加 雙面列印 偶數頁 補頁 insert add blank page duplex' },
   { title: 'PDF 轉圖片', slug: 'pdf-to-images', desc: '每頁存成 JPEG 或 PNG', tool: 'pdf', mode: 'export', about: ['PDF'], accept: PDF,
-    keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png pdf to image' },
+    keywords: '文件 轉檔 轉換 pdf轉jpg pdf轉png ai轉jpg ai轉png ai檔 illustrator pdf to image' },
   { title: 'PDF 轉長圖', slug: 'pdf-to-long-image', desc: '好幾頁接成一張，在聊天軟體直接看', tool: 'pdf', mode: 'long', about: ['PDF'], accept: PDF,
     hint: '加入 PDF 後按「接成長圖」；已經選好裁掉白邊，手機上字比較大。',
     keywords: '文件 長圖片 長截圖 接成一張 合成一張 接在一起 全部一張 直向 傳line line看 手機看 聊天 分享 轉檔 pdf轉一張圖 pdf轉jpg一張 long image scroll single image one image stitch' },
@@ -442,7 +441,7 @@ export const FEATURES: readonly Feature[] = [
     hint: '加入 PDF 後會列出找到的表格，跨頁的自動接起來，數字可以直接加總。掃描檔的每一頁都是圖片，不能轉換。',
     keywords: '文件 表格 試算表 轉檔 轉換 excel xlsx xls csv pdf轉excel pdf轉xlsx pdf轉csv pdf表格 擷取表格 提取表格 取出表格 匯出表格 複製表格 對帳單 交易明細 帳單 報價單 明細 清單 google試算表 google sheets numbers pdf to excel table extract spreadsheet' },
   { title: '圖片轉 PDF', slug: 'images-to-pdf', desc: '每張圖片做成一頁，畫質不變', tool: 'pdf', mode: 'images', about: ['PDF', '圖片'], accept: `${PICTURE},${SVG}`,
-    keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf tiff轉pdf tif 傳真 傳真檔 掃描檔 多頁 image to pdf' },
+    keywords: '照片 文件 轉檔 轉換 合併 jpg轉pdf tiff轉pdf psd轉pdf tif 傳真 傳真檔 掃描檔 多頁 image to pdf' },
   { title: 'SVG 轉 PDF', slug: 'svg-to-pdf', desc: '線條與文字維持向量，放大、印刷都清楚', tool: 'pdf', mode: 'svg', about: ['PDF', '圖片'], accept: SVG,
     hint: '文字會變成外框，對方的電腦沒有同樣的字型也不會跑掉，但仍然找得到、複製得了。',
     keywords: '向量圖 向量檔 向量 商標 標誌 圖示 線稿 圖表 流程圖 印刷 送印 送印檔 名片 轉檔 轉換 svg轉pdf svg存成pdf logo inkscape figma mermaid drawio vector svg to pdf' },

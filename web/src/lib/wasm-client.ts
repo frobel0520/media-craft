@@ -101,6 +101,8 @@ export interface TiffPage {
   /** 色彩描述檔在檔案裡的位置與長度。 */
   profile: [at: number, length: number] | null;
   cmyk: boolean;
+  /** 像素是 C、M、Y、K，要用描述檔換算；有透明度的已經換成 RGB。 */
+  inks: boolean;
   /** 由幾個 JPEG 拼成；0 是一般的像素。 */
   jpegs: number;
   /** 每一塊的寬與高，從左到右、再往下排。 */
@@ -112,7 +114,7 @@ export interface TiffProblem {
 
 export interface TiffFile {
   pages: Array<TiffPage | TiffProblem>;
-  /** 沒有轉正的 RGBA 像素。 */
+  /** 沒有轉正的 RGBA 像素；`inks` 的是四種墨水。 */
   pixels(page: number): Uint8ClampedArray<ArrayBuffer>;
   /** 其中一塊；壞掉時是 null。 */
   jpeg(page: number, piece: number): Uint8Array<ArrayBuffer> | null;
