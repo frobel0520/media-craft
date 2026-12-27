@@ -86,7 +86,7 @@ describe('VideoWorkbench', () => {
     expect(checked()).toBe('依原檔比例');
     expect(summary('輸出格式與解析度')).toMatch(/ · 720p · 30 fps$/);
     fireEvent.click(screen.getByRole('radio', { name: '指定大小' }));
-    openFeature('剪影片與變速');
+    openFeature('剪影片');
     openFeature('壓縮影片');
     expect(checked()).toBe('指定大小');
   });
@@ -125,12 +125,12 @@ describe('VideoWorkbench', () => {
   });
 
   it('remembers compression and editing settings separately', () => {
-    openClip('剪影片與變速');
+    openClip('剪影片');
     expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 原解析度 · 原影格率$/);
     fireEvent.change(screen.getByLabelText('解析度上限'), { target: { value: '1920' } });
     openFeature('壓縮影片');
     expect(summary('輸出格式與解析度')).toMatch(/ · 720p · 30 fps$/);
-    openFeature('剪影片與變速');
+    openFeature('剪影片');
     expect(summary('輸出格式與畫質')).toMatch(/ · 原畫質 · 1080p · 原影格率$/);
   });
 
@@ -174,7 +174,7 @@ describe('VideoWorkbench', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('HEVC');
     const start = () => screen.getByRole<HTMLButtonElement>('button', { name: /^(壓縮到|輸出 |轉成 |擷取目前|取出音訊（)/ });
-    for (const name of ['壓縮影片', '剪影片與變速', '影片轉 GIF', '擷取影片畫面']) {
+    for (const name of ['壓縮影片', '剪影片', '影片轉 GIF', '擷取影片畫面']) {
       openFeature(name);
       expect(start().disabled).toBe(true);
     }
@@ -279,7 +279,7 @@ describe('VideoWorkbench', () => {
       const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
       return container;
     };
     const summary = () => fold('裁切與比例').querySelector('summary')!.textContent;
@@ -355,7 +355,7 @@ describe('VideoWorkbench', () => {
       const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
       const redact = fold('打碼');
       redact.open = true;
       fireEvent(redact, new Event('toggle'));
@@ -522,7 +522,7 @@ describe('VideoWorkbench', () => {
       const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
       return container;
     };
     const summary = () => fold('文字或商標').querySelector('summary')!.textContent;
@@ -666,7 +666,7 @@ describe('VideoWorkbench', () => {
       fireEvent.click(screen.getByRole('radio', { name: '文字' }));
       openFeature('取出影片的聲音');
       expect(screen.queryByText('請輸入要加的文字，或選「不加」')).toBeNull();
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
       type('文字', '片頭');
       fireEvent.click(within(fold('文字或商標')).getByRole('radio', { name: '不加' }));
       expect(summary()).toBe('文字或商標沒有加');
@@ -736,7 +736,7 @@ describe('VideoWorkbench', () => {
       const { container } = render(<Video />);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
       return container;
     };
     const pickSong = async (name = 'song.mp3') => {
@@ -883,7 +883,7 @@ describe('VideoWorkbench', () => {
       await act(async () => undefined);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, 10);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
     };
     const select = (from: string, to: string) => {
       fireEvent.change(screen.getByLabelText('開始秒數'), { target: { value: from } });
@@ -956,7 +956,7 @@ describe('VideoWorkbench', () => {
       await act(async () => undefined);
       pickVideo(container, 'clip.mp4', 10_000_000);
       loadMetadata(container, duration);
-      openFeature('剪影片與變速');
+      openFeature('剪影片');
     };
     const summary = () => fold('倒轉與重複').querySelector('summary')!.textContent;
     const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -1035,10 +1035,47 @@ describe('VideoWorkbench', () => {
     await act(async () => undefined);
     transcodeVideo.mockResolvedValue(null);
     fireEvent.change(screen.getByLabelText('播放速度'), { target: { value: '15' } });
-    expect(screen.getByText('完成後約 1:20，不保留原本的聲音')).toBeTruthy();
+    expect(screen.getByText('完成後約 1:20。不保留原本的聲音。')).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('保留聲音').disabled).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /^輸出 MP4/ })));
     expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ speed: 15, keepAudio: false });
+  });
+
+  it('slows down or speeds up only the parts that were picked', async () => {
+    vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+    vi.stubGlobal('VideoEncoder', { isConfigSupported: async (config: object) => ({ supported: true, config }) });
+    vi.stubGlobal('VideoDecoder', class {});
+    vi.stubGlobal('AudioEncoder', class {});
+    const container = openClip('影片變速');
+    loadMetadata(container, 20);
+    await act(async () => undefined);
+    transcodeVideo.mockResolvedValue(null);
+    const video = container.querySelector('video')!;
+    video.currentTime = 5;
+    fireEvent.click(screen.getByRole('button', { name: '只有一段變慢或加快' }));
+    expect(screen.getByLabelText('其他部分的速度')).toBeTruthy();
+    expect(summary('播放速度')).toBe('有一段 0.5x，其他原速');
+    expect(screen.getByText('完成後約 22.0 秒。按播放可以直接看效果。')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^輸出 MP4/ })));
+    const kept = [{ startSec: 0, endSec: 5, speed: 1 }, { startSec: 5, endSec: 7, speed: 0.5 }, { startSec: 7, endSec: 20, speed: 1 }];
+    expect(transcodeVideo.mock.calls[0][0]).toMatchObject({ speed: 1, trimStartSec: 0, trimEndSec: 20, kept });
+
+    // 畫面還在第一段裡時，新的一段接在它後面。
+    video.currentTime = 6;
+    fireEvent.click(screen.getByRole('button', { name: '再加一段' }));
+    const second = within(screen.getByRole('group', { name: '第 2 段' }));
+    expect(second.getByLabelText<HTMLInputElement>('開始秒數').value).toBe('7');
+    fireEvent.change(second.getByLabelText('這段的速度'), { target: { value: '4' } });
+    fireEvent.change(second.getByLabelText('開始秒數'), { target: { value: '6' } });
+    fireEvent.blur(second.getByLabelText('開始秒數'));
+    expect(screen.getByText('完成後約 18.8 秒。超過 2x 的部分沒有聲音。第 1 段和第 2 段重疊，重疊的部分用第 2 段的速度。按播放可以直接看效果。')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '刪除第 2 段' }));
+    fireEvent.click(screen.getByRole('button', { name: '刪除第 1 段' }));
+    expect(summary('播放速度')).toBe('原速');
+    transcodeVideo.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^輸出 MP4/ })));
+    expect(transcodeVideo.mock.calls[0][0].kept).toBeUndefined();
   });
 
   it('puts the setting that was asked for first and keeps the others closed', () => {

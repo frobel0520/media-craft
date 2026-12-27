@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { describeAdjustment, hasAdjustment, NO_ADJUSTMENT } from '../lib/adjust-color';
 import { AUDIO_FORMATS, fitBitrate, usualFormat, type AudioFormatId } from '../lib/audio-format';
 import type { Size } from '../lib/crop-box';
-import { keptSpans, Timeline, type Span } from '../lib/cuts';
+import { keptSpans, paceSpans, Timeline, totalLength, type Span } from '../lib/cuts';
 import { DENOISE_LEVELS, type DenoiseLevel } from '../lib/denoise';
 import { errorMessage } from '../lib/error-message';
 import { formatBytes, formatSavings } from '../lib/format';
@@ -17,7 +17,6 @@ import {
   VIDEO_INPUT_ACCEPT,
   VIDEO_OUTPUT_FORMATS,
   VIDEO_RES_PRESETS,
-  VIDEO_SPEED_PRESETS,
   MAX_SOUND_SPEED,
   type CompressionMode,
   type VideoOutputFormatId,
@@ -79,6 +78,7 @@ import { useVideoRedactions, VideoRedactFields, VideoRedactPreview } from './Vid
 import { VideoBackdropPreview } from './VideoBackdropPreview';
 import { VideoFadePreview } from './VideoFadePreview';
 import { VideoColorPreview } from './VideoColorPreview';
+import { describePace, usePacePreview, useVideoPace, VideoPaceFields } from './VideoPaceFields';
 import { VideoPreview } from './VideoPreview';
 import { useSoundPreview, useVideoSound, VideoSongFields, VideoVoiceField, VideoVolumeFields } from './VideoSoundFields';
 
@@ -192,7 +192,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     const untouched = maxWidth === before.maxWidth && fps === before.fps;
     setEncodeSettings({ compressionMode: next, ...((next === 'source' || untouched) && defaultsFor(next)) });
   };
-  const [speed, setSpeed] = useState<number>(1);
+  const videoPace = useVideoPace();
   /** 取出聲音的格式；null 時由瀏覽器支援的格式決定。 */
   const [audioFormatId, setAudioFormatId] = useState<AudioFormatId | null>(null);
   const [chosenAudioBitrate, setAudioBitrate] = useState(128_000);
@@ -257,7 +257,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const [redactOpen, setRedactOpen] = useState(false);
   const [markOpen, setMarkOpen] = useState(false);
   const videoSubtitles = useSubtitles();
-  const videoSound = useVideoSound(silent, speed > MAX_SOUND_SPEED);
+  const videoSound = useVideoSound(silent, videoPace.speed > MAX_SOUND_SPEED && videoPace.parts.every((part) => part.speed > MAX_SOUND_SPEED));
 
   /** 畫面不裁切、四周補滿：橫的補成直式，直的補成方形。要等知道影片的方向才能選。 */
   const fillAround = (frame: { width: number; height: number }) => {
@@ -270,7 +270,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const applyPreset = usePresets({
     compress: (on) => presetEncode((previous) => (!on || previous.compressionMode === 'source' ? ENCODE_DEFAULTS.transcode : previous)),
     convert: (on) => presetEncode(() => (on ? ENCODE_DEFAULTS.edit : ENCODE_DEFAULTS.transcode)),
-    timelapse: (on) => setSpeed(on ? 8 : 1),
+    timelapse: (on) => videoPace.setSpeed(on ? 8 : 1),
     reverse: (on) => setArrangement((previous) => ({ ...previous, order: on ? 'backward' : 'forward' })),
     repeat: (on) => setArrangement((previous) => ({ ...previous, times: on ? 2 : 1 })),
     fade: (on) => setFade((previous) => ({ ...previous, inSec: on ? 1 : 0, outSec: on ? 1 : 0 })),
@@ -319,6 +319,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     setTrimStart(0);
     setTrimEnd(0);
     setCuts(NO_CUTS);
+    videoPace.reset();
     setTurn(UPRIGHT);
     setCrop(null);
     setFilling('cut');
@@ -355,7 +356,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   };
 
   /** 剪掉中間、倒轉或重複時聲音要重新編碼；較舊的 Safari 只能編碼畫面。 */
-  const cannotEncodeSound = (cuts.length > 0 || isArranged(arrangement)) && typeof AudioEncoder === 'undefined';
+  const cannotEncodeSound = (cuts.length > 0 || videoPace.parts.length > 0 || isArranged(arrangement)) && typeof AudioEncoder === 'undefined';
   // 指定大小時要知道有沒有聲音，才能把空間都用在畫面上；調整聲音時要說明沒有聲音可以調。
   const needsAudioInfo = compressionMode === 'size' || videoSound.needsInfo || cannotEncodeSound;
   useEffect(() => {
@@ -379,14 +380,24 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   );
   /** 留下的各段；全部剪掉時是空的。 */
   const spans = useMemo(() => keptSpans(trimRange, cuts), [trimRange, cuts]);
+  /** 各段的速度；取出聲音與擷取畫面不變速。 */
+  const paced = useMemo(
+    () => (videoPace.parts.length === 0 || mode === 'extract-audio' || mode === 'snapshot' ? spans : paceSpans(spans, videoPace.parts, videoPace.speed)),
+    [spans, videoPace.parts, videoPace.speed, mode],
+  );
+  const timeline = useMemo(() => new Timeline(paced), [paced]);
+  const isPaced = paced !== spans;
+  /** 各段有自己的速度時，整部就不用再變速。 */
+  const speed = isPaced ? 1 : videoPace.speed;
   const clip = {
     trimStartSec: spans[0]?.startSec ?? trimRange.startSec,
     trimEndSec: spans.at(-1)?.endSec ?? trimRange.endSec,
-    ...(spans.length > 1 && { kept: spans }),
+    ...((spans.length > 1 || timeline.isPaced) && { kept: paced }),
   };
-  const timeline = useMemo(() => new Timeline(spans), [spans]);
-  const clipSec = timeline.length;
+  const clipSec = totalLength(spans);
+  const outputSec = timeline.length / speed;
   useSkipCuts(videoRef, cuts);
+  usePacePreview(videoRef, timeline);
 
   /** 轉好方向之後的畫面。 */
   const frame = turnedSize(meta ?? { width: 0, height: 0 }, turn.rotation);
@@ -413,14 +424,15 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const fade = encodesVideo && (fadeChoice.inSec > 0 || fadeChoice.outSec > 0) ? fadeChoice : null;
   /** 計時與進度條；擷取單一畫面時用不到。 */
   const gauge = problem !== null || !(encodesVideo || mode === 'to-gif') ? null : resolveGauge(videoGauge.choice, timeline, speed, encodesVideo && arrangement.order === 'backward');
-  useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, spans);
+  useSoundPreview(videoRef, encodesVideo ? videoSound.sound : null, paced);
   const wantsAudio = videoSound.wanted;
 
   const planInput = {
     fileSizeBytes: keptBytes,
     durationSec: meta?.duration ?? 0,
     ...clip,
-    speed,
+    /** 各段速度不同時用平均的。 */
+    speed: outputSec > 0 ? clipSec / outputSec : 1,
     keepAudio: wantsAudio,
   };
   const compressionPlan = computeCompressionPlan({ ...planInput, targetPercent });
@@ -428,7 +440,6 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
 
   const targetBytes = Math.round(targetMb * MB);
   const sourceBps = meta?.duration ? (keptBytes * 8) / meta.duration : 0;
-  const outputSec = clipSec / speed;
   /** 倒回來或重複播放時，輸出是片段的幾倍長。 */
   const scale = lengthScale(arrangement);
   const arranged = isArranged(arrangement);
@@ -459,18 +470,20 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     : null;
 
   const cutProblem = spans.length === 0 && meta && mode !== 'snapshot' ? '選取的範圍全部剪掉了。請在「時間裁切」還原其中一段，或改選其他範圍'
-    : !clip.kept || !encodesVideo ? null
+    : spans.length < 2 || !encodesVideo ? null
     : !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能剪掉中間。請改選其他輸出格式，或在「時間裁切」還原剪掉的部分'
     : cannotEncodeSound && hasAudio ? '這個瀏覽器不能剪掉聲音的中間。請更新瀏覽器，或在「音量」取消「保留聲音」'
     : null;
 
-  const speedProblem = speed > MAX_SOUND_SPEED && encodesVideo && !fastFormats.has(formatId)
-    ? '這個瀏覽器用這個格式不能加快超過 2 倍。請改選其他輸出格式，或把「播放速度」改成 2x 以下'
+  const speedProblem = !encodesVideo ? null
+    : timeline.isPaced && !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能只改一段的速度。請改選其他輸出格式，或在「播放速度」刪除那幾段'
+    : timeline.isPaced && cannotEncodeSound && hasAudio ? '這個瀏覽器不能只改一段聲音的速度。請更新瀏覽器，或在「音量」取消「保留聲音」'
+    : speed > MAX_SOUND_SPEED && !fastFormats.has(formatId) ? '這個瀏覽器用這個格式不能加快超過 2 倍。請改選其他輸出格式，或把「播放速度」改成 2x 以下'
     : null;
 
-  const gifFrames = Math.round(clipSec / speed * gifFps);
+  const gifFrames = Math.round(outputSec * gifFps);
   /** 影格還放得下的長度。 */
-  const gifMaxSec = Math.floor(MAX_GIF_FRAMES / gifFps * speed);
+  const gifMaxSec = Math.floor(timeline.toSource((MAX_GIF_FRAMES / gifFps) * speed) - trimRange.startSec);
 
   /** 這個模式要用到畫面，但瀏覽器解不開。 */
   const noPicture = problem !== null && mode !== 'extract-audio' && !(problem.canTranscode && encodesVideo);
@@ -489,7 +502,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   // 影片資訊還沒讀完就能開始處理；讀完後才知道的長度不算改設定。
   const whole = !meta || (cuts.length === 0 && trimStart === 0 && trimEnd === wholeEnd(meta.duration));
   const settings = JSON.stringify([
-    mode, formatId, encode[purpose], speed, encodesVideo && [arrangement, fade, videoSound.key], gauge, movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, marks.length > 0 && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
+    mode, formatId, encode[purpose], (encodesVideo || mode === 'to-gif') && videoPace.key, encodesVideo && [arrangement, fade, videoSound.key], gauge, movingTarget, gifMaxWidth, gifFps, snapshotFormat, !whole && spans, transform, backdrop, color, redactions, marks.length > 0 && videoMark.key, subtitles, mode === 'extract-audio' && [audioFormat.id, audioFormat.id !== 'wav' && audioBitrate, audioVolume, audioDenoise],
   ]);
   const outdated = result !== null && resultSettings !== settings;
 
@@ -663,7 +676,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   }, [file, result]);
 
   // 收合時顯示在標題旁，讓使用者不展開也知道會怎麼處理。
-  const speedLabel = speed === 1 ? '原速' : `${speed}x`;
+  const speedLabel = describePace(videoPace);
   const maxWidthLabel = compressionMode === 'size' && maxWidth === 0 ? '自動解析度' : VIDEO_RES_PRESETS.find(({ value }) => value === maxWidth)?.label.replace(/（.*/, '');
   const fpsLabel = fps ? `${fps} fps` : '原影格率';
   const compressionLabel = { source: '原畫質', percent: `原檔的 ${targetPercent}%`, size: `${targetMb} MB 以內`, bitrate: `${bitrate / 1_000_000} Mbps` }[compressionMode];
@@ -672,7 +685,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
   const outputSummary = [part !== 'format' && currentSpec.shortLabel, !compressing && compressionLabel, maxWidthLabel, fpsLabel].filter(Boolean).join(' · ');
   const trimmed = meta && trimRange.clipDurationSec < meta.duration - 0.05;
   const outputLength = outputSec < 60 ? `${outputSec.toFixed(1)} 秒` : formatDuration(outputSec);
-  const outputSeconds = speed !== 1 && mode !== 'extract-audio' ? `，${speed}x 後約 ${outputLength}` : '';
+  const outputSeconds = Math.abs(outputSec - clipSec) > 0.05 && mode !== 'extract-audio' ? `，變速後約 ${outputLength}` : '';
   const cutCount = cuts.filter(({ startSec, endSec }) => startSec < trimRange.endSec && endSec > trimRange.startSec).length;
   const trimSummary = `${[
     trimmed && `${formatTimestamp(trimRange.startSec)} – ${formatTimestamp(trimRange.endSec)}`,
@@ -840,29 +853,9 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </select>
     </div>
   );
-  const speedField = (
-    <div className="field">
-      <label htmlFor="video-speed" className="field__label">
-        播放速度
-      </label>
-      <select
-        id="video-speed"
-        className="field__input"
-        value={speed}
-        onChange={(e) => setSpeed(Number(e.target.value))}
-      >
-        {VIDEO_SPEED_PRESETS.map((p) => (
-          <option key={p.value} value={p.value}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-      {speed > MAX_SOUND_SPEED ? (
-        <span className="field__hint">{meta ? `完成後約 ${outputLength}，` : ''}不保留原本的聲音</span>
-      ) : speed !== 1 && !fastFormats.has(formatId) && (
-        <span className="field__hint">這個瀏覽器要邊播放邊錄製，處理時間約等於輸出長度；處理時請保持此分頁開啟。</span>
-      )}
-    </div>
+  const paceFields = meta && (
+    <VideoPaceFields id="video" videoPace={videoPace} player={videoRef} durationSec={meta.duration} kept={spans} outputLength={outputLength}
+      hasSound={encodesVideo && !silent} isRealtime={encodesVideo && !fastFormats.has(formatId)} disabled={busy} />
   );
   const sizeFields = (
     <>
@@ -1016,8 +1009,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
       </Fold>
     ),
     meta && encodesVideo && !noPicture && (
-      <Fold key="speed" title="播放速度" value={speedLabel} changed={speed !== 1}>
-        <div className="controls-grid">{speedField}</div>
+      <Fold key="speed" title="播放速度" value={speedLabel} changed={videoPace.speed !== 1 || videoPace.parts.length > 0}>
+        {paceFields}
       </Fold>
     ),
     meta && meta.width > 0 && showsPicture && (
@@ -1073,7 +1066,7 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
     ),
     meta && meta.width > 0 && showsPicture && mode !== 'snapshot' && (
       <Fold key="gauge" title="倒數與進度條" value={videoGauge.summary} changed={videoGauge.on}>
-        <VideoGaugeFields videoGauge={videoGauge} player={videoRef} durationSec={meta.duration} kept={spans} speed={speed} arranged={encodesVideo && arranged} disabled={busy} />
+        <VideoGaugeFields videoGauge={videoGauge} player={videoRef} durationSec={meta.duration} kept={spans} speed={outputSec > 0 ? clipSec / outputSec : 1} arranged={encodesVideo && arranged} disabled={busy} />
       </Fold>
     ),
     meta && encodesVideo && !noPicture && (
@@ -1198,24 +1191,8 @@ export function VideoWorkbench({ wasmReady, encodeWav, unsupported = NONE }: Vid
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="gif-speed" className="field__label">
-              播放速度
-            </label>
-            <select
-              id="gif-speed"
-              className="field__input"
-              value={speed}
-              onChange={(e) => setSpeed(Number(e.target.value))}
-            >
-              {VIDEO_SPEED_PRESETS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
+        {paceFields}
       </Fold>
     ),
   ];

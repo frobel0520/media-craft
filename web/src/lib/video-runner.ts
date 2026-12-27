@@ -1,6 +1,6 @@
 import { createAudioClip, joinSpans, NO_AUDIO_EFFECTS, type AudioEffects } from './audio-clip';
 import { AUDIO_FORMATS, type AudioFormatId, type CompressedFormatId } from './audio-format';
-import { Timeline, type Span } from './cuts';
+import { Timeline, type PacedSpan, type Span } from './cuts';
 import type { DenoiseLevel } from './denoise';
 import { openMovingSaver, type MovingSaver } from './gif-job';
 import { FINE_QUALITY } from './moving-write';
@@ -52,8 +52,11 @@ export interface TranscodeRequest extends PictureOptions {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
-  /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
-  kept?: readonly Span[];
+  /**
+   * 剪掉中間或各段速度不同時的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。都沒有就不給。
+   * 各段有自己的速度時，`speed` 是 1。
+   */
+  kept?: readonly PacedSpan[];
   /** 計時與進度條，時間以輸出的影片為準。 */
   gauge?: VideoGauge | null;
   /** 畫面的淡入與淡出。 */
@@ -78,8 +81,11 @@ export interface GifConvertRequest extends PictureOptions {
   speed: number;
   trimStartSec: number;
   trimEndSec: number;
-  /** 剪掉中間時留下的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。沒有剪掉中間就不給。 */
-  kept?: readonly Span[];
+  /**
+   * 剪掉中間或各段速度不同時的各段，在原本影片的時間；第一段的開頭與最後一段的結尾就是上面兩個值。都沒有就不給。
+   * 各段有自己的速度時，`speed` 是 1。
+   */
+  kept?: readonly PacedSpan[];
   /** 計時與進度條，時間以輸出為準。 */
   gauge?: VideoGauge | null;
   /** 影片長度；播放器不知道長度時使用。 */
@@ -143,6 +149,8 @@ type TranscodeEngine = (req: TranscodeRequest) => Promise<VideoRunResult | null>
 
 const fastEngine: TranscodeEngine = async (req) => (await import('./video-fast')).runFastTranscode(req);
 
+const isPaced = ({ kept }: TranscodeRequest) => kept?.some(({ speed = 1 }) => speed !== 1) ?? false;
+
 /**
  * 能直接編碼就不用即時錄製；做不到時改用錄製，兩種結果的畫面與檔名規則相同。
  */
@@ -153,7 +161,7 @@ export async function transcodeVideo(
 ): Promise<VideoRunResult | null> {
   // 即時錄製是邊播邊錄，跳著播會錄到停頓，所以不支援剪掉中間。
   if (!fastFormats.has(req.formatId)) {
-    if (req.kept) throw new Error('這個瀏覽器用這個格式不能剪掉中間，請改選其他輸出格式');
+    if (req.kept) throw new Error(`這個瀏覽器用這個格式不能${isPaced(req) ? '只改一段的速度' : '剪掉中間'}，請改選其他輸出格式`);
     if (req.speed > MAX_SOUND_SPEED) throw new Error('這個瀏覽器用這個格式不能加快超過 2 倍，請改選其他輸出格式');
     return engines.realtime(req);
   }
@@ -172,7 +180,11 @@ export async function transcodeVideo(
     return await engines.fast({ ...req, registerAbort });
   } catch (error) {
     if (cancelled) return null;
-    if (req.kept) throw new Error('這個瀏覽器剪不了這部影片的中間。請改選其他輸出格式，或還原剪掉的部分', { cause: error });
+    if (req.kept) {
+      throw new Error(isPaced(req)
+        ? '這個瀏覽器不能只改這部影片一段的速度。請改選其他輸出格式，或整部用同一個速度'
+        : '這個瀏覽器剪不了這部影片的中間。請改選其他輸出格式，或還原剪掉的部分', { cause: error });
+    }
     if (req.speed > MAX_SOUND_SPEED) throw new Error('這個瀏覽器不能替這部影片縮時。請改選其他輸出格式，或把播放速度改成 2x 以下', { cause: error });
     if (pickVideoFormatMime(req.formatId) === null) throw error;
     req.onProgress(0);

@@ -2171,9 +2171,26 @@ input[type='range']::-moz-range-thumb {
 
 .video-gauge,
 .video-marks,
+.video-pace,
 .video-redact {
   display: grid;
   gap: 16px;
+}
+
+.pace-part {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.pace-part__speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .video-redact__move {

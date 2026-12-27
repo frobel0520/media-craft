@@ -6,26 +6,25 @@ import { AudioJoiner, FixedBlocks, type Stereo, toStereo } from './audio-join';
 import { packetFrames } from './audio-packets';
 import { packSample, takePlanes } from './audio-sample';
 import { arrangePlanes, type SoundSides } from './audio-sides';
-import { Timeline, type Span } from './cuts';
+import { splitPace, Timeline, type PacedSpan } from './cuts';
 import { LoudnessMeter } from './loudness';
 import { addMusic, Limiter, scaleSound } from './music-mix';
 import { FADE_OUT_SEC, MUSIC_RATE, type VideoMusic, type VideoSound } from './music-track';
 import { measureNoise, removeNoise } from './sound-noise';
 import { getVideoFormatSpec } from './video-compress';
-import { chain, cutSound } from './video-cut';
+import { chain } from './video-cut';
 import { fadePlanes } from './video-fade';
 import { createFormat, openVideo } from './video-fast';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
-import { stretchAudio } from './video-speed';
+import { paceSound, stretchAudio } from './video-speed';
 
 /** 影片原本的聲音，時間從輸出的開頭算起。 */
-async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, sides: SoundSides, kept?: readonly Span[]) {
-  const timeline = new Timeline((kept ?? [{ startSec: start, endSec: end }]).map(({ startSec, endSec }) => (
-    { startSec: Math.max(0, startSec - start), endSec: endSec - start }
+async function* readOriginal(track: InputAudioTrack, start: number, end: number, speed: number, sides: SoundSides, kept?: readonly PacedSpan[]) {
+  const timeline = new Timeline((kept ?? [{ startSec: start, endSec: end }]).map((span) => (
+    { ...span, startSec: Math.max(0, span.startSec - start), endSec: span.endSec - start }
   )));
-  const change = chain(
-    kept && cutSound(timeline), speed === 1 ? null : stretchAudio(speed, timeline.toOutput(await track.computeDuration() - start)),
-  );
+  const audioSec = await track.computeDuration() - start;
+  const change = chain(kept && paceSound(timeline, audioSec), speed === 1 ? null : stretchAudio(speed, timeline.toOutput(audioSec)));
   for await (const sample of new AudioSampleSink(track).samples(start, end)) {
     // 第一塊可能從起點之前開始。
     const early = Math.max(0, Math.round((start - sample.timestamp) * sample.sampleRate));
@@ -129,15 +128,16 @@ export async function transcodeWithSound<T extends SoundRequest>(
     // 剪掉的停頓也拿來量雜音，所以不管 `kept`。
     const noise = sound && denoise && await measureNoise(readOriginal(sound, start, end, 1, sides), denoise, () => stopped);
     if (stopped) return null;
-    const read = (track: InputAudioTrack, speed: number) => {
-      const pieces = readOriginal(track, start, end, speed, sides, req.kept);
+    // 變速不影響音量，所以量的時候不變速，比較快。
+    const unpaced = req.kept && splitPace(new Timeline(req.kept)).cuts.pieces.map(({ startSec, endSec }) => ({ startSec, endSec }));
+    const read = (track: InputAudioTrack, speed: number, kept = req.kept) => {
+      const pieces = readOriginal(track, start, end, speed, sides, kept);
       return noise ? removeNoise(pieces, noise) : pieces;
     };
     let originalVolume = chosenVolume;
     if (sound && loudness !== null) {
-      // 變速不影響音量，所以量的時候不變速，比較快。
       let meter: LoudnessMeter | null = null;
-      for await (const { planes, sampleRate } of read(sound, 1)) {
+      for await (const { planes, sampleRate } of read(sound, 1, unpaced)) {
         if (stopped) return null;
         meter ??= new LoudnessMeter(sampleRate);
         meter.push(planes);

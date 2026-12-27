@@ -19,7 +19,7 @@ import {
   WebMOutputFormat,
 } from 'mediabunny';
 import { wholeFrame, type Box, type Size } from './crop-box';
-import { Timeline, type Span } from './cuts';
+import { Timeline, type PacedSpan } from './cuts';
 import { computeOutputDimensions, getVideoFormatSpec, MAX_SOUND_SPEED, normalizeTrimRange, toRotateThenFlip, type VideoOutputFormatId } from './video-compress';
 import { turnedSize } from './video-crop';
 import { audioOptions, soundForCopy } from './video-audio';
@@ -27,7 +27,7 @@ import { chain, cutFrames, cutSound, fadeSound } from './video-cut';
 import { fadePainter, joinPainters, type FadePainter } from './video-fade';
 import { gaugePainter } from './video-gauge';
 import type { VideoInfo } from './video-problem';
-import { MAX_FPS, retimedFps, retimeFrames, stretchAudio } from './video-speed';
+import { MAX_FPS, pacedFps, paceFrames, paceSound, retimedFps, retimeFrames, stretchAudio } from './video-speed';
 import { overlayPainter, splitFrame, type OverlayPainter } from './video-overlay';
 import { encodeTimelapse, timelapseFps } from './video-timelapse';
 import type { TranscodeRequest, VideoRunResult } from './video-runner';
@@ -82,17 +82,20 @@ export function createFormat(extension: 'mp4' | 'webm' | 'mkv') {
   return extension === 'webm' ? new WebMOutputFormat() : new MkvOutputFormat();
 }
 
-/** 變速：畫面改時間、聲音改長度。`timeline` 的時間從輸出的開頭算起。 */
-async function speedOptions(input: Input, req: TranscodeRequest, sourceFps: number, startSec: number, timeline: Timeline) {
+/** 剪掉中間與變速：畫面改時間、聲音改長度。`timeline` 的時間從輸出的開頭算起。 */
+async function timingSteps(input: Input, req: TranscodeRequest, sourceFps: number, startSec: number, timeline: Timeline) {
+  const { isPaced } = timeline;
+  if (req.speed === 1 && !isPaced) return { fps: null, frames: req.kept && cutFrames(timeline), sound: req.kept && cutSound(timeline) };
   const audio = await input.getPrimaryAudioTrack();
-  const audioSec = timeline.toOutput(((await audio?.computeDuration()) ?? 0) - startSec);
+  const audioSec = ((await audio?.computeDuration()) ?? 0) - startSec;
   // 維持原畫質時保留每一格，播起來最順。以檔案大小為目標時照原影格率，
   // 不然有些編碼器會依格數多給位元，檔案比目標大。
   const fpsLimit = req.fps || (req.keepQuality ? MAX_FPS : sourceFps);
+  if (isPaced) return { fps: pacedFps(timeline, sourceFps, fpsLimit), frames: paceFrames(timeline, sourceFps, fpsLimit), sound: paceSound(timeline, audioSec) };
   return {
     fps: retimedFps(req.speed, sourceFps, fpsLimit),
-    retime: retimeFrames(req.speed, sourceFps, fpsLimit),
-    stretch: stretchAudio(req.speed, audioSec),
+    frames: chain(req.kept && cutFrames(timeline), retimeFrames(req.speed, sourceFps, fpsLimit)),
+    sound: chain(req.kept && cutSound(timeline), stretchAudio(req.speed, timeline.toOutput(audioSec))),
   };
 }
 
@@ -117,7 +120,7 @@ function paintFrames(
     const { timestamp, duration } = frame;
     const starts = splitFrame(timestamp, duration, outputChanges);
     const fromSec = timeline.toSource(timestamp * speed) + startSec;
-    const shown = { fromSec, toSec: fromSec + duration * speed };
+    const shown = { fromSec, toSec: fromSec + duration * speed * timeline.speedAt(timestamp * speed) };
     const painted = starts.map((start, index) => {
       // 沒有文字的時間也一樣重畫，前後的顏色才不會有細微的差別。
       frame.draw(context, whole.x, whole.y, whole.width, whole.height);
@@ -176,7 +179,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
 
     const used = [track, req.keepAudio ? await input.getPrimaryAudioTrack() : null].filter((each) => each !== null);
     const startSec = trim.startSec || Math.max(0, await input.getFirstTimestamp(used));
-    const fromStart = ({ startSec: from, endSec }: Span) => ({ startSec: Math.max(0, from - startSec), endSec: endSec - startSec });
+    const fromStart = ({ startSec: from, endSec, speed }: PacedSpan) => ({ startSec: Math.max(0, from - startSec), endSec: endSec - startSec, speed });
     const timeline = new Timeline((req.kept ?? [trim]).map(fromStart));
 
     // 從頭開始、畫面沒有要改時可以原封不動複製，畫質完全不變。
@@ -223,11 +226,10 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
           timeline, startSec, speed: req.speed, fps, onProgress: req.onProgress, isCancelled: () => cancelled,
         });
       } else {
-        const change = req.speed === 1 ? null : await speedOptions(input, req, averagePacketRate, startSec, timeline);
-        const retime = chain(req.kept && cutFrames(timeline), change?.retime);
-        const process = paints ? paintFrames(overlays, onTop, { width, height }, whole, startSec, timeline, req.speed, retime) : retime;
-        const reducesFps = !change && req.fps > 0 && averagePacketRate > req.fps + 0.5;
-        const outputFps = change?.fps ?? (reducesFps ? req.fps : averagePacketRate);
+        const timing = await timingSteps(input, req, averagePacketRate, startSec, timeline);
+        const process = paints ? paintFrames(overlays, onTop, { width, height }, whole, startSec, timeline, req.speed, timing.frames) : timing.frames;
+        const reducesFps = timing.fps === null && req.fps > 0 && averagePacketRate > req.fps + 0.5;
+        const outputFps = timing.fps ?? (reducesFps ? req.fps : averagePacketRate);
         // 維持原畫質的位元率以每秒 30 格計算，格數更多時要跟著多給，每一格的畫質才不會變差。
         expectedFps = req.keepQuality ? Math.min(30, outputFps) : outputFps;
         conversion = await Conversion.init({
@@ -243,7 +245,7 @@ export async function runFastTranscode(req: TranscodeRequest): Promise<VideoRunR
             ...(process && { process }),
             ...(reducesFps && { frameRate: req.fps }),
           },
-          audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(chain(req.kept && cutSound(timeline), change?.stretch), req.soundFade && fadeSound(req.soundFade, outputSec))) : { discard: true },
+          audio: req.keepAudio ? await audioOptions(input, spec.extension, req.audioBitsPerSecond, chain(timing.sound, req.soundFade && fadeSound(req.soundFade, outputSec))) : { discard: true },
         });
       }
     }
